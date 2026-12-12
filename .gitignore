@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.local
+.cspellcache
+.DS_Store
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+opencode.json

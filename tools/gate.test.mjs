@@ -1,0 +1,175 @@
+// The tests for the gate's own shape, which is the thing CI trusts to mean what it says.
+//
+// Nothing here runs a step. What it checks are the properties CONTRIBUTING.md asks every change
+// to `GATE` and `FIX` to keep, read back out of the arrays rather than remembered: a repeated
+// step name reports twice under one heading, a fixer for a step that no longer exists runs a
+// command nobody checks the answer to, and a test file the glob cannot reach is a file whose
+// tests never ran while the gate still said they did.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { FIX, GATE } from "./gate.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * The pattern a glob stands for, as something that can be matched against a path.
+ *
+ * `**` crosses directories and `*` does not. The pattern is compared rather than run, because
+ * the claim under test is that a name is reachable by the pattern — running the glob would only
+ * prove that today's files pass.
+ *
+ * @param {string} pattern Glob as the gate spells it, with `/` separators.
+ * @returns {RegExp} A matcher for the paths it reaches.
+ */
+function globToRegExp(pattern) {
+  const segments = pattern.split("/");
+  let source = "";
+  let separatorPending = false;
+
+  // `**` is a whole segment here, and it carries the separator that follows it: `a/**/b` is `a/`,
+  // then any number of whole directories each ending in one, then `b`. Emitting that separator
+  // after the group as well would ask for `a//b` in the zero-directory case, which is the case
+  // the gate's own pattern depends on — `tools/**/*.test.mjs` has to reach a test file sitting
+  // directly in `tools/`.
+  for (const [at, segment] of segments.entries()) {
+    if (segment === "**") {
+      // The separator before the group is the one the previous segment left pending: without
+      // it the group would have to match a leading slash, which its character class forbids.
+      source += (at > 0 ? "/" : "") + (at === segments.length - 1 ? "(?:[^/]+/)?" : "(?:[^/]+/)*");
+      separatorPending = false;
+    } else {
+      if (separatorPending) {
+        source += "/";
+      }
+      source += segment.replace(/[.+?^${}()|[\]\\]/gu, "\\$&").replace(/\*/gu, "[^/]*");
+      separatorPending = true;
+    }
+  }
+
+  return new RegExp(`^${source}$`, "u");
+}
+
+// The summary line names how many steps ran, so two steps under one name would make that count
+// wrong as well as the output ambiguous.
+test("no two steps of the gate share a name", () => {
+  const names = GATE.map((step) => step.name);
+
+  assert.deepEqual(
+    names.filter((name, at) => names.indexOf(name) !== at),
+    [],
+    "a repeated step name makes the summary count wrong",
+  );
+});
+
+// Every fixer corresponds to a check. A fixer with no check is a command that rewrites files on
+// a schedule nothing verifies, and the gate would report green either way.
+test("every fixer is a step the gate checks", () => {
+  const checked = GATE.map((step) => step.name);
+
+  for (const step of FIX) {
+    assert.ok(
+      checked.includes(step.name),
+      `\`fix\` has a \`${step.name}\` step that \`check\` does not run`,
+    );
+  }
+});
+
+// A step is a command or a function of this repository's code, and a third shape is a step
+// `run()` cannot execute: it throws on an unknown kind, which would stop the gate mid-pass
+// rather than report that step as failed.
+test("every step is an action `run` knows how to execute", () => {
+  const kinds = ["spawn", "tool", "here"];
+
+  for (const step of GATE) {
+    assert.ok(
+      kinds.includes(step.action.kind),
+      `step \`${step.name}\` has action kind \`${step.action.kind}\``,
+    );
+  }
+});
+
+// The steps that run an npm-installed tool have to name a package this repository depends on,
+// or the step fails at run time over a tool that was never installed.
+test("every tool step names a package this repository depends on", () => {
+  const declared = Object.keys(
+    JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).devDependencies,
+  );
+
+  for (const step of GATE.filter((candidate) => candidate.action.kind === "tool")) {
+    assert.ok(
+      declared.includes(step.action.packageName),
+      `step \`${step.name}\` runs \`${step.action.packageName}\`, which package.json does not list`,
+    );
+  }
+});
+
+// The glob decides which tests run. A test file that does not match it is dead weight that
+// still reads as coverage, and nothing else in the gate would notice.
+test("every test file in the tree is one the test step reaches", () => {
+  const step = GATE.find((candidate) => candidate.name === "gate-test");
+  assert.ok(step, "the gate has no `gate-test` step");
+  const pattern = step.action.args[1];
+  const matcher = globToRegExp(pattern);
+
+  const found = fs
+    .readdirSync(path.join(ROOT, "tools"), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".test.mjs"))
+    .map((entry) => path.join(entry.parentPath, entry.name).split(path.sep).join("/"))
+    .map((absolute) => path.relative(ROOT, absolute).split(path.sep).join("/"));
+
+  assert.ok(found.length > 0, "the glob reached no test files at all");
+
+  for (const file of found) {
+    assert.match(file, matcher, `${file} is not one the \`gate-test\` step runs`);
+  }
+});
+
+// Setup, check and fix have to keep the same name in the npm scripts and in the gate dispatch,
+// because CONTRIBUTING.md tells the reader to run `npm run check` while CI runs the gate itself.
+// The app scripts (`dev`, `build`, `test`) are focused runs and are not gate commands.
+test("the gate's npm scripts are commands the gate dispatches", () => {
+  const source = fs.readFileSync(path.join(ROOT, "tools", "gate.mjs"), "utf8");
+  const scripts = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts;
+
+  for (const name of ["setup", "check", "fix"]) {
+    assert.match(
+      scripts[name],
+      new RegExp(`gate\\.mjs ${name}\\b`, "u"),
+      `npm script \`${name}\` does not call \`gate.mjs ${name}\``,
+    );
+    assert.match(source, new RegExp(`case "${name}":`, "u"), `gate.mjs dispatches no \`${name}\``);
+  }
+});
+
+// The answer has to leave the process: `npm run check`, the `pre-commit` hook and CI each act on
+// nothing but the exit code, and a gate that prints failures and then exits 0 enforces nothing.
+test("the gate's answer is the process's exit code", async () => {
+  const source = fs.readFileSync(path.join(ROOT, "tools", "gate.mjs"), "utf8");
+
+  assert.match(source, /main\(\)\.then\(/u, "`main`'s answer is discarded rather than used");
+
+  const settled = spawnSync(process.execPath, [path.join(ROOT, "tools", "gate.mjs"), "help"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+
+  assert.equal(
+    settled.status,
+    0,
+    "`gate.mjs help` should succeed, and say so through its exit code",
+  );
+
+  const refused = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "tools", "gate.mjs"), "no-such-command"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+
+  assert.equal(refused.status, 1, "a command the gate does not know must exit non-zero");
+});

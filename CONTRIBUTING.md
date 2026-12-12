@@ -1,0 +1,108 @@
+# Contributing to Monospace Studio
+
+## Prerequisites
+
+- Git.
+- Node, at the version `.nvmrc` names. That file is the one place the version is pinned; CI reads it
+  with `node-version-file`, and `npm run setup` says so when Node is missing.
+
+The application is a TypeScript Vite and React app: `src/` and the Vite, Vitest and ESLint configs
+are TypeScript, and the gate's `typecheck` step checks them all under `strict`. The gate itself
+(`tools/`) stays plain JavaScript ESM — it is the program `npm run setup` runs before any tooling,
+the compiler included, can be installed, so it cannot depend on a build step to exist.
+
+## Setup
+
+```sh
+npm run setup
+```
+
+This runs `npm ci`, installing exactly what `package-lock.json` describes, and records a copy of
+that lockfile under `node_modules/`. Both `npm run check` and `npm run fix` compare the record by
+content and refuse to start without it: a gate that ran half its steps would print a passing summary
+for half a gate, which is worse than refusing. Re-run `setup` after changing dependencies or
+switching to a lockfile that differs.
+
+## Everyday commands
+
+```sh
+npm run dev       # the Vite dev server
+npm run build     # the production build, on its own
+npm run typecheck # the TypeScript checks, on their own
+npm test          # the app tests, on their own
+npm run fix       # every fixer the gate has, in order
+npm run check     # the whole gate; this is what CI runs and what you run before committing
+```
+
+## The quality gate
+
+`tools/gate.mjs` is the single definition of green. CI runs `npm run check` and nothing else, and
+the `pre-commit` hook runs the same command, so the two cannot disagree. Every step runs even after
+a failure, and a step passes or fails on its exit code alone.
+
+| Step           | What it runs                                                     | What it owns                                               |
+| -------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| `git-state`    | `tools/lib/eol.mjs` and `tools/lib/hooks.mjs`, asking Git itself | Line endings per `.gitattributes`; hooks Git will run      |
+| `prettier`     | `prettier --check --ignore-unknown .`                            | Everything prettier can parse, including Markdown width    |
+| `markdownlint` | `markdownlint-cli2`, globs in `.markdownlint-cli2.jsonc`         | Markdown structure only                                    |
+| `editorconfig` | `editorconfig-checker`                                           | Files no formatter parses: endings, charset, final newline |
+| `cspell`       | `cspell --no-progress --gitignore --cache **`                    | Spelling, in American English                              |
+| `lint`         | `eslint .` under `eslint.config.ts`                              | TypeScript and JavaScript linting                          |
+| `typecheck`    | `tsc -b`, the `typescript` package's `tsc` bin                   | Types under `strict`: the app and the Node-side configs    |
+| `test`         | `vitest run`                                                     | The app tests in `src/`                                    |
+| `gate-test`    | `node --test tools/**/*.test.mjs`                                | The shape of `GATE` and `FIX` themselves                   |
+| `build`        | `vite build`                                                     | The production bundle                                      |
+
+Adding a step means, in the same commit: the tool as an exact-pinned devDependency, a `toolStep` in
+`GATE`, a fixer in `FIX` only if `check` also runs it, and the step shown to fail when its tool is
+made to fail. `tools/gate.test.mjs` enforces the shape — unique names, every fixer checked, every
+tool a declared dependency, the test glob reaching every test file — so a step added carelessly
+fails the gate it was meant to extend.
+
+`fix` runs the fixers in a fixed order because they mutate what the next step reads: prettier, then
+ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, since it writes the
+index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
+type is fixed by editing it.
+
+## Dependency policy
+
+Ask before adding one. A new dependency is a decision about what this repository runs, and the gate
+exists to hold that line, so it is not a step an agent takes on its own. When one is agreed:
+
+- Pin it exactly. No ranges: `package-lock.json` plus exact pins is a version two people can
+  reproduce, and Renovate proposes the bump as its own reviewed change.
+- Prefer a version at least 7 days published, so a bad release has had time to be noticed.
+  `renovate.json` encodes the same rule and merges only patches automatically, and minors of
+  dependencies at 1.0.0 or above.
+- Gate tooling belongs in `devDependencies`; the gate runs each tool's declared `bin` entry point,
+  so a tool that publishes none under its own name cannot be a gate step.
+
+## The hooks
+
+Tracked hooks live in `.claude/git-hooks/`. They are installed by a local setting,
+`git config core.hooksPath .claude/git-hooks`, which is per-clone and never committed. Three
+SessionStart arrangements set it when an agent session opens: `.claude/settings.json` (Claude Code),
+`.agents/hooks.json` (Antigravity) and `.opencode/plugins/install-git-hooks.js` (OpenCode). Outside
+an agent session nothing installs them, which is deliberate: CI is the enforcement boundary, and a
+hook every contributor had to install by hand would be a rule nobody checked.
+
+- `pre-commit` runs `npm run check`. Known limitation: it checks the working tree, not the staged
+  snapshot, so unstaged changes are verified as if they were being committed.
+- `commit-msg` first stamps a session trailer, then validates the message with commitlint. Claude
+  Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; OpenCode exports
+  nothing, so `.opencode/plugins/session-trailer.js` injects `MONOSPACE_STUDIO_SESSION_ID` (an id
+  beginning `ses_`) and stamps `OpenCode-Session:`. Two keys because neither client's id resumes the
+  other's conversation. A missing or malformed id stamps nothing and never blocks a commit;
+  `--if-exists doNothing` keeps `--amend` from being re-stamped.
+- The gate's `git-state` step verifies, from the index, that every tracked hook is mode `100755`
+  with a `#!/bin/sh` first line — on Windows `git add` otherwise records `100644` and Git silently
+  skips the hook. `npm run fix` sets the bit.
+- commitlint is not a gate step, because messages are not in the tree. It runs in this hook and in
+  `.github/workflows/commitlint.yml`, the same split the gate itself uses for everything else: one
+  definition, enforced where it can be seen.
+
+## Commits
+
+Conventional Commits (`feat:`, `fix:`, `chore:`, …), enforced by commitlint in the hook and in CI.
+Never commit with `--no-verify`: if the gate or the message check fails, fix what it named. If a
+message in shared history fails CI, rebase rather than amend.

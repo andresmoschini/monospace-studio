@@ -1,0 +1,18 @@
+{
+  // American English only, deliberately: a second locale would let the same word pass spelled
+  // two ways, which is two answers, not a wider net.
+  "language": "en",
+  "dictionaries": ["typescript", "npm", "project-words"],
+  "dictionaryDefinitions": [
+    {
+      "name": "project-words",
+      "path": "./project-words.txt",
+      "addWords": true,
+    },
+  ],
+  "useGitignore": true,
+  "ignorePaths": ["package-lock.json", "project-words.txt"],
+  // Words inside backticks and other code the spell checker cannot tell from prose. Without
+  // this, every identifier in a code span is a spelling question only a human can answer.
+  "ignoreRegExpList": ["EscapeCharacters"],
+}

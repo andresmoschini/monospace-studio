@@ -1,0 +1,426 @@
+// Repository automation for monospace-studio.
+//
+// This is the single entry point for the quality gate. CI invokes `npm run check` and nothing
+// else, and whoever is about to commit should invoke it too, so there is exactly one definition of
+// what "green" means and no way for two answers to drift apart. The arrangement is the one the
+// sibling repositories already use: one gate file, run identically by the pre-commit hook and by
+// CI, with every step running even after a failure and pass/fail decided on exit codes alone.
+//
+// No dependencies: orchestrating subprocesses and propagating exit codes is what the standard
+// library is for, and everything here is `node:` built-ins plus the gate's own helpers in
+// `tools/lib/`. A step may be a command resolved through `PATH`, an npm-installed tool run as the
+// JavaScript entry point its own package names (no shell, no `.bin` shim, so Windows paths with
+// spaces cannot break the command line), or a function of this repository's own code.
+
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { toolEntryPoint } from "./lib/npm-tool.mjs";
+import { check as eolCheck, fix as eolFix } from "./lib/eol.mjs";
+import { isEntryPoint } from "./lib/entry-point.mjs";
+import { check as hookCheck, fix as hookFix } from "./lib/hooks.mjs";
+import { installedLockfile, nodeToolingState } from "./lib/tooling.mjs";
+
+// The npm executable. On Windows it must be named with its extension: npm ships as a shell script
+// plus `.cmd` and `.ps1` shims, and a bare `npm` is simply not found. Unlike the gate's own tools
+// this one is not a Node program in this tree, so it is reached the way a shell reaches it.
+const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
+
+/**
+ * An external program resolved through `PATH`, run from the workspace root.
+ *
+ * @param {string} program Executable name.
+ * @param {string[]} args Arguments passed to it.
+ * @returns {{kind: "spawn", program: string, args: string[]}} The step's action.
+ */
+const spawnStep = (program, args) => ({ kind: "spawn", program, args });
+
+/**
+ * An npm-installed tool, run as the JavaScript entry point its own package names.
+ *
+ * @param {string} packageName npm package, which is also the command name.
+ * @param {string[]} args Arguments passed to it.
+ * @param {string} [binName] `bin` entry point to run when it differs from the package name,
+ *   as `typescript` publishes `tsc` rather than an entry point under its own name.
+ * @returns {{kind: "tool", packageName: string, binName: string | undefined, args: string[]}}
+ *   The step's action.
+ */
+const toolStep = (packageName, args, binName) => ({ kind: "tool", packageName, binName, args });
+
+/**
+ * A function of this repository's own code, given the workspace root.
+ *
+ * @param {(root: string) => boolean | Promise<boolean>} fn What running this step does.
+ * @returns {{kind: "here", fn: (root: string) => boolean | Promise<boolean>}} The step's action.
+ */
+const hereStep = (fn) => ({ kind: "here", fn });
+
+/**
+ * Reports whether Git would accept the tree as it stands.
+ *
+ * Line endings are answered from `.gitattributes`, which is what `git add` obeys, and whether a
+ * hook is executable is asked of the index directly, which is the only way to know on a
+ * filesystem that has no executable bit. Both run even when the first fails.
+ *
+ * @param {string} root Workspace root.
+ * @returns {Promise<boolean>} Whether Git would accept the tree.
+ */
+async function gitStateIsClean(root) {
+  const endings = await eolCheck(root);
+  const hooks = await hookCheck(root);
+
+  return endings && hooks;
+}
+
+/**
+ * Repairs what Git would refuse at the commit: endings first because it writes files, the
+ * executable bit second because it writes the index.
+ *
+ * @param {string} root Workspace root.
+ * @returns {Promise<boolean>} Whether there was nothing left to repair.
+ */
+async function gitStateIsRepairable(root) {
+  const endings = await eolFix(root);
+  const hooks = await hookFix(root);
+
+  return endings && hooks;
+}
+
+// Every step of the quality gate, in the order they run. Order is presentation only: all of them
+// run on every invocation, so one pass reports every problem rather than only the first. A step
+// passes or fails on its exit code alone.
+//
+// Formatting ownership: prettier rewrites what it can parse; markdownlint checks Markdown
+// structure only (line width is prettier's, by construction); editorconfig-checker covers the
+// files no formatter sees. ESLint owns linting; the TypeScript compiler owns typechecking;
+// Vitest owns the app tests; the gate's own shape tests run under Node's built-in runner, so
+// they add no dependency.
+export const GATE = [
+  {
+    name: "git-state",
+    // What Git thinks of this working tree, asked of Git rather than of the files: `git add`
+    // refuses endings `.gitattributes` does not ask for, and Git will not run a hook whose index
+    // mode is not `100755`. Both are refusals at the commit, so both are asked first.
+    action: hereStep(gitStateIsClean),
+  },
+  {
+    name: "prettier",
+    // `--ignore-unknown` makes prettier skip file types it has no parser for instead of failing
+    // on them (`.nvmrc`, say). Those files are not unchecked: the editorconfig step reads them.
+    action: toolStep("prettier", ["--check", "--ignore-unknown", "."]),
+  },
+  {
+    name: "markdownlint",
+    // Globs and ignores live in `.markdownlint-cli2.jsonc`, so this takes no arguments and the
+    // configuration has one home.
+    action: toolStep("markdownlint-cli2", []),
+  },
+  {
+    name: "editorconfig",
+    // With no file arguments it checks everything Git tracks. Its indent-size check is off in
+    // `.editorconfig-checker.json` because indent width is decided by the tool that owns each
+    // file; what remains is line endings, charset and the final newline.
+    action: toolStep("editorconfig-checker", []),
+  },
+  {
+    name: "cspell",
+    action: toolStep("cspell", ["--no-progress", "--gitignore", "--cache", "**"]),
+  },
+  {
+    name: "lint",
+    action: toolStep("eslint", ["."]),
+  },
+  {
+    name: "typecheck",
+    // `tsc -b` checks every project `tsconfig.json` references — the app under `src/` and the
+    // Node-side configs — under `strict`. The package is `typescript`, but its `bin` publishes
+    // the compiler as `tsc`, so the entry point is named rather than assumed.
+    action: toolStep("typescript", ["-b"], "tsc"),
+  },
+  {
+    name: "test",
+    action: toolStep("vitest", ["run"]),
+  },
+  {
+    name: "gate-test",
+    // The tests of the gate's own shape, under Node's built-in runner. The glob is spelled out
+    // rather than given as `tools`, because `--test` treats a bare directory as a module to
+    // execute rather than as something to search.
+    action: spawnStep(process.execPath, ["--test", "tools/**/*.test.mjs"]),
+  },
+  {
+    name: "build",
+    action: toolStep("vite", ["build"]),
+  },
+];
+
+// The steps of the gate that can fix what they find, in the order they must run. Order matters:
+// these steps mutate what the next one reads. `git-state` runs last because every step above it
+// writes, so the bytes and the index are the last thing a fixer should be deciding on.
+// `cspell` has no entry: it cannot fix a spelling at all.
+export const FIX = [
+  {
+    name: "prettier",
+    action: toolStep("prettier", ["--write", "--ignore-unknown", "."]),
+  },
+  {
+    name: "lint",
+    action: toolStep("eslint", ["--fix", "."]),
+  },
+  {
+    name: "markdownlint",
+    action: toolStep("markdownlint-cli2", ["--fix"]),
+  },
+  {
+    name: "editorconfig",
+    action: toolStep("editorconfig-checker", ["-fix"]),
+  },
+  {
+    name: "git-state",
+    action: hereStep(gitStateIsRepairable),
+  },
+];
+
+// Only when this file is the program; the tests import it to reach `GATE` and `FIX`. `main`'s
+// answer becomes the process's exit code (`process.exitCode`, so output still flushes), because
+// that is the only thing `npm run check`, the `pre-commit` hook and CI can act on. Discarding it
+// once let a gate print failures and still exit 0.
+if (isEntryPoint(process.argv[1], fileURLToPath(import.meta.url))) {
+  main().then((code) => {
+    process.exitCode = code;
+  });
+}
+
+/**
+ * Reads the command and dispatches to it.
+ *
+ * @returns {Promise<number>} The process exit code.
+ */
+async function main() {
+  const args = process.argv.slice(2);
+  const command = args[0];
+
+  switch (command) {
+    case "check":
+      return runGate();
+    case "fix":
+      return runFix();
+    case "setup":
+      return runSetup();
+    case undefined:
+    case "help":
+    case "--help":
+    case "-h":
+      printUsage();
+      return 0;
+    default:
+      process.stderr.write(`gate: unknown command \`${command}\`\n\n`);
+      printUsage();
+      return 1;
+  }
+}
+
+/**
+ * Runs every step of the gate and reports which ones failed.
+ *
+ * @returns {Promise<number>} The process exit code.
+ */
+async function runGate() {
+  const root = workspaceRoot();
+
+  const problem = nodeToolingState(root);
+  if (problem !== undefined) {
+    reportStaleTooling(problem, "Nothing was checked");
+    return 1;
+  }
+
+  const failed = [];
+
+  for (const step of GATE) {
+    console.log(`\n--- ${step.name} ---`);
+    if (!(await run(root, step))) {
+      failed.push(step.name);
+    }
+  }
+
+  if (failed.length === 0) {
+    console.log(`\nall ${GATE.length} checks passed`);
+    return 0;
+  }
+
+  process.stderr.write(
+    `\n${failed.length} of ${GATE.length} checks failed: ${failed.join(", ")}\n`,
+  );
+  return 1;
+}
+
+/**
+ * Runs every step in `FIX`, in order, and reports which ones still have something left to fix by
+ * hand. Run `npm run check` afterward to see the full picture, including `cspell`, which this
+ * command does not touch.
+ *
+ * @returns {Promise<number>} The process exit code.
+ */
+async function runFix() {
+  const root = workspaceRoot();
+
+  const problem = nodeToolingState(root);
+  if (problem !== undefined) {
+    reportStaleTooling(problem, "Nothing was fixed");
+    return 1;
+  }
+
+  const remaining = [];
+
+  for (const step of FIX) {
+    console.log(`\n--- ${step.name} ---`);
+    if (!(await run(root, step))) {
+      remaining.push(step.name);
+    }
+  }
+
+  if (remaining.length === 0) {
+    console.log(`\nall ${FIX.length} fixers ran clean`);
+    return 0;
+  }
+
+  process.stderr.write(
+    `\n${remaining.length} of ${FIX.length} fixers still have something to fix by hand: ` +
+      `${remaining.join(", ")}\n`,
+  );
+  return 1;
+}
+
+/**
+ * Runs one step from the workspace root, returning whether it succeeded.
+ *
+ * @param {string} root Workspace root.
+ * @param {{name: string, action: object}} step The step to run.
+ * @returns {Promise<boolean>} Whether it succeeded.
+ */
+async function run(root, step) {
+  switch (step.action.kind) {
+    case "spawn":
+      return spawnAndReport(root, step.action.program, step.action.args, false);
+
+    case "tool":
+      return spawnAndReport(
+        root,
+        toolEntryPoint(root, step.action.packageName, step.action.binName),
+        step.action.args,
+        true,
+      );
+
+    case "here":
+      return step.action.fn(root);
+
+    default:
+      throw new Error(`gate: unknown action kind \`${step.action.kind}\``);
+  }
+}
+
+/**
+ * Runs a child process to completion with its output attached, reporting a failure to start.
+ *
+ * @param {string} root Workspace root.
+ * @param {string} program Executable path or name.
+ * @param {string[]} args Arguments passed to it.
+ * @param {boolean} isNode Whether `program` is a JavaScript file to hand to this process's Node.
+ * @returns {Promise<boolean>} Whether it exited successfully.
+ */
+function spawnAndReport(root, program, args, isNode) {
+  return new Promise((resolve) => {
+    const [executable, argv] = isNode ? [process.execPath, [program, ...args]] : [program, args];
+
+    // `npm` is the one program here that is a Windows shim rather than a Node script, and a shim
+    // cannot be spawned without a shell. The only arguments ever passed to it are `ci`, which
+    // holds no space, so the command line a shell builds is the intended one. Every other step
+    // runs a Node script directly and never sees a shell at all.
+    const useShell = process.platform === "win32" && !isNode && program === NPM;
+
+    const child = spawn(executable, argv, { cwd: root, stdio: "inherit", shell: useShell });
+
+    child.on("error", (error) => {
+      process.stderr.write(`gate: could not run \`${program}\`: ${error.message}\n`);
+      resolve(false);
+    });
+
+    child.on("close", (code) => resolve(code === 0));
+  });
+}
+
+/**
+ * Explains that the Node tooling is not usable, and what to do about it.
+ *
+ * @param {string} problem What is wrong with the installed tooling.
+ * @param {string} consequence What was skipped as a result.
+ */
+function reportStaleTooling(problem, consequence) {
+  process.stderr.write(`${problem}\n\n    Run \`npm run setup\` and try again.\n\n`);
+  process.stderr.write(
+    `${consequence}. Running only some of the steps would print a passing summary for half a gate, ` +
+      `which is worse than refusing to start.\n`,
+  );
+}
+
+/**
+ * Installs the Node tooling exactly as `package-lock.json` describes it.
+ *
+ * @returns {Promise<number>} The process exit code.
+ */
+async function runSetup() {
+  const root = workspaceRoot();
+
+  console.log("--- setup ---");
+  if (!(await spawnAndReport(root, NPM, ["ci"], false))) {
+    process.stderr.write(
+      `\ngate: \`${NPM} ci\` failed. If it was not found at all, install Node first; the version ` +
+        `this project expects is in .nvmrc.\n`,
+    );
+    return 1;
+  }
+
+  // Record which lockfile this tree was installed from. `npm run check` compares against this
+  // copy by content rather than by timestamp, so the answer survives a checkout or a rebase.
+  const target = installedLockfile(root);
+  try {
+    fs.copyFileSync(path.join(root, "package-lock.json"), target);
+  } catch (error) {
+    process.stderr.write(
+      `\ngate: the tooling installed, but recording the lockfile failed: ${error.message}\n` +
+        `The gate will keep asking for setup until this succeeds.\n`,
+    );
+    return 1;
+  }
+
+  console.log("\nNode tooling installed");
+  return 0;
+}
+
+/**
+ * The repository root, derived from this file's own location rather than from the current
+ * directory, so every step runs against the same paths no matter where it was invoked from.
+ *
+ * @returns {string} Absolute path to the repository root.
+ */
+function workspaceRoot() {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+}
+
+/** Prints what this program can be asked to do. */
+function printUsage() {
+  console.log("Repository automation for monospace-studio.");
+  console.log();
+  console.log("Usage: node tools/gate.mjs <command>");
+  console.log();
+  console.log("Commands:");
+  console.log("  check    Run every quality gate step; this is what CI runs, and what you run");
+  console.log("  fix      Run every step of the gate that can fix what it finds");
+  console.log("  setup    Install the Node tooling the gate needs, from package-lock.json");
+  console.log("  help     Show this message");
+  console.log();
+  console.log("Every command above is also an npm script: `npm run check`, `npm run fix`,");
+  console.log("`npm run setup`.");
+}
