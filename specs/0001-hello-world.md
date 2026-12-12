@@ -1,7 +1,7 @@
 ---
 id: 0001
 title: Hello-world page
-status: implemented
+status: superseded
 ---
 
 # 0001 — Hello-world page
@@ -10,6 +10,9 @@ status: implemented
 
 Monospace Studio renders its starting point: the `App` component shows a level-1 heading and a short
 introductory paragraph naming the project and its stack. Nothing else is on the page yet.
+
+Superseded by spec 0002, which replaces this page with the rendered initial drawing; this file is
+kept as history and owes no test citations.
 
 ## Acceptance criteria
 

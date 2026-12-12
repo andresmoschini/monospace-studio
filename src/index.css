@@ -5,18 +5,48 @@
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
+  background: #f6f6f4;
+  color: #16181d;
 }
 
 main {
+  max-width: 1100px;
+  margin: 0 auto;
   min-height: 100vh;
   display: grid;
-  place-content: center;
-  text-align: center;
-  gap: 0.5rem;
-  padding: 1rem;
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+  padding: 2rem 1rem 3rem;
 }
 
 h1,
 p {
   margin: 0;
+}
+
+/* The renderer's text is the drawing: monospace at line height 1, spaces kept exactly as produced,
+   and sideways scrolling instead of clipping when the window is wider than the viewport. */
+pre {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  background: #111418;
+  color: #f2f2f2;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 14px;
+  line-height: 1;
+  white-space: pre;
+}
+
+[role="alert"] {
+  border: 1px solid #b3261e;
+  padding: 0.75rem 1rem;
+  background: #fdecea;
+}
+
+[data-testid="owners-summary"] {
+  color: #4a4f57;
+  font-size: 0.875rem;
 }
