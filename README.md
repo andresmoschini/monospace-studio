@@ -28,6 +28,7 @@ npm run check   # the whole quality gate; this is what CI runs
 | ----------------- | ------------------------------------------------------------------ |
 | `index.html`      | The page shell; loads `src/main.tsx`                               |
 | `src/`            | The app: `App.tsx`, its styles and its tests                       |
+| `specs/`          | Feature specifications and their acceptance criteria               |
 | `tools/gate.mjs`  | The quality gate: the single definition of green                   |
 | `tools/lib/`      | Gate helpers (tool resolution, line endings, hooks, tooling state) |
 | `AGENTS.md`       | Instructions for agents working in this repository                 |

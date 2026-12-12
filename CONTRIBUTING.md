@@ -9,7 +9,10 @@
 The application is a TypeScript Vite and React app: `src/` and the Vite, Vitest and ESLint configs
 are TypeScript, and the gate's `typecheck` step checks them all under `strict`. The gate itself
 (`tools/`) stays plain JavaScript ESM — it is the program `npm run setup` runs before any tooling,
-the compiler included, can be installed, so it cannot depend on a build step to exist.
+the compiler included, can be installed, so it cannot depend on a build step to exist. Its JSDoc
+types are still checked, by the same step, under `checkJs` in `tsconfig.node.json`: verifying an
+annotation needs no build output for the gate to run on, and an annotation nothing verifies is a
+comment that can drift into a lie.
 
 ## Setup
 
@@ -47,8 +50,9 @@ a failure, and a step passes or fails on its exit code alone.
 | `markdownlint` | `markdownlint-cli2`, globs in `.markdownlint-cli2.jsonc`         | Markdown structure only                                    |
 | `editorconfig` | `editorconfig-checker`                                           | Files no formatter parses: endings, charset, final newline |
 | `cspell`       | `cspell --no-progress --gitignore --cache **`                    | Spelling, in American English                              |
+| `spec`         | `tools/lib/spec.mjs`                                             | Spec shape in `specs/` and criterion-to-test traceability  |
 | `lint`         | `eslint .` under `eslint.config.ts`                              | TypeScript and JavaScript linting                          |
-| `typecheck`    | `tsc -b`, the `typescript` package's `tsc` bin                   | Types under `strict`: the app and the Node-side configs    |
+| `typecheck`    | `tsc -b`, the `typescript` package's `tsc` bin                   | Types under `strict`: app, Node configs and gate's JSDoc   |
 | `test`         | `vitest run`                                                     | The app tests in `src/`                                    |
 | `gate-test`    | `node --test tools/**/*.test.mjs`                                | The shape of `GATE` and `FIX` themselves                   |
 | `build`        | `vite build`                                                     | The production bundle                                      |
@@ -63,6 +67,13 @@ fails the gate it was meant to extend.
 ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, since it writes the
 index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
 type is fixed by editing it.
+
+Specifications live in `specs/` as `NNNN-slug.md` (start from `specs/0000-template.md`): frontmatter
+`id`/`status`/`title`, then Scope, Acceptance criteria and Out of scope. The `spec` step checks that
+shape and both directions of traceability — every criterion of an `accepted` or `implemented` spec
+is cited by a test as `NNNN-A1`, and every citation in a test names a criterion that exists. Whether
+the criteria are the right ones is a reviewer's question; whether they exist and are cited is the
+gate's.
 
 ## Dependency policy
 

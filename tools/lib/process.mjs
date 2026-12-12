@@ -38,7 +38,7 @@ export function runVisible(root, program, args, cwd = root) {
  * @param {string} root Workspace root.
  * @param {string} program Executable name, resolved through `PATH`.
  * @param {string[]} args Arguments passed to `program`.
- * @returns {string} The captured standard output, trimmed.
+ * @returns {Promise<string>} The captured standard output, trimmed.
  */
 export function capture(root, program, args) {
   return captureUntrimmed(root, program, args).then((output) => output.trim());
@@ -58,11 +58,13 @@ export function capture(root, program, args) {
 export function captureUntrimmed(root, program, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    /** @type {Buffer[]} */
     const out = [];
+    /** @type {Buffer[]} */
     const err = [];
 
-    child.stdout.on("data", (chunk) => out.push(chunk));
-    child.stderr.on("data", (chunk) => err.push(chunk));
+    child.stdout.on("data", (/** @type {Buffer} */ chunk) => out.push(chunk));
+    child.stderr.on("data", (/** @type {Buffer} */ chunk) => err.push(chunk));
 
     child.on("error", (error) =>
       reject(new Error(`could not run \`${program}\`: ${error.message}`)),
@@ -85,6 +87,51 @@ export function captureUntrimmed(root, program, args) {
 }
 
 /**
+ * Parses JSON text as a `T` — the shape the caller asserts, checked against every use downstream.
+ *
+ * `JSON.parse` returns `any`, and the type-aware lint rules refuse an `any` at every assignment,
+ * correctly: an unchecked `any` is a hole with whatever shape the next reader assumes. This is the
+ * one place that `any` is admitted. Callers in this repository read package manifests, whose shape
+ * a missing key breaks loudly at the use site rather than silently, and `tsc` under `checkJs`
+ * verifies the uses against the `T` claimed here.
+ *
+ * @template T
+ * @param {string} text Text to parse.
+ * @returns {T} The parsed value, believed to be a `T`.
+ */
+export function parseJson(text) {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- the boundary this helper exists to be
+  return JSON.parse(text);
+}
+
+/**
+ * The `message` of whatever was caught, when it has one.
+ *
+ * A `catch` variable is `unknown` under `strict`, so reading `.message` or `.code` off it directly
+ * is a type error — and was, here, an unchecked assumption that everything thrown is an `Error`.
+ * These two are the one place that assumption is made carefully.
+ *
+ * @param {unknown} error What was caught.
+ * @returns {string} Its message, or the value itself spelled out when it has none.
+ */
+export function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The `code` of whatever was caught, when it carries a string one — `ENOENT` and its kin.
+ *
+ * @param {unknown} error What was caught.
+ * @returns {string | undefined} The code, or `undefined` when there is none worth reporting.
+ */
+export function errorCode(error) {
+  if (error instanceof Error && "code" in error && typeof error.code === "string") {
+    return error.code;
+  }
+  return undefined;
+}
+
+/**
  * Prints what went wrong, the way a subprocess step would, and answers whether the step passed.
  *
  * A step written as a function of this repository's own code has no exit code to hand back, so this
@@ -100,7 +147,7 @@ export async function reportFailure(outcome) {
     await outcome;
     return true;
   } catch (error) {
-    process.stderr.write(`${error.message}\n`);
+    process.stderr.write(`${errorMessage(error)}\n`);
     return false;
   }
 }

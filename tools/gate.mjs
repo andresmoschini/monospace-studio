@@ -18,15 +18,28 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { toolEntryPoint } from "./lib/npm-tool.mjs";
+import { errorMessage } from "./lib/process.mjs";
 import { check as eolCheck, fix as eolFix } from "./lib/eol.mjs";
 import { isEntryPoint } from "./lib/entry-point.mjs";
 import { check as hookCheck, fix as hookFix } from "./lib/hooks.mjs";
+import { check as specCheck } from "./lib/spec.mjs";
 import { installedLockfile, nodeToolingState } from "./lib/tooling.mjs";
 
 // The npm executable. On Windows it must be named with its extension: npm ships as a shell script
 // plus `.cmd` and `.ps1` shims, and a bare `npm` is simply not found. Unlike the gate's own tools
 // this one is not a Node program in this tree, so it is reached the way a shell reaches it.
 const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
+
+/**
+ * The three shapes a step's action can take, and a step itself. Named once here because `run`
+ * switches on `kind`, and the switch can only narrow what the types say the shapes are.
+ *
+ * @typedef {{kind: "spawn", program: string, args: string[]}} SpawnAction
+ * @typedef {{kind: "tool", packageName: string, binName: string | undefined, args: string[]}} ToolAction
+ * @typedef {{kind: "here", fn: (root: string) => boolean | Promise<boolean>}} HereAction
+ * @typedef {SpawnAction | ToolAction | HereAction} StepAction
+ * @typedef {{name: string, action: StepAction}} Step
+ */
 
 /**
  * An external program resolved through `PATH`, run from the workspace root.
@@ -129,6 +142,14 @@ export const GATE = [
     action: toolStep("cspell", ["--no-progress", "--gitignore", "--cache", "**"]),
   },
   {
+    name: "spec",
+    // The specifications' shape and their traceability to tests, asked of `specs/` itself: a
+    // criterion of an accepted spec that no test cites, and a citation no spec defines, are both
+    // failures here rather than findings a reviewer has to remember to make. No fixer — like
+    // `cspell`, what is wrong is fixed by editing the spec or the test.
+    action: hereStep(specCheck),
+  },
+  {
     name: "lint",
     action: toolStep("eslint", ["."]),
   },
@@ -188,7 +209,7 @@ export const FIX = [
 // that is the only thing `npm run check`, the `pre-commit` hook and CI can act on. Discarding it
 // once let a gate print failures and still exit 0.
 if (isEntryPoint(process.argv[1], fileURLToPath(import.meta.url))) {
-  main().then((code) => {
+  void main().then((code) => {
     process.exitCode = code;
   });
 }
@@ -198,7 +219,7 @@ if (isEntryPoint(process.argv[1], fileURLToPath(import.meta.url))) {
  *
  * @returns {Promise<number>} The process exit code.
  */
-async function main() {
+function main() {
   const args = process.argv.slice(2);
   const command = args[0];
 
@@ -214,11 +235,11 @@ async function main() {
     case "--help":
     case "-h":
       printUsage();
-      return 0;
+      return Promise.resolve(0);
     default:
       process.stderr.write(`gate: unknown command \`${command}\`\n\n`);
       printUsage();
-      return 1;
+      return Promise.resolve(1);
   }
 }
 
@@ -297,7 +318,7 @@ async function runFix() {
  * Runs one step from the workspace root, returning whether it succeeded.
  *
  * @param {string} root Workspace root.
- * @param {{name: string, action: object}} step The step to run.
+ * @param {Step} step The step to run.
  * @returns {Promise<boolean>} Whether it succeeded.
  */
 async function run(root, step) {
@@ -317,7 +338,7 @@ async function run(root, step) {
       return step.action.fn(root);
 
     default:
-      throw new Error(`gate: unknown action kind \`${step.action.kind}\``);
+      throw new Error(`gate: step \`${step.name}\` has an action \`run\` cannot execute`);
   }
 }
 
@@ -389,7 +410,7 @@ async function runSetup() {
     fs.copyFileSync(path.join(root, "package-lock.json"), target);
   } catch (error) {
     process.stderr.write(
-      `\ngate: the tooling installed, but recording the lockfile failed: ${error.message}\n` +
+      `\ngate: the tooling installed, but recording the lockfile failed: ${errorMessage(error)}\n` +
         `The gate will keep asking for setup until this succeeds.\n`,
     );
     return 1;

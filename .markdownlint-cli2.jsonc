@@ -15,6 +15,11 @@
     // fragment ambiguous.
     "MD024": { "siblings_only": true },
 
+    // The frontmatter half is off: a spec's `title:` line counts as a top-level heading by
+    // default, and the spec repeats it as the body's single H1. With this, the body heading is
+    // the one title MD025 enforces.
+    "MD025": { "front_matter_title": "" },
+
     // Off because prettier's printWidth of 100 already guarantees the limit by construction.
     // This is not a relaxation: markdownlint cannot rewrap prose.
     "MD013": false,

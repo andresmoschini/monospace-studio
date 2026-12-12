@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { FIX, GATE } from "./gate.mjs";
+import { parseJson } from "./lib/process.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -95,13 +96,18 @@ test("every step is an action `run` knows how to execute", () => {
 });
 
 // The steps that run an npm-installed tool have to name a package this repository depends on,
-// or the step fails at run time over a tool that was never installed.
-test("every tool step names a package this repository depends on", () => {
-  const declared = Object.keys(
-    JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).devDependencies,
-  );
+// or the step fails at run time over a tool that was never installed. Fixers are asked the same
+// question: a fixer-only tool that nothing declares would fail `fix` over a package nobody
+// installed while `check` stayed green.
+test("every tool step and fixer names a package this repository depends on", () => {
+  /** @type {{devDependencies: Record<string, string>}} */
+  const packageJson = parseJson(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const declared = Object.keys(packageJson.devDependencies);
 
-  for (const step of GATE.filter((candidate) => candidate.action.kind === "tool")) {
+  for (const step of [...GATE, ...FIX]) {
+    if (step.action.kind !== "tool") {
+      continue;
+    }
     assert.ok(
       declared.includes(step.action.packageName),
       `step \`${step.name}\` runs \`${step.action.packageName}\`, which package.json does not list`,
@@ -114,7 +120,8 @@ test("every tool step names a package this repository depends on", () => {
 test("every test file in the tree is one the test step reaches", () => {
   const step = GATE.find((candidate) => candidate.name === "gate-test");
   assert.ok(step, "the gate has no `gate-test` step");
-  const pattern = step.action.args[1];
+  const pattern = step.action.kind === "spawn" ? step.action.args[1] : "";
+  assert.ok(pattern, "the `gate-test` step is a spawn step carrying its glob");
   const matcher = globToRegExp(pattern);
 
   const found = fs
@@ -135,7 +142,9 @@ test("every test file in the tree is one the test step reaches", () => {
 // The app scripts (`dev`, `build`, `test`) are focused runs and are not gate commands.
 test("the gate's npm scripts are commands the gate dispatches", () => {
   const source = fs.readFileSync(path.join(ROOT, "tools", "gate.mjs"), "utf8");
-  const scripts = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts;
+  /** @type {{scripts: Record<string, string>}} */
+  const packageJson = parseJson(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const scripts = packageJson.scripts;
 
   for (const name of ["setup", "check", "fix"]) {
     assert.match(
@@ -149,7 +158,7 @@ test("the gate's npm scripts are commands the gate dispatches", () => {
 
 // The answer has to leave the process: `npm run check`, the `pre-commit` hook and CI each act on
 // nothing but the exit code, and a gate that prints failures and then exits 0 enforces nothing.
-test("the gate's answer is the process's exit code", async () => {
+test("the gate's answer is the process's exit code", () => {
   const source = fs.readFileSync(path.join(ROOT, "tools", "gate.mjs"), "utf8");
 
   assert.match(source, /main\(\)\.then\(/u, "`main`'s answer is discarded rather than used");

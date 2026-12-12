@@ -9,6 +9,12 @@
   oversight and costs the reviewer a question, where "None." is an answer.
 -->
 
+## Spec
+
+<!-- The specification this serves, as `specs/NNNN-slug.md`, or "None — <reason>": a change with no
+     spec says so in so many words rather than leaving it to be inferred. When the spec carries
+     acceptance criteria, they are the checklist the Verified section answers to. -->
+
 ## What changes
 
 <!-- One or two lines. What is different after this merges, in behavior a person can see. -->

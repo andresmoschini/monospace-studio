@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { captureUntrimmed, reportFailure } from "./process.mjs";
+import { captureUntrimmed, errorCode, errorMessage, reportFailure } from "./process.mjs";
 
 // The pair of bytes a CRLF line ending is made of.
 const CRLF = Buffer.from("\r\n");
@@ -39,7 +39,7 @@ const CRLF = Buffer.from("\r\n");
  * Git will accept.
  *
  * @param {string} root Workspace root.
- * @returns {boolean} Whether the step passed.
+ * @returns {Promise<boolean>} Whether the step passed.
  */
 export function check(root) {
   return reportFailure(verify(root));
@@ -103,7 +103,7 @@ export function offenders(records) {
  * last thing a byte should be decided on.
  *
  * @param {string} root Workspace root.
- * @returns {boolean} Whether the step passed.
+ * @returns {Promise<boolean>} Whether the step passed.
  */
 export function fix(root) {
   return reportFailure(rewrite(root));
@@ -160,7 +160,7 @@ function askGit(root) {
     "--others",
     "--exclude-standard",
   ]).catch((error) => {
-    throw new Error(`gate: ${error.message}`);
+    throw new Error(`gate: ${errorMessage(error)}`);
   });
 }
 
@@ -239,10 +239,12 @@ function rewriteOne(root, file) {
   try {
     bytes = fs.readFileSync(filePath);
   } catch (error) {
-    if (error.code === "ENOENT") {
+    if (errorCode(error) === "ENOENT") {
       return null;
     }
-    throw new Error(`gate: could not read ${file.relative}: ${error.message}`, { cause: error });
+    throw new Error(`gate: could not read ${file.relative}: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
 
   const [fixed, lines] = toLf(bytes);
@@ -253,7 +255,9 @@ function rewriteOne(root, file) {
   try {
     fs.writeFileSync(filePath, fixed);
   } catch (error) {
-    throw new Error(`gate: could not write ${file.relative}: ${error.message}`, { cause: error });
+    throw new Error(`gate: could not write ${file.relative}: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
 
   return lines;

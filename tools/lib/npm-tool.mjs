@@ -24,6 +24,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { errorMessage, parseJson } from "./process.mjs";
+
 /**
  * The JavaScript entry point `packageName` publishes, relative to the workspace root.
  *
@@ -44,11 +46,12 @@ import path from "node:path";
 export function toolEntryPoint(root, packageName, binName = packageName) {
   const manifestPath = path.join(root, "node_modules", packageName, "package.json");
 
+  /** @type {{bin?: string | Record<string, string>}} */
   let manifest;
   try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    manifest = parseJson(fs.readFileSync(manifestPath, "utf8"));
   } catch (error) {
-    throw new Error(`could not read ${manifestPath}: ${error.message}`, { cause: error });
+    throw new Error(`could not read ${manifestPath}: ${errorMessage(error)}`, { cause: error });
   }
 
   const { bin } = manifest;

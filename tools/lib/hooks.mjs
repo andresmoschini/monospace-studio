@@ -46,7 +46,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { captureUntrimmed, reportFailure, runVisible } from "./process.mjs";
+import {
+  captureUntrimmed,
+  errorCode,
+  errorMessage,
+  reportFailure,
+  runVisible,
+} from "./process.mjs";
 
 // The directory the hooks live in, relative to the workspace root. It is named here rather than
 // passed in because it is a fact about this repository rather than about anything a caller decides,
@@ -169,7 +175,7 @@ async function repair(root) {
     } catch (error) {
       throw new Error(
         `gate: set the executable bit on ${hook.relative} in the index, but not on the file\n` +
-          `    itself: ${error.code ?? error.message}\n` +
+          `    itself: ${errorCode(error) ?? errorMessage(error)}\n` +
           `    Git reads the mode back from the file on the next \`git add\`, so this repair will\n` +
           `    not hold until the file is executable too.`,
         { cause: error },
@@ -240,7 +246,7 @@ function report(count) {
  * a conflicted path has an entry per stage and the modes can disagree.
  *
  * @param {string} root Workspace root.
- * @returns {Promise<Array<{relative: string, mode: string}>>} One entry per tracked hook.
+ * @returns {Promise<Array<{relative: string, mode: string, object: string}>>} One entry per hook.
  */
 async function askGit(root) {
   const records = await captureUntrimmed(root, "git", [
@@ -250,7 +256,7 @@ async function askGit(root) {
     "--",
     HOOKS_DIRECTORY,
   ]).catch((error) => {
-    throw new Error(`gate: ${error.message}`);
+    throw new Error(`gate: ${errorMessage(error)}`);
   });
 
   return parseAll(records);
@@ -263,7 +269,7 @@ async function askGit(root) {
  * the same reason `eol` asks the same question the same way.
  *
  * @param {string} records NUL-separated records, as `git ls-files` printed them.
- * @returns {Array<{relative: string, mode: string}>} One entry per tracked hook.
+ * @returns {Array<{relative: string, mode: string, object: string}>} One entry per tracked hook.
  */
 export function parseAll(records) {
   return records
@@ -329,7 +335,7 @@ export function problemWith(hook, root) {
     // A hook staged for deletion has no working-tree copy to read, and a hook Git tracks that is not
     // on disk is not a hook this repository can run. Reporting it is the honest answer; the operator
     // either restores the file or stages the deletion, and either way the next run is right.
-    return `${hook.relative} is tracked but could not be read (${error.code ?? error.message})`;
+    return `${hook.relative} is tracked but could not be read (${errorCode(error) ?? errorMessage(error)})`;
   }
 
   if (firstLine !== SHEBANG) {
