@@ -1,7 +1,8 @@
 # Monospace Studio
 
-A Vite, React and TypeScript app. It currently renders a hello-world page — the starting point
-everything else is built on.
+A Vite, React and TypeScript app. It renders its initial diagram: the typed drawing in
+`src/drawing.ts` goes through the `monospace-wasm` WebAssembly renderer (installed from its GitHub
+Release tarball, see spec 0002) and the resulting text is shown on the page.
 
 ## Run it
 
@@ -27,7 +28,7 @@ npm run check   # the whole quality gate; this is what CI runs
 | Path              | What it is                                                         |
 | ----------------- | ------------------------------------------------------------------ |
 | `index.html`      | The page shell; loads `src/main.tsx`                               |
-| `src/`            | The app: `App.tsx`, its styles and its tests                       |
+| `src/`            | The app: `App.tsx`, the typed `drawing.ts`, styles and tests       |
 | `specs/`          | Feature specifications and their acceptance criteria               |
 | `tools/gate.mjs`  | The quality gate: the single definition of green                   |
 | `tools/lib/`      | Gate helpers (tool resolution, line endings, hooks, tooling state) |
