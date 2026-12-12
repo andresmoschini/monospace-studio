@@ -19,8 +19,9 @@ with the drawing kept as a typed object instead of JSON text.
   `renderDescription(drawing, { x: 0, y: 0, width: 98, height: 29 })`.
 - The returned `text` is painted in a `<pre>` with a monospace font, line height 1 and no trimming
   of spaces, so alignment is exactly what the renderer produced.
-- The returned `owners` is kept in component state, without interaction yet: `owners[row][column]`
-  is the id of the shape that decided that cell, or `null`.
+- The returned `owners` is kept in component state, without interaction yet, and its dimensions are
+  shown on the page so the stored state is observable: `owners[row][column]` is the id of the shape
+  that decided that cell, or `null`.
 - Spec 0001 (hello-world page) is superseded by this one: the heading and the rendered drawing
   replace the placeholder page.
 - In the Vite dev server the package is excluded from dependency optimization
@@ -44,7 +45,10 @@ they are; no parallel types are declared for the drawing or the result, and no `
 either.
 
 Errors: if `renderDescription` throws, the page shows a visible notice with the received error
-converted to a string. There is no blank page and no unhandled error.
+converted to a string. There is no blank page and no unhandled error. This covers a refusal by
+`renderDescription` itself: with the bundler target the `.wasm` is instantiated at import time, so a
+deploy that serves it at a wrong path or with a wrong MIME type still fails before the app loads,
+with only a console error.
 
 ## Acceptance criteria
 
@@ -62,6 +66,7 @@ converted to a string. There is no blank page and no unhandled error.
 
 ## Out of scope
 
-- Editing the drawing, interactive selection, and any use of `owners` beyond storing it.
+- Editing the drawing, interactive selection, and any use of `owners` beyond storing it and
+  reporting its dimensions.
 - Reading files, exporting the drawing or its render, and publishing the app to any hosting.
 - Changing the window with zoom or scroll, and choosing glyph styles.

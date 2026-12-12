@@ -2,7 +2,9 @@
 
 A Vite, React and TypeScript app. It renders its initial diagram: the typed drawing in
 `src/drawing.ts` goes through the `monospace-wasm` WebAssembly renderer (installed from its GitHub
-Release tarball, see spec 0002) and the resulting text is shown on the page.
+Release tarball, see spec 0002) and the resulting text is shown on the page. Renovate cannot bump a
+Release tarball URL, so upgrading that package is manual: run the install command in spec 0002 with
+the new version's tarball.
 
 ## Run it
 

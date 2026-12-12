@@ -9,23 +9,25 @@ const WINDOW: WindowRect = { x: 0, y: 0, width: 98, height: 29 };
 interface RenderOutcome {
   picture: RenderedPicture | null;
   error: string | null;
+  // `owners[row][column]` is the id of the shape that decided that cell, kept as delivered for the
+  // increments that interact with the drawing. Empty cells are typed `null` but arrive as
+  // `undefined` across the boundary; see andresmoschini/monospace#464.
+  owners: RenderedPicture["owners"];
 }
 
-// The warning rendered instead of a failed picture: the received error, as a string, so a refusal
-// from the renderer is something the page shows rather than a blank screen or an unhandled throw.
+// A refused render becomes the visible notice the page shows instead of a blank screen: the
+// received error, converted to a string, with no picture and no owners to report.
 function renderInitial(): RenderOutcome {
   try {
-    return { picture: renderDescription(drawing, WINDOW), error: null };
+    const picture = renderDescription(drawing, WINDOW);
+    return { picture, error: null, owners: picture.owners };
   } catch (error) {
-    return { picture: null, error: String(error) };
+    return { picture: null, error: String(error), owners: [] };
   }
 }
 
 export default function App(): ReactElement {
   const [outcome] = useState<RenderOutcome>(renderInitial);
-  // Kept in state for the increments that interact with the drawing; nothing reads it interactively
-  // yet. `owners[row][column]` is the id of the shape that decided that cell, or `null`.
-  const [owners] = useState<RenderedPicture["owners"]>(() => outcome.picture?.owners ?? []);
 
   return (
     <main>
@@ -36,7 +38,7 @@ export default function App(): ReactElement {
         <>
           <pre data-testid="diagram-output">{outcome.picture.text}</pre>
           <p data-testid="owners-summary">
-            Owners tracked: {owners.length} rows x {owners[0]?.length ?? 0} columns.
+            Owners tracked: {outcome.owners.length} rows x {outcome.owners[0]?.length ?? 0} columns.
           </p>
         </>
       ) : null}

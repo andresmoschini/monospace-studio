@@ -67,7 +67,8 @@ describe("App", () => {
 
     expect(picture.text).toBe("┌──┐\n│  │\n└──┘\n");
     // Empty cells are typed `null` but arrive as `undefined` across the wasm-bindgen boundary
-    // (they serialize to `null` in JSON), so they are normalized before comparing.
+    // (they serialize to `null` in JSON), so they are normalized before comparing. Tracked upstream
+    // as andresmoschini/monospace#464; the normalization can go once a release fixes it.
     expect(picture.owners.map((row) => row.map((cell) => cell ?? null))).toEqual([
       [1, 1, 1, 1],
       [1, null, null, 1],
