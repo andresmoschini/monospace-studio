@@ -150,9 +150,11 @@ export default function App(): ReactElement {
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const [diagramCopied, setDiagramCopied] = useState<boolean>(false);
   const [highlightedHorizon, setHighlightedHorizon] = useState<"next" | "later" | null>(null);
 
   const shareTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
@@ -164,6 +166,9 @@ export default function App(): ReactElement {
     return () => {
       if (shareTimerRef.current !== null) {
         window.clearTimeout(shareTimerRef.current);
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
       }
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
@@ -222,6 +227,27 @@ export default function App(): ReactElement {
     markCopied();
   }
 
+  function handleCopyDiagram(): void {
+    if (outcome.picture === null) return;
+    const text = outcome.picture.text;
+
+    const markCopied = (): void => {
+      setDiagramCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setDiagramCopied(false);
+      }, 2000);
+    };
+
+    if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
+      void navigator.clipboard.writeText(text).then(markCopied, markCopied);
+      return;
+    }
+    markCopied();
+  }
+
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
@@ -261,8 +287,13 @@ export default function App(): ReactElement {
           </button>
 
           <div className="top-bar-links">
-            <button type="button" className="top-action-btn" onClick={handleShare}>
-              {shareCopied ? "Copied link" : "Share"}
+            <button
+              type="button"
+              className="top-action-btn"
+              title="Copy Monospace Studio URL to share the web app"
+              onClick={handleShare}
+            >
+              {shareCopied ? "Studio link copied" : "Share studio"}
             </button>
             <a className="top-link" href={DOCS_URL} target="_blank" rel="noreferrer">
               Docs
@@ -278,6 +309,21 @@ export default function App(): ReactElement {
         <nav className="toolbar" aria-label="Editor tools">
           <div className="toolbar-section">
             <p className="toolbar-heading">Canvas</p>
+            <button
+              type="button"
+              className={`tool-btn ${diagramCopied ? "is-active" : ""}`}
+              disabled={outcome.picture === null}
+              onClick={handleCopyDiagram}
+              title="Copy diagram as text"
+            >
+              <span className="tool-icon" aria-hidden="true">
+                ⧉
+              </span>
+              <span className="tool-label">
+                {diagramCopied ? "Copied as text" : "Copy diagram as text"}
+              </span>
+            </button>
+
             <button
               type="button"
               className="tool-btn"

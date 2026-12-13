@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 
 afterEach(() => {
@@ -40,5 +40,22 @@ describe("App editor workspace", () => {
 
     const aiGhostButton = screen.getByRole("button", { name: /AI Prompt Generator/i });
     expect(aiGhostButton.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("copies the rendered diagram as plain text and clarifies the studio share action", () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(<App />);
+
+    const copyButton = screen.getByRole("button", { name: /Copy diagram as text/i });
+    fireEvent.click(copyButton);
+
+    const expectedText = screen.getByTestId("diagram-output").textContent ?? "";
+    expect(writeText).toHaveBeenCalledWith(expectedText);
+    expect(screen.getByRole("button", { name: "Share studio" })).toBeTruthy();
   });
 });
