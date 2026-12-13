@@ -262,9 +262,9 @@ function criteriaIn(lines, sectionStarts) {
 /**
  * The contents of every test file in the tree, joined — the text citations are looked for in.
  *
- * Both test suites count: the app's under `src/` and this gate's own under `tools/`. A criterion
- * about the gate itself is cited by a gate test, and there is no reason its citation should be
- * worth less for that.
+ * Every test suite counts: the app's under `src/`, the Worker's under `worker/` and this gate's
+ * own under `tools/`. A criterion about the gate itself is cited by a gate test, and there is no
+ * reason its citation should be worth less for that.
  *
  * @param {string} root Workspace root.
  * @returns {string} Every test file's contents, concatenated.
@@ -273,6 +273,7 @@ function testContents(root) {
   /** @type {string[]} */
   const files = [];
   collectTestFiles(path.join(root, "src"), files);
+  collectTestFiles(path.join(root, "worker"), files);
   collectTestFiles(path.join(root, "tools"), files);
 
   return files.map((file) => fs.readFileSync(file, "utf8")).join("\n");

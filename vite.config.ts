@@ -11,4 +11,11 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ["monospace-wasm"],
   },
+  // Same-origin local development: the Vite server serves the app and proxies `/api` to the
+  // Worker running under `npm run dev:worker` on port 8787.
+  server: {
+    proxy: {
+      "/api": "http://127.0.0.1:8787",
+    },
+  },
 });
