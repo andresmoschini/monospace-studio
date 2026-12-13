@@ -11,8 +11,9 @@ status: draft
 The page gains a static roadmap section explaining where Monospace Studio sits and where it is
 heading. The direction follows the stage order of the monospace project itself — core, CLI, terminal
 editor, WebAssembly, then the web app — and Monospace Studio is that web stage beginning. The
-rendered diagram stays on the page below or beside the roadmap, rendered through the session exactly
-as spec 0003 leaves it.
+rendered initial diagram stays on the page below or beside the roadmap, preserving the same rendered
+text produced by the active `monospace-wasm` integration (whether spec 0002's stateless renderer or
+spec 0003's session once adopted).
 
 All user-facing copy across Monospace Studio is in English from this spec onward (replacing the
 temporary Spanish-copy note from superseded spec 0001).
@@ -26,6 +27,10 @@ be claimed as already working when this spec lands, later specs may promote item
 without conflicting with this spec's acceptance criteria. Styling stays within the existing
 stylesheet approach; exact wording and visual layout are settled at implementation time.
 
+`README.md` is updated alongside the page so repository visitors get the same overview: where
+Monospace Studio sits in the monospace project stages, a link to the monospace repository on GitHub,
+and a concise summary of the now, next and later roadmap horizons.
+
 ## Acceptance criteria
 
 - A1: The page renders a roadmap section in English with three horizons — now, next and later — each
@@ -35,8 +40,11 @@ stylesheet approach; exact wording and visual layout are settled at implementati
 - A3: The roadmap names the studio's planned milestones — prompt-based generation, opening and
   saving files, and interactive editing with undo and redo — without claiming unimplemented
   capabilities already work at implementation time.
-- A4: The diagram rendered through the session remains on the page with the same rendered text as in
-  spec 0003.
+- A4: The initial rendered diagram remains on the page with the same rendered text as before this
+  spec.
+- A5: `README.md` names the monospace project stages, links to the monospace repository on GitHub,
+  and summarizes the studio's now, next and later roadmap horizons without claiming unimplemented
+  capabilities already work.
 
 ## Out of scope
 
