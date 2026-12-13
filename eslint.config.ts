@@ -6,21 +6,22 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "coverage/**", "node_modules/**"],
+    ignores: ["dist/**", "coverage/**", "node_modules/**", ".wrangler/**"],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
   // Type-aware rules, scoped to the files a tsconfig actually includes: `src/` (tsconfig.app),
-  // the Node-side configs and the gate's own JavaScript (tsconfig.node, `allowJs` + `checkJs`).
+  // `worker/` (tsconfig.worker), the Node-side configs and the gate's own JavaScript
+  // (tsconfig.node, `allowJs` + `checkJs`).
   // Anything else — the OpenCode plugins under Bun, say — keeps the untyped `recommended` above:
   // a type-aware rule over a file no project includes fails for the missing project, not for the
   // code, and that is a second way to say nothing.
   ...tseslint.configs.recommendedTypeChecked.map((config) => ({
     ...config,
-    files: ["src/**/*.{ts,tsx}", "tools/**/*.mjs", "*.config.ts"],
+    files: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tools/**/*.mjs", "*.config.ts"],
   })),
   {
-    files: ["src/**/*.{ts,tsx}", "tools/**/*.mjs", "*.config.ts"],
+    files: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tools/**/*.mjs", "*.config.ts"],
     languageOptions: {
       parserOptions: { projectService: true },
     },
@@ -53,7 +54,7 @@ export default tseslint.config(
   },
   {
     // Tests render components and assert on them; they export nothing for Fast Refresh to keep.
-    files: ["src/**/*.test.{ts,tsx}"],
+    files: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts"],
     rules: {
       "react-refresh/only-export-components": "off",
     },
@@ -62,7 +63,7 @@ export default tseslint.config(
     // A test runner owns the promise a top-level `test()`/`it()` call returns: registration is
     // the statement, and the runner awaits the callback (and so its failures) itself. Nothing is
     // being forgotten here, which is what `no-floating-promises` exists to catch elsewhere.
-    files: ["src/**/*.test.{ts,tsx}", "tools/**/*.test.mjs"],
+    files: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts", "tools/**/*.test.mjs"],
     rules: {
       "@typescript-eslint/no-floating-promises": "off",
     },

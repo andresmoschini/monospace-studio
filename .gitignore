@@ -10,3 +10,6 @@ coverage/
 !.env.example
 .claude/settings.local.json
 opencode.json
+.dev.vars
+.dev.vars.*
+.wrangler/

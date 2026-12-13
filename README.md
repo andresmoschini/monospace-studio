@@ -11,9 +11,13 @@ the new version's tarball.
 Prerequisite: Node, at the version `.nvmrc` names.
 
 ```sh
-npm run setup   # install the tooling exactly as package-lock.json describes it
-npm run dev     # the Vite dev server
+npm run setup      # install the tooling exactly as package-lock.json describes it
+npm run dev        # the Vite dev server
+npm run dev:worker # the Worker on port 8787; Vite proxies /api to it
 ```
+
+The Worker serves the built client from `./dist` (see `wrangler.jsonc`), so run `npm run build` once
+before `npm run dev:worker` on a clean clone to generate `./dist` for the first time.
 
 Other commands:
 
@@ -27,12 +31,14 @@ npm run check   # the whole quality gate; this is what CI runs
 
 ## Layout
 
-| Path              | What it is                                                         |
-| ----------------- | ------------------------------------------------------------------ |
-| `index.html`      | The page shell; loads `src/main.tsx`                               |
-| `src/`            | The app: `App.tsx`, the typed `drawing.ts`, styles and tests       |
-| `specs/`          | Feature specifications and their acceptance criteria               |
-| `tools/gate.mjs`  | The quality gate: the single definition of green                   |
-| `tools/lib/`      | Gate helpers (tool resolution, line endings, hooks, tooling state) |
-| `AGENTS.md`       | Instructions for agents working in this repository                 |
-| `CONTRIBUTING.md` | Setup, the gate's steps, dependency policy and the hooks           |
+| Path              | What it is                                                          |
+| ----------------- | ------------------------------------------------------------------- |
+| `index.html`      | The page shell; loads `src/main.tsx`                                |
+| `src/`            | The app: `App.tsx`, the typed `drawing.ts`, styles and tests        |
+| `worker/`         | The Cloudflare Worker: `index.ts` serves `/api/*`, assets otherwise |
+| `wrangler.jsonc`  | Wrangler configuration wiring `dist/` assets to the Worker          |
+| `specs/`          | Feature specifications and their acceptance criteria                |
+| `tools/gate.mjs`  | The quality gate: the single definition of green                    |
+| `tools/lib/`      | Gate helpers (tool resolution, line endings, hooks, tooling state)  |
+| `AGENTS.md`       | Instructions for agents working in this repository                  |
+| `CONTRIBUTING.md` | Setup, the gate's steps, dependency policy and the hooks            |

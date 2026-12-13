@@ -94,6 +94,19 @@ test("an implemented spec cited by tests is well-formed", (t) => {
   assert.deepEqual(specProblems(root), []);
 });
 
+test("an implemented spec cited by a Worker test is well-formed", (t) => {
+  const root = workspace(t, {
+    [`specs/${SLUG_FILE}`]: specMarkdown({
+      id: ID,
+      status: "implemented",
+      criteria: ["the first outcome holds", "the second outcome holds"],
+    }),
+    "worker/feature.test.ts": citingTest(ID, 2),
+  });
+
+  assert.deepEqual(specProblems(root), []);
+});
+
 test("a draft spec owes no test citations", (t) => {
   const root = workspace(t, {
     [`specs/${SLUG_FILE}`]: specMarkdown({ id: ID }),

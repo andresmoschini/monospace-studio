@@ -1,7 +1,7 @@
 ---
 id: 0005
 title: Host the app and API on Cloudflare Workers
-status: draft
+status: implemented
 ---
 
 # 0005 — Host the app and API on Cloudflare Workers
