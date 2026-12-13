@@ -8,6 +8,17 @@ It renders its initial diagram: the typed drawing in `src/drawing.ts` goes throu
 the resulting text is shown on the page. Renovate cannot bump a Release tarball URL, so upgrading
 that package is manual: run the install command in spec 0002 with the new version's tarball.
 
+## Live URLs
+
+Deployed automatically from `main` on Cloudflare Workers (with branch previews for pull requests via
+`wrangler preview`):
+
+| URL / Path                                                                                                                         | Method | Response                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------- |
+| [`https://monospace-studio.andresmoschini.workers.dev/`](https://monospace-studio.andresmoschini.workers.dev/)                     | `GET`  | The built web app (`dist/`)                                     |
+| [`https://monospace-studio.andresmoschini.workers.dev/api/health`](https://monospace-studio.andresmoschini.workers.dev/api/health) | `GET`  | Health check (`200` `{"ok": true}`; other methods return `405`) |
+| `/api`, `/api/*` (unknown routes)                                                                                                  | Any    | JSON `404` `{"error": "Not found"}` instead of client HTML      |
+
 ## Roadmap
 
 Monospace Studio belongs to the monospace project, whose stages run in order:
