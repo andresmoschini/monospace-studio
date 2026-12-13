@@ -105,15 +105,32 @@ describe("App roadmap", () => {
     expect(roadmapSection).toContain("Monospace Studio is the beginning of this stage");
     expect(roadmapSection).toContain("https://github.com/andresmoschini/monospace");
 
-    expect(roadmapSection).toContain("### Now");
-    expect(roadmapSection).toContain("Rendering the initial typed diagram");
-    expect(roadmapSection).toContain("### Next");
-    expect(roadmapSection).toContain("not yet available");
-    expect(roadmapSection).toContain("Prompt-based diagram generation");
-    expect(roadmapSection).toContain("Opening and saving JSON and plain-text files");
-    expect(roadmapSection).toContain("undo and redo");
-    expect(roadmapSection).toContain("### Later");
-    expect(roadmapSection).toContain("Richer shape editing controls");
-    expect(roadmapSection).toContain("Keyboard parity with the terminal editor");
+    // Each horizon is checked inside its own subsection, as in 0004-A3 for the page: an
+    // unimplemented item moved under "### Now" would fail here instead of passing silently
+    // against the whole roadmap section.
+    const nowStart = roadmapSection.indexOf("### Now");
+    const nextStart = roadmapSection.indexOf("### Next");
+    const laterStart = roadmapSection.indexOf("### Later");
+    expect(nowStart).toBeGreaterThanOrEqual(0);
+    expect(nextStart).toBeGreaterThan(nowStart);
+    expect(laterStart).toBeGreaterThan(nextStart);
+
+    const nowSection = roadmapSection.slice(nowStart, nextStart);
+    const nextSection = roadmapSection.slice(nextStart, laterStart);
+    const laterSection = roadmapSection.slice(laterStart);
+
+    expect(nowSection).toContain("Rendering the initial typed diagram");
+    expect(nowSection).not.toContain("Prompt-based diagram generation");
+    expect(nowSection).not.toContain("Opening and saving JSON and plain-text files");
+    expect(nowSection).not.toContain("undo and redo");
+
+    expect(nextSection).toContain("not yet available");
+    expect(nextSection).toContain("Prompt-based diagram generation");
+    expect(nextSection).toContain("Opening and saving JSON and plain-text files");
+    expect(nextSection).toContain("Interactive editing");
+    expect(nextSection).toContain("undo and redo");
+
+    expect(laterSection).toContain("Richer shape editing controls");
+    expect(laterSection).toContain("Keyboard parity with the terminal editor");
   });
 });
