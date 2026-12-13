@@ -1,0 +1,119 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import App from "./App.tsx";
+
+// Cleanup is manual because Vitest globals are off, as in App.test.tsx.
+afterEach(() => {
+  cleanup();
+});
+
+const STAGES = ["core", "CLI", "terminal editor", "WebAssembly", "web app"] as const;
+
+function expectStagesInOrder(text: string): void {
+  let previous = -1;
+  for (const stage of STAGES) {
+    const at = text.indexOf(stage);
+    expect(at, `stage ${stage} should be named`).toBeGreaterThan(previous);
+    previous = at;
+  }
+}
+
+describe("App roadmap", () => {
+  it("0004-A1: renders an English roadmap with Now, Next and Later horizons", () => {
+    render(<App />);
+
+    const roadmap = screen.getByTestId("roadmap");
+    expect(screen.getByRole("heading", { name: "Roadmap" })).toBeTruthy();
+
+    for (const horizon of ["Now", "Next", "Later"] as const) {
+      expect(within(roadmap).getByRole("heading", { name: horizon })).toBeTruthy();
+    }
+    for (const horizonTestId of ["roadmap-now", "roadmap-next", "roadmap-later"] as const) {
+      const horizon = screen.getByTestId(horizonTestId);
+      expect(horizon.querySelectorAll("li").length).toBeGreaterThanOrEqual(1);
+    }
+
+    const indexHtml = readFileSync(join(process.cwd(), "index.html"), "utf8");
+    expect(indexHtml).toContain('<html lang="en">');
+    expect(indexHtml).not.toContain('<html lang="es">');
+  });
+
+  it("0004-A2: names the monospace stages in order and links to its repository", () => {
+    render(<App />);
+
+    const roadmap = screen.getByTestId("roadmap");
+    expectStagesInOrder(roadmap.textContent ?? "");
+    expect(roadmap.textContent ?? "").toContain("Monospace Studio is the beginning of this stage");
+
+    const link = screen.getByRole("link", { name: /monospace repository on GitHub/i });
+    expect(link.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
+  });
+
+  it("0004-A3: names the planned milestones under Next without claiming they work now", () => {
+    render(<App />);
+
+    const now = screen.getByTestId("roadmap-now");
+    const next = screen.getByTestId("roadmap-next");
+
+    expect(now.textContent).toContain("Rendering the initial typed diagram");
+    expect(now.textContent).not.toContain("Prompt-based");
+
+    expect(next.textContent).toContain("not yet available");
+    expect(next.textContent).toContain("Prompt-based diagram generation");
+    expect(next.textContent).toContain("Opening and saving JSON and plain-text files");
+    expect(next.textContent).toContain("Interactive editing");
+    expect(next.textContent).toContain("select and move shapes");
+    expect(next.textContent).toContain("undo and redo");
+
+    expect(screen.getByTestId("roadmap-later").textContent).toContain(
+      "Richer shape editing controls",
+    );
+    expect(screen.getByTestId("roadmap-later").textContent).toContain(
+      "Keyboard parity with the terminal editor",
+    );
+  });
+
+  it("0004-A4: keeps the initial rendered diagram first with the same rendered text", () => {
+    render(<App />);
+
+    const output = screen.getByTestId("diagram-output");
+    const text = output.textContent ?? "";
+    const rows = text.split("\n");
+
+    expect(rows).toHaveLength(30);
+    expect(rows[0]).toHaveLength(98);
+    expect(text).toContain("Hello");
+    expect(text).toContain("World!");
+
+    const roadmap = screen.getByTestId("roadmap");
+    expect(output.compareDocumentPosition(roadmap) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("0004-A5: README.md names the stages, links to GitHub and summarizes the horizons", () => {
+    const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
+    const roadmapStart = readme.indexOf("## Roadmap");
+    const runItStart = readme.indexOf("## Run it");
+    expect(roadmapStart).toBeGreaterThanOrEqual(0);
+    expect(runItStart).toBeGreaterThan(roadmapStart);
+    const roadmapSection = readme.slice(roadmapStart, runItStart);
+
+    expectStagesInOrder(roadmapSection);
+    expect(roadmapSection).toContain("Monospace Studio is the beginning of this stage");
+    expect(roadmapSection).toContain("https://github.com/andresmoschini/monospace");
+
+    expect(roadmapSection).toContain("### Now");
+    expect(roadmapSection).toContain("Rendering the initial typed diagram");
+    expect(roadmapSection).toContain("### Next");
+    expect(roadmapSection).toContain("not yet available");
+    expect(roadmapSection).toContain("Prompt-based diagram generation");
+    expect(roadmapSection).toContain("Opening and saving JSON and plain-text files");
+    expect(roadmapSection).toContain("undo and redo");
+    expect(roadmapSection).toContain("### Later");
+    expect(roadmapSection).toContain("Richer shape editing controls");
+    expect(roadmapSection).toContain("Keyboard parity with the terminal editor");
+  });
+});

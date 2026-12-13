@@ -6,6 +6,38 @@ Release tarball, see spec 0002) and the resulting text is shown on the page. Ren
 Release tarball URL, so upgrading that package is manual: run the install command in spec 0002 with
 the new version's tarball.
 
+## Roadmap
+
+Monospace Studio belongs to the monospace project, whose stages run in order:
+
+1. core — the foundation that every later stage builds on
+2. CLI — the command-line tools
+3. terminal editor — editing in a terminal
+4. WebAssembly — the renderer compiled for the browser
+5. web app — Monospace Studio is the beginning of this stage
+
+Follow the project in the
+[monospace repository on GitHub](https://github.com/andresmoschini/monospace).
+
+### Now
+
+- Rendering the initial typed diagram in the browser through monospace-wasm.
+
+### Next
+
+Planned next, not yet available:
+
+- Prompt-based diagram generation from a written description.
+- Opening and saving JSON and plain-text files.
+- Interactive editing: select and move shapes, with undo and redo.
+
+### Later
+
+Longer-term goals:
+
+- Richer shape editing controls.
+- Keyboard parity with the terminal editor.
+
 ## Run it
 
 Prerequisite: Node, at the version `.nvmrc` names.

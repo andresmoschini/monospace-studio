@@ -21,8 +21,17 @@ main {
 }
 
 h1,
-p {
+h2,
+h3,
+p,
+ol,
+ul {
   margin: 0;
+}
+
+ol,
+ul {
+  padding-left: 1.25rem;
 }
 
 /* The renderer's text is the drawing: monospace at line height 1, spaces kept exactly as produced,
@@ -49,4 +58,39 @@ pre {
 [data-testid="owners-summary"] {
   color: #4a4f57;
   font-size: 0.875rem;
+}
+
+/* The roadmap sits below the rendered diagram: the diagram stays first on the page, and the
+   roadmap explains where Monospace Studio sits in the monospace project and what comes next. */
+.roadmap {
+  width: 100%;
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d8d5cc;
+}
+
+.roadmap-stages {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.roadmap-horizons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.roadmap-horizon {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid #d8d5cc;
+  border-radius: 0.5rem;
+}
+
+.roadmap a {
+  color: #0b57d0;
 }
