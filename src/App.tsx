@@ -1,10 +1,15 @@
-import { useState } from "react";
-import type { ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import { renderDescription } from "monospace-wasm";
 import type { RenderedPicture, WindowRect } from "monospace-wasm";
 import { drawing } from "./drawing.ts";
 
 const WINDOW: WindowRect = { x: 0, y: 0, width: 98, height: 29 };
+const ZOOM_LEVELS = [75, 100, 125, 150] as const;
+const REPO_URL = "https://github.com/andresmoschini/monospace";
+const STUDIO_REPO_URL = "https://github.com/andresmoschini/monospace-studio";
+const DOCS_URL = "https://github.com/andresmoschini/monospace-studio#readme";
+const LIVE_URL = "https://monospace-studio.andresmoschini.workers.dev/";
 
 interface RenderOutcome {
   picture: RenderedPicture | null;
@@ -26,72 +31,516 @@ function renderInitial(): RenderOutcome {
   }
 }
 
+function isMobileViewport(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 767px)").matches
+  );
+}
+
+function buildColumnRuler(width: number): { labels: string; ticks: string } {
+  const labelChars = Array.from({ length: width }, () => " ");
+  const tickChars = Array.from({ length: width }, (_, index) => {
+    if (index % 10 === 0) return "|";
+    if (index % 5 === 0) return ":";
+    return ".";
+  });
+
+  for (let col = 0; col < width; col += 10) {
+    const text = String(col);
+    for (let i = 0; i < text.length && col + i < width; i += 1) {
+      labelChars[col + i] = text[i] ?? " ";
+    }
+  }
+
+  const endLabel = String(width);
+  const endStart = Math.max(0, width - endLabel.length);
+  for (let i = 0; i < endLabel.length; i += 1) {
+    labelChars[endStart + i] = endLabel[i] ?? " ";
+  }
+  tickChars[width - 1] = "|";
+
+  return { labels: labelChars.join(""), ticks: tickChars.join("") };
+}
+
+function buildRowRuler(height: number): string {
+  const lines: string[] = [];
+  for (let row = 0; row < height; row += 1) {
+    if (row % 5 === 0) {
+      lines.push(`${String(row).padStart(2, " ")} -`);
+    } else if (row === height - 1) {
+      lines.push(`${String(height).padStart(2, " ")} -`);
+    } else {
+      lines.push("   .");
+    }
+  }
+  return lines.join("\n");
+}
+
+const COLUMN_RULER = buildColumnRuler(WINDOW.width);
+const ROW_RULER = buildRowRuler(WINDOW.height);
+
+interface GhostTool {
+  id: string;
+  icon: string;
+  label: string;
+  badge: "NEXT" | "LATER";
+  horizon: "next" | "later";
+  hint: string;
+}
+
+const COMING_NEXT_TOOLS: readonly GhostTool[] = [
+  {
+    id: "ai-prompt",
+    icon: "✨",
+    label: "AI Prompt Generator",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: generate diagrams from a written description.",
+  },
+  {
+    id: "open-save",
+    icon: "📂",
+    label: "Open/Save JSON / TXT",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: open and save JSON and plain-text diagram files.",
+  },
+  {
+    id: "select-move",
+    icon: "⬈",
+    label: "Select & Move",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: select and move shapes directly on the canvas.",
+  },
+  {
+    id: "undo-redo",
+    icon: "⤺",
+    label: "Undo / ⤻ Redo",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: step backward and forward through edits.",
+  },
+];
+
+const LATER_TOOLS: readonly GhostTool[] = [
+  {
+    id: "draw-shape",
+    icon: "✏",
+    label: "Draw Shape",
+    badge: "LATER",
+    horizon: "later",
+    hint: "Longer-term goal: richer shape editing controls.",
+  },
+  {
+    id: "text-tool",
+    icon: "T",
+    label: "Text Tool",
+    badge: "LATER",
+    horizon: "later",
+    hint: "Longer-term goal: direct text placement with keyboard parity.",
+  },
+];
+
 export default function App(): ReactElement {
   const [outcome] = useState<RenderOutcome>(renderInitial);
+  const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
+  const [zoomIndex, setZoomIndex] = useState<number>(1);
+  const [showGrid, setShowGrid] = useState<boolean>(true);
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const [highlightedHorizon, setHighlightedHorizon] = useState<"next" | "later" | null>(null);
+
+  const shareTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
+  const zoomScale = zoomPercent / 100;
+  const rowCount = outcome.owners.length || WINDOW.height;
+  const colCount = outcome.owners[0]?.length ?? WINDOW.width;
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!roadmapOpen) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        setRoadmapOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [roadmapOpen]);
+
+  function handleCycleZoom(): void {
+    setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
+  }
+
+  function handleGhostToolClick(horizon: "next" | "later"): void {
+    setRoadmapOpen(true);
+    setHighlightedHorizon(horizon);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedHorizon(null);
+    }, 1800);
+  }
+
+  function handleShare(): void {
+    const shareUrl =
+      typeof window !== "undefined" && window.location.protocol.startsWith("http")
+        ? window.location.href
+        : LIVE_URL;
+
+    const markCopied = (): void => {
+      setShareCopied(true);
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+      shareTimerRef.current = window.setTimeout(() => {
+        setShareCopied(false);
+      }, 2000);
+    };
+
+    if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
+      void navigator.clipboard.writeText(shareUrl).then(markCopied, markCopied);
+      return;
+    }
+    markCopied();
+  }
+
+  const canvasStyle = {
+    "--zoom": String(zoomScale),
+  } as CSSProperties;
 
   return (
-    <main>
-      <h1>Monospace Studio</h1>
-      <p>The initial drawing, rendered by the monospace-wasm WebAssembly library.</p>
-      {outcome.error !== null ? <p role="alert">{outcome.error}</p> : null}
-      {outcome.picture !== null ? (
-        <>
-          <pre data-testid="diagram-output">{outcome.picture.text}</pre>
-          <p data-testid="owners-summary">
-            Owners tracked: {outcome.owners.length} rows x {outcome.owners[0]?.length ?? 0} columns.
-          </p>
-        </>
-      ) : null}
-      <section className="roadmap" data-testid="roadmap" aria-labelledby="roadmap-heading">
-        <h2 id="roadmap-heading">Roadmap</h2>
-        <p>Monospace Studio belongs to the monospace project, whose stages run in order:</p>
-        <ol className="roadmap-stages">
-          <li>
-            <strong>core</strong> — the foundation that every later stage builds on
-          </li>
-          <li>
-            <strong>CLI</strong> — the command-line tools
-          </li>
-          <li>
-            <strong>terminal editor</strong> — editing in a terminal
-          </li>
-          <li>
-            <strong>WebAssembly</strong> — the renderer compiled for the browser
-          </li>
-          <li>
-            <strong>web app</strong> — Monospace Studio is the beginning of this stage
-          </li>
-        </ol>
-        <p>
-          You can follow the project in the{" "}
-          <a href="https://github.com/andresmoschini/monospace">monospace repository on GitHub</a>.
-        </p>
-        <div className="roadmap-horizons">
-          <div className="roadmap-horizon" data-testid="roadmap-now">
-            <h3>Now</h3>
-            <ul>
-              <li>Rendering the initial typed diagram in the browser through monospace-wasm.</li>
-            </ul>
-          </div>
-          <div className="roadmap-horizon" data-testid="roadmap-next">
-            <h3>Next</h3>
-            <p>Planned next, not yet available:</p>
-            <ul>
-              <li>Prompt-based diagram generation from a written description.</li>
-              <li>Opening and saving JSON and plain-text files.</li>
-              <li>Interactive editing: select and move shapes, with undo and redo.</li>
-            </ul>
-          </div>
-          <div className="roadmap-horizon" data-testid="roadmap-later">
-            <h3>Later</h3>
-            <p>Longer-term goals:</p>
-            <ul>
-              <li>Richer shape editing controls.</li>
-              <li>Keyboard parity with the terminal editor.</li>
-            </ul>
+    <div className="studio-shell">
+      <header className="top-bar">
+        <div className="top-bar-left">
+          <span className="brand-mark" aria-hidden="true">
+            ┌┐
+          </span>
+          <h1 className="brand-title">Monospace Studio</h1>
+          <span className="shipmas-badge">Merry Shipmas &apos;26</span>
+          <span
+            className={`status-pill ${outcome.error !== null ? "status-pill-error" : "status-pill-live"}`}
+          >
+            <span className="status-dot" aria-hidden="true">
+              ●
+            </span>{" "}
+            {outcome.error !== null ? "WASM Error" : "WASM Live"}
+          </span>
+        </div>
+
+        <div className="top-bar-right">
+          <button
+            type="button"
+            className={`roadmap-toggle ${roadmapOpen ? "is-open" : ""}`}
+            aria-expanded={roadmapOpen}
+            aria-controls="roadmap-drawer"
+            onClick={() => setRoadmapOpen((open) => !open)}
+          >
+            <span className="roadmap-toggle-full">Roadmap · Next: AI Prompt ➔</span>
+            <span className="roadmap-toggle-compact">Roadmap</span>
+            <span className="roadmap-chevron" aria-hidden="true">
+              {roadmapOpen ? "▾" : "▸"}
+            </span>
+          </button>
+
+          <div className="top-bar-links">
+            <button type="button" className="top-action-btn" onClick={handleShare}>
+              {shareCopied ? "Copied link" : "Share"}
+            </button>
+            <a className="top-link" href={DOCS_URL} target="_blank" rel="noreferrer">
+              Docs
+            </a>
+            <a className="top-link top-link-repo" href={REPO_URL} target="_blank" rel="noreferrer">
+              andresmoschini/monospace
+            </a>
           </div>
         </div>
-      </section>
-    </main>
+      </header>
+
+      <div className="studio-body">
+        <nav className="toolbar" aria-label="Editor tools">
+          <div className="toolbar-section">
+            <p className="toolbar-heading">Canvas</p>
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={handleCycleZoom}
+              title="Cycle canvas zoom level (75%, 100%, 125%, 150%)"
+            >
+              <span className="tool-icon" aria-hidden="true">
+                ⊕
+              </span>
+              <span className="tool-label">Zoom ({zoomPercent}%)</span>
+            </button>
+
+            <button
+              type="button"
+              className={`tool-btn ${showGrid ? "is-active" : ""}`}
+              aria-pressed={showGrid}
+              onClick={() => setShowGrid((visible) => !visible)}
+              title="Toggle drafting dot grid and cell rulers"
+            >
+              <span className="tool-icon" aria-hidden="true">
+                ⊞
+              </span>
+              <span className="tool-label">Grid &amp; Rulers</span>
+            </button>
+          </div>
+
+          <div className="toolbar-section toolbar-section-ghost">
+            <p className="toolbar-heading">Coming Next</p>
+            {COMING_NEXT_TOOLS.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                className="tool-btn tool-btn-ghost"
+                aria-disabled="true"
+                title={tool.hint}
+                onClick={() => handleGhostToolClick(tool.horizon)}
+              >
+                <span className="tool-icon" aria-hidden="true">
+                  {tool.icon}
+                </span>
+                <span className="tool-label">{tool.label}</span>
+                <span className="tool-badge tool-badge-next">{tool.badge}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="toolbar-section toolbar-section-ghost">
+            <p className="toolbar-heading">Later</p>
+            {LATER_TOOLS.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                className="tool-btn tool-btn-ghost tool-btn-later"
+                aria-disabled="true"
+                title={tool.hint}
+                onClick={() => handleGhostToolClick(tool.horizon)}
+              >
+                <span className="tool-icon" aria-hidden="true">
+                  {tool.icon}
+                </span>
+                <span className="tool-label">{tool.label}</span>
+                <span className="tool-badge tool-badge-later">{tool.badge}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
+
+        <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}>
+          {outcome.error !== null ? (
+            <div className="canvas-error-wrap">
+              <p className="render-error" role="alert">
+                {outcome.error}
+              </p>
+            </div>
+          ) : null}
+
+          {outcome.picture !== null ? (
+            <div
+              className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
+              style={canvasStyle}
+            >
+              {showGrid ? (
+                <>
+                  <div className="ruler-corner" aria-hidden="true">
+                    0,0
+                  </div>
+                  <div className="ruler-x" aria-hidden="true">
+                    <div>{COLUMN_RULER.labels}</div>
+                    <div className="ruler-x-ticks">{COLUMN_RULER.ticks}</div>
+                  </div>
+                  <div className="ruler-y" aria-hidden="true">
+                    {ROW_RULER}
+                  </div>
+                </>
+              ) : null}
+
+              <div className="diagram-surface">
+                <pre className="diagram-canvas" data-testid="diagram-output">
+                  {outcome.picture.text}
+                </pre>
+              </div>
+            </div>
+          ) : null}
+        </main>
+
+        {roadmapOpen ? (
+          <>
+            <div
+              className="drawer-backdrop"
+              aria-hidden="true"
+              onClick={() => setRoadmapOpen(false)}
+            />
+            <aside
+              id="roadmap-drawer"
+              className="roadmap-drawer"
+              data-testid="roadmap"
+              aria-labelledby="roadmap-heading"
+            >
+              <div className="roadmap-header">
+                <div>
+                  <h2 id="roadmap-heading">Roadmap</h2>
+                  <p className="roadmap-subtitle">
+                    Monospace Studio belongs to the monospace project, whose stages run in order:
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="drawer-close-btn"
+                  aria-label="Close roadmap"
+                  onClick={() => setRoadmapOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="roadmap-scroll">
+                <ol className="roadmap-stages">
+                  <li className="stage-done">
+                    <span className="stage-num">1.</span>
+                    <div>
+                      <strong>core</strong> <span className="stage-check">✓</span> — the foundation
+                      that every later stage builds on
+                    </div>
+                  </li>
+                  <li className="stage-done">
+                    <span className="stage-num">2.</span>
+                    <div>
+                      <strong>CLI</strong> <span className="stage-check">✓</span> — the command-line
+                      tools
+                    </div>
+                  </li>
+                  <li className="stage-done">
+                    <span className="stage-num">3.</span>
+                    <div>
+                      <strong>terminal editor</strong> <span className="stage-check">✓</span> —
+                      editing in a terminal
+                    </div>
+                  </li>
+                  <li className="stage-done">
+                    <span className="stage-num">4.</span>
+                    <div>
+                      <strong>WebAssembly</strong> <span className="stage-check">✓</span> — the
+                      renderer compiled for the browser
+                    </div>
+                  </li>
+                  <li className="stage-current">
+                    <span className="stage-num">5.</span>
+                    <div>
+                      <strong>web app</strong>{" "}
+                      <span className="stage-current-pill">Current Stage 🚀</span> — Monospace
+                      Studio is the beginning of this stage
+                    </div>
+                  </li>
+                </ol>
+
+                <div className="roadmap-horizons">
+                  <section className="roadmap-horizon horizon-now" data-testid="roadmap-now">
+                    <div className="horizon-head">
+                      <h3>Now</h3>
+                      <span className="horizon-tag horizon-tag-now">Live</span>
+                    </div>
+                    <ul>
+                      <li>
+                        Rendering the initial typed diagram in the browser through monospace-wasm.
+                      </li>
+                    </ul>
+                  </section>
+
+                  <section
+                    className={`roadmap-horizon horizon-next ${highlightedHorizon === "next" ? "is-highlighted" : ""}`}
+                    data-testid="roadmap-next"
+                  >
+                    <div className="horizon-head">
+                      <h3>Next</h3>
+                      <span className="horizon-tag horizon-tag-next">Up next</span>
+                    </div>
+                    <p className="horizon-note">Planned next, not yet available:</p>
+                    <ul>
+                      <li>Prompt-based diagram generation from a written description.</li>
+                      <li>Opening and saving JSON and plain-text files.</li>
+                      <li>Interactive editing: select and move shapes, with undo and redo.</li>
+                    </ul>
+                  </section>
+
+                  <section
+                    className={`roadmap-horizon horizon-later ${highlightedHorizon === "later" ? "is-highlighted" : ""}`}
+                    data-testid="roadmap-later"
+                  >
+                    <div className="horizon-head">
+                      <h3>Later</h3>
+                      <span className="horizon-tag horizon-tag-later">Future</span>
+                    </div>
+                    <p className="horizon-note">Longer-term goals:</p>
+                    <ul>
+                      <li>Richer shape editing controls.</li>
+                      <li>Keyboard parity with the terminal editor.</li>
+                    </ul>
+                  </section>
+                </div>
+
+                <p className="roadmap-repo-link">
+                  Follow the project in the{" "}
+                  <a href={REPO_URL} target="_blank" rel="noreferrer">
+                    monospace repository on GitHub
+                  </a>
+                  .
+                </p>
+              </div>
+            </aside>
+          </>
+        ) : null}
+      </div>
+
+      <footer className="status-bar">
+        <div className="status-bar-left">
+          {outcome.picture !== null ? (
+            <span className="status-item" data-testid="owners-summary">
+              Owners tracked: {outcome.owners.length} rows x {outcome.owners[0]?.length ?? 0}{" "}
+              columns.
+            </span>
+          ) : (
+            <span className="status-item">No rendered diagram</span>
+          )}
+          <span className="status-sep" aria-hidden="true">
+            |
+          </span>
+          <span className="status-item status-mono">
+            {rowCount} × {colCount}
+          </span>
+        </div>
+
+        <div className="status-bar-right">
+          <span className="status-item status-engine">
+            Engine: monospace-wasm ({outcome.error !== null ? "error" : "active"})
+          </span>
+          <span className="status-sep" aria-hidden="true">
+            |
+          </span>
+          <a className="status-link" href={STUDIO_REPO_URL} target="_blank" rel="noreferrer">
+            andresmoschini/monospace-studio
+          </a>
+        </div>
+      </footer>
+    </div>
   );
 }

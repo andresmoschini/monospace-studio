@@ -1,23 +1,68 @@
+:root {
+  --bg-canvas: #0b0e14;
+  --bg-chrome: #11151d;
+  --bg-surface: #161b26;
+  --bg-surface-hover: #1d2433;
+  --bg-board: #0d1117;
+  --border-subtle: #222938;
+  --border-strong: #30394d;
+  --text-primary: #e6edf3;
+  --text-secondary: #9aa4b2;
+  --text-muted: #6e7888;
+  --accent-sky: #38bdf8;
+  --accent-sky-soft: rgba(56, 189, 248, 0.14);
+  --accent-green: #3fb950;
+  --accent-green-soft: rgba(63, 185, 80, 0.14);
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.14);
+  --accent-violet: #a78bfa;
+  --accent-violet-soft: rgba(167, 139, 250, 0.14);
+  --accent-red: #f87171;
+  --accent-red-soft: rgba(248, 113, 113, 0.14);
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Dark sleek scrollbars matching the drafting studio */
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #2c3548 transparent;
 }
 
-body {
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #2c3548;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #3d4a63;
+  background-clip: content-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
-  font-family: system-ui, sans-serif;
-  background: #f6f6f4;
-  color: #16181d;
-}
-
-main {
-  max-width: 1100px;
-  margin: 0 auto;
-  min-height: 100vh;
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 1rem;
-  padding: 2rem 1rem 3rem;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -29,68 +74,847 @@ ul {
   margin: 0;
 }
 
-ol,
-ul {
-  padding-left: 1.25rem;
+a {
+  color: var(--accent-sky);
+  text-decoration: none;
 }
 
-/* The renderer's text is the drawing: monospace at line height 1, spaces kept exactly as produced,
-   and sideways scrolling instead of clipping when the window is wider than the viewport. */
-pre {
-  margin: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  padding: 1rem;
-  background: #111418;
-  color: #f2f2f2;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 14px;
-  line-height: 1;
-  white-space: pre;
+a:hover {
+  text-decoration: underline;
 }
 
-[role="alert"] {
-  border: 1px solid #b3261e;
-  padding: 0.75rem 1rem;
-  background: #fdecea;
+button {
+  font: inherit;
+  color: inherit;
 }
 
-[data-testid="owners-summary"] {
-  color: #4a4f57;
-  font-size: 0.875rem;
-}
-
-/* The roadmap sits below the rendered diagram: the diagram stays first on the page, and the
-   roadmap explains where Monospace Studio sits in the monospace project and what comes next. */
-.roadmap {
+/* Full-screen 100dvh studio shell */
+.studio-shell {
+  height: 100dvh;
   width: 100%;
+  max-width: 100vw;
   display: grid;
-  gap: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid #d8d5cc;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 46px minmax(0, 1fr) 30px;
+  overflow: hidden;
+  background: var(--bg-canvas);
 }
 
-.roadmap-stages {
-  display: grid;
+/* Top Bar (46px) */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.875rem;
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--border-subtle);
+  min-width: 0;
+  z-index: 20;
+}
+
+.top-bar-left,
+.top-bar-right,
+.top-bar-links {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.35rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--accent-sky);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.shipmas-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fde68a;
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.24), rgba(16, 185, 129, 0.22));
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  white-space: nowrap;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-pill-live {
+  color: #7ee787;
+  background: var(--accent-green-soft);
+  border: 1px solid rgba(63, 185, 80, 0.35);
+}
+
+.status-pill-error {
+  color: #fca5a5;
+  background: var(--accent-red-soft);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+}
+
+.status-dot {
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.roadmap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(99, 102, 241, 0.16));
+  color: #e0f2fe;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.roadmap-toggle:hover,
+.roadmap-toggle.is-open {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(99, 102, 241, 0.24));
+  border-color: rgba(56, 189, 248, 0.75);
+}
+
+.roadmap-toggle-compact {
+  display: none;
+}
+
+.roadmap-chevron {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.top-action-btn {
+  padding: 0.28rem 0.62rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.top-action-btn:hover {
+  background: var(--bg-surface-hover);
+}
+
+.top-link {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  padding: 0.22rem 0.35rem;
+  border-radius: 0.3rem;
+}
+
+.top-link:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  text-decoration: none;
+}
+
+.top-link-repo {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Main Studio Body */
+.studio-body {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Left Ghost Toolbar */
+.toolbar {
+  width: 214px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.7rem 0.5rem;
+  background: var(--bg-chrome);
+  border-right: 1px solid var(--border-subtle);
+  overflow-y: auto;
+  z-index: 10;
+}
+
+.toolbar-section {
+  display: flex;
+  flex-direction: column;
   gap: 0.25rem;
 }
 
-.roadmap-horizons {
+.toolbar-section-ghost {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.toolbar-heading {
+  padding: 0 0.45rem 0.2rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.tool-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  width: 100%;
+  padding: 0.38rem 0.44rem;
+  border-radius: 0.42rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.14s ease;
+}
+
+.tool-btn:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+
+.tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tool-btn.is-active {
+  background: var(--accent-sky-soft);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #e0f2fe;
+}
+
+.tool-btn-ghost {
+  color: var(--text-secondary);
+  opacity: 0.68;
+  border: 1px dashed rgba(110, 120, 136, 0.25);
+}
+
+.tool-btn-ghost:hover {
+  opacity: 0.92;
+  background: rgba(22, 27, 38, 0.7);
+  border-color: rgba(110, 120, 136, 0.45);
+}
+
+.tool-btn-later {
+  opacity: 0.52;
+}
+
+.tool-icon {
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.tool-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-badge {
+  flex-shrink: 0;
+  padding: 0.08rem 0.3rem;
+  border-radius: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tool-badge-next {
+  color: #fbbf24;
+  background: var(--accent-amber-soft);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.tool-badge-later {
+  color: #c4b5fd;
+  background: var(--accent-violet-soft);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+}
+
+/* Center Workspace / Canvas with sticky top-left rulers */
+.canvas-viewport {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background-color: var(--bg-canvas);
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+}
+
+.canvas-viewport.has-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.canvas-error-wrap {
+  padding: 1.5rem;
+}
+
+.render-error {
+  max-width: 600px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: 0.5rem;
+  padding: 0.85rem 1.1rem;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+}
+
+.canvas-grid {
+  --zoom: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
+  grid-template-columns: auto minmax(max-content, 1fr);
+  grid-template-rows: auto minmax(max-content, 1fr);
+  min-width: 100%;
+  min-height: 100%;
+  width: max-content;
+}
+
+.canvas-grid.hide-rulers {
+  grid-template-columns: minmax(max-content, 1fr);
+  grid-template-rows: minmax(max-content, 1fr);
+}
+
+.ruler-corner {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0.35rem 0.45rem;
+  background: #10141d;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  line-height: 1;
+  user-select: none;
+}
+
+.ruler-x {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.35rem 0.9rem 0.22rem;
+  background: #10141d;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: calc(13px * var(--zoom));
+  line-height: 1.1;
+  white-space: pre;
+  user-select: none;
+}
+
+.ruler-x-ticks {
+  color: #3a465c;
+  line-height: 0.9;
+}
+
+.ruler-y {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding: 0.75rem 0.42rem;
+  background: #10141d;
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: calc(13px * var(--zoom));
+  line-height: 1.15;
+  white-space: pre;
+  text-align: right;
+  user-select: none;
+}
+
+.diagram-surface {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+/* The renderer's text is the drawing: monospace with 1.15 line-height to avoid vertical glyph
+   overlap, and spaces preserved exactly as produced. */
+pre.diagram-canvas {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  background: rgba(13, 17, 23, 0.92);
+  border-right: 1px dashed var(--border-subtle);
+  border-bottom: 1px dashed var(--border-subtle);
+  color: #edf2f7;
+  font-family: var(--font-mono);
+  font-size: calc(13px * var(--zoom));
+  line-height: 1.15;
+  white-space: pre;
+  overflow: visible;
+}
+
+/* Right Expandable Roadmap Drawer */
+.drawer-backdrop {
+  display: none;
+}
+
+.roadmap-drawer {
+  width: 316px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-chrome);
+  border-left: 1px solid var(--border-subtle);
+  z-index: 15;
+}
+
+.roadmap-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.roadmap-header h2 {
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.roadmap-subtitle {
+  margin-top: 0.3rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.drawer-close-btn {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.drawer-close-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
+}
+
+.roadmap-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.85rem 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.roadmap-stages {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.roadmap-stages li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.42rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.roadmap-stages li strong {
+  color: var(--text-primary);
+}
+
+.roadmap-stages li.stage-current {
+  background: rgba(56, 189, 248, 0.09);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #dbeafe;
+}
+
+.stage-num {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.stage-check {
+  color: var(--accent-green);
+  font-weight: 700;
+}
+
+.stage-current-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  background: var(--accent-sky-soft);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.roadmap-horizons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
 }
 
 .roadmap-horizon {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
-  padding: 1rem;
-  background: #ffffff;
-  border: 1px solid #d8d5cc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.75rem 0.8rem;
   border-radius: 0.5rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.roadmap a {
-  color: #0b57d0;
+.roadmap-horizon.is-highlighted {
+  border-color: var(--accent-sky);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+
+.horizon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.roadmap-horizon h3 {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.horizon-now h3 {
+  color: #7ee787;
+}
+
+.horizon-next h3 {
+  color: #fbbf24;
+}
+
+.horizon-later h3 {
+  color: #c4b5fd;
+}
+
+.horizon-tag {
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 600;
+}
+
+.horizon-tag-now {
+  background: var(--accent-green-soft);
+  color: #7ee787;
+}
+
+.horizon-tag-next {
+  background: var(--accent-amber-soft);
+  color: #fbbf24;
+}
+
+.horizon-tag-later {
+  background: var(--accent-violet-soft);
+  color: #c4b5fd;
+}
+
+.horizon-note {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.roadmap-horizon ul {
+  padding-left: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.roadmap-repo-link {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+/* Bottom Status Bar (30px) */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.875rem;
+  background: var(--bg-chrome);
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  z-index: 20;
+}
+
+.status-bar-left,
+.status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.status-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-mono {
+  color: var(--text-secondary);
+}
+
+.status-engine {
+  color: #7ee787;
+}
+
+.status-sep {
+  color: var(--border-strong);
+}
+
+.status-link {
+  color: var(--text-secondary);
+}
+
+.status-link:hover {
+  color: var(--accent-sky);
+}
+
+/* Mobile Responsive (< 768px) */
+@media (max-width: 767px) {
+  .studio-shell {
+    grid-template-rows: 46px minmax(0, 1fr) 28px;
+  }
+
+  .top-bar {
+    padding: 0 0.55rem;
+    gap: 0.4rem;
+  }
+
+  .top-bar-left {
+    gap: 0.38rem;
+  }
+
+  .top-bar-right {
+    flex-shrink: 0;
+  }
+
+  .brand-mark {
+    display: none;
+  }
+
+  .brand-title {
+    font-size: 0.8rem;
+  }
+
+  .shipmas-badge,
+  .top-bar-links,
+  .roadmap-toggle-full {
+    display: none;
+  }
+
+  .roadmap-toggle-compact {
+    display: inline;
+  }
+
+  .roadmap-toggle {
+    padding: 0.25rem 0.58rem;
+    font-size: 0.72rem;
+    gap: 0.3rem;
+  }
+
+  .status-pill {
+    padding: 0.12rem 0.38rem;
+    font-size: 0.62rem;
+  }
+
+  /* Slim floating bottom rail for tools */
+  .toolbar {
+    position: fixed;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 38px;
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.32rem 0.42rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: rgba(17, 21, 29, 0.94);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    z-index: 25;
+  }
+
+  .toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar-section {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .toolbar-section-ghost {
+    padding-top: 0;
+    padding-left: 0.35rem;
+    border-top: none;
+    border-left: 1px solid var(--border-subtle);
+  }
+
+  .toolbar-heading {
+    display: none;
+  }
+
+  .tool-btn {
+    width: auto;
+    padding: 0.32rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .diagram-surface {
+    padding-bottom: 4.5rem;
+  }
+
+  /* Full-height modal/sheet for Roadmap */
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 14, 0.72);
+    backdrop-filter: blur(4px);
+    z-index: 35;
+  }
+
+  .roadmap-drawer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    border-left: none;
+    z-index: 40;
+  }
+
+  .status-bar {
+    padding: 0 0.55rem;
+    font-size: 0.62rem;
+    gap: 0.45rem;
+  }
+
+  .status-mono,
+  .status-bar-left .status-sep,
+  .status-link,
+  .status-bar-right .status-sep {
+    display: none;
+  }
 }

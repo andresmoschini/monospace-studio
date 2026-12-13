@@ -1,0 +1,44 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import App from "./App.tsx";
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("App editor workspace", () => {
+  it("toggles the roadmap drawer from the top bar and close button", () => {
+    render(<App />);
+
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+
+    const closeButton = screen.getByRole("button", { name: "Close roadmap" });
+    fireEvent.click(closeButton);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+
+    const toggleButton = screen.getByRole("button", { name: /Roadmap/i });
+    expect(toggleButton.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggleButton);
+
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(toggleButton.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("supports zoom and grid controls while keeping ghost tools planned", () => {
+    render(<App />);
+
+    expect(screen.queryByRole("button", { name: /Hand \/ Pan/i })).toBeNull();
+
+    const zoomButton = screen.getByRole("button", { name: /Zoom \(100%\)/i });
+    fireEvent.click(zoomButton);
+    expect(screen.getByRole("button", { name: /Zoom \(125%\)/i })).toBeTruthy();
+
+    const gridButton = screen.getByRole("button", { name: /Grid & Rulers/i });
+    expect(gridButton.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(gridButton);
+    expect(gridButton.getAttribute("aria-pressed")).toBe("false");
+
+    const aiGhostButton = screen.getByRole("button", { name: /AI Prompt Generator/i });
+    expect(aiGhostButton.getAttribute("aria-disabled")).toBe("true");
+  });
+});
