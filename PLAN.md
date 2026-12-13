@@ -5,7 +5,9 @@ Keep this file short and current. Your coding agent reads it before every change
 ## Identity
 
 - **Project name:** Monospace Studio
-- **One-line pitch:** [Who needs this, and what concrete job does it finish?]
+- **One-line pitch:** Web studio for anyone who needs plain-text ASCII/Unicode diagrams (powered by
+  `monospace-wasm`, the web stage of [monospace](https://github.com/andresmoschini/monospace)) that
+  diff cleanly in Git, paste into Markdown and PRs, and read anywhere without a special viewer.
 - **Working public URL:** [Pending — deploy v1 public URL]
 - **Public GitHub repo:** `https://github.com/andresmoschini/monospace-studio`
 - **Team (1 to 2 builders):** Team of 2 (`andresmoschini` + `rocio`)
@@ -17,9 +19,12 @@ Keep this file short and current. Your coding agent reads it before every change
 
 Describe the exact path a first-time visitor or judge takes with zero login wall:
 
-1. Open `[working public URL]`
-2. Click or interact with `[1-click sample diagram or core action]`
-3. See `[concrete rendered diagram / finished outcome in under 30 seconds]`
+1. Open the working public URL with zero login wall — an initial diagram renders immediately via
+   `monospace-wasm`.
+2. Generate a diagram from a short prompt (or select and move a shape, or open a `.json` diagram
+   from `monospace`).
+3. See the updated plain-text diagram in under 30 seconds and download it as plain text (ready for
+   Markdown and `git diff`) or `.json`.
 
 ## Unified Journey Progress
 
