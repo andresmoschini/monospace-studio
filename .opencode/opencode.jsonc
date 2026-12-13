@@ -1,0 +1,16 @@
+{
+  // Shared project config, tracked so a fresh clone connects to Merry Shipmas
+  // with no local setup. A personal root `opencode.json` stays gitignored (see
+  // `.gitignore`); per the OpenCode config merge, this `.opencode` file
+  // overrides it for the same-named server. OAuth credentials are stored by
+  // OpenCode outside this file, so it holds no secret.
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "merry-shipmas": {
+        "type": "remote",
+        "url": "https://app.merryshipmas.com/api/mcp",
+      },
+    },
+  },
+}

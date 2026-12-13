@@ -7,5 +7,14 @@
         "timeout": 5
       }
     ]
+  },
+  "merry-shipmas": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node \"C:/Users/amoschini/.merry-shipmas/wake.mjs\" --antigravity-check",
+        "timeout": 12
+      }
+    ]
   }
 }
