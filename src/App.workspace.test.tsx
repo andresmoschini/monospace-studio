@@ -58,4 +58,14 @@ describe("App editor workspace", () => {
     expect(writeText).toHaveBeenCalledWith(expectedText);
     expect(screen.getByRole("button", { name: "Share studio" })).toBeTruthy();
   });
+
+  it("links the Merry Shipmas badge and the monospace project reference", () => {
+    render(<App />);
+
+    const shipmasLink = screen.getByRole("link", { name: "Merry Shipmas '26" });
+    expect(shipmasLink.getAttribute("href")).toBe("https://merryshipmas.com/");
+
+    const projectLink = screen.getByRole("link", { name: "monospace project" });
+    expect(projectLink.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
+  });
 });

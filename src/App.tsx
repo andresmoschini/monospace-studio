@@ -10,6 +10,7 @@ const REPO_URL = "https://github.com/andresmoschini/monospace";
 const STUDIO_REPO_URL = "https://github.com/andresmoschini/monospace-studio";
 const DOCS_URL = "https://github.com/andresmoschini/monospace-studio#readme";
 const LIVE_URL = "https://monospace-studio.andresmoschini.workers.dev/";
+const SHIPMAS_URL = "https://merryshipmas.com/";
 
 interface RenderOutcome {
   picture: RenderedPicture | null;
@@ -260,7 +261,9 @@ export default function App(): ReactElement {
             ┌┐
           </span>
           <h1 className="brand-title">Monospace Studio</h1>
-          <span className="shipmas-badge">Merry Shipmas &apos;26</span>
+          <a className="shipmas-badge" href={SHIPMAS_URL} target="_blank" rel="noreferrer">
+            Merry Shipmas &apos;26
+          </a>
           <span
             className={`status-pill ${outcome.error !== null ? "status-pill-error" : "status-pill-live"}`}
           >
@@ -295,10 +298,15 @@ export default function App(): ReactElement {
             >
               {shareCopied ? "Studio link copied" : "Share studio"}
             </button>
-            <a className="top-link" href={DOCS_URL} target="_blank" rel="noreferrer">
+            <a className="text-link top-bar-link" href={DOCS_URL} target="_blank" rel="noreferrer">
               Docs
             </a>
-            <a className="top-link top-link-repo" href={REPO_URL} target="_blank" rel="noreferrer">
+            <a
+              className="text-link text-link-mono top-bar-link"
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
               andresmoschini/monospace
             </a>
           </div>
@@ -446,7 +454,11 @@ export default function App(): ReactElement {
                 <div>
                   <h2 id="roadmap-heading">Roadmap</h2>
                   <p className="roadmap-subtitle">
-                    Monospace Studio belongs to the monospace project, whose stages run in order:
+                    Monospace Studio belongs to the{" "}
+                    <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
+                      monospace project
+                    </a>
+                    , whose stages run in order:
                   </p>
                 </div>
                 <button
@@ -546,7 +558,7 @@ export default function App(): ReactElement {
 
                 <p className="roadmap-repo-link">
                   Follow the project in the{" "}
-                  <a href={REPO_URL} target="_blank" rel="noreferrer">
+                  <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
                     monospace repository on GitHub
                   </a>
                   .
@@ -582,7 +594,12 @@ export default function App(): ReactElement {
           <span className="status-sep" aria-hidden="true">
             |
           </span>
-          <a className="status-link" href={STUDIO_REPO_URL} target="_blank" rel="noreferrer">
+          <a
+            className="text-link text-link-mono status-bar-link"
+            href={STUDIO_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
             andresmoschini/monospace-studio
           </a>
         </div>

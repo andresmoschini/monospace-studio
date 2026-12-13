@@ -74,13 +74,26 @@ ul {
   margin: 0;
 }
 
-a {
+a,
+.text-link {
   color: var(--accent-sky);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: rgba(56, 189, 248, 0.55);
+  text-underline-offset: 2px;
+  transition:
+    color 0.14s ease,
+    text-decoration-color 0.14s ease;
 }
 
-a:hover {
+a:hover,
+.text-link:hover {
+  color: #7dd3fc;
   text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+
+.text-link-mono {
+  font-family: var(--font-mono);
 }
 
 button {
@@ -156,7 +169,19 @@ button {
   color: #fde68a;
   background: linear-gradient(135deg, rgba(185, 28, 28, 0.24), rgba(16, 185, 129, 0.22));
   border: 1px solid rgba(251, 191, 36, 0.35);
+  text-decoration: none;
   white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.shipmas-badge:hover {
+  color: #fef3c7;
+  border-color: rgba(251, 191, 36, 0.7);
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.34), rgba(16, 185, 129, 0.32));
+  text-decoration: none;
 }
 
 .status-pill {
@@ -238,24 +263,10 @@ button {
   background: var(--bg-surface-hover);
 }
 
-.top-link {
-  color: var(--text-secondary);
-  font-size: 0.78rem;
+.top-bar-link {
+  font-size: 0.76rem;
   white-space: nowrap;
-  padding: 0.22rem 0.35rem;
-  border-radius: 0.3rem;
-}
-
-.top-link:hover {
-  color: var(--text-primary);
-  background: var(--bg-surface);
-  text-decoration: none;
-}
-
-.top-link-repo {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  color: var(--text-muted);
+  padding: 0.2rem 0.3rem;
 }
 
 /* Main Studio Body */
@@ -774,12 +785,8 @@ pre.diagram-canvas {
   color: var(--border-strong);
 }
 
-.status-link {
-  color: var(--text-secondary);
-}
-
-.status-link:hover {
-  color: var(--accent-sky);
+.status-bar-link {
+  font-size: 0.7rem;
 }
 
 /* Mobile Responsive (< 768px) */
@@ -913,7 +920,7 @@ pre.diagram-canvas {
 
   .status-mono,
   .status-bar-left .status-sep,
-  .status-link,
+  .status-bar-link,
   .status-bar-right .status-sep {
     display: none;
   }
