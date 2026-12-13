@@ -11,31 +11,66 @@ status: draft
 The app moves from `monospace-wasm` 0.1.8 to 0.1.9, whose facade adds the stateful
 `MonospaceSession` beside the stateless `renderDescription` (the facade in the monospace repository,
 `crates/monospace-wasm/index.d.ts`, is the source of truth for its surface). The version bump is
-manual, as in spec 0002: the tarball URL in `package.json` changes to the v0.1.9 release asset and
-`package-lock.json` is regenerated to match, because Renovate cannot bump a release tarball URL.
+manual: the tarball URL in `package.json` changes to the v0.1.9 release asset
+(`https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-wasm-v0.1.9-bundler.tar.gz`)
+and `package-lock.json` is regenerated to match, because Renovate cannot bump a release tarball URL
+(this is our own package, so the seven-day publishing wait in `CONTRIBUTING.md` does not apply).
+`monospace-wasm` stays excluded from Vite dependency optimization (`optimizeDeps.exclude` in
+`vite.config.ts`) so the glue and `.wasm` module share a single instance in dev. The package's own
+TypeScript types (`MonospaceSession`, `Description`, `WindowRect`, `RenderedPicture`) are used as
+published, with no parallel types and no `any`.
 
-The page no longer renders the typed drawing straight from `renderDescription`. It opens a
-`MonospaceSession` from the typed `drawing` object, renders the session's current picture into the
-same 98 by 29 window, and keeps the session as the owner of the diagram from then on. Replacing or
-unmounting the session calls `free()` on the previous one. This spec replaces the parts of spec 0002
-that forbade touching the drawing as JSON and kept `owners` without a session behind it; spec 0002
-stays as implemented history until this spec is implemented and the statuses are updated together.
+When implemented, this spec supersedes spec 0002 in full: spec 0002 moves to `superseded`, and this
+spec carries forward everything from it that still holds. The initial drawing remains a typed
+literal exported as `export const drawing: Description` in `src/drawing.ts`. Instead of calling
+`renderDescription`, the page opens a `MonospaceSession` from `drawing`, renders the session into
+the same 98 by 29 window (`{ x: 0, y: 0, width: 98, height: 29 }`), paints the returned `text` in a
+monospace `<pre>` with line height 1 and no space trimming, and keeps `owners` in component state
+with its dimensions observable on the page (`owners[row][column]` holds the front-most shape id for
+that cell, or a nullish value when unowned).
+
+The page keeps the active `MonospaceSession` as the single owner of the diagram and defines two
+shared contracts that specs 0006, 0007 and 0008 rely on:
+
+- **Single session-replacement entry point**: replacing the active session frees the previous
+  `MonospaceSession` instance via `free()`, renders the new session into the 98 by 29 window, stores
+  its `text` and `owners`, and resets all session-scoped UI state (any active alert, plus selection
+  and generation telemetry once later specs add them). Unmounting the component also calls `free()`
+  on the active session, and React StrictMode's mount-unmount-remount cycle leaves a live session
+  without invoking methods on a freed instance.
+- **Single alert lifecycle**: any error thrown while opening, rendering or operating on a session is
+  converted to a string and shown in a visible alert (`role="alert"`), keeping the previous picture
+  intact (or avoiding a blank screen if initial open fails). The alert clears automatically on the
+  next successful action or session replacement.
+
+All user-facing copy on the page is in English.
 
 ## Acceptance criteria
 
-- A1: `package.json` installs `monospace-wasm` from the v0.1.9 release tarball, the lockfile
-  matches, and a clean install resolves an export named `MonospaceSession`.
-- A2: The page renders the initial drawing through a session opened from `drawing.ts`, in the same
-  98 by 29 window and with the same picture text as before, "Hello\nWorld!" box included.
-- A3: At open, the session snapshot from `describe()` carries the same `next_id` and shapes as the
-  typed drawing it was opened from.
-- A4: Replacing the session frees the previous one, and any later call on a freed session surfaces
-  as a visible notice rather than a blank page.
-- A5: When opening or rendering through the session throws, the page shows the received error as a
-  visible alert and keeps showing no blank screen.
+- A1: `package.json` installs `monospace-wasm` from the v0.1.9 release tarball, `package-lock.json`
+  matches, and a clean install exports `MonospaceSession` alongside the package's types.
+- A2: The page opens a `MonospaceSession` from `src/drawing.ts` and renders the complete initial
+  drawing — including the "Hello\nWorld!" box — in a monospace `<pre>` without trimming at window 98
+  by 29.
+- A3: `owners` from the session's rendered picture is stored in component state, indexed
+  `[row][column]` by the front-most shape id (or empty where unowned), with its dimensions
+  observable on the page.
+- A4: At open, the session snapshot from `describe()` structurally equals `drawing` (`next_id` and
+  `shapes`).
+- A5: Replacing or unmounting the session calls `free()` on the previous `MonospaceSession`
+  instance, and mounting under React StrictMode leaves a live rendered session without calling a
+  freed instance.
+- A6: Replacing the session through the single session-replacement path clears any active alert and
+  resets session-scoped UI state.
+- A7: When opening or rendering through the session throws, the page shows the error as a visible
+  alert (`role="alert"`) rather than a blank screen, and the next successful action or session
+  replacement clears that alert.
+- A8: A test renders an overlapping drawing through `MonospaceSession` and asserts that `owners`
+  marks the front-most shape in the shared cell.
 
 ## Out of scope
 
-- Carrying editing commands, undo or redo from the UI; `perform` exercises belong to spec 0007.
-- Reading or writing description files; those belong to specs 0005 and 0006.
+- Interactive selection, editing commands, undo and redo (spec 0008).
+- Prompt-driven generation (spec 0006) and opening or saving description files (spec 0007).
+- Confirmation prompts before discarding edits when replacing a session.
 - Changing the window size, origin or zoom.

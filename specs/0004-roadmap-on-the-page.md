@@ -8,32 +8,38 @@ status: draft
 
 ## Scope
 
-The page gains an explanatory roadmap section that says where Monospace Studio is heading: what it
-does today, what arrives next and what comes later. The direction follows the stage order of the
-monospace project itself — core, CLI, terminal editor, WebAssembly, then the web app — and this
-studio is that web stage beginning. The rendered diagram stays on the page below or beside the text,
-rendered exactly as spec 0003 leaves it.
+The page gains a static roadmap section explaining where Monospace Studio sits and where it is
+heading. The direction follows the stage order of the monospace project itself — core, CLI, terminal
+editor, WebAssembly, then the web app — and Monospace Studio is that web stage beginning. The
+rendered diagram stays on the page below or beside the roadmap, rendered through the session exactly
+as spec 0003 leaves it.
 
-The roadmap names capabilities that later specs deliver — generating a drawing from a prompt,
-opening a drawing from a JSON file, and editing a session with undo and redo — as coming, in that
-order. It must not present any of them as already working before their own spec is implemented.
-Styling stays within the existing stylesheet approach; exact wording and visual treatment are
-settled at implementation time and are not part of this spec.
+All user-facing copy across Monospace Studio is in English from this spec onward (replacing the
+temporary Spanish-copy note from superseded spec 0001).
+
+The roadmap presents three horizons — **now**, **next** and **later** — and names the studio's
+milestones (prompt-based diagram generation, opening and saving JSON and text files, and interactive
+session editing with undo and redo) alongside longer-term editor goals (such as richer shape editing
+controls and keyboard parity with the terminal editor). Copy is written so the roadmap stays
+accurate and non-contradictory as subsequent specs ship: while unimplemented capabilities must not
+be claimed as already working when this spec lands, later specs may promote items between horizons
+without conflicting with this spec's acceptance criteria. Styling stays within the existing
+stylesheet approach; exact wording and visual layout are settled at implementation time.
 
 ## Acceptance criteria
 
-- A1: The page shows a roadmap section with three horizons — today, next and later — each carrying
-  at least one named item.
-- A2: The next horizon names, in order, generating a drawing from a prompt, opening a drawing from a
-  JSON file, and editing a session with undo and redo.
-- A3: The roadmap is the only new page content: the diagram rendered through the session still
-  appears with the same text as before the section was added.
-- A4: The roadmap links to the monospace repository on GitHub.
+- A1: The page renders a roadmap section in English with three horizons — now, next and later — each
+  carrying at least one named item.
+- A2: The roadmap names the monospace project stages (core, CLI, terminal editor, WebAssembly and
+  web app) and links to the monospace repository on GitHub.
+- A3: The roadmap names the studio's planned milestones — prompt-based generation, opening and
+  saving files, and interactive editing with undo and redo — without claiming unimplemented
+  capabilities already work at implementation time.
+- A4: The diagram rendered through the session remains on the page with the same rendered text as in
+  spec 0003.
 
 ## Out of scope
 
 - Implementing any capability the roadmap names.
 - A separate landing page or routing; the roadmap is a section of the existing page.
-- Choosing the copy's language as a policy; the words on the page are an implementation detail this
-  spec does not fix.
-- Dates or promises for the later horizon.
+- Automatic roadmap synchronization or dates and delivery commitments for any horizon.
