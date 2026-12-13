@@ -1,7 +1,7 @@
 ---
 id: 0004
 title: Roadmap on the page
-status: draft
+status: implemented
 ---
 
 # 0004 — Roadmap on the page
