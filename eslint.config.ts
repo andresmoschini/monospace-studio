@@ -26,17 +26,6 @@ export default tseslint.config(
       parserOptions: { projectService: true },
     },
   },
-  {
-    // The Worker runs on the Cloudflare runtime, whose globals come from
-    // `@cloudflare/workers-types` rather than from a browser or Node `globals` entry.
-    files: ["worker/**/*.ts"],
-    languageOptions: {
-      globals: {
-        Request: "readonly",
-        Response: "readonly",
-      },
-    },
-  },
   reactHooks.configs.flat.recommended,
   reactRefresh.configs.vite,
   {

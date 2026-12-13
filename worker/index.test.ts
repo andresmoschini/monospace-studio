@@ -37,7 +37,7 @@ describe("Worker", () => {
     expect(config).toContain('"main": "worker/index.ts"');
     expect(config).toContain('"directory": "./dist"');
     expect(config).toContain('"binding": "ASSETS"');
-    expect(config).toContain('"run_worker_first": ["/api/*"]');
+    expect(config).toContain('"run_worker_first": ["/api", "/api/*"]');
   });
 
   it('0005-A2: GET /api/health returns 200 with {"ok": true}', async () => {
@@ -90,7 +90,12 @@ describe("Worker", () => {
 
   it("0005-A5: the gate covers Worker source and tests with no checks outside it", () => {
     expect(readProjectFile("tsconfig.json")).toContain("./tsconfig.worker.json");
+    expect(readProjectFile("tsconfig.json")).toContain("./tsconfig.worker-test.json");
+    // Runtime Worker code is checked against the Workers types alone; only the tests that read
+    // repository files through Node built-ins also see the Node types.
     expect(readProjectFile("tsconfig.worker.json")).toContain('"worker"');
+    expect(readProjectFile("tsconfig.worker.json")).not.toContain('"node"');
+    expect(readProjectFile("tsconfig.worker-test.json")).toContain('"node"');
     expect(readProjectFile("eslint.config.ts")).toContain("worker/**/*.ts");
     expect(readProjectFile("eslint.config.ts")).toContain(".wrangler/**");
     expect(readProjectFile("vitest.config.ts")).toContain("worker/**/*.test.ts");
@@ -104,9 +109,9 @@ describe("Worker", () => {
     expect(readProjectFile("vite.config.ts")).toContain('"/api"');
     expect(readProjectFile("package.json")).toContain('"dev:worker": "wrangler dev --port 8787"');
 
-    const gitignore = readProjectFile(".gitignore");
-    expect(gitignore).toContain(".dev.vars\n");
-    expect(gitignore).toContain(".dev.vars.*\n");
-    expect(gitignore).toContain(".wrangler/\n");
+    const gitignoreLines = readProjectFile(".gitignore").split(/\r?\n/u);
+    expect(gitignoreLines).toContain(".dev.vars");
+    expect(gitignoreLines).toContain(".dev.vars.*");
+    expect(gitignoreLines).toContain(".wrangler/");
   });
 });

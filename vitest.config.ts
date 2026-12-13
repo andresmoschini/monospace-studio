@@ -13,7 +13,6 @@ export default defineConfig({
         },
       }),
       defineProject({
-        plugins: [react()],
         test: {
           name: "worker",
           environment: "node",

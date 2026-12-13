@@ -16,6 +16,9 @@ npm run dev        # the Vite dev server
 npm run dev:worker # the Worker on port 8787; Vite proxies /api to it
 ```
 
+The Worker serves the built client from `./dist` (see `wrangler.jsonc`), so run `npm run build` once
+before `npm run dev:worker` on a clean clone to generate `./dist` for the first time.
+
 Other commands:
 
 ```sh
