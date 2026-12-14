@@ -15,6 +15,7 @@ monospace
 mundo
 Nebius
 opencode
+ratelimits
 rocio
 safecrlf
 Shipmas
