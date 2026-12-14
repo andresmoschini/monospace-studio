@@ -146,6 +146,50 @@ describe("generate candidate validation", () => {
     expect(problems).toContain("Connector 3 has a point endpoint at negative coordinates");
   });
 
+  it("0006-A10: reports vertical label overflow, mixing/unknown strokes, unknown symbol styles, and counts graphemes", () => {
+    const problems = collectDiagnostics({
+      next_id: 4,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 4, height: 3 },
+          stroke: "light-heavy",
+          text: "line1\nline2",
+        },
+        {
+          kind: "box",
+          id: 2,
+          at: { x: 6, y: 0 },
+          size: { width: 4, height: 3 },
+          stroke: "light",
+          // Two extended grapheme clusters (combining mark + ZWJ emoji) fit a 2-cell interior.
+          text: "e\u{301}👩‍💻",
+        },
+        {
+          kind: "connector",
+          id: 3,
+          from: {
+            at: { kind: "reference", shape: 1, anchor: "right" },
+            terminal: { kind: "arm" },
+          },
+          to: {
+            at: { kind: "reference", shape: 2, anchor: "left" },
+            terminal: { kind: "symbol", style: "triangle" },
+          },
+          stroke: "single",
+        },
+      ],
+    });
+
+    expect(problems).toContain("Box 1 has more label lines than fit inside the box");
+    expect(problems).toContain('Box 1 uses unsupported or non-standalone stroke "light-heavy"');
+    expect(problems).toContain('Connector 3 uses unsupported or non-standalone stroke "single"');
+    expect(problems).toContain('Connector 3 uses unknown symbol style "triangle"');
+    expect(problems).not.toContain("Box 2 has a label line longer than the box interior");
+  });
+
   it("0006-A1: accepts a candidate whose shapes fall outside the current window", () => {
     const outside = JSON.stringify({
       next_id: 2,

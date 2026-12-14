@@ -59,15 +59,16 @@ description, when normalization applied) and an `error` string joining the throw
 diagnostic messages, and validates the repaired candidate the same way. Diagnostics are checks the
 renderer cannot make: duplicate shape ids, a connector reference to a missing shape or to a
 connector, a box or line at negative coordinates, a point endpoint at negative coordinates, a box
-smaller than 2 by 2, a label line longer than the box interior, and an alphanumeric `fill` glyph.
-`next_id` is not among them, because A11 overwrites it instead of asking the model to fix it. A
-second refusal shows a visible alert (`role="alert"`) carrying the error message and leaves the
-previous picture and telemetry badge untouched. A successful validation replaces the picture and
-displays a telemetry badge populated from the response that produced the accepted picture (`model`,
-`latencyMs`, and `tokensPerSec` or `n/a` when `null`) — never hard-coded literals. When spec 0003
-lands, this same flow swaps its validation and replacement internals for `MonospaceSession` behind
-the session-replacement contracts of that spec; the fetch, repair and badge flow defined here does
-not change.
+smaller than 2 by 2, a label line longer than the box interior or with more lines than fit inside
+the box, an alphanumeric `fill` glyph, a non-standalone or unknown `stroke`, and an unknown
+connector `symbol` terminal `style`. `next_id` is not among them, because A11 overwrites it instead
+of asking the model to fix it. A second refusal shows a visible alert (`role="alert"`) carrying the
+error message and leaves the previous picture and telemetry badge untouched. A successful validation
+replaces the picture and displays a telemetry badge populated from the response that produced the
+accepted picture (`model`, `latencyMs`, and `tokensPerSec` or `n/a` when `null`) — never hard-coded
+literals. When spec 0003 lands, this same flow swaps its validation and replacement internals for
+`MonospaceSession` behind the session-replacement contracts of that spec; the fetch, repair and
+badge flow defined here does not change.
 
 ## Acceptance criteria
 
@@ -99,8 +100,9 @@ not change.
   consuming the repair round.
 - A10: Deterministic diagnostics run on the parsed candidate before acceptance and report duplicate
   ids, connector references to a missing shape or a connector, negative box, line or point-endpoint
-  coordinates, a box smaller than 2 by 2, a label line longer than the box interior, and an
-  alphanumeric `fill` glyph; any diagnostic joins the repair `error` of A7.
+  coordinates, a box smaller than 2 by 2, a label line longer than the box interior or more lines
+  than fit inside the box, an alphanumeric `fill` glyph, a non-standalone or unknown `stroke`, and
+  an unknown `symbol` terminal `style`; any diagnostic joins the repair `error` of A7.
 - A11: Before diagnostics and rendering, when the parsed candidate is an object whose `shapes` is an
   array, the client overwrites `next_id` with one greater than the largest positive integer shape
   id, or with 1 when `shapes` is empty or carries no positive integer id, so a stale or undersized
