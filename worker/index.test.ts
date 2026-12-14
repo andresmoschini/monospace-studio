@@ -350,7 +350,7 @@ describe("Worker", () => {
     }
   });
 
-  it("0006-A6 0006-A8: sets low reasoning effort for OpenAI gpt-6 and gpt-5 models and rejects truncated completions", async () => {
+  it("0006-A6 0006-A8: sets medium reasoning effort for OpenAI gpt-6 and gpt-5 models and rejects truncated completions", async () => {
     const upstreamFetch = vi
       .fn()
       .mockResolvedValueOnce(
@@ -404,7 +404,7 @@ describe("Worker", () => {
       expect(okResponse.status).toBe(200);
       const [, okInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
       const okPayload = JSON.parse(okInit.body as string) as { reasoning_effort?: string };
-      expect(okPayload.reasoning_effort).toBe("low");
+      expect(okPayload.reasoning_effort).toBe("medium");
 
       const truncatedResponse = await handleRequest(
         new Request("http://localhost/api/generate", {
@@ -433,7 +433,7 @@ describe("Worker", () => {
       const rollbackPayload = JSON.parse(rollbackInit.body as string) as {
         reasoning_effort?: string;
       };
-      expect(rollbackPayload.reasoning_effort).toBe("low");
+      expect(rollbackPayload.reasoning_effort).toBe("medium");
     } finally {
       vi.stubGlobal("fetch", originalFetch);
     }

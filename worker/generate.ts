@@ -294,7 +294,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
   };
   if (isOpenAiReasoningModel(config.baseUrl, modelId)) {
-    upstreamPayload.reasoning_effort = "low";
+    upstreamPayload.reasoning_effort = "medium";
   }
 
   const controller = new AbortController();
