@@ -96,7 +96,7 @@ describe("App", () => {
     }
   });
 
-  it("0003-A5: renders a small drawing through a session to its exact expected text", () => {
+  it("0003-A2: renders a small drawing through a session to its exact expected text", () => {
     const small: Description = {
       next_id: 2,
       shapes: [
