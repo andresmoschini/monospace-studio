@@ -59,32 +59,33 @@ an IP-keyed Cloudflare rate limit binding (`AI_RATE_LIMIT`, 10 requests per 60 s
 `CF-Connecting-IP`) returning HTTP 429 when exceeded. While a request (including any repair round)
 is in flight, the client shows a loading state and disables resubmission.
 
-Validation is transitional and deliberately not coupled to spec 0003: the client parses `candidate`
-as JSON, normalizes its `next_id` deterministically (A11), and renders it with the currently
-installed `renderDescription` into the existing 98 by 29 window. If parsing or rendering throws, or
-deterministic diagnostics on the parsed description report problems, the client sends at most one
-repair request carrying the original `prompt`, the refused `candidate` (the serialized normalized
-description, when normalization applied) and an `error` string joining the thrown message or the
-diagnostic messages, and validates the repaired candidate the same way. Diagnostics are checks the
-renderer cannot make: duplicate shape ids, a connector reference to a missing shape or to a
-connector, a box or line at negative coordinates, a point endpoint at negative coordinates, a box
-smaller than 2 by 2, a label line longer than the box interior or with more lines than fit inside
-the box, an alphanumeric `fill` glyph, a non-standalone or unknown `stroke`, and an unknown
-connector `symbol` terminal `style`. `next_id` is not among them, because A11 overwrites it instead
-of asking the model to fix it. A second refusal shows a visible alert (`role="alert"`) carrying the
-error message and leaves the previous picture and telemetry badge untouched. A successful validation
-replaces the picture and displays a telemetry badge populated from the response that produced the
-accepted picture (`model`, `latencyMs`, and `tokensPerSec` or `n/a` when `null`) — never hard-coded
-literals. When spec 0003 lands, this same flow swaps its validation and replacement internals for
-`MonospaceSession` behind the session-replacement contracts of that spec; the fetch, repair and
-badge flow defined here does not change.
+Validation was transitional and deliberately not coupled to spec 0003: the client parses `candidate`
+as JSON, normalizes its `next_id` deterministically (A11), and renders it into the existing 98 by 29
+window. If parsing or rendering throws, or deterministic diagnostics on the parsed description
+report problems, the client sends at most one repair request carrying the original `prompt`, the
+refused `candidate` (the serialized normalized description, when normalization applied) and an
+`error` string joining the thrown message or the diagnostic messages, and validates the repaired
+candidate the same way. Diagnostics are checks the renderer cannot make: duplicate shape ids, a
+connector reference to a missing shape or to a connector, a box or line at negative coordinates, a
+point endpoint at negative coordinates, a box smaller than 2 by 2, a label line longer than the box
+interior or with more lines than fit inside the box, an alphanumeric `fill` glyph, a non-standalone
+or unknown `stroke`, and an unknown connector `symbol` terminal `style`. `next_id` is not among
+them, because A11 overwrites it instead of asking the model to fix it. A second refusal shows a
+visible alert (`role="alert"`) carrying the error message and leaves the previous picture and
+telemetry badge untouched. A successful validation replaces the picture and displays a telemetry
+badge populated from the response that produced the accepted picture (`model`, `latencyMs`, and
+`tokensPerSec` or `n/a` when `null`) — never hard-coded literals. Spec 0003 swapped this flow's
+validation and replacement internals to `MonospaceSession` behind the session-replacement contracts
+of that spec — opening the parsed candidate as a session, rendering it, and adopting it as the
+active session, freeing the previous one — while the fetch, repair and badge flow defined here did
+not change.
 
 ## Acceptance criteria
 
 - A1: Submitting a prompt sends `POST /api/generate` with `{ prompt }`, validates the returned
-  `candidate` by parsing it as JSON, normalizing `next_id` (A11), and rendering it with
-  `renderDescription` into the current window, replaces the displayed picture with the rendered
-  text, and a candidate whose shapes fall outside the current window still counts as success.
+  `candidate` by parsing it as JSON, normalizing `next_id` (A11), and opening and rendering it with
+  `MonospaceSession` into the current window, replaces the displayed picture with the rendered text,
+  and a candidate whose shapes fall outside the current window still counts as success.
 - A2: While generation (including any repair round) is in flight, the page shows a loading state and
   disables prompt resubmission.
 - A3: The Worker reads `AI_API_KEY`, `AI_MODEL_ID` and optional `AI_BASE_URL` (defaulting to
@@ -98,10 +99,10 @@ badge flow defined here does not change.
 - A6: After a successful generation, the page shows a telemetry badge displaying the `model`,
   `latencyMs` and `tokensPerSec` (or a fallback when `null`) from the response that produced the
   accepted picture.
-- A7: When JSON parsing or `renderDescription` throws on the candidate, or deterministic diagnostics
-  report problems, the client sends at most one repair request carrying `prompt`, `candidate` and
-  `error`; if the repaired candidate also fails, a visible alert shows the error and the previous
-  picture and badge remain unchanged.
+- A7: When JSON parsing or opening/rendering a `MonospaceSession` throws on the candidate, or
+  deterministic diagnostics report problems, the client sends at most one repair request carrying
+  `prompt`, `candidate` and `error`; if the repaired candidate also fails, a visible alert shows the
+  error and the previous picture and badge remain unchanged.
 - A8: On a network, rate-limit (429), timeout (504) or provider error, the page shows a visible
   alert in English and leaves the previous picture unchanged.
 - A9: The Worker strips one surrounding Markdown code fence and surrounding whitespace from the
@@ -128,8 +129,8 @@ badge flow defined here does not change.
   insufficient in use, that visual repair round is a later spec.
 - Accounts, authentication, or storing prompts or drawings server-side.
 - Downloading or opening drawing files (spec 0007) and editing the generated drawing (spec 0008).
-- Session-based replacement and editing through `MonospaceSession` (spec 0003), whose contracts this
-  spec's flow adopts when it lands; until then validation uses `renderDescription`.
+- Editing commands on the session (spec 0008), beyond the session-based validation and replacement
+  of spec 0003.
 - Changing the render window, rulers or zoom, including fitting the whole generated diagram on
   screen when it extends past the current window.
 - Confirmation prompts before replacing the current picture.

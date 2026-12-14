@@ -1,7 +1,7 @@
 ---
 id: 0003
 title: Adopt monospace-wasm 0.1.9 and its editing session
-status: draft
+status: implemented
 ---
 
 # 0003 — Adopt monospace-wasm 0.1.9 and its editing session

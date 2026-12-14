@@ -1,7 +1,7 @@
 ---
 id: 0002
 title: Render the initial drawing with monospace-wasm
-status: implemented
+status: superseded
 ---
 
 # 0002 — Render the initial drawing with monospace-wasm
@@ -10,6 +10,9 @@ status: implemented
 
 Objective: the page renders the existing initial drawing in full, through the WebAssembly renderer,
 with the drawing kept as a typed object instead of JSON text.
+
+Superseded by spec 0003, which renders the same drawing through a `MonospaceSession` of
+`monospace-wasm` 0.1.9; this file is kept as history and its test citations moved to spec 0003.
 
 - The drawing lives in `src/drawing.ts` as a literal exported as
   `export const drawing: Description = { … }`. No `JSON.parse` or `JSON.stringify` touches the

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactElement } from "react";
-import { renderDescription } from "monospace-wasm";
-import type { RenderedPicture } from "monospace-wasm";
+import { MonospaceSession } from "monospace-wasm";
+import type { Description, RenderedPicture } from "monospace-wasm";
 import { drawing } from "./drawing.ts";
 import { generateFromPrompt, RENDER_WINDOW as WINDOW } from "./generate.ts";
 import type { GenerationTelemetry } from "./generate.ts";
@@ -21,14 +21,27 @@ interface RenderOutcome {
   owners: RenderedPicture["owners"];
 }
 
-// A refused render becomes the visible notice the page shows instead of a blank screen: the
-// received error, converted to a string, with no picture and no owners to report.
-function renderInitial(): RenderOutcome {
+function freeSession(session: MonospaceSession | null): void {
+  if (session !== null) {
+    session.free();
+  }
+}
+
+// Opens a description as a session and renders it into the current window. A refusal becomes
+// the visible notice the page shows instead of a blank screen: the received error, converted
+// to a string, with no picture, no owners and no live session to report.
+function openSession(description: Description): {
+  session: MonospaceSession | null;
+  outcome: RenderOutcome;
+} {
+  let session: MonospaceSession | null = null;
   try {
-    const picture = renderDescription(drawing, WINDOW);
-    return { picture, error: null, owners: picture.owners };
+    session = MonospaceSession.open(description);
+    const picture = session.render(WINDOW);
+    return { session, outcome: { picture, error: null, owners: picture.owners } };
   } catch (error) {
-    return { picture: null, error: String(error), owners: [] };
+    freeSession(session);
+    return { session: null, outcome: { picture: null, error: String(error), owners: [] } };
   }
 }
 
@@ -138,7 +151,12 @@ const LATER_TOOLS: readonly GhostTool[] = [
 ];
 
 export default function App(): ReactElement {
-  const [outcome, setOutcome] = useState<RenderOutcome>(renderInitial);
+  // The active session is held in a ref as the single owner of the diagram. It is opened by the
+  // layout effect below — never in a state initializer, whose double invocation under StrictMode
+  // would open a session nothing frees — and freed on unmount or replacement (see replaceSession).
+  const sessionRef = useRef<MonospaceSession | null>(null);
+  const mountedRef = useRef<boolean>(false);
+  const [outcome, setOutcome] = useState<RenderOutcome>({ picture: null, error: null, owners: [] });
   const [prompt, setPrompt] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -173,6 +191,25 @@ export default function App(): ReactElement {
     };
   }, []);
 
+  // Opens the initial session before the first paint, so the picture (or the error notice) is
+  // already in place when the page shows. The cleanup frees the active session; under
+  // StrictMode the simulated unmount frees the first session and the remount effect finds the
+  // ref empty and reopens, so every open is matched by exactly one free and no call ever
+  // lands on a freed instance.
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    if (sessionRef.current === null) {
+      const opened = openSession(drawing);
+      sessionRef.current = opened.session;
+      setOutcome(opened.outcome);
+    }
+    return () => {
+      mountedRef.current = false;
+      freeSession(sessionRef.current);
+      sessionRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     if (!roadmapOpen) return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -201,6 +238,34 @@ export default function App(): ReactElement {
     }, 1800);
   }
 
+  // Single session-replacement path, and atomic: the new session is rendered first, and only
+  // a successful render swaps it in — the previous session is freed, the stored picture is
+  // replaced, and session-scoped UI resets (any active alert clears and the generation
+  // telemetry badge drops, unless the caller sets its own right after). A render refusal
+  // frees the failed session and keeps the previous session, picture and badge untouched,
+  // showing the error as the alert instead; it answers false so the caller can tell.
+  function replaceSession(next: MonospaceSession): boolean {
+    const previous = sessionRef.current;
+    let picture: RenderedPicture;
+    try {
+      picture = next.render(WINDOW);
+    } catch (error) {
+      if (previous !== next) {
+        freeSession(next);
+      }
+      setOutcome((current) => ({ ...current, error: String(error) }));
+      return false;
+    }
+    if (previous !== next) {
+      sessionRef.current = next;
+      freeSession(previous);
+    }
+    setOutcome({ picture, error: null, owners: picture.owners });
+    setGenerationError(null);
+    setTelemetry(null);
+    return true;
+  }
+
   async function handleGenerateSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (isGenerating) {
@@ -215,17 +280,30 @@ export default function App(): ReactElement {
     setGenerationError(null);
     try {
       const result = await generateFromPrompt(prompt);
+      if (!mountedRef.current) {
+        // Unmounted while the generation was in flight: no cleanup will run again for the
+        // accepted session, so free it here instead of storing it on a dead component.
+        if (result.status === "success") {
+          freeSession(result.session);
+        }
+        return;
+      }
       if (result.status === "success") {
-        setOutcome({ picture: result.picture, error: null, owners: result.picture.owners });
-        setTelemetry(result.telemetry);
+        if (replaceSession(result.session)) {
+          setTelemetry(result.telemetry);
+        }
       } else {
         // A8/A7: the previous picture and telemetry badge stay untouched on any failure.
         setGenerationError(result.error);
       }
     } catch (error) {
-      setGenerationError(String(error));
+      if (mountedRef.current) {
+        setGenerationError(String(error));
+      }
     } finally {
-      setIsGenerating(false);
+      if (mountedRef.current) {
+        setIsGenerating(false);
+      }
     }
   }
 

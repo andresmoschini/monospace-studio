@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
-import { renderDescription } from "monospace-wasm";
+import { StrictMode } from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MonospaceSession } from "monospace-wasm";
 import type { Description } from "monospace-wasm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
 
@@ -11,10 +12,47 @@ import { drawing } from "./drawing.ts";
 // the document when the second test asks its questions, and every query finds both.
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function validCandidate(): string {
+  return JSON.stringify({
+    next_id: 2,
+    shapes: [
+      {
+        kind: "box",
+        id: 1,
+        at: { x: 0, y: 0 },
+        size: { width: 16, height: 3 },
+        stroke: "light",
+        text: "Login",
+      },
+    ],
+  });
+}
+
+function submitPrompt(container: HTMLElement, prompt: string): void {
+  fireEvent.change(
+    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+    { target: { value: prompt } },
+  );
+  const form = container.querySelector("form.prompt-bar");
+  if (form === null) {
+    throw new Error("prompt form not found");
+  }
+  fireEvent.submit(form);
+}
+
 describe("App", () => {
-  it("0002-A1: renders the complete initial drawing without trimming", () => {
+  it("0003-A2: renders the complete initial drawing without trimming", () => {
     const { container } = render(<App />);
 
     expect(screen.getByRole("heading", { name: "Monospace Studio" })).toBeTruthy();
@@ -31,7 +69,7 @@ describe("App", () => {
     expect(container.querySelector("pre")).toBe(output);
   });
 
-  it("0002-A2: keeps the drawing as a typed literal, never as JSON text", () => {
+  it("0003-A2: keeps the drawing as a typed literal, never as JSON text", () => {
     const root = process.cwd();
     const drawingSource = readFileSync(join(root, "src", "drawing.ts"), "utf8");
     const appSource = readFileSync(join(root, "src", "App.tsx"), "utf8");
@@ -43,13 +81,22 @@ describe("App", () => {
     expect(drawing.shapes).toHaveLength(27);
   });
 
-  it("0002-A3: stores owners in state sized to the 98 by 29 window", () => {
+  it("0003-A3: stores owners in state sized to the 98 by 29 window", () => {
     render(<App />);
 
     expect(screen.getByTestId("owners-summary").textContent).toContain("29 rows x 98 columns");
   });
 
-  it("0002-A5: renders a small drawing to its exact expected text", () => {
+  it("0003-A4: the session snapshot structurally equals the initial drawing", () => {
+    const session = MonospaceSession.open(drawing);
+    try {
+      expect(session.describe()).toEqual(drawing);
+    } finally {
+      session.free();
+    }
+  });
+
+  it("0003-A2: renders a small drawing through a session to its exact expected text", () => {
     const small: Description = {
       next_id: 2,
       shapes: [
@@ -63,20 +110,24 @@ describe("App", () => {
       ],
     };
 
-    const picture = renderDescription(small, { x: 0, y: 0, width: 4, height: 3 });
+    const session = MonospaceSession.open(small);
+    try {
+      const picture = session.render({ x: 0, y: 0, width: 4, height: 3 });
 
-    expect(picture.text).toBe("┌──┐\n│  │\n└──┘\n");
-    // Empty cells are typed `null` but arrive as `undefined` across the wasm-bindgen boundary
-    // (they serialize to `null` in JSON), so they are normalized before comparing. Tracked upstream
-    // as andresmoschini/monospace#464; the normalization can go once a release fixes it.
-    expect(picture.owners.map((row) => row.map((cell) => cell ?? null))).toEqual([
-      [1, 1, 1, 1],
-      [1, null, null, 1],
-      [1, 1, 1, 1],
-    ]);
+      expect(picture.text).toBe("┌──┐\n│  │\n└──┘\n");
+      // Empty cells are typed `null` but may arrive as `undefined` across the wasm-bindgen
+      // boundary (they serialize to `null` in JSON), so they are normalized before comparing.
+      expect(picture.owners.map((row) => row.map((cell) => cell ?? null))).toEqual([
+        [1, 1, 1, 1],
+        [1, null, null, 1],
+        [1, 1, 1, 1],
+      ]);
+    } finally {
+      session.free();
+    }
   });
 
-  it("0002-A6: marks the front shape in an overlapped cell", () => {
+  it("0003-A8: marks the front shape in an overlapped cell through a session", () => {
     const overlapping: Description = {
       next_id: 3,
       shapes: [
@@ -97,11 +148,116 @@ describe("App", () => {
       ],
     };
 
-    const picture = renderDescription(overlapping, { x: 0, y: 0, width: 6, height: 4 });
+    const session = MonospaceSession.open(overlapping);
+    try {
+      const picture = session.render({ x: 0, y: 0, width: 6, height: 4 });
 
-    // Row 2 crosses both boxes: the later shape (2) decides the shared cells, the rest stay with 1.
-    // Empty cells are normalized from the boundary `undefined` to the typed `null`, as above.
-    expect(picture.owners[2]?.map((cell) => cell ?? null)).toEqual([1, 1, 2, 1, null, 2]);
-    expect(picture.text).toBe("┌──┐  \n│ ┌┼─┐\n└─┼┘ │\n  └──┘\n");
+      // Row 2 crosses both boxes: the later shape (2) decides the shared cells, the rest stay
+      // with 1. Empty cells are normalized from the boundary `undefined` to the typed `null`.
+      expect(picture.owners[2]?.map((cell) => cell ?? null)).toEqual([1, 1, 2, 1, null, 2]);
+      expect(picture.text).toBe("┌──┐  \n│ ┌┼─┐\n└─┼┘ │\n  └──┘\n");
+    } finally {
+      session.free();
+    }
+  });
+
+  it("0003-A1: installs monospace-wasm 0.1.9 from the release tarball and exports MonospaceSession", () => {
+    const root = process.cwd();
+    const tarball =
+      "https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-wasm-v0.1.9-bundler.tar.gz";
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    const lock = readFileSync(join(root, "package-lock.json"), "utf8");
+
+    expect(pkg.dependencies["monospace-wasm"]).toBe(tarball);
+    expect(lock).toContain(tarball);
+    expect(typeof MonospaceSession).toBe("function");
+    expect(typeof MonospaceSession.open).toBe("function");
+  });
+
+  it("0003-A5, 0003-A6 and 0003-A7: a StrictMode session stays live, replacement frees the previous one, and alerts clear on the next success", async () => {
+    const freeSpy = vi.spyOn(MonospaceSession.prototype, "free");
+    const openSpy = vi.spyOn(MonospaceSession, "open");
+    const fetchFn = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: validCandidate(),
+          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchFn);
+
+    const { container, unmount } = render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
+
+    // A failed generation keeps the initial picture and shows its alert.
+    submitPrompt(container, "draw a login box");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "could not reach the generation service",
+    );
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
+
+    // The next successful generation replaces the session: the previous one is freed, the
+    // alert clears, and the new picture and telemetry badge come from the accepted response.
+    const freesBeforeReplace = freeSpy.mock.calls.length;
+    submitPrompt(container, "draw a login box");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(freeSpy.mock.calls.length).toBeGreaterThan(freesBeforeReplace);
+
+    // Unmounting frees the active session.
+    const freesBeforeUnmount = freeSpy.mock.calls.length;
+    unmount();
+    expect(freeSpy.mock.calls.length).toBeGreaterThan(freesBeforeUnmount);
+
+    // Exact parity: every session opened under StrictMode, replacement and unmount
+    // was freed exactly once — no discarded initializer leak survives.
+    expect(freeSpy.mock.calls.length).toBe(openSpy.mock.calls.length);
+  });
+
+  it("0003-A5: frees the generated session when unmounted while a generation is in flight", async () => {
+    const freeSpy = vi.spyOn(MonospaceSession.prototype, "free");
+    const openSpy = vi.spyOn(MonospaceSession, "open");
+    const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
+    const fetchFn = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.resolve = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+
+    const { container, unmount } = render(<App />);
+    submitPrompt(container, "draw a login box");
+    expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
+
+    unmount();
+    if (pending.resolve === null) {
+      throw new Error("fetch was not called");
+    }
+    pending.resolve(
+      jsonResponse({
+        candidate: validCandidate(),
+        telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+      }),
+    );
+
+    // The accepted session is freed on arrival instead of being stored on the dead
+    // component, so both the initial and accepted sessions open and free (2 each) and
+    // no badge is rendered.
+    await waitFor(() => {
+      expect(openSpy.mock.calls.length).toBe(2);
+      expect(freeSpy.mock.calls.length).toBe(2);
+    });
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 });
