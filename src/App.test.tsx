@@ -178,6 +178,7 @@ describe("App", () => {
 
   it("0003-A5, 0003-A6 and 0003-A7: a StrictMode session stays live, replacement frees the previous one, and alerts clear on the next success", async () => {
     const freeSpy = vi.spyOn(MonospaceSession.prototype, "free");
+    const openSpy = vi.spyOn(MonospaceSession, "open");
     const fetchFn = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
@@ -217,6 +218,10 @@ describe("App", () => {
     const freesBeforeUnmount = freeSpy.mock.calls.length;
     unmount();
     expect(freeSpy.mock.calls.length).toBeGreaterThan(freesBeforeUnmount);
+
+    // Exact parity: every session opened under StrictMode, replacement and unmount apart
+    // was freed exactly once — no discarded initializer leak survives.
+    expect(freeSpy.mock.calls.length).toBe(openSpy.mock.calls.length);
   });
 
   it("0003-A5: frees the generated session when unmounted while a generation is in flight", async () => {
