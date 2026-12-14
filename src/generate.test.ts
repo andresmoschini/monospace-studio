@@ -208,6 +208,9 @@ describe("generate candidate validation", () => {
     const result = validateCandidate(outside);
 
     expect(result.ok).toBe(true);
+    if (result.ok) {
+      result.session.free();
+    }
   });
 
   it("0006-A7: a parse failure refuses the candidate exactly as received", () => {
@@ -254,6 +257,8 @@ describe("generate candidate validation", () => {
     expect(result.status).toBe("success");
     if (result.status === "success") {
       expect(result.picture.text).toContain("Login");
+      expect(result.session.describe()).toEqual(JSON.parse(validCandidate()) as unknown);
+      result.session.free();
       expect(result.telemetry).toEqual({
         model: "repair-model",
         latencyMs: 222,

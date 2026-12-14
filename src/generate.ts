@@ -1,4 +1,4 @@
-import { renderDescription } from "monospace-wasm";
+import { MonospaceSession } from "monospace-wasm";
 import type { Description, RenderedPicture, WindowRect } from "monospace-wasm";
 
 // The current render window: generation never changes it, and shapes outside it are still a
@@ -11,12 +11,19 @@ export interface GenerationTelemetry {
   tokensPerSec: number | null;
 }
 
+// On an accepted candidate the caller owns `session` and frees it when the session is replaced
+// or the page unmounts; a refusal frees its session before returning, so none is handed out.
 export type CandidateValidation =
-  | { ok: true; description: Description; picture: RenderedPicture }
+  | { ok: true; description: Description; picture: RenderedPicture; session: MonospaceSession }
   | { ok: false; refusedCandidate: string; error: string };
 
 export type GenerationOutcome =
-  | { status: "success"; picture: RenderedPicture; telemetry: GenerationTelemetry }
+  | {
+      status: "success";
+      picture: RenderedPicture;
+      session: MonospaceSession;
+      telemetry: GenerationTelemetry;
+    }
   | { status: "error"; error: string };
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
@@ -223,9 +230,10 @@ export function collectDiagnostics(value: unknown): string[] {
   return problems;
 }
 
-// Parses, normalizes (A11), diagnoses (A10) and renders a candidate into the current window
-// (A1). A refusal carries the candidate to send back: the serialized normalized description
-// when normalization applied, otherwise the candidate exactly as received.
+// Parses, normalizes (A11), diagnoses (A10) and renders a candidate through a session opened
+// from it into the current window (A1). A refusal carries the candidate to send back: the
+// serialized normalized description when normalization applied, otherwise the candidate
+// exactly as received.
 export function validateCandidate(candidate: string): CandidateValidation {
   let parsed: unknown;
   try {
@@ -242,11 +250,14 @@ export function validateCandidate(candidate: string): CandidateValidation {
     return { ok: false, refusedCandidate, error: problems.join("; ") };
   }
 
+  let session: MonospaceSession | null = null;
   try {
     const description = normalized as Description;
-    const picture = renderDescription(description, RENDER_WINDOW);
-    return { ok: true, description, picture };
+    session = MonospaceSession.open(description);
+    const picture = session.render(RENDER_WINDOW);
+    return { ok: true, description, picture, session };
   } catch (error) {
+    session?.free();
     return { ok: false, refusedCandidate, error: String(error) };
   }
 }
@@ -319,8 +330,9 @@ async function requestCandidate(
   return { ok: true, candidate: body.candidate, telemetry };
 }
 
-// A1/A7: one initial request and at most one repair round. The picture and telemetry in a
-// success come from the response that produced the accepted candidate.
+// A1/A7: one initial request and at most one repair round. The picture, session and telemetry
+// in a success come from the response that produced the accepted candidate, and ownership of
+// the session passes to the caller.
 export async function generateFromPrompt(
   prompt: string,
   fetchFn: FetchFn = fetch,
@@ -332,7 +344,12 @@ export async function generateFromPrompt(
 
   const validated = validateCandidate(first.candidate);
   if (validated.ok) {
-    return { status: "success", picture: validated.picture, telemetry: first.telemetry };
+    return {
+      status: "success",
+      picture: validated.picture,
+      session: validated.session,
+      telemetry: first.telemetry,
+    };
   }
 
   const repaired = await requestCandidate(
@@ -346,7 +363,12 @@ export async function generateFromPrompt(
 
   const revalidated = validateCandidate(repaired.candidate);
   if (revalidated.ok) {
-    return { status: "success", picture: revalidated.picture, telemetry: repaired.telemetry };
+    return {
+      status: "success",
+      picture: revalidated.picture,
+      session: revalidated.session,
+      telemetry: repaired.telemetry,
+    };
   }
 
   return { status: "error", error: revalidated.error };
