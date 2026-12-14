@@ -27,31 +27,31 @@ in production as Worker secrets), and reads an optional `AI_BASE_URL` binding th
 upstream chosen by those bindings alone, with no provider or model choice in the UI; today it is
 OpenAI. The Worker makes a single upstream `POST {AI_BASE_URL}/chat/completions` request with
 `response_format: { "type": "json_schema", "json_schema": { "name": "description", "strict": true, "schema": … } }`,
-a bounded `max_completion_tokens` of 4096 (and `reasoning_effort: "low"` when calling OpenAI GPT-5,
-GPT-6 or o-series reasoning models), instructing the model to emit one monospace `Description` JSON
-object and nothing else; on repair requests it forwards the original prompt, refused candidate and
-error as a multi-turn exchange, and rejects `finish_reason: "length"` completions with HTTP 502 so
-truncated output never burns the repair round. The system prompt carries structured sections
-covering the description format from the monospace repository (envelope, box, line and connector
-shapes, the five standalone strokes while forbidding mixing-only tables as standalone shape strokes,
-all seven symbol styles, endpoint and terminal forms including `effective_out` standoff), layout
-rules to compose one compact diagram starting with positive margin near `(2, 1)` (non-overlapping
-sibling spacing, direct offset-free `"reference"` connections for hierarchies/trees so branches
-merge cleanly rather than using manual bus lines, odd widths and line-midpoint `"reference"` offsets
-on sequence lifelines rather than `"point"` endpoints, connector clearance, no obstacle avoidance,
-and transparent-frame container composition without centered frame text), scope discipline, a
-canonical multi-shape JSON example, and the common mistakes a spike measured: `next_id` strictly
-greater than every id, labelled boxes at least four cells wider than their longest label line and
-tall enough for all lines, fill omitted or a decorative non-alphanumeric glyph, exactly the
-connectors the diagram implies, and `arm` at the `from` end with a `solid` symbol at the `to` end
-for an arrow. There is no fixed generation window: a description has no canvas, shapes outside the
-page's current render window are still a successful candidate, and the current 98 by 29 render
-window and rulers are unchanged by this spec. The handler stays thin for the free Worker CPU budget:
-a plain `fetch`, no provider SDK. `latencyMs` is measured around the upstream call, and
-`tokensPerSec` is derived from reported completion usage and `latencyMs` (or `null` when usage is
-absent or zero). The Worker trims the model's content and strips one surrounding Markdown code
-fence, when present, so `candidate` is always raw JSON text and a merely fenced answer never
-consumes the repair round.
+a bounded `max_completion_tokens` of 4096 (and `reasoning_effort: "medium"` when calling OpenAI
+GPT-6 reasoning models, `"low"` for GPT-5 or o-series), instructing the model to emit one monospace
+`Description` JSON object and nothing else; on repair requests it forwards the original prompt,
+refused candidate and error as a multi-turn exchange, and rejects `finish_reason: "length"`
+completions with HTTP 502 so truncated output never burns the repair round. The system prompt
+carries structured sections covering the description format from the monospace repository (envelope,
+box, line and connector shapes, the five standalone strokes while forbidding mixing-only tables as
+standalone shape strokes, all seven symbol styles, endpoint and terminal forms including
+`effective_out` standoff), layout rules to compose one compact diagram starting with positive margin
+near `(2, 1)` (non-overlapping sibling spacing, direct offset-free `"reference"` connections for
+hierarchies/trees so branches merge cleanly rather than using manual bus lines, odd widths and
+line-midpoint `"reference"` offsets on sequence lifelines rather than `"point"` endpoints, connector
+clearance, no obstacle avoidance, and transparent-frame container composition without centered frame
+text), scope discipline, a canonical multi-shape JSON example, and the common mistakes a spike
+measured: `next_id` strictly greater than every id, labelled boxes at least four cells wider than
+their longest label line and tall enough for all lines, fill omitted or a decorative
+non-alphanumeric glyph, exactly the connectors the diagram implies, and `arm` at the `from` end with
+a `solid` symbol at the `to` end for an arrow. There is no fixed generation window: a description
+has no canvas, shapes outside the page's current render window are still a successful candidate, and
+the current 98 by 29 render window and rulers are unchanged by this spec. The handler stays thin for
+the free Worker CPU budget: a plain `fetch`, no provider SDK. `latencyMs` is measured around the
+upstream call, and `tokensPerSec` is derived from reported completion usage and `latencyMs` (or
+`null` when usage is absent or zero). The Worker trims the model's content and strips one
+surrounding Markdown code fence, when present, so `candidate` is always raw JSON text and a merely
+fenced answer never consumes the repair round.
 
 Because the endpoint is public and backed by an API key, the Worker enforces basic protections: it
 rejects empty or over-length prompts (over 1,000 characters), malformed JSON bodies and malformed

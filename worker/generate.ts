@@ -294,7 +294,8 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
   };
   if (isOpenAiReasoningModel(config.baseUrl, modelId)) {
-    upstreamPayload.reasoning_effort = "medium";
+    // GPT-6 runs at this branch's compared effort; a GPT-5 or o-series rollback keeps today's low.
+    upstreamPayload.reasoning_effort = /^gpt-6(?:$|[-.])/iu.test(modelId) ? "medium" : "low";
   }
 
   const controller = new AbortController();

@@ -107,6 +107,13 @@ describe("Worker", () => {
           visit(record[keyword], `${where}.${keyword}`);
         }
       }
+      // Definitions are referenced, never inlined, so walk them where they live; a `$ref` above
+      // only checks that the name resolves, it does not descend into the definition.
+      for (const [name, definition] of Object.entries(
+        (record.$defs ?? {}) as Record<string, unknown>,
+      )) {
+        visit(definition, `${where}.$defs.${name}`);
+      }
     };
 
     visit(GENERATE_DESCRIPTION_SCHEMA, "root");
@@ -350,7 +357,7 @@ describe("Worker", () => {
     }
   });
 
-  it("0006-A6 0006-A8: sets medium reasoning effort for OpenAI gpt-6 and gpt-5 models and rejects truncated completions", async () => {
+  it("0006-A6 0006-A8: sets medium reasoning effort for OpenAI gpt-6 models, low for the gpt-5 rollback path, and rejects truncated completions", async () => {
     const upstreamFetch = vi
       .fn()
       .mockResolvedValueOnce(
@@ -433,7 +440,7 @@ describe("Worker", () => {
       const rollbackPayload = JSON.parse(rollbackInit.body as string) as {
         reasoning_effort?: string;
       };
-      expect(rollbackPayload.reasoning_effort).toBe("medium");
+      expect(rollbackPayload.reasoning_effort).toBe("low");
     } finally {
       vi.stubGlobal("fetch", originalFetch);
     }
