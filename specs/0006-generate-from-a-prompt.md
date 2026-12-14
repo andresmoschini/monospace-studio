@@ -35,20 +35,21 @@ round. The system prompt carries structured sections covering the description fo
 monospace repository (envelope, box, line and connector shapes, the five standalone strokes while
 forbidding mixing-only tables as standalone shape strokes, all seven symbol styles, endpoint and
 terminal forms including `effective_out` standoff), layout rules to compose one compact diagram
-starting with positive margin near `(2, 1)` (center alignment, connector clearance, no obstacle
-avoidance, and transparent-frame container composition without centered frame text), scope
-discipline, a canonical multi-shape JSON example, and the common mistakes a spike measured:
-`next_id` strictly greater than every id, labelled boxes at least four cells wider than their
-longest label line and tall enough for all lines, fill omitted or a decorative non-alphanumeric
-glyph, exactly the connectors the diagram implies, and `arm` at the `from` end with a `solid` symbol
-at the `to` end for an arrow. There is no fixed generation window: a description has no canvas,
-shapes outside the page's current render window are still a successful candidate, and the current 98
-by 29 render window and rulers are unchanged by this spec. The handler stays thin for the free
-Worker CPU budget: a plain `fetch`, no provider SDK. `latencyMs` is measured around the upstream
-call, and `tokensPerSec` is derived from reported completion usage and `latencyMs` (or `null` when
-usage is absent or zero). The Worker trims the model's content and strips one surrounding Markdown
-code fence, when present, so `candidate` is always raw JSON text and a merely fenced answer never
-consumes the repair round.
+starting with positive margin near `(2, 1)` (center alignment with odd widths where attachments
+share a center, line-midpoint anchors and `"reference"` endpoints on lifelines/buses rather than
+`"point"` endpoints, connector clearance, no obstacle avoidance, and transparent-frame container
+composition without centered frame text), scope discipline, a canonical multi-shape JSON example,
+and the common mistakes a spike measured: `next_id` strictly greater than every id, labelled boxes
+at least four cells wider than their longest label line and tall enough for all lines, fill omitted
+or a decorative non-alphanumeric glyph, exactly the connectors the diagram implies, and `arm` at the
+`from` end with a `solid` symbol at the `to` end for an arrow. There is no fixed generation window:
+a description has no canvas, shapes outside the page's current render window are still a successful
+candidate, and the current 98 by 29 render window and rulers are unchanged by this spec. The handler
+stays thin for the free Worker CPU budget: a plain `fetch`, no provider SDK. `latencyMs` is measured
+around the upstream call, and `tokensPerSec` is derived from reported completion usage and
+`latencyMs` (or `null` when usage is absent or zero). The Worker trims the model's content and
+strips one surrounding Markdown code fence, when present, so `candidate` is always raw JSON text and
+a merely fenced answer never consumes the repair round.
 
 Because the endpoint is public and backed by an API key, the Worker enforces basic protections: it
 rejects empty or over-length prompts (over 1,000 characters), malformed JSON bodies and malformed
