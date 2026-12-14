@@ -261,8 +261,21 @@ export default function App(): ReactElement {
             ┌┐
           </span>
           <h1 className="brand-title">Monospace Studio</h1>
-          <a className="shipmas-badge" href={SHIPMAS_URL} target="_blank" rel="noreferrer">
-            Merry Shipmas &apos;26
+          <a
+            className="shipmas-badge"
+            href={SHIPMAS_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="Monospace Studio was built and shipped for Merry Shipmas '26"
+            aria-label="Shipped for Merry Shipmas '26"
+          >
+            <span className="shipmas-badge-icon" aria-hidden="true">
+              ✦
+            </span>
+            <span className="shipmas-badge-full">Shipped for Merry Shipmas &apos;26</span>
+            <span className="shipmas-badge-short" aria-hidden="true">
+              Shipmas &apos;26
+            </span>
           </a>
           <span
             className={`status-pill ${outcome.error !== null ? "status-pill-error" : "status-pill-live"}`}

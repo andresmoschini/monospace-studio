@@ -1,5 +1,10 @@
 # Monospace Studio
 
+[![Shipped for Merry Shipmas ’26](https://img.shields.io/badge/Merry_Shipmas-Shipped%20%E2%80%9926-B91C1C?style=for-the-badge&labelColor=15803D)](https://merryshipmas.com/)
+
+**Shipped for [Merry Shipmas ’26](https://merryshipmas.com/)** — live at
+[`monospace-studio.andresmoschini.workers.dev`](https://monospace-studio.andresmoschini.workers.dev/).
+
 Monospace Studio brings the [monospace](https://github.com/andresmoschini/monospace) project to the
 browser: it is a Vite, React and TypeScript app that renders text diagrams on the page.
 

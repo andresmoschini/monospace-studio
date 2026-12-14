@@ -62,7 +62,7 @@ describe("App editor workspace", () => {
   it("links the Merry Shipmas badge and the monospace project reference", () => {
     render(<App />);
 
-    const shipmasLink = screen.getByRole("link", { name: "Merry Shipmas '26" });
+    const shipmasLink = screen.getByRole("link", { name: "Shipped for Merry Shipmas '26" });
     expect(shipmasLink.getAttribute("href")).toBe("https://merryshipmas.com/");
 
     const projectLink = screen.getByRole("link", { name: "monospace project" });
