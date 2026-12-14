@@ -206,6 +206,10 @@ export default function App(): ReactElement {
     if (isGenerating) {
       return;
     }
+    if (prompt.trim().length === 0) {
+      setGenerationError("Prompt must be 1 to 1000 characters");
+      return;
+    }
 
     setIsGenerating(true);
     setGenerationError(null);

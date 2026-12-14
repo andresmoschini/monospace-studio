@@ -224,4 +224,17 @@ describe("App prompt generation", () => {
     expect(alert.textContent).toContain("AI provider timed out");
     expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
   });
+
+  it("0006-A4: submitting a blank prompt shows an alert without calling /api/generate", async () => {
+    const fetchFn = vi.fn(() => Promise.reject(new Error("must not be called")));
+    vi.stubGlobal("fetch", fetchFn);
+
+    render(<App />);
+    submitPrompt("   ");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Prompt must be 1 to 1000 characters");
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
 });
