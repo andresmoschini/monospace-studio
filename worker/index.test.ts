@@ -159,6 +159,7 @@ describe("Worker", () => {
         messages: Array<{ role: string; content: string }>;
         response_format: { type: string };
         max_completion_tokens: number;
+        reasoning_effort?: string;
       };
       expect(upstreamBody.model).toBe("sample-model-id");
       expect(upstreamBody.messages[0]?.content).toBe(GENERATE_SYSTEM_PROMPT);
@@ -166,7 +167,8 @@ describe("Worker", () => {
       expect(GENERATE_SYSTEM_PROMPT).toContain("solid-pointer");
       expect(GENERATE_SYSTEM_PROMPT).not.toContain("98 by 29");
       expect(upstreamBody.response_format).toEqual({ type: "json_object" });
-      expect(upstreamBody.max_completion_tokens).toBe(2_500);
+      expect(upstreamBody.max_completion_tokens).toBe(4_096);
+      expect(upstreamBody.reasoning_effort).toBeUndefined();
       expect(upstreamBody.messages[1]?.content).toContain("draw a login box");
     } finally {
       vi.stubGlobal("fetch", originalFetch);
@@ -230,7 +232,7 @@ describe("Worker", () => {
     }
   });
 
-  it("0006-A7: a repair request forwards the refused candidate and error to the AI provider", async () => {
+  it("0006-A7: a repair request forwards the refused candidate and error as multi-turn messages", async () => {
     const upstreamFetch = vi.fn(() =>
       Promise.resolve(
         new Response(
@@ -264,11 +266,75 @@ describe("Worker", () => {
       const upstreamBody = JSON.parse(init.body as string) as {
         messages: Array<{ role: string; content: string }>;
       };
-      const userContent = upstreamBody.messages[1]?.content ?? "";
-      expect(userContent).toContain("draw a login box");
-      expect(userContent).toContain("missing field `terminal`");
-      expect(userContent).toContain("not json");
-      expect(userContent).toContain("corrected Description JSON");
+      expect(upstreamBody.messages).toHaveLength(4);
+      expect(upstreamBody.messages[1]).toEqual({ role: "user", content: "draw a login box" });
+      expect(upstreamBody.messages[2]).toEqual({ role: "assistant", content: "not json" });
+      expect(upstreamBody.messages[3]?.role).toBe("user");
+      expect(upstreamBody.messages[3]?.content).toContain("missing field `terminal`");
+      expect(upstreamBody.messages[3]?.content).toContain("corrected Description JSON");
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0006-A6 0006-A8: sets low reasoning effort for OpenAI gpt-5 models and rejects truncated completions", async () => {
+    const upstreamFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            model: "gpt-5.4-mini",
+            choices: [{ message: { content: '{"next_id":1,"shapes":[]}' }, finish_reason: "stop" }],
+            usage: { completion_tokens: 20 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            model: "gpt-5.4-mini",
+            choices: [{ message: { content: '{"next_id":' }, finish_reason: "length" }],
+            usage: { completion_tokens: 4096 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const openAiEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "gpt-5.4-mini",
+      };
+
+      const okResponse = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: "draw a box" }),
+        }),
+        openAiEnv,
+      );
+      expect(okResponse.status).toBe(200);
+      const [, okInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const okPayload = JSON.parse(okInit.body as string) as { reasoning_effort?: string };
+      expect(okPayload.reasoning_effort).toBe("low");
+
+      const truncatedResponse = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: "draw a huge diagram" }),
+        }),
+        openAiEnv,
+      );
+      expect(truncatedResponse.status).toBe(502);
+      expect(parseJson(await truncatedResponse.text())).toEqual({
+        error: "AI provider response exceeded token limit",
+      });
     } finally {
       vi.stubGlobal("fetch", originalFetch);
     }

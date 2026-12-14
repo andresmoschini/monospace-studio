@@ -23,7 +23,7 @@ export function resolveAiConfig(
 }
 
 export const GENERATE_TIMEOUT_MS = 30_000;
-export const GENERATE_MAX_COMPLETION_TOKENS = 2_500;
+export const GENERATE_MAX_COMPLETION_TOKENS = 4_096;
 
 const MAX_PROMPT_LENGTH = 1_000;
 const MAX_REPAIR_CANDIDATE_LENGTH = 20_000;
@@ -86,8 +86,42 @@ interface GenerateRequestBody {
 
 interface AiCompletion {
   model?: unknown;
-  choices?: Array<{ message?: { content?: unknown } }>;
+  choices?: Array<{ message?: { content?: unknown }; finish_reason?: unknown }>;
   usage?: { completion_tokens?: unknown };
+}
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+function isOpenAiReasoningModel(baseUrl: string, modelId: string): boolean {
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === "api.openai.com" && /^(?:gpt-5|o[134])(?:$|[-.])/iu.test(modelId);
+  } catch {
+    return false;
+  }
+}
+
+function buildMessages(
+  prompt: string,
+  repair: { candidate: string; error: string } | undefined,
+): ChatMessage[] {
+  const messages: ChatMessage[] = [
+    { role: "system", content: GENERATE_SYSTEM_PROMPT },
+    { role: "user", content: prompt.trim() },
+  ];
+  if (repair !== undefined) {
+    messages.push(
+      { role: "assistant", content: repair.candidate },
+      {
+        role: "user",
+        content: `Previous candidate was refused: ${repair.error}\nReturn a corrected Description JSON only.`,
+      },
+    );
+  }
+  return messages;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -146,11 +180,19 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     return jsonResponse({ error: "AI provider is not configured" }, 502);
   }
 
-  const repairText =
+  const validRepair =
     repair && typeof repair.candidate === "string" && typeof repair.error === "string"
-      ? `\nPrevious candidate was refused: ${repair.error}\nCandidate: ${repair.candidate}\nReturn a corrected Description JSON only.`
-      : "";
-  const userContent = `${prompt.trim()}${repairText}`;
+      ? { candidate: repair.candidate, error: repair.error }
+      : undefined;
+  const upstreamPayload: Record<string, unknown> = {
+    model: modelId,
+    messages: buildMessages(prompt, validRepair),
+    response_format: { type: "json_object" },
+    max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
+  };
+  if (isOpenAiReasoningModel(config.baseUrl, modelId)) {
+    upstreamPayload.reasoning_effort = "low";
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
@@ -163,15 +205,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model: modelId,
-        messages: [
-          { role: "system", content: GENERATE_SYSTEM_PROMPT },
-          { role: "user", content: userContent },
-        ],
-        response_format: { type: "json_object" },
-        max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
-      }),
+      body: JSON.stringify(upstreamPayload),
       signal: controller.signal,
     });
   } catch (error) {
@@ -196,7 +230,11 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     return jsonResponse({ error: "AI provider returned an invalid response" }, 502);
   }
 
-  const rawCandidate = completion.choices?.[0]?.message?.content;
+  const choice = completion.choices?.[0];
+  if (choice?.finish_reason === "length") {
+    return jsonResponse({ error: "AI provider response exceeded token limit" }, 502);
+  }
+  const rawCandidate = choice?.message?.content;
   const candidate = typeof rawCandidate === "string" ? normalizeCandidate(rawCandidate) : "";
   if (candidate.length === 0) {
     return jsonResponse({ error: "AI provider returned no candidate" }, 502);
