@@ -121,12 +121,12 @@ describe("App roadmap", () => {
     const laterSection = roadmapSection.slice(laterStart);
 
     expect(nowSection).toContain("Rendering the initial typed diagram");
-    expect(nowSection).not.toContain("Prompt-based diagram generation");
+    expect(nowSection).toContain("Generating a diagram from a written prompt");
     expect(nowSection).not.toContain("Opening and saving JSON and plain-text files");
     expect(nowSection).not.toContain("undo and redo");
 
     expect(nextSection).toContain("not yet available");
-    expect(nextSection).toContain("Prompt-based diagram generation");
+    expect(nextSection).not.toContain("written prompt");
     expect(nextSection).toContain("Opening and saving JSON and plain-text files");
     expect(nextSection).toContain("Interactive editing");
     expect(nextSection).toContain("undo and redo");

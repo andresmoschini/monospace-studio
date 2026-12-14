@@ -18,6 +18,7 @@ Deployed automatically from `main` on Cloudflare Workers (with branch previews f
 | [`https://monospace-studio.andresmoschini.workers.dev/`](https://monospace-studio.andresmoschini.workers.dev/)                     | `GET`  | The built web app (`dist/`)                                     |
 | [`https://monospace-studio.andresmoschini.workers.dev/api/health`](https://monospace-studio.andresmoschini.workers.dev/api/health) | `GET`  | Health check (`200` `{"ok": true}`; other methods return `405`) |
 | `/api`, `/api/*` (unknown routes)                                                                                                  | Any    | JSON `404` `{"error": "Not found"}` instead of client HTML      |
+| `/api/generate`                                                                                                                    | `POST` | Generates a diagram candidate from a prompt; see spec 0006      |
 
 ## Roadmap
 
@@ -35,12 +36,12 @@ Follow the project in the
 ### Now
 
 - Rendering the initial typed diagram in the browser through monospace-wasm.
+- Generating a diagram from a written prompt through `POST /api/generate`.
 
 ### Next
 
 Planned next, not yet available:
 
-- Prompt-based diagram generation from a written description.
 - Opening and saving JSON and plain-text files.
 - Interactive editing: select and move shapes, with undo and redo.
 
