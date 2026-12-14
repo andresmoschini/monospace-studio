@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactElement } from "react";
-import { renderDescription } from "monospace-wasm";
-import type { RenderedPicture } from "monospace-wasm";
+import { MonospaceSession } from "monospace-wasm";
+import type { Description, RenderedPicture } from "monospace-wasm";
 import { drawing } from "./drawing.ts";
 import { generateFromPrompt, RENDER_WINDOW as WINDOW } from "./generate.ts";
 import type { GenerationTelemetry } from "./generate.ts";
@@ -21,14 +21,27 @@ interface RenderOutcome {
   owners: RenderedPicture["owners"];
 }
 
-// A refused render becomes the visible notice the page shows instead of a blank screen: the
-// received error, converted to a string, with no picture and no owners to report.
-function renderInitial(): RenderOutcome {
+function freeSession(session: MonospaceSession | null): void {
+  if (session !== null) {
+    session.free();
+  }
+}
+
+// Opens a description as a session and renders it into the current window. A refusal becomes
+// the visible notice the page shows instead of a blank screen: the received error, converted
+// to a string, with no picture, no owners and no live session to report.
+function openSession(description: Description): {
+  session: MonospaceSession | null;
+  outcome: RenderOutcome;
+} {
+  let session: MonospaceSession | null = null;
   try {
-    const picture = renderDescription(drawing, WINDOW);
-    return { picture, error: null, owners: picture.owners };
+    session = MonospaceSession.open(description);
+    const picture = session.render(WINDOW);
+    return { session, outcome: { picture, error: null, owners: picture.owners } };
   } catch (error) {
-    return { picture: null, error: String(error), owners: [] };
+    freeSession(session);
+    return { session: null, outcome: { picture: null, error: String(error), owners: [] } };
   }
 }
 
@@ -138,7 +151,13 @@ const LATER_TOOLS: readonly GhostTool[] = [
 ];
 
 export default function App(): ReactElement {
-  const [outcome, setOutcome] = useState<RenderOutcome>(renderInitial);
+  // The initial session is opened once into state and held in a ref as the single owner of the
+  // diagram; replacing it frees the previous one (see replaceSession) and unmounting frees the
+  // active one (see the mount effect below).
+  const [initialSession] = useState(() => openSession(drawing));
+  const sessionRef = useRef<MonospaceSession | null>(initialSession.session);
+  const sessionReleasedRef = useRef<boolean>(false);
+  const [outcome, setOutcome] = useState<RenderOutcome>(initialSession.outcome);
   const [prompt, setPrompt] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -173,6 +192,23 @@ export default function App(): ReactElement {
     };
   }, []);
 
+  // Unmounting frees the active session. Under StrictMode the simulated unmount frees the
+  // first session and the remount reopens the initial drawing, so the live session afterwards
+  // is a fresh instance and no call ever lands on a freed one.
+  useEffect(() => {
+    if (sessionReleasedRef.current) {
+      sessionReleasedRef.current = false;
+      const reopened = openSession(drawing);
+      sessionRef.current = reopened.session;
+      setOutcome(reopened.outcome);
+    }
+    return () => {
+      freeSession(sessionRef.current);
+      sessionRef.current = null;
+      sessionReleasedRef.current = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!roadmapOpen) return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -201,6 +237,25 @@ export default function App(): ReactElement {
     }, 1800);
   }
 
+  // Single session-replacement path: the new session becomes the active one, the previous is
+  // freed, and its render into the current window replaces the stored picture. Session-scoped
+  // UI resets here — any active alert clears and the generation telemetry badge drops (a
+  // generation success sets its own badge right after replacing). A refusal while rendering
+  // the new session keeps the previous picture and shows the error as the alert instead.
+  function replaceSession(next: MonospaceSession): void {
+    const previous = sessionRef.current;
+    sessionRef.current = next;
+    freeSession(previous);
+    try {
+      const picture = next.render(WINDOW);
+      setOutcome({ picture, error: null, owners: picture.owners });
+    } catch (error) {
+      setOutcome((current) => ({ ...current, error: String(error) }));
+    }
+    setGenerationError(null);
+    setTelemetry(null);
+  }
+
   async function handleGenerateSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (isGenerating) {
@@ -216,7 +271,7 @@ export default function App(): ReactElement {
     try {
       const result = await generateFromPrompt(prompt);
       if (result.status === "success") {
-        setOutcome({ picture: result.picture, error: null, owners: result.picture.owners });
+        replaceSession(result.session);
         setTelemetry(result.telemetry);
       } else {
         // A8/A7: the previous picture and telemetry badge stay untouched on any failure.
