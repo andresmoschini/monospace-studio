@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
 import {
   AI_DEFAULT_BASE_URL,
   GENERATE_SYSTEM_PROMPT,
@@ -55,6 +56,67 @@ describe("Worker", () => {
     });
     expect(normalizeCandidate('  ```json\n{"a":1}\n```  ')).toBe('{"a":1}');
     expect(normalizeCandidate('{"a":1}')).toBe('{"a":1}');
+  });
+
+  it("0006-A9: the Description response schema is strict and stays inside the structured-output subset", () => {
+    const definitions = GENERATE_DESCRIPTION_SCHEMA.$defs as unknown as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+    const visit = (node: unknown, where: string): void => {
+      if (Array.isArray(node)) {
+        node.forEach((entry, index) => {
+          visit(entry, `${where}[${String(index)}]`);
+        });
+        return;
+      }
+      if (typeof node !== "object" || node === null) {
+        return;
+      }
+      const record = node as Record<string, unknown>;
+
+      // The supported subset of strict structured outputs has none of these keywords.
+      for (const forbidden of ["allOf", "not", "if", "then", "else", "dependentRequired"]) {
+        expect(record[forbidden], `${where} uses ${forbidden}`).toBeUndefined();
+      }
+
+      const reference = record.$ref;
+      if (typeof reference === "string") {
+        expect(
+          definitions[reference.replace("#/$defs/", "")],
+          `${where} names a missing def`,
+        ).toBeDefined();
+        return;
+      }
+
+      const properties = (record.properties ?? {}) as Record<string, unknown>;
+      if (record.type === "object") {
+        expect(record.additionalProperties, `${where} must close its object`).toBe(false);
+        expect(
+          [...((record.required as string[] | undefined) ?? [])].sort(),
+          `${where} must require every property`,
+        ).toEqual(Object.keys(properties).sort());
+      }
+
+      for (const [name, property] of Object.entries(properties)) {
+        visit(property, `${where}.properties.${name}`);
+      }
+      for (const keyword of ["items", "anyOf"] as const) {
+        if (record[keyword] !== undefined) {
+          visit(record[keyword], `${where}.${keyword}`);
+        }
+      }
+    };
+
+    visit(GENERATE_DESCRIPTION_SCHEMA, "root");
+    expect(definitions.shape).toBeDefined();
+    expect(definitions.endpoint).toBeDefined();
+    expect((GENERATE_DESCRIPTION_SCHEMA as { type: string }).type).toBe("object");
+    expect(JSON.stringify(GENERATE_DESCRIPTION_SCHEMA)).toContain('"minimum":2');
+    expect(JSON.stringify(GENERATE_DESCRIPTION_SCHEMA)).toContain('"minimum":1');
+    expect(JSON.stringify(GENERATE_DESCRIPTION_SCHEMA)).toContain("light-round");
+    expect(JSON.stringify(GENERATE_DESCRIPTION_SCHEMA)).toContain("small-outline");
   });
 
   it("0005-A1: wrangler configuration wires dist assets to the Worker entry point", () => {
@@ -157,7 +219,10 @@ describe("Worker", () => {
       const upstreamBody = JSON.parse(init.body as string) as {
         model: string;
         messages: Array<{ role: string; content: string }>;
-        response_format: { type: string };
+        response_format: {
+          type: string;
+          json_schema: { name: string; strict: boolean; schema: unknown };
+        };
         max_completion_tokens: number;
         reasoning_effort?: string;
       };
@@ -170,8 +235,12 @@ describe("Worker", () => {
       expect(GENERATE_SYSTEM_PROMPT).toContain("Trees, class hierarchies, and fan-in/fan-out");
       expect(GENERATE_SYSTEM_PROMPT).toContain("Sequence diagrams and lifelines");
       expect(GENERATE_SYSTEM_PROMPT).not.toContain("98 by 29");
-      expect(upstreamBody.response_format).toEqual({ type: "json_object" });
+      expect(upstreamBody.response_format.type).toBe("json_schema");
+      expect(upstreamBody.response_format.json_schema.name).toBe("description");
+      expect(upstreamBody.response_format.json_schema.strict).toBe(true);
+      expect(upstreamBody.response_format.json_schema.schema).toEqual(GENERATE_DESCRIPTION_SCHEMA);
       expect(upstreamBody.max_completion_tokens).toBe(4_096);
+      // A non-reasoning model on the OpenAI host gets no `reasoning_effort` at all.
       expect(upstreamBody.reasoning_effort).toBeUndefined();
       expect(upstreamBody.messages[1]?.content).toContain("draw a login box");
     } finally {
@@ -281,13 +350,13 @@ describe("Worker", () => {
     }
   });
 
-  it("0006-A6 0006-A8: sets low reasoning effort for OpenAI gpt-5 models and rejects truncated completions", async () => {
+  it("0006-A6 0006-A8: sets low reasoning effort for OpenAI gpt-6 and gpt-5 models and rejects truncated completions", async () => {
     const upstreamFetch = vi
       .fn()
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            model: "gpt-5.4-mini",
+            model: "gpt-6-luna",
             choices: [{ message: { content: '{"next_id":1,"shapes":[]}' }, finish_reason: "stop" }],
             usage: { completion_tokens: 20 },
           }),
@@ -297,9 +366,19 @@ describe("Worker", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            model: "gpt-5.4-mini",
+            model: "gpt-6-luna",
             choices: [{ message: { content: '{"next_id":' }, finish_reason: "length" }],
             usage: { completion_tokens: 4096 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            model: "gpt-5.4-mini",
+            choices: [{ message: { content: '{"next_id":1,"shapes":[]}' }, finish_reason: "stop" }],
+            usage: { completion_tokens: 20 },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
@@ -311,7 +390,7 @@ describe("Worker", () => {
       const openAiEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "gpt-5.4-mini",
+        AI_MODEL_ID: "gpt-6-luna",
       };
 
       const okResponse = await handleRequest(
@@ -339,6 +418,22 @@ describe("Worker", () => {
       expect(parseJson(await truncatedResponse.text())).toEqual({
         error: "AI provider response exceeded token limit",
       });
+
+      // Rollback stays a pure `AI_MODEL_ID` change: `gpt-5` keeps matching.
+      const rollbackResponse = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: "draw a box" }),
+        }),
+        { ...openAiEnv, AI_MODEL_ID: "gpt-5.4-mini" },
+      );
+      expect(rollbackResponse.status).toBe(200);
+      const [, rollbackInit] = upstreamFetch.mock.calls[2] as unknown as [string, RequestInit];
+      const rollbackPayload = JSON.parse(rollbackInit.body as string) as {
+        reasoning_effort?: string;
+      };
+      expect(rollbackPayload.reasoning_effort).toBe("low");
     } finally {
       vi.stubGlobal("fetch", originalFetch);
     }
@@ -353,7 +448,8 @@ describe("Worker", () => {
     // Previews do not inherit production settings: the AI vars and the rate limit binding must
     // be mirrored inside the previews block, or a preview deploy sees neither.
     const previewsSection = config.slice(config.indexOf('"previews"'));
-    expect(previewsSection).toContain('"AI_MODEL_ID": "gpt-5.4-mini"');
+    expect(previewsSection).toContain('"AI_MODEL_ID": "gpt-6-luna"');
+    expect(config).toContain('"AI_MODEL_ID": "gpt-6-luna"');
     expect(previewsSection).toContain('"AI_BASE_URL": "https://api.openai.com/v1"');
     expect(previewsSection).toContain('"name": "AI_RATE_LIMIT"');
     expect(previewsSection).toContain('"limit": 10');

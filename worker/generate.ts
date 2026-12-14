@@ -1,3 +1,5 @@
+import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
+
 export interface Env {
   ASSETS: Fetcher;
   AI_API_KEY?: string;
@@ -190,7 +192,9 @@ interface ChatMessage {
 function isOpenAiReasoningModel(baseUrl: string, modelId: string): boolean {
   try {
     const host = new URL(baseUrl).hostname.toLowerCase();
-    return host === "api.openai.com" && /^(?:gpt-5|o[134])(?:$|[-.])/iu.test(modelId);
+    // Both `gpt-6` and `gpt-5` match on purpose: rollback from Luna is then a pure `AI_MODEL_ID`
+    // change, and the effort below keeps its meaning.
+    return host === "api.openai.com" && /^(?:gpt-[56]|o[134])(?:$|[-.])/iu.test(modelId);
   } catch {
     return false;
   }
@@ -279,7 +283,14 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const upstreamPayload: Record<string, unknown> = {
     model: modelId,
     messages: buildMessages(prompt, validRepair),
-    response_format: { type: "json_object" },
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "description",
+        strict: true,
+        schema: GENERATE_DESCRIPTION_SCHEMA,
+      },
+    },
     max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
   };
   if (isOpenAiReasoningModel(config.baseUrl, modelId)) {
