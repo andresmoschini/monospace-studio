@@ -63,7 +63,9 @@ npm run dev:worker # the Worker on port 8787; Vite proxies /api to it
 ```
 
 The Worker serves the built client from `./dist` (see `wrangler.jsonc`), so run `npm run build` once
-before `npm run dev:worker` on a clean clone to generate `./dist` for the first time.
+before `npm run dev:worker` on a clean clone to generate `./dist` for the first time. To enable
+`POST /api/generate` locally, copy `.env.example` to `.dev.vars` (gitignored) and supply
+`AI_API_KEY`.
 
 Other commands:
 
