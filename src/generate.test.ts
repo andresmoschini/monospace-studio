@@ -3,6 +3,7 @@ import {
   collectDiagnostics,
   generateFromPrompt,
   normalizeNextId,
+  stripNullFields,
   validateCandidate,
 } from "./generate.ts";
 
@@ -28,6 +29,39 @@ function validCandidate(): string {
         size: { width: 16, height: 3 },
         stroke: "light",
         text: "Login",
+      },
+    ],
+  });
+}
+
+// What strict structured outputs emits for the Rust optionals: every property present, an absent
+// one spelled `null`.
+function nullableCandidate(): string {
+  return JSON.stringify({
+    next_id: 3,
+    shapes: [
+      {
+        kind: "box",
+        id: 1,
+        at: { x: 2, y: 1 },
+        size: { width: 10, height: 3 },
+        stroke: "light",
+        fill: null,
+        text: null,
+      },
+      {
+        kind: "connector",
+        id: 2,
+        from: {
+          at: { kind: "reference", shape: 1, anchor: "right", offset: null, out: null },
+          terminal: { kind: "arm" },
+        },
+        to: {
+          at: { kind: "point", x: 20, y: 2 },
+          leaving: "left",
+          terminal: { kind: "symbol", style: "solid" },
+        },
+        stroke: "light",
       },
     ],
   });
@@ -210,6 +244,111 @@ describe("generate candidate validation", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       result.session.free();
+    }
+  });
+
+  it("0006-A1: stripNullFields removes null-valued properties and keeps everything else", () => {
+    const untouched = { next_id: 2, shapes: [{ kind: "box", id: 1, text: "Login" }] };
+    expect(stripNullFields(untouched)).toBe(untouched);
+
+    const stripped = stripNullFields({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          fill: null,
+          text: "Login",
+        },
+        {
+          kind: "connector",
+          id: 2,
+          from: { at: { kind: "reference", shape: 1, offset: { dx: 0, dy: null }, out: null } },
+        },
+      ],
+    });
+
+    expect(stripped).toEqual({
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, text: "Login" },
+        {
+          kind: "connector",
+          id: 2,
+          from: { at: { kind: "reference", shape: 1, offset: { dx: 0 } } },
+        },
+      ],
+    });
+  });
+
+  it("0006-A1: a candidate carrying strict-mode nulls validates, opens and holds no nulls", () => {
+    const result = validateCandidate(nullableCandidate());
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.session.describe()).toEqual({
+        next_id: 3,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 2, y: 1 },
+            size: { width: 10, height: 3 },
+            stroke: "light",
+          },
+          {
+            kind: "connector",
+            id: 2,
+            from: {
+              // A stripped `offset` restores the Rust default, a zero delta.
+              at: { kind: "reference", shape: 1, anchor: "right", offset: { dx: 0, dy: 0 } },
+              terminal: { kind: "arm" },
+            },
+            to: {
+              at: { kind: "point", x: 20, y: 2 },
+              leaving: "left",
+              terminal: { kind: "symbol", style: "solid" },
+            },
+            stroke: "light",
+          },
+        ],
+      });
+      result.session.free();
+    }
+  });
+
+  it("0006-A7: a refusal sends back the cleaned and normalized candidate, never raw nulls", () => {
+    const refused = JSON.stringify({
+      next_id: 99,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 4, height: 3 },
+          stroke: "light",
+          fill: null,
+          text: null,
+        },
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 6, y: 0 },
+          size: { width: 4, height: 3 },
+          stroke: "light",
+          fill: null,
+          text: null,
+        },
+      ],
+    });
+
+    const result = validateCandidate(refused);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain("Duplicate shape id 1");
+      expect(result.refusedCandidate).not.toContain("null");
+      expect((JSON.parse(result.refusedCandidate) as { next_id: number }).next_id).toBe(2);
     }
   });
 

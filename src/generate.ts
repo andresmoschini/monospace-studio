@@ -74,6 +74,38 @@ function positiveIntegerId(shape: unknown): number | null {
   return Number.isInteger(shape.id) && shape.id > 0 ? shape.id : null;
 }
 
+// Strips every null-valued property, recursively through objects and arrays. The generation
+// schema is strict, so an absent Rust optional is expressed as required-but-nullable, while the
+// description format spells absence as a missing key (and a missing `offset`/`out` as the Rust
+// default). Returns the same reference when nothing was stripped.
+export function stripNullFields(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    let changed = false;
+    const items = value.map((item) => {
+      const stripped = stripNullFields(item);
+      changed = changed || stripped !== item;
+      return stripped;
+    });
+    return changed ? items : value;
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+
+  let changed = false;
+  const stripped: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === null) {
+      changed = true;
+      continue;
+    }
+    const nested = stripNullFields(entry);
+    changed = changed || nested !== entry;
+    stripped[key] = nested;
+  }
+  return changed ? stripped : value;
+}
+
 // A11: overwrites `next_id` with one greater than the largest positive integer shape id, or 1
 // when there is none. A largest id of 65535 cannot be normalized within the u16 ids and is
 // returned unchanged for validation to refuse. Returns the same reference when not applicable.
@@ -230,10 +262,11 @@ export function collectDiagnostics(value: unknown): string[] {
   return problems;
 }
 
-// Parses, normalizes (A11), diagnoses (A10) and renders a candidate through a session opened
-// from it into the current window (A1). A refusal carries the candidate to send back: the
-// serialized normalized description when normalization applied, otherwise the candidate
-// exactly as received.
+// Parses, strips the strict-mode nulls the generation schema requires (restoring the format's
+// absence), normalizes (A11), diagnoses (A10) and renders a candidate through a session opened from it into
+// the current window (A1). A refusal carries the candidate to send back: the serialized cleaned
+// and normalized description when either step applied, otherwise the candidate exactly as
+// received.
 export function validateCandidate(candidate: string): CandidateValidation {
   let parsed: unknown;
   try {
@@ -242,7 +275,8 @@ export function validateCandidate(candidate: string): CandidateValidation {
     return { ok: false, refusedCandidate: candidate, error: String(error) };
   }
 
-  const normalized = normalizeNextId(parsed);
+  const cleaned = stripNullFields(parsed);
+  const normalized = normalizeNextId(cleaned);
   const refusedCandidate = normalized === parsed ? candidate : JSON.stringify(normalized);
 
   const problems = collectDiagnostics(normalized);
