@@ -57,7 +57,7 @@ Envelope:
 2) Line:
 {"kind": "line", "id": 2, "at": {"x": 2, "y": 6}, "len": 10, "orientation": "horizontal", "stroke": "light"}
 - "at": left end (horizontal) or top end (vertical), coordinates >= 0. "len": integer >= 1.
-- Reference anchors on a vertical line resolve "left"/"right" to its midpoint (x, y + floor((len - 1) / 2)); on a horizontal line, "top"/"bottom" resolve to (x + floor((len - 1) / 2), y). Use "offset" along the line to attach arrows at other rows or columns.
+- Reference anchors on a vertical line resolve "left"/"right" to its midpoint (x, y + floor((len - 1) / 2)); on a horizontal line, "top"/"bottom" resolve to (x + floor((len - 1) / 2), y). Use "offset" along vertical lifelines for sequence arrows (see rule 8).
 
 3) Connector:
 {"kind": "connector", "id": 3, "from": <endpoint>, "to": <endpoint>, "stroke": "light"}
@@ -90,25 +90,26 @@ Allowed symbol "style" values:
    - Directed A -> B: "from" on A with {"kind": "arm"}, "to" on B with {"kind": "symbol", "style": "solid"} (or "ascii" for ASCII diagrams).
    - Bidirectional A <-> B: "symbol" on both ends.
    - Undirected A -- B: "arm" on both ends.
-3. Spacing: Leave >= 4 columns horizontally and >= 3 rows vertically between connected boxes so connector shafts are clearly visible. Leave >= 2 cells between unconnected boxes.
+3. Spacing and non-overlap: Leave >= 4 columns horizontally and >= 3 rows vertically between connected boxes so connector shafts are clearly visible. Leave >= 2 cells between sibling/unconnected boxes (next.x >= prev.x + prev.width + 2), keep widths compact in wide multi-node rows, and never place two non-container boxes at overlapping coordinates.
 4. Straight alignment and odd dimensions: Reference anchors resolve to side centers: x + floor((width - 1) / 2), y + floor((height - 1) / 2).
-   - Prefer odd widths (7, 9, 11, 13, ...) on boxes with top/bottom connections or lifelines so the center column (x + (width - 1) / 2) is exact, and odd vertical line lengths (e.g., 11, 13) so midpoint rows are exact.
+   - Prefer odd widths (7, 9, 11, 13, ...) on sequence participant boxes (so lifeline cx = at.x + (width - 1) / 2 is exact) and odd vertical line lengths (e.g., 11, 13) so midpoint rows are exact.
    - Horizontal chains: share the same "y" and "height" (or centered y) to avoid Z-bends.
    - Vertical chains: share the same center x (or set "offset" on the wider box's reference).
-5. Multiple connectors on one side: Spread endpoints along the border with "offset" ({"dx": ..., "dy": ...}) instead of overlapping them on the same anchor cell.
+5. Multiple connectors on one side — trees vs parallel links:
+   - Trees, class hierarchies, and fan-in/fan-out: connect every branch directly between child and parent using plain "reference" endpoints with NO "offset" (omit "offset", default 0) and NO manual horizontal "line" bus — Monospace automatically routes and merges shared branches into a clean orthogonal trunk (┌───┬───┼───┐) anchored to the parent.
+   - Parallel peer links on the same side (e.g., separate bidirectional arrows between the same two boxes): spread only those endpoints slightly within the box span using "offset" (e.g., {"dy": -1} and {"dy": 1}).
 6. No obstacle avoidance: Connectors route along the shortest orthogonal path and will cross through boxes placed between endpoints. Never place unrelated boxes directly between two connected boxes; route around using "top"/"bottom" anchors if needed.
 7. Containers and frames:
    - Unfilled boxes are transparent inside; filled boxes occlude everything behind them.
    - Put the outer frame FIRST in "shapes", with NO "fill" and NO "text" on the frame itself (because box "text" is always centered in the middle of the box and collides with inner shapes).
    - If the frame needs a title, place a small label or header box near the top inside the frame, and place child boxes below it with >= 1 cell clear margin from every frame border.
-8. Sequence diagrams, lifelines, and buses:
+8. Sequence diagrams and lifelines:
    - Place participant boxes at the top with odd widths (e.g., 9 or 11) and generous horizontal spacing (>= 6 columns apart), centered at cx = at.x + (width - 1) / 2.
    - Draw each lifeline as a vertical "line" starting at {"x": cx, "y": box.y + box.height} with an odd "len" (e.g., 11 or 13).
    - Attach every sequence arrow BETWEEN the vertical lifeline "line" IDs using "reference" endpoints (NEVER "point" endpoints):
      - Left-to-right message: "from" on source lifeline ("anchor": "right", "terminal": {"kind": "arm"}) -> "to" on target lifeline ("anchor": "left", "terminal": {"kind": "symbol", "style": "solid"}), with identical "offset": {"dx": 0, "dy": row} on both ends.
      - Right-to-left reply: "from" on source lifeline ("anchor": "left", "terminal": {"kind": "arm"}) -> "to" on target lifeline ("anchor": "right", "terminal": {"kind": "symbol", "style": "solid"}), with identical "offset": {"dx": 0, "dy": row} on both ends.
      - Place consecutive arrows at evenly spaced "dy" offsets (e.g., -4, -1, 2, 5 relative to the lifeline midpoint) so they never collide.
-   - Similarly, for horizontal buses or timelines, attach branches to the horizontal "line" via "reference" ("anchor": "top" or "bottom") with "offset": {"dx": col, "dy": 0}.
 </rendering_and_layout>
 
 <example>

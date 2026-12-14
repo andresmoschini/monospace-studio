@@ -167,7 +167,8 @@ describe("Worker", () => {
       expect(GENERATE_SYSTEM_PROMPT).toContain("Never assign mixing table names");
       expect(GENERATE_SYSTEM_PROMPT).toContain("solid-pointer");
       expect(GENERATE_SYSTEM_PROMPT).toContain("Containers and frames");
-      expect(GENERATE_SYSTEM_PROMPT).toContain("Sequence diagrams, lifelines, and buses");
+      expect(GENERATE_SYSTEM_PROMPT).toContain("Trees, class hierarchies, and fan-in/fan-out");
+      expect(GENERATE_SYSTEM_PROMPT).toContain("Sequence diagrams and lifelines");
       expect(GENERATE_SYSTEM_PROMPT).not.toContain("98 by 29");
       expect(upstreamBody.response_format).toEqual({ type: "json_object" });
       expect(upstreamBody.max_completion_tokens).toBe(4_096);

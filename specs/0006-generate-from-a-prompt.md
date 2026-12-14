@@ -35,8 +35,9 @@ round. The system prompt carries structured sections covering the description fo
 monospace repository (envelope, box, line and connector shapes, the five standalone strokes while
 forbidding mixing-only tables as standalone shape strokes, all seven symbol styles, endpoint and
 terminal forms including `effective_out` standoff), layout rules to compose one compact diagram
-starting with positive margin near `(2, 1)` (center alignment with odd widths where attachments
-share a center, line-midpoint anchors and `"reference"` endpoints on lifelines/buses rather than
+starting with positive margin near `(2, 1)` (non-overlapping sibling spacing, direct offset-free
+`"reference"` connections for hierarchies/trees so branches merge cleanly rather than using manual
+bus lines, odd widths and line-midpoint `"reference"` offsets on sequence lifelines rather than
 `"point"` endpoints, connector clearance, no obstacle avoidance, and transparent-frame container
 composition without centered frame text), scope discipline, a canonical multi-shape JSON example,
 and the common mistakes a spike measured: `next_id` strictly greater than every id, labelled boxes
