@@ -5,6 +5,33 @@ try. Keep entries factual and concise. Never include raw PII, external links fro
 private sponsor tech bugs (Linq, Fetch.ai/Agentverse/ASI:One, Nebius Token Factory, Shelled AI bugs
 go only in private `sponsor_feedback`).
 
+## v2 (2026-12-14) — Generate a drawing from a prompt
+
+- **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
+- **What shipped:** Prompt-based diagram generation (PR #13, merge `66ae3ca`, Spec 0006
+  implemented):
+  - Prompt bar above the canvas: write what to draw, the current picture is replaced on success, and
+    a telemetry badge shows model, latency, and tokens/s. Blank prompts never reach the API;
+    failures leave the previous picture untouched.
+  - `POST /api/generate` Worker endpoint: OpenAI-compatible chat completions with server-side
+    `AI_API_KEY` (never in the client bundle), `gpt-5.4-mini`, 30-second timeout, bounded output,
+    one repair round, and an IP rate limit (10/min).
+  - Client-side candidate validation and repair (Spec 0006 criteria A1–A11): invalid candidates are
+    refused with deterministic diagnostics and sent back once for repair instead of rendering broken
+    output.
+  - The `AI Prompt Generator` ghost tool is gone; the page roadmap now points at Open/Save as next.
+- **User or peer signal:** Second ship of build week. Prompt generation was the first `Next` horizon
+  shown since v1, and the project already counts 18 real users.
+- **Verification:** PR #13 checks green in CI (gate, conventional commits, Workers preview build);
+  `npm run fix` and `npm run check` pass all 11 gate steps on `main` after the merge. Live
+  production check on 2026-12-14: `GET /` returns HTTP 200, an invalid `POST /api/generate` body
+  returns 400, and a real prompt ("Three boxes in a row labeled Start, Process, End, connected with
+  arrows") returned HTTP 200 with a valid candidate (`gpt-5.4-mini-2026-03-17`, 1645 ms, 153.8
+  tokens/s).
+- **Telemetry check:** 18 real users recorded by Merry Shipmas at ship time.
+- **Journey note (optional, for Wrapped):** The browser refuses invalid model output and asks for
+  one repair round, so a bad generation never replaces a good drawing.
+
 ## v1 (2026-12-13) — Editor UI Overhaul & Interactive Roadmap for Merry Shipmas
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`

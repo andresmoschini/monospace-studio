@@ -25,8 +25,9 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 2. Inspect the monospace diagram with sticky top-left cell rulers, copy the diagram as plain text,
    adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer to preview upcoming tools
    (`NEXT` and `LATER`).
-3. Upcoming next: generate a diagram from a short prompt, open/save `.json` or `.txt` files, and
-   select/move shapes with undo/redo.
+3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
+   replaces the picture with a generated diagram. Upcoming next: open/save `.json` or `.txt` files,
+   and select/move shapes with undo/redo.
 
 ## Completed Editor Shell
 
@@ -39,11 +40,14 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
       all five monospace stages and `Now` / `Next` / `Later` horizons
 - [x] Bottom status bar with tracked cell owners (`29 × 98`), `monospace-wasm` engine state, and
       repository links, plus mobile responsive layout (`< 768px`)
+- [x] Generate a diagram from a prompt (Spec 0006, PR #13): prompt bar, `POST /api/generate` Worker
+      endpoint with server-side provider key, client validation with one repair round, telemetry
+      badge; live in production since 2026-12-14
 
 ## Unified Journey Progress
 
 - [x] **Rung 1 (Day 1):** Working public `v1` live (HTTP 200, zero forced login wall)
-- [ ] **Rung 2 (Tracking):** Outside-user counter connected via `/ms/build` -> **Connect your app**
+- [x] **Rung 2 (Tracking):** Outside-user counter connected via `/ms/build` -> **Connect your app**
       (`/u.js` in `<head>`, or server-side hashed `/api/v1/public/users`) and confirmed **Connected
       · live**
 - [ ] **Rung 3 (Outside Users):** Shared with 5 real target users outside the team
@@ -56,21 +60,18 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-1. **AI Prompt Engine Integration (Spec 0006):** Connect the `AI Prompt Generator` flow to generate
-   typed `monospace` diagrams from plain-English descriptions using open models.
-2. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
+1. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
    existing `monospace` `.json` drawings and export clean plain-text ASCII/Unicode diagrams for
    Markdown and PRs.
-3. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Adopt the stateful `monospace-wasm`
+2. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Adopt the stateful `monospace-wasm`
    session (Spec 0003) to enable `Select & Move` directly on the grid with full `Undo / Redo`
    history.
 
 ## Next 1 Milestone
 
-- **Goal:** Ship the redesigned editor shell to
-  `https://monospace-studio.andresmoschini.workers.dev/`, connect outside-user tracking (`/u.js`),
-  and start implementing prompt-based diagram generation.
-- **User signal behind it:** Visitors and judges should immediately feel the crafted drafting studio
-  in under 30 seconds and understand both what works today (`monospace-wasm`) and what ships next.
-- **Done when:** PR #9 is updated and merged, the live URL returns HTTP 200 with the redesigned
-  workspace in an incognito browser, and outside-user tracking reports connected.
+- **Goal:** Give the 2 required peer feedback notes on the web, share the live v2 link with real
+  target users, and implement Open/Save JSON/TXT (Spec 0007) as the next ship.
+- **User signal behind it:** v2 (prompt generation) is live and verified in production with 18 real
+  users already recorded; peer feedback now gates the next rung.
+- **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
+  and v3 ships answering that feedback before submissions close (`Sun 20 Dec 04:59` local).
