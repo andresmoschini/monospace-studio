@@ -62,7 +62,7 @@ describe("App roadmap", () => {
     expect(now.textContent).not.toContain("Opening and saving JSON");
 
     expect(next.textContent).toContain("not yet available");
-    expect(next.textContent).not.toContain("written prompt");
+    expect(next.textContent).not.toContain("Prompt-based diagram generation");
     expect(next.textContent).toContain("Opening and saving JSON and plain-text files");
     expect(next.textContent).toContain("Interactive editing");
     expect(next.textContent).toContain("select and move shapes");
@@ -126,7 +126,7 @@ describe("App roadmap", () => {
     expect(nowSection).not.toContain("undo and redo");
 
     expect(nextSection).toContain("not yet available");
-    expect(nextSection).not.toContain("written prompt");
+    expect(nextSection).not.toContain("Prompt-based diagram generation");
     expect(nextSection).toContain("Opening and saving JSON and plain-text files");
     expect(nextSection).toContain("Interactive editing");
     expect(nextSection).toContain("undo and redo");

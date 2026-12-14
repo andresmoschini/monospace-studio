@@ -602,7 +602,6 @@ export default function App(): ReactElement {
                     </div>
                     <p className="horizon-note">Planned next, not yet available:</p>
                     <ul>
-                      <li>Prompt-based diagram generation from a written description.</li>
                       <li>Opening and saving JSON and plain-text files.</li>
                       <li>Interactive editing: select and move shapes, with undo and redo.</li>
                     </ul>
