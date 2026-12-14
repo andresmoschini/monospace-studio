@@ -235,23 +235,30 @@ export default function App(): ReactElement {
     }, 1800);
   }
 
-  // Single session-replacement path: the new session becomes the active one, the previous is
-  // freed, and its render into the current window replaces the stored picture. Session-scoped
-  // UI resets here — any active alert clears and the generation telemetry badge drops (a
-  // generation success sets its own badge right after replacing). A refusal while rendering
-  // the new session keeps the previous picture and shows the error as the alert instead.
-  function replaceSession(next: MonospaceSession): void {
+  // Single session-replacement path, and atomic: the new session is rendered first, and only
+  // a successful render swaps it in — the previous session is freed, the stored picture is
+  // replaced, and session-scoped UI resets (any active alert clears and the generation
+  // telemetry badge drops, unless the caller sets its own right after). A render refusal
+  // frees the failed session and keeps the previous session, picture and badge untouched,
+  // showing the error as the alert instead; it answers false so the caller can tell.
+  function replaceSession(next: MonospaceSession): boolean {
     const previous = sessionRef.current;
-    sessionRef.current = next;
-    freeSession(previous);
+    let picture: RenderedPicture;
     try {
-      const picture = next.render(WINDOW);
-      setOutcome({ picture, error: null, owners: picture.owners });
+      picture = next.render(WINDOW);
     } catch (error) {
+      freeSession(next);
       setOutcome((current) => ({ ...current, error: String(error) }));
+      return false;
     }
+    if (previous !== next) {
+      sessionRef.current = next;
+      freeSession(previous);
+    }
+    setOutcome({ picture, error: null, owners: picture.owners });
     setGenerationError(null);
     setTelemetry(null);
+    return true;
   }
 
   async function handleGenerateSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -269,8 +276,9 @@ export default function App(): ReactElement {
     try {
       const result = await generateFromPrompt(prompt);
       if (result.status === "success") {
-        replaceSession(result.session);
-        setTelemetry(result.telemetry);
+        if (replaceSession(result.session)) {
+          setTelemetry(result.telemetry);
+        }
       } else {
         // A8/A7: the previous picture and telemetry badge stay untouched on any failure.
         setGenerationError(result.error);
