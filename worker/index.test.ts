@@ -277,6 +277,13 @@ describe("Worker", () => {
     expect(config).toContain('"name": "AI_RATE_LIMIT"');
     expect(config).toContain('"limit": 10');
     expect(config).toContain('"period": 60');
+    // Previews do not inherit production settings: the AI vars and the rate limit binding must
+    // be mirrored inside the previews block, or a preview deploy sees neither.
+    const previewsSection = config.slice(config.indexOf('"previews"'));
+    expect(previewsSection).toContain('"AI_MODEL_ID": "gpt-5.4-mini"');
+    expect(previewsSection).toContain('"AI_BASE_URL": "https://api.openai.com/v1"');
+    expect(previewsSection).toContain('"name": "AI_RATE_LIMIT"');
+    expect(previewsSection).toContain('"limit": 10');
 
     const limit = vi.fn(() => Promise.resolve({ success: false }));
     const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
