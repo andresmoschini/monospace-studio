@@ -38,8 +38,9 @@ describe("App editor workspace", () => {
     fireEvent.click(gridButton);
     expect(gridButton.getAttribute("aria-pressed")).toBe("false");
 
-    const aiGhostButton = screen.getByRole("button", { name: /AI Prompt Generator/i });
-    expect(aiGhostButton.getAttribute("aria-disabled")).toBe("true");
+    // The AI prompt tool is live now, not a ghost preview.
+    expect(screen.getByLabelText(/Describe a diagram/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /AI Prompt Generator/i })).toBeNull();
   });
 
   it("copies the rendered diagram as plain text and clarifies the studio share action", () => {
