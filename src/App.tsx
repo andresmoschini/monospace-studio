@@ -155,6 +155,7 @@ export default function App(): ReactElement {
   // layout effect below — never in a state initializer, whose double invocation under StrictMode
   // would open a session nothing frees — and freed on unmount or replacement (see replaceSession).
   const sessionRef = useRef<MonospaceSession | null>(null);
+  const mountedRef = useRef<boolean>(false);
   const [outcome, setOutcome] = useState<RenderOutcome>({ picture: null, error: null, owners: [] });
   const [prompt, setPrompt] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -196,12 +197,14 @@ export default function App(): ReactElement {
   // ref empty and reopens, so every open is matched by exactly one free and no call ever
   // lands on a freed instance.
   useLayoutEffect(() => {
+    mountedRef.current = true;
     if (sessionRef.current === null) {
       const opened = openSession(drawing);
       sessionRef.current = opened.session;
       setOutcome(opened.outcome);
     }
     return () => {
+      mountedRef.current = false;
       freeSession(sessionRef.current);
       sessionRef.current = null;
     };
@@ -275,6 +278,14 @@ export default function App(): ReactElement {
     setGenerationError(null);
     try {
       const result = await generateFromPrompt(prompt);
+      if (!mountedRef.current) {
+        // Unmounted while the generation was in flight: no cleanup will run again for the
+        // accepted session, so free it here instead of storing it on a dead component.
+        if (result.status === "success") {
+          freeSession(result.session);
+        }
+        return;
+      }
       if (result.status === "success") {
         if (replaceSession(result.session)) {
           setTelemetry(result.telemetry);

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -217,5 +217,40 @@ describe("App", () => {
     const freesBeforeUnmount = freeSpy.mock.calls.length;
     unmount();
     expect(freeSpy.mock.calls.length).toBeGreaterThan(freesBeforeUnmount);
+  });
+
+  it("0003-A5: frees the generated session when unmounted while a generation is in flight", async () => {
+    const freeSpy = vi.spyOn(MonospaceSession.prototype, "free");
+    const openSpy = vi.spyOn(MonospaceSession, "open");
+    const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
+    const fetchFn = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.resolve = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+
+    const { container, unmount } = render(<App />);
+    submitPrompt(container, "draw a login box");
+    expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
+
+    unmount();
+    if (pending.resolve === null) {
+      throw new Error("fetch was not called");
+    }
+    pending.resolve(
+      jsonResponse({
+        candidate: validCandidate(),
+        telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+      }),
+    );
+
+    // The accepted session is freed on arrival instead of being stored on the dead
+    // component, so opens and frees still match exactly and no badge is rendered.
+    await waitFor(() => {
+      expect(freeSpy.mock.calls.length).toBe(openSpy.mock.calls.length);
+    });
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 });
