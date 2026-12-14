@@ -101,12 +101,16 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
   }
 
-  let body: GenerateRequestBody;
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
+  if (typeof rawBody !== "object" || rawBody === null || Array.isArray(rawBody)) {
+    return jsonResponse({ error: "Invalid JSON body" }, 400);
+  }
+  const body = rawBody as GenerateRequestBody;
 
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
   if (prompt.trim().length === 0 || prompt.length > MAX_PROMPT_LENGTH) {

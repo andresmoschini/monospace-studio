@@ -196,6 +196,9 @@ describe("Worker", () => {
 
       for (const body of [
         "not json",
+        "null",
+        "[]",
+        '"hello"',
         JSON.stringify({ prompt: "  " }),
         JSON.stringify({ prompt: "x".repeat(1001) }),
         JSON.stringify({ prompt: "draw a box", repair: { candidate: 42, error: "bad" } }),
