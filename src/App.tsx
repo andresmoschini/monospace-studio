@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactElement } from "react";
 import { MonospaceSession } from "monospace-wasm";
 import type { Description, RenderedPicture } from "monospace-wasm";
@@ -151,13 +151,11 @@ const LATER_TOOLS: readonly GhostTool[] = [
 ];
 
 export default function App(): ReactElement {
-  // The initial session is opened once into state and held in a ref as the single owner of the
-  // diagram; replacing it frees the previous one (see replaceSession) and unmounting frees the
-  // active one (see the mount effect below).
-  const [initialSession] = useState(() => openSession(drawing));
-  const sessionRef = useRef<MonospaceSession | null>(initialSession.session);
-  const sessionReleasedRef = useRef<boolean>(false);
-  const [outcome, setOutcome] = useState<RenderOutcome>(initialSession.outcome);
+  // The active session is held in a ref as the single owner of the diagram. It is opened by the
+  // layout effect below — never in a state initializer, whose double invocation under StrictMode
+  // would open a session nothing frees — and freed on unmount or replacement (see replaceSession).
+  const sessionRef = useRef<MonospaceSession | null>(null);
+  const [outcome, setOutcome] = useState<RenderOutcome>({ picture: null, error: null, owners: [] });
   const [prompt, setPrompt] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -192,20 +190,20 @@ export default function App(): ReactElement {
     };
   }, []);
 
-  // Unmounting frees the active session. Under StrictMode the simulated unmount frees the
-  // first session and the remount reopens the initial drawing, so the live session afterwards
-  // is a fresh instance and no call ever lands on a freed one.
-  useEffect(() => {
-    if (sessionReleasedRef.current) {
-      sessionReleasedRef.current = false;
-      const reopened = openSession(drawing);
-      sessionRef.current = reopened.session;
-      setOutcome(reopened.outcome);
+  // Opens the initial session before the first paint, so the picture (or the error notice) is
+  // already in place when the page shows. The cleanup frees the active session; under
+  // StrictMode the simulated unmount frees the first session and the remount effect finds the
+  // ref empty and reopens, so every open is matched by exactly one free and no call ever
+  // lands on a freed instance.
+  useLayoutEffect(() => {
+    if (sessionRef.current === null) {
+      const opened = openSession(drawing);
+      sessionRef.current = opened.session;
+      setOutcome(opened.outcome);
     }
     return () => {
       freeSession(sessionRef.current);
       sessionRef.current = null;
-      sessionReleasedRef.current = true;
     };
   }, []);
 
