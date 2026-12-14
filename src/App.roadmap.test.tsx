@@ -58,10 +58,11 @@ describe("App roadmap", () => {
     const next = screen.getByTestId("roadmap-next");
 
     expect(now.textContent).toContain("Rendering the initial typed diagram");
-    expect(now.textContent).not.toContain("Prompt-based");
+    expect(now.textContent).toContain("Generating a diagram from a written prompt");
+    expect(now.textContent).not.toContain("Opening and saving JSON");
 
     expect(next.textContent).toContain("not yet available");
-    expect(next.textContent).toContain("Prompt-based diagram generation");
+    expect(next.textContent).not.toContain("written prompt");
     expect(next.textContent).toContain("Opening and saving JSON and plain-text files");
     expect(next.textContent).toContain("Interactive editing");
     expect(next.textContent).toContain("select and move shapes");

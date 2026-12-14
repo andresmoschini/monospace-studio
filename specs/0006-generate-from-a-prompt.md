@@ -1,7 +1,7 @@
 ---
 id: 0006
 title: Generate a drawing from a prompt
-status: draft
+status: implemented
 ---
 
 # 0006 — Generate a drawing from a prompt

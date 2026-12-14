@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, FormEvent, ReactElement } from "react";
 import { renderDescription } from "monospace-wasm";
-import type { RenderedPicture, WindowRect } from "monospace-wasm";
+import type { RenderedPicture } from "monospace-wasm";
 import { drawing } from "./drawing.ts";
-
-const WINDOW: WindowRect = { x: 0, y: 0, width: 98, height: 29 };
+import { generateFromPrompt, RENDER_WINDOW as WINDOW } from "./generate.ts";
+import type { GenerationTelemetry } from "./generate.ts";
 const ZOOM_LEVELS = [75, 100, 125, 150] as const;
 const REPO_URL = "https://github.com/andresmoschini/monospace";
 const STUDIO_REPO_URL = "https://github.com/andresmoschini/monospace-studio";
@@ -93,14 +93,6 @@ interface GhostTool {
 
 const COMING_NEXT_TOOLS: readonly GhostTool[] = [
   {
-    id: "ai-prompt",
-    icon: "✨",
-    label: "AI Prompt Generator",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: generate diagrams from a written description.",
-  },
-  {
     id: "open-save",
     icon: "📂",
     label: "Open/Save JSON / TXT",
@@ -146,7 +138,11 @@ const LATER_TOOLS: readonly GhostTool[] = [
 ];
 
 export default function App(): ReactElement {
-  const [outcome] = useState<RenderOutcome>(renderInitial);
+  const [outcome, setOutcome] = useState<RenderOutcome>(renderInitial);
+  const [prompt, setPrompt] = useState<string>("");
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<GenerationTelemetry | null>(null);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -203,6 +199,30 @@ export default function App(): ReactElement {
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightedHorizon(null);
     }, 1800);
+  }
+
+  async function handleGenerateSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isGenerating) {
+      return;
+    }
+
+    setIsGenerating(true);
+    setGenerationError(null);
+    try {
+      const result = await generateFromPrompt(prompt);
+      if (result.status === "success") {
+        setOutcome({ picture: result.picture, error: null, owners: result.picture.owners });
+        setTelemetry(result.telemetry);
+      } else {
+        // A8/A7: the previous picture and telemetry badge stay untouched on any failure.
+        setGenerationError(result.error);
+      }
+    } catch (error) {
+      setGenerationError(String(error));
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   function handleShare(): void {
@@ -282,7 +302,7 @@ export default function App(): ReactElement {
             aria-controls="roadmap-drawer"
             onClick={() => setRoadmapOpen((open) => !open)}
           >
-            <span className="roadmap-toggle-full">Roadmap · Next: AI Prompt ➔</span>
+            <span className="roadmap-toggle-full">Roadmap · Next: Open/Save ➔</span>
             <span className="roadmap-toggle-compact">Roadmap</span>
             <span className="roadmap-chevron" aria-hidden="true">
               {roadmapOpen ? "▾" : "▸"}
@@ -399,43 +419,90 @@ export default function App(): ReactElement {
           </div>
         </nav>
 
-        <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}>
-          {outcome.error !== null ? (
-            <div className="canvas-error-wrap">
-              <p className="render-error" role="alert">
-                {outcome.error}
-              </p>
-            </div>
-          ) : null}
-
-          {outcome.picture !== null ? (
-            <div
-              className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
-              style={canvasStyle}
-            >
-              {showGrid ? (
-                <>
-                  <div className="ruler-corner" aria-hidden="true">
-                    0,0
-                  </div>
-                  <div className="ruler-x" aria-hidden="true">
-                    <div>{COLUMN_RULER.labels}</div>
-                    <div className="ruler-x-ticks">{COLUMN_RULER.ticks}</div>
-                  </div>
-                  <div className="ruler-y" aria-hidden="true">
-                    {ROW_RULER}
-                  </div>
-                </>
+        <div className="canvas-column">
+          <form
+            className="prompt-bar"
+            onSubmit={(event) => {
+              void handleGenerateSubmit(event);
+            }}
+            aria-busy={isGenerating}
+          >
+            <div className="prompt-bar-main">
+              <label className="prompt-label" htmlFor="diagram-prompt">
+                ✨ Describe a diagram
+              </label>
+              <textarea
+                id="diagram-prompt"
+                className="prompt-input"
+                rows={2}
+                maxLength={1000}
+                disabled={isGenerating}
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder="A login box with a field above a button, both inside a frame"
+              />
+              <button type="submit" className="prompt-submit" disabled={isGenerating}>
+                {isGenerating ? "Generating…" : "Generate diagram"}
+              </button>
+              {telemetry !== null ? (
+                <span className="generation-telemetry" data-testid="generation-telemetry">
+                  ✨ {telemetry.model} · {telemetry.latencyMs} ms ·{" "}
+                  {telemetry.tokensPerSec === null
+                    ? "tokens/s n/a"
+                    : `${String(telemetry.tokensPerSec)} tokens/s`}
+                </span>
               ) : null}
-
-              <div className="diagram-surface">
-                <pre className="diagram-canvas" data-testid="diagram-output">
-                  {outcome.picture.text}
-                </pre>
-              </div>
             </div>
-          ) : null}
-        </main>
+            {isGenerating ? (
+              <p className="prompt-loading" role="status">
+                Generating your diagram…
+              </p>
+            ) : null}
+            {generationError !== null ? (
+              <p className="prompt-error" role="alert">
+                {generationError}
+              </p>
+            ) : null}
+          </form>
+
+          <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}>
+            {outcome.error !== null ? (
+              <div className="canvas-error-wrap">
+                <p className="render-error" role="alert">
+                  {outcome.error}
+                </p>
+              </div>
+            ) : null}
+
+            {outcome.picture !== null ? (
+              <div
+                className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
+                style={canvasStyle}
+              >
+                {showGrid ? (
+                  <>
+                    <div className="ruler-corner" aria-hidden="true">
+                      0,0
+                    </div>
+                    <div className="ruler-x" aria-hidden="true">
+                      <div>{COLUMN_RULER.labels}</div>
+                      <div className="ruler-x-ticks">{COLUMN_RULER.ticks}</div>
+                    </div>
+                    <div className="ruler-y" aria-hidden="true">
+                      {ROW_RULER}
+                    </div>
+                  </>
+                ) : null}
+
+                <div className="diagram-surface">
+                  <pre className="diagram-canvas" data-testid="diagram-output">
+                    {outcome.picture.text}
+                  </pre>
+                </div>
+              </div>
+            ) : null}
+          </main>
+        </div>
 
         {roadmapOpen ? (
           <>
@@ -521,6 +588,7 @@ export default function App(): ReactElement {
                       <li>
                         Rendering the initial typed diagram in the browser through monospace-wasm.
                       </li>
+                      <li>Generating a diagram from a written prompt through the Worker.</li>
                     </ul>
                   </section>
 
