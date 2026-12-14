@@ -250,7 +250,9 @@ export default function App(): ReactElement {
     try {
       picture = next.render(WINDOW);
     } catch (error) {
-      freeSession(next);
+      if (previous !== next) {
+        freeSession(next);
+      }
       setOutcome((current) => ({ ...current, error: String(error) }));
       return false;
     }
@@ -295,9 +297,13 @@ export default function App(): ReactElement {
         setGenerationError(result.error);
       }
     } catch (error) {
-      setGenerationError(String(error));
+      if (mountedRef.current) {
+        setGenerationError(String(error));
+      }
     } finally {
-      setIsGenerating(false);
+      if (mountedRef.current) {
+        setIsGenerating(false);
+      }
     }
   }
 
