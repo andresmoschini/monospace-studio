@@ -108,7 +108,7 @@ describe("App when opening the session throws", () => {
 
   it("0003-A5 0003-A7: a render failure while replacing keeps the previous session and picture and frees the failed one", async () => {
     mockState.failOpen = false;
-    const { container } = render(<App />);
+    const { container, unmount } = render(<App />);
     expect(screen.getByTestId("diagram-output").textContent).toContain("logged in");
 
     // The validated session renders once for validation, then throws on the render the
@@ -149,7 +149,9 @@ describe("App when opening the session throws", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("render failed for test");
     expect(screen.getByTestId("diagram-output").textContent).toContain("logged in");
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
-    // Only the failed session was freed; the previous session is still the active one.
+    // Only the failed session was freed; the previous session stays active until unmount.
     expect(mockState.freeCount).toBe(1);
+    unmount();
+    expect(mockState.freeCount).toBe(2);
   });
 });

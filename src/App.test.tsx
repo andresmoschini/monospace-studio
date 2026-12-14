@@ -219,7 +219,7 @@ describe("App", () => {
     unmount();
     expect(freeSpy.mock.calls.length).toBeGreaterThan(freesBeforeUnmount);
 
-    // Exact parity: every session opened under StrictMode, replacement and unmount apart
+    // Exact parity: every session opened under StrictMode, replacement and unmount
     // was freed exactly once — no discarded initializer leak survives.
     expect(freeSpy.mock.calls.length).toBe(openSpy.mock.calls.length);
   });
@@ -252,9 +252,11 @@ describe("App", () => {
     );
 
     // The accepted session is freed on arrival instead of being stored on the dead
-    // component, so opens and frees still match exactly and no badge is rendered.
+    // component, so both the initial and accepted sessions open and free (2 each) and
+    // no badge is rendered.
     await waitFor(() => {
-      expect(freeSpy.mock.calls.length).toBe(openSpy.mock.calls.length);
+      expect(openSpy.mock.calls.length).toBe(2);
+      expect(freeSpy.mock.calls.length).toBe(2);
     });
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
