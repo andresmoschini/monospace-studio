@@ -1008,7 +1008,12 @@ export default function App(): ReactElement {
             </div>
           ) : null}
 
-          <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`} ref={viewportRef}>
+          <main
+            aria-label="Diagram canvas"
+            className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}
+            ref={viewportRef}
+            tabIndex={0}
+          >
             {outcome.picture !== null && renderedWindow !== null ? (
               <div
                 className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}

@@ -80,6 +80,15 @@ describe("App editor workspace", () => {
     expect(screen.getByRole("button", { name: "Share studio" })).toBeTruthy();
   });
 
+  it("makes the scrollable canvas viewport keyboard focusable", () => {
+    render(<App />);
+
+    const viewport = screen.getByRole("main", { name: "Diagram canvas" });
+    expect(viewport.tabIndex).toBe(0);
+    viewport.focus();
+    expect(document.activeElement).toBe(viewport);
+  });
+
   it("links the Merry Shipmas badge and the monospace project reference", () => {
     render(<App />);
 
