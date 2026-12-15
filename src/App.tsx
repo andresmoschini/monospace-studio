@@ -50,6 +50,17 @@ interface LastRender {
   session: MonospaceSession;
   window: WindowRect;
   extentCells: CellExtent;
+  footprint: Footprint | null;
+}
+
+function sameFootprint(a: Footprint | null, b: Footprint | null): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (a === null || b === null) {
+    return false;
+  }
+  return a.min.x === b.min.x && a.min.y === b.min.y && a.max.x === b.max.x && a.max.y === b.max.y;
 }
 
 interface PendingRender {
@@ -381,8 +392,11 @@ export default function App(): ReactElement {
         lastRender.window.width === windowRect.width &&
         lastRender.window.height === windowRect.height &&
         lastRender.extentCells.width === extentCells.width &&
-        lastRender.extentCells.height === extentCells.height;
-      const canDeduplicate = sameLastWindow && previous.error === null;
+        lastRender.extentCells.height === extentCells.height &&
+        sameFootprint(lastRender.footprint, footprint);
+      // A session-sourced render follows a session replacement or, in spec 0008, a mutation of the
+      // same session. Never deduplicate it even when its footprint and window are unchanged.
+      const canDeduplicate = source !== "session" && sameLastWindow && previous.error === null;
 
       let nextOutcome: RenderOutcome;
       if (canDeduplicate) {
@@ -414,7 +428,7 @@ export default function App(): ReactElement {
           metrics,
           rulerWidth,
         };
-        lastRenderRef.current = { session, window: windowRect, extentCells };
+        lastRenderRef.current = { session, window: windowRect, extentCells, footprint };
       }
 
       let scrollSync: ScrollSync | null = null;
