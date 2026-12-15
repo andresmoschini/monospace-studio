@@ -55,6 +55,7 @@ interface LastRender {
 interface PendingRender {
   source: RenderSource;
   resetOrigin: boolean;
+  scrollObserved: boolean;
 }
 
 interface ScrollSync {
@@ -275,9 +276,9 @@ export default function App(): ReactElement {
   const renderCurrentWindow = useCallback(
     (
       session: MonospaceSession,
-      options: { source: RenderSource; resetOrigin: boolean },
+      options: { source: RenderSource; resetOrigin: boolean; scrollObserved?: boolean },
     ): boolean => {
-      const { source, resetOrigin } = options;
+      const { source, resetOrigin, scrollObserved = false } = options;
       const measurement = measureCurrentViewport();
       lastMeasurementRef.current = measurement;
       const {
@@ -344,7 +345,7 @@ export default function App(): ReactElement {
       const previousOrigin = originRef.current;
 
       let origin: CellOrigin;
-      if (source === "scroll") {
+      if (source === "scroll" || (source === "resize" && scrollObserved)) {
         origin = originForScroll({
           scrollLeft,
           scrollTop,
@@ -456,13 +457,18 @@ export default function App(): ReactElement {
     (source: RenderSource, resetOrigin: boolean): void => {
       const existing = pendingRenderRef.current;
       if (source === "scroll") {
-        // A pending resize or session render keeps priority over a scroll event in the same frame,
-        // so the resize preserves the origin instead of the scroll overriding it.
-        if (existing === null) {
-          pendingRenderRef.current = { source: "scroll", resetOrigin: false };
-        }
+        // Remember that a scroll happened in this frame; a pending resize keeps priority but
+        // derives its preserved origin cell from the scroll position instead of a stale cell.
+        pendingRenderRef.current =
+          existing === null
+            ? { source: "scroll", resetOrigin: false, scrollObserved: true }
+            : { ...existing, scrollObserved: true };
       } else {
-        pendingRenderRef.current = { source, resetOrigin };
+        pendingRenderRef.current = {
+          source,
+          resetOrigin,
+          scrollObserved: existing?.scrollObserved ?? false,
+        };
       }
       if (rafIdRef.current !== null) {
         return;
@@ -482,6 +488,7 @@ export default function App(): ReactElement {
         renderCurrentWindow(session, {
           source: pending.source,
           resetOrigin: pending.resetOrigin,
+          scrollObserved: pending.scrollObserved,
         });
       };
       if (typeof requestAnimationFrame === "function") {

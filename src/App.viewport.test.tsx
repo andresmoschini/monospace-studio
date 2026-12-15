@@ -391,6 +391,42 @@ describe("App viewport window", () => {
     expect(viewport.scrollTop).toBe(60);
   });
 
+  it("0009-A5: scroll followed by resize in one frame preserves the scroll-derived origin cell", () => {
+    const { container } = render(<App />);
+    const session = mock.state.records[0];
+    if (session === undefined) {
+      throw new Error("session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    mock.viewport.width = 800;
+    mock.viewport.height = 500;
+
+    scrollTo(viewport, 50, 60);
+    triggerResize();
+    flushFrames();
+
+    expect(session.renderRects).toHaveLength(2);
+    expect(session.renderRects[1]).toEqual({ x: 5, y: 3, width: 72, height: 23 });
+  });
+
+  it("0009-A5: resize followed by scroll in one frame preserves the scroll-derived origin cell", () => {
+    const { container } = render(<App />);
+    const session = mock.state.records[0];
+    if (session === undefined) {
+      throw new Error("session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    mock.viewport.width = 800;
+    mock.viewport.height = 500;
+
+    triggerResize();
+    scrollTo(viewport, 50, 60);
+    flushFrames();
+
+    expect(session.renderRects).toHaveLength(2);
+    expect(session.renderRects[1]).toEqual({ x: 5, y: 3, width: 72, height: 23 });
+  });
+
   it("0009-A5: grid and rulers toggle re-renders with the ruler space removed and keeps the origin cell", () => {
     const { container } = render(<App />);
     const session = mock.state.records[0];
