@@ -8,6 +8,7 @@ import {
   extentCellsFor,
   fitCellsFor,
   footprintRect,
+  measureViewport,
   originForScroll,
   renderCompleteDiagramText,
   rowRulerDigitsFor,
@@ -265,6 +266,47 @@ describe("viewport helpers", () => {
     expect(new Set(smallExtent.map((line) => line.length))).toEqual(new Set([4]));
     const largerExtent = buildRowRuler(0, 6, 100).split("\n");
     expect(new Set(largerExtent.map((line) => line.length))).toEqual(new Set([5]));
+  });
+
+  it("0009-A6: measureViewport ceils fractional ruler heights and falls back to offsetHeight", () => {
+    const viewportEl = document.createElement("main");
+    const rulerXEl = document.createElement("div");
+    Object.defineProperty(rulerXEl, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ height: 34.4 }),
+    });
+
+    const fractional = measureViewport({
+      viewportEl,
+      probeEl: null,
+      rulerXEl,
+      showGrid: true,
+      zoomScale: 1,
+    });
+    expect(fractional.rulerHeight).toBe(35);
+
+    Object.defineProperty(rulerXEl, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ height: 0 }),
+    });
+    Object.defineProperty(rulerXEl, "offsetHeight", { configurable: true, value: 34 });
+    const fallback = measureViewport({
+      viewportEl,
+      probeEl: null,
+      rulerXEl,
+      showGrid: true,
+      zoomScale: 1,
+    });
+    expect(fallback.rulerHeight).toBe(34);
+
+    const hidden = measureViewport({
+      viewportEl,
+      probeEl: null,
+      rulerXEl,
+      showGrid: false,
+      zoomScale: 1,
+    });
+    expect(hidden.rulerHeight).toBe(0);
   });
 
   it("0009-A9: footprintRect yields the tight bounding box and renderCompleteDiagramText renders it, or empty text for null", () => {

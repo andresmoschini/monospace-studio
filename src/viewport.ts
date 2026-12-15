@@ -315,6 +315,17 @@ export function measureCellMetrics(probeEl: HTMLElement, zoomScale: number): Cel
   };
 }
 
+function measureRulerHeight(rulerEl: HTMLElement | null): number {
+  if (rulerEl === null) {
+    return 0;
+  }
+  const rect = rulerEl.getBoundingClientRect();
+  if (rect.height > 0) {
+    return Math.ceil(rect.height);
+  }
+  return Math.ceil(rulerEl.offsetHeight);
+}
+
 // Exported so component tests under jsdom can drive the window math with deterministic
 // measurements instead of depending on missing layout.
 export function measureViewport(input: MeasureViewportInput): ViewportMeasurement {
@@ -331,7 +342,7 @@ export function measureViewport(input: MeasureViewportInput): ViewportMeasuremen
     input.probeEl === null
       ? fallbackMetrics(null, input.zoomScale)
       : measureCellMetrics(input.probeEl, input.zoomScale);
-  const rulerHeight = input.showGrid && input.rulerXEl !== null ? input.rulerXEl.offsetHeight : 0;
+  const rulerHeight = input.showGrid ? measureRulerHeight(input.rulerXEl) : 0;
   const rootElement = input.viewportEl.ownerDocument.documentElement;
   const measuredRootFontSize = parsePixelValue(getComputedStyle(rootElement).fontSize);
   const rootFontSize = measuredRootFontSize > 0 ? measuredRootFontSize : 16;
