@@ -9,6 +9,30 @@ Correction (2026-12-15): the render-window dimensions quoted in the v1 entry bel
 ship. The render window is not a fixed cell size: it covers the canvas space available on screen
 (specs 0003, 0007, 0008 and 0009).
 
+## v3 (2026-12-15) — Viewport-sized render window on scroll
+
+- **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
+- **What shipped:** Viewport-sized render window (PR #26, merge `d1b425b`; Spec 0009 stays in
+  `draft` until the manual browser checklist passes):
+  - The canvas renders only the cells visible on screen, with no off-screen margin, and re-renders
+    when the scroll origin cell changes, coalesced to at most one render per animation frame.
+  - Sticky rulers label absolute diagram coordinates at the scrolled window origin, the status bar
+    reports the current window's origin and dimensions, and `owners` is sized to the window.
+  - `Copy diagram as text` renders the complete diagram over its footprint tight box (empty string
+    for an empty diagram), independent of scroll, viewport size, and zoom; candidate validation uses
+    a bounded proof window. The scrollable canvas is keyboard-focusable, and render alerts stay
+    outside the scrollable canvas.
+- **User or peer signal:** Third ship of build week. The viewport window was the next milestone
+  after v2 in `PLAN.md`, and the project counts 20 real users.
+- **Verification:** PR #26 checks green in CI (gate, conventional commits, Workers preview build);
+  `npm run fix` and `npm run check` pass all 11 gate steps (92 tests) before the merge, and CI on
+  the `main` merge commit passes, including the Workers production build. Production `GET /` returns
+  HTTP 200 on 2026-12-15. The interactive browser checklist (scroll, scrollbar drag, zoom, resize,
+  mobile width) is still pending, so Spec 0009 remains in `draft`.
+- **Telemetry check:** 20 real users recorded by Merry Shipmas at ship time.
+- **Journey note (optional, for Wrapped):** Two parallel reviews caught a clipped partial edge cell
+  and an unbounded validation render before the merge; both fixes shipped with this version.
+
 ## v2 (2026-12-14) — Generate a drawing from a prompt
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
