@@ -73,26 +73,27 @@ what the policy refuses, but the model is not offered it.
 Validation was transitional and deliberately not coupled to spec 0003: the client parses `candidate`
 as JSON, strips the `null` placeholders the strict schema requires for absent optional fields
 (`text`, `fill`, `offset`, `out`), so the format's absence is restored, normalizes its `next_id`
-deterministically (A11), and renders it over its footprint's tight bounding box only to prove that
-it renders — adopting the session renders it into the page's current render window. If parsing or
-rendering throws, or deterministic diagnostics on the parsed description report problems, the client
-sends at most one repair request carrying the original `prompt`, the refused `candidate` (the
-serialized cleaned and normalized description, when either cleaning or normalization applied) and an
-`error` string joining the thrown message or the diagnostic messages, and validates the repaired
-candidate the same way. Diagnostics are checks the renderer cannot make: duplicate shape ids, a
-connector reference to a missing shape or to a connector, a box or line at negative coordinates, a
-point endpoint at negative coordinates, a box smaller than 2 by 2, a label line longer than the box
-interior or with more lines than fit inside the box, an alphanumeric `fill` glyph, a non-standalone
-or unknown `stroke`, and an unknown connector `symbol` terminal `style`. `next_id` is not among
-them, because A11 overwrites it instead of asking the model to fix it. A second refusal shows a
-visible alert (`role="alert"`) carrying the error message and leaves the previous picture and
-telemetry badge untouched. A successful validation replaces the picture and displays a telemetry
-badge populated from the response that produced the accepted picture (`model`, `latencyMs`, and
-`tokensPerSec` or `n/a` when `null`) — never hard-coded literals. Spec 0003 swapped this flow's
-validation and replacement internals to `MonospaceSession` behind the session-replacement contracts
-of that spec — opening the parsed candidate as a session, rendering it, and adopting it as the
-active session, freeing the previous one — while the fetch, repair and badge flow defined here did
-not change.
+deterministically (A11), and renders a bounded proof window — the footprint's tight bounding box
+when small, a capped sub-rectangle of it when large, refusing spans beyond what `WindowRect` accepts
+on an axis — only to prove that it renders; adopting the session renders it into the page's current
+render window. If parsing or rendering throws, or deterministic diagnostics on the parsed
+description report problems, the client sends at most one repair request carrying the original
+`prompt`, the refused `candidate` (the serialized cleaned and normalized description, when either
+cleaning or normalization applied) and an `error` string joining the thrown message or the
+diagnostic messages, and validates the repaired candidate the same way. Diagnostics are checks the
+renderer cannot make: duplicate shape ids, a connector reference to a missing shape or to a
+connector, a box or line at negative coordinates, a point endpoint at negative coordinates, a box
+smaller than 2 by 2, a label line longer than the box interior or with more lines than fit inside
+the box, an alphanumeric `fill` glyph, a non-standalone or unknown `stroke`, and an unknown
+connector `symbol` terminal `style`. `next_id` is not among them, because A11 overwrites it instead
+of asking the model to fix it. A second refusal shows a visible alert (`role="alert"`) carrying the
+error message and leaves the previous picture and telemetry badge untouched. A successful validation
+replaces the picture and displays a telemetry badge populated from the response that produced the
+accepted picture (`model`, `latencyMs`, and `tokensPerSec` or `n/a` when `null`) — never hard-coded
+literals. Spec 0003 swapped this flow's validation and replacement internals to `MonospaceSession`
+behind the session-replacement contracts of that spec — opening the parsed candidate as a session,
+rendering it, and adopting it as the active session, freeing the previous one — while the fetch,
+repair and badge flow defined here did not change.
 
 ## Acceptance criteria
 
