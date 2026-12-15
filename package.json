@@ -15,7 +15,7 @@
     "fix": "node tools/gate.mjs fix"
   },
   "dependencies": {
-    "monospace-wasm": "https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-wasm-v0.1.9-bundler.tar.gz",
+    "monospace-wasm": "https://github.com/andresmoschini/monospace/releases/download/v0.1.10/monospace-wasm-v0.1.10-bundler.tar.gz",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
