@@ -121,19 +121,22 @@ export function extentCellsFor(footprint: Footprint | null, windowSize: WindowSi
   };
 }
 
-// A6: only a footprint larger than the first screen grows the scrollable area past the
-// viewport. Anything that fits completely (empty, or within the ceiling window) leaves the
-// scrollable area exactly the viewport minus the rulers, so no spurious scrollbar appears.
+// A6: only a footprint larger than the whole cells that fit on the first screen grows the
+// scrollable area past the viewport. A footprint within `fitCells` (empty or fits completely)
+// leaves the scrollable area exactly the viewport minus the rulers, so no spurious scrollbar
+// appears; a footprint whose last stamped cell lands in the partial edge cell (past `fitCells`
+// but within the ceiling window) still gets the extra scroll pixels needed to reveal it.
 export function scrollableSizePxFor(input: ScrollableSizeInput): ScrollableSizePx {
-  const windowSize = windowSizeFor(input);
-  const extentCells = extentCellsFor(input.footprint, windowSize);
+  const fitCells = fitCellsFor(input);
+  const footprintWidth = input.footprint === null ? 0 : Math.max(0, input.footprint.max.x + 1);
+  const footprintHeight = input.footprint === null ? 0 : Math.max(0, input.footprint.max.y + 1);
   const width =
-    extentCells.width > windowSize.width
-      ? extentCells.width * input.charWidth + input.paddingX
+    footprintWidth > fitCells.width
+      ? footprintWidth * input.charWidth + input.paddingX
       : Math.max(0, input.viewportWidth - input.rulerWidth);
   const height =
-    extentCells.height > windowSize.height
-      ? extentCells.height * input.lineHeight + input.paddingY
+    footprintHeight > fitCells.height
+      ? footprintHeight * input.lineHeight + input.paddingY
       : Math.max(0, input.viewportHeight - input.rulerHeight);
   return { width, height };
 }

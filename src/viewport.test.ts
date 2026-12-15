@@ -182,8 +182,24 @@ describe("viewport helpers", () => {
       scrollableSizePxFor({ ...input, footprint: { min: { x: 0, y: 0 }, max: { x: 4, y: 2 } } }),
     ).toEqual({ width: 100, height: 60 });
 
-    // Ceil is 3 columns while floor is 2: a footprint of exactly 3 columns fits the first screen
-    // and must not introduce a scrollbar just because ceil > floor.
+    // Ceil is 3 columns/rows while floor is 2. A footprint within the 2x2 whole cells fits
+    // completely and must not introduce a scrollbar just because ceil > floor.
+    expect(
+      scrollableSizePxFor({
+        viewportWidth: 25,
+        viewportHeight: 45,
+        charWidth: 10,
+        lineHeight: 20,
+        paddingX: 0,
+        paddingY: 0,
+        rulerWidth: 0,
+        rulerHeight: 0,
+        footprint: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } },
+      }),
+    ).toEqual({ width: 25, height: 45 });
+
+    // A footprint whose last stamped column/row lands in the partial edge cell is past fitCells:
+    // the scrollable area grows so the clipped edge can be scrolled into view.
     expect(
       scrollableSizePxFor({
         viewportWidth: 25,
@@ -196,7 +212,7 @@ describe("viewport helpers", () => {
         rulerHeight: 0,
         footprint: { min: { x: 0, y: 0 }, max: { x: 2, y: 2 } },
       }),
-    ).toEqual({ width: 25, height: 45 });
+    ).toEqual({ width: 30, height: 60 });
 
     // A footprint past the first screen grows the scrollable area, padding included.
     const scrollable = scrollableSizePxFor({
