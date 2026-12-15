@@ -5,6 +5,7 @@ import {
   normalizeNextId,
   stripNullFields,
   validateCandidate,
+  validationProofRect,
 } from "./generate.ts";
 
 afterEach(() => {
@@ -224,6 +225,17 @@ describe("generate candidate validation", () => {
     expect(problems).not.toContain("Box 2 has a label line longer than the box interior");
   });
 
+  it("0006-A1 0009-A10: validates a candidate and returns the picture rendered over its tight footprint", () => {
+    const result = validateCandidate(validCandidate());
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.picture.text).toContain("Login");
+      expect(result.session.footprint()).toEqual({ min: { x: 0, y: 0 }, max: { x: 15, y: 2 } });
+      result.session.free();
+    }
+  });
+
   it("0006-A1: accepts a candidate whose shapes fall outside the current window", () => {
     const outside = JSON.stringify({
       next_id: 2,
@@ -243,8 +255,71 @@ describe("generate candidate validation", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
+      expect(result.picture.text).toContain("Far away");
       result.session.free();
     }
+  });
+
+  it("0006-A1: accepts an empty candidate with a null footprint", () => {
+    const result = validateCandidate(JSON.stringify({ next_id: 1, shapes: [] }));
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.session.footprint()).toBeNull();
+      expect(typeof result.picture.text).toBe("string");
+      result.session.free();
+    }
+  });
+
+  it("0006-A7: bounds the validation proof render over a large footprint", () => {
+    // A span wider than WindowRect accepts is refused before rendering.
+    const tooWide = validationProofRect({ min: { x: 0, y: 0 }, max: { x: 65_535, y: 0 } });
+    expect(tooWide).toEqual({
+      ok: false,
+      error: "Candidate footprint spans more than 65535 cells on an axis",
+    });
+
+    // A huge but valid line footprint (32768 cells wide) is accepted quickly through a bounded
+    // sub-rect of its tight box instead of allocating the entire footprint.
+    const longLine = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "line",
+          id: 1,
+          at: { x: 0, y: 0 },
+          len: 32_767,
+          orientation: "horizontal",
+          stroke: "light",
+        },
+      ],
+    });
+    const result = validateCandidate(longLine);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.picture.text.length).toBeLessThanOrEqual(4097);
+      result.session.free();
+    }
+  });
+
+  it("0006-A7: fast-refuses a candidate with huge coordinates before rendering", () => {
+    const huge = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 60_000, y: 60_000 },
+          size: { width: 5000, height: 5000 },
+          stroke: "light",
+        },
+      ],
+    });
+
+    const result = validateCandidate(huge);
+
+    expect(result.ok).toBe(false);
   });
 
   it("0006-A1: stripNullFields removes null-valued properties and keeps everything else", () => {

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The session module is replaced for this file only: the happy path needs the real WebAssembly
 // session, and a refusal needs an opening one that throws. While `failOpen` stands, opening
@@ -13,12 +13,27 @@ vi.mock("monospace-wasm", () => {
   class FakeSession {
     private renderCount = 0;
 
-    render(): { text: string; owners: (number | null)[][] } {
+    footprint(): { min: { x: number; y: number }; max: { x: number; y: number } } | null {
+      return null;
+    }
+
+    render(rect: { x: number; y: number; width: number; height: number }): {
+      text: string;
+      owners: (number | null)[][];
+    } {
       this.renderCount += 1;
       if (mockState.failSecondRender && this.renderCount > 1) {
         throw new Error("render failed for test");
       }
-      return { text: "logged in\n", owners: [[1]] };
+      const rows: string[] = [];
+      for (let row = 0; row < rect.height; row += 1) {
+        const line = row === 0 ? "logged in" : "";
+        rows.push(line.slice(0, rect.width).padEnd(rect.width, " "));
+      }
+      const owners: (number | null)[][] = Array.from({ length: rect.height }, () =>
+        Array.from({ length: rect.width }, () => null),
+      );
+      return { text: `${rows.join("\n")}\n`, owners };
     }
 
     free(): void {
@@ -41,8 +56,14 @@ vi.mock("monospace-wasm", () => {
 import App from "./App.tsx";
 
 // Cleanup is manual because Vitest globals are off, as in App.test.tsx.
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   mockState.failOpen = true;
   mockState.failSecondRender = false;

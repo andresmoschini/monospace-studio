@@ -1,9 +1,19 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { MonospaceSession } from "monospace-wasm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { drawing } from "./drawing.ts";
+import { renderCompleteDiagramText } from "./viewport.ts";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("App editor workspace", () => {
@@ -43,7 +53,7 @@ describe("App editor workspace", () => {
     expect(screen.queryByRole("button", { name: /AI Prompt Generator/i })).toBeNull();
   });
 
-  it("copies the rendered diagram as plain text and clarifies the studio share action", () => {
+  it("0009-A9: copies the complete diagram over its footprint as plain text and clarifies the studio share action", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -55,9 +65,28 @@ describe("App editor workspace", () => {
     const copyButton = screen.getByRole("button", { name: /Copy diagram as text/i });
     fireEvent.click(copyButton);
 
-    const expectedText = screen.getByTestId("diagram-output").textContent ?? "";
+    const session = MonospaceSession.open(drawing);
+    let expectedText: string;
+    try {
+      expectedText = renderCompleteDiagramText(session);
+    } finally {
+      session.free();
+    }
     expect(writeText).toHaveBeenCalledWith(expectedText);
+    expect(expectedText).toContain("Hello");
+    expect(writeText.mock.calls[0]?.[0]).not.toBe(
+      screen.getByTestId("diagram-output").textContent ?? "",
+    );
     expect(screen.getByRole("button", { name: "Share studio" })).toBeTruthy();
+  });
+
+  it("makes the scrollable canvas viewport keyboard focusable", () => {
+    render(<App />);
+
+    const viewport = screen.getByRole("main", { name: "Diagram canvas" });
+    expect(viewport.tabIndex).toBe(0);
+    viewport.focus();
+    expect(document.activeElement).toBe(viewport);
   });
 
   it("links the Merry Shipmas badge and the monospace project reference", () => {

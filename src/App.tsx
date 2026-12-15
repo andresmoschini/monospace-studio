@@ -1,10 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactElement } from "react";
 import { MonospaceSession } from "monospace-wasm";
-import type { Description, RenderedPicture } from "monospace-wasm";
+import type { Footprint, RenderedPicture, WindowRect } from "monospace-wasm";
 import { drawing } from "./drawing.ts";
-import { generateFromPrompt, RENDER_WINDOW as WINDOW } from "./generate.ts";
+import { generateFromPrompt } from "./generate.ts";
 import type { GenerationTelemetry } from "./generate.ts";
+import {
+  buildColumnRuler,
+  buildRowRuler,
+  clampOrigin,
+  extentCellsFor,
+  measureViewport,
+  originForScroll,
+  renderCompleteDiagramText,
+  rulerYWidthFor,
+  scrollableSizePxFor,
+  windowSizeFor,
+} from "./viewport.ts";
+import type {
+  CellExtent,
+  CellMetrics,
+  CellOrigin,
+  ScrollableSizePx,
+  ViewportMeasurement,
+} from "./viewport.ts";
 const ZOOM_LEVELS = [75, 100, 125, 150] as const;
 const REPO_URL = "https://github.com/andresmoschini/monospace";
 const STUDIO_REPO_URL = "https://github.com/andresmoschini/monospace-studio";
@@ -12,13 +31,64 @@ const DOCS_URL = "https://github.com/andresmoschini/monospace-studio#readme";
 const LIVE_URL = "https://monospace-studio.andresmoschini.workers.dev/";
 const SHIPMAS_URL = "https://merryshipmas.com/";
 
+type RenderSource = "scroll" | "resize" | "session";
+
 interface RenderOutcome {
   picture: RenderedPicture | null;
   error: string | null;
-  // `owners[row][column]` is the id of the shape that decided that cell, kept as delivered for the
-  // increments that interact with the drawing. Empty cells are `null`, as typed (the boundary
-  // serialize-as-null fix for andresmoschini/monospace#464 landed in v0.1.10).
+  // `owners[row][column]` is the id of the shape that decided that cell of the current window,
+  // kept as delivered for the increments that interact with the drawing. Empty cells are `null`.
   owners: RenderedPicture["owners"];
+  window: WindowRect | null;
+  extentCells: CellExtent;
+  scrollableSizePx: ScrollableSizePx;
+  metrics: CellMetrics;
+  rulerWidth: number;
+}
+
+interface LastRender {
+  session: MonospaceSession;
+  window: WindowRect;
+  extentCells: CellExtent;
+  footprint: Footprint | null;
+}
+
+function sameFootprint(a: Footprint | null, b: Footprint | null): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (a === null || b === null) {
+    return false;
+  }
+  return a.min.x === b.min.x && a.min.y === b.min.y && a.max.x === b.max.x && a.max.y === b.max.y;
+}
+
+interface PendingRender {
+  source: RenderSource;
+  resetOrigin: boolean;
+  scrollObserved: boolean;
+}
+
+interface ScrollSync {
+  left: number;
+  top: number;
+}
+
+function emptyOutcome(): RenderOutcome {
+  return {
+    picture: null,
+    error: null,
+    owners: [],
+    window: null,
+    extentCells: { width: 0, height: 0 },
+    scrollableSizePx: { width: 0, height: 0 },
+    metrics: { charWidth: 0, lineHeight: 0 },
+    rulerWidth: 0,
+  };
+}
+
+function outcomeReducer(_current: RenderOutcome, next: RenderOutcome): RenderOutcome {
+  return next;
 }
 
 function freeSession(session: MonospaceSession | null): void {
@@ -27,22 +97,40 @@ function freeSession(session: MonospaceSession | null): void {
   }
 }
 
-// Opens a description as a session and renders it into the current window. A refusal becomes
-// the visible notice the page shows instead of a blank screen: the received error, converted
-// to a string, with no picture, no owners and no live session to report.
-function openSession(description: Description): {
-  session: MonospaceSession | null;
-  outcome: RenderOutcome;
-} {
-  let session: MonospaceSession | null = null;
-  try {
-    session = MonospaceSession.open(description);
-    const picture = session.render(WINDOW);
-    return { session, outcome: { picture, error: null, owners: picture.owners } };
-  } catch (error) {
-    freeSession(session);
-    return { session: null, outcome: { picture: null, error: String(error), owners: [] } };
+function sameWindow(a: WindowRect | null, b: WindowRect | null): boolean {
+  if (a === null || b === null) {
+    return a === b;
   }
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
+function sameMeasurement(a: ViewportMeasurement, b: ViewportMeasurement): boolean {
+  return (
+    a.viewportWidth === b.viewportWidth &&
+    a.viewportHeight === b.viewportHeight &&
+    a.charWidth === b.charWidth &&
+    a.lineHeight === b.lineHeight &&
+    a.paddingX === b.paddingX &&
+    a.paddingY === b.paddingY &&
+    a.rulerHeight === b.rulerHeight &&
+    a.rootFontSize === b.rootFontSize
+  );
+}
+
+function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
+  return (
+    a.picture !== b.picture ||
+    a.error !== b.error ||
+    a.owners !== b.owners ||
+    !sameWindow(a.window, b.window) ||
+    a.extentCells.width !== b.extentCells.width ||
+    a.extentCells.height !== b.extentCells.height ||
+    a.scrollableSizePx.width !== b.scrollableSizePx.width ||
+    a.scrollableSizePx.height !== b.scrollableSizePx.height ||
+    a.metrics.charWidth !== b.metrics.charWidth ||
+    a.metrics.lineHeight !== b.metrics.lineHeight ||
+    a.rulerWidth !== b.rulerWidth
+  );
 }
 
 function isMobileViewport(): boolean {
@@ -52,48 +140,6 @@ function isMobileViewport(): boolean {
     window.matchMedia("(max-width: 767px)").matches
   );
 }
-
-function buildColumnRuler(width: number): { labels: string; ticks: string } {
-  const labelChars = Array.from({ length: width }, () => " ");
-  const tickChars = Array.from({ length: width }, (_, index) => {
-    if (index % 10 === 0) return "|";
-    if (index % 5 === 0) return ":";
-    return ".";
-  });
-
-  for (let col = 0; col < width; col += 10) {
-    const text = String(col);
-    for (let i = 0; i < text.length && col + i < width; i += 1) {
-      labelChars[col + i] = text[i] ?? " ";
-    }
-  }
-
-  const endLabel = String(width);
-  const endStart = Math.max(0, width - endLabel.length);
-  for (let i = 0; i < endLabel.length; i += 1) {
-    labelChars[endStart + i] = endLabel[i] ?? " ";
-  }
-  tickChars[width - 1] = "|";
-
-  return { labels: labelChars.join(""), ticks: tickChars.join("") };
-}
-
-function buildRowRuler(height: number): string {
-  const lines: string[] = [];
-  for (let row = 0; row < height; row += 1) {
-    if (row % 5 === 0) {
-      lines.push(`${String(row).padStart(2, " ")} -`);
-    } else if (row === height - 1) {
-      lines.push(`${String(height).padStart(2, " ")} -`);
-    } else {
-      lines.push("   .");
-    }
-  }
-  return lines.join("\n");
-}
-
-const COLUMN_RULER = buildColumnRuler(WINDOW.width);
-const ROW_RULER = buildRowRuler(WINDOW.height);
 
 interface GhostTool {
   id: string;
@@ -156,7 +202,8 @@ export default function App(): ReactElement {
   // would open a session nothing frees — and freed on unmount or replacement (see replaceSession).
   const sessionRef = useRef<MonospaceSession | null>(null);
   const mountedRef = useRef<boolean>(false);
-  const [outcome, setOutcome] = useState<RenderOutcome>({ picture: null, error: null, owners: [] });
+  const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
+  const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [prompt, setPrompt] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -172,10 +219,306 @@ export default function App(): ReactElement {
   const copyTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
+  const viewportRef = useRef<HTMLElement | null>(null);
+  const probeRef = useRef<HTMLDivElement | null>(null);
+  const rulerXRef = useRef<HTMLDivElement | null>(null);
+  const rulerYRef = useRef<HTMLDivElement | null>(null);
+  const originRef = useRef<CellOrigin>({ x: 0, y: 0 });
+  const lastRenderRef = useRef<LastRender | null>(null);
+  const lastMeasurementRef = useRef<ViewportMeasurement | null>(null);
+  const pendingScrollSyncRef = useRef<ScrollSync | null>(null);
+  const programmaticScrollRef = useRef<ScrollSync | null>(null);
+  const pendingRenderRef = useRef<PendingRender | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const rafIsTimeoutRef = useRef<boolean>(false);
+
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
   const zoomScale = zoomPercent / 100;
-  const rowCount = outcome.owners.length || WINDOW.height;
-  const colCount = outcome.owners[0]?.length ?? WINDOW.width;
+  const zoomScaleRef = useRef<number>(zoomScale);
+  const showGridRef = useRef<boolean>(showGrid);
+  const resizeTriggerRef = useRef<{ zoomScale: number; showGrid: boolean; roadmapOpen: boolean }>({
+    zoomScale,
+    showGrid,
+    roadmapOpen,
+  });
+
+  const applyOutcome = useCallback((next: RenderOutcome): void => {
+    lastOutcomeRef.current = next;
+    dispatchOutcome(next);
+  }, []);
+
+  const measureCurrentViewport = useCallback((): ViewportMeasurement => {
+    const viewportEl = viewportRef.current;
+    if (viewportEl === null) {
+      return {
+        viewportWidth: 0,
+        viewportHeight: 0,
+        charWidth: 13 * zoomScaleRef.current * 0.6,
+        lineHeight: 13 * zoomScaleRef.current * 1.15,
+        paddingX: 0,
+        paddingY: 0,
+        rulerHeight: 0,
+        rootFontSize: 16,
+      };
+    }
+    return measureViewport({
+      viewportEl,
+      probeEl: probeRef.current,
+      rulerXEl: rulerXRef.current,
+      showGrid: showGridRef.current,
+      zoomScale: zoomScaleRef.current,
+    });
+  }, []);
+
+  const applyScrollSyncNow = useCallback((sync: ScrollSync | null): void => {
+    if (sync === null) {
+      return;
+    }
+    const viewport = viewportRef.current;
+    if (viewport === null) {
+      return;
+    }
+    const changed = viewport.scrollLeft !== sync.left || viewport.scrollTop !== sync.top;
+    viewport.scrollLeft = sync.left;
+    viewport.scrollTop = sync.top;
+    // Browsers may round fractional scroll offsets; ignore the scroll event this write causes so
+    // the next scroll-derived origin does not land one cell off.
+    programmaticScrollRef.current = changed ? sync : null;
+  }, []);
+
+  // Single internal entry point for every render flow: opening, session replacement, generation,
+  // scroll, resize, zoom, drawer and grid/rulers toggle all go through it.
+  const renderCurrentWindow = useCallback(
+    (
+      session: MonospaceSession,
+      options: { source: RenderSource; resetOrigin: boolean; scrollObserved?: boolean },
+    ): boolean => {
+      const { source, resetOrigin, scrollObserved = false } = options;
+      const measurement = measureCurrentViewport();
+      lastMeasurementRef.current = measurement;
+      const {
+        viewportWidth,
+        viewportHeight,
+        charWidth,
+        lineHeight,
+        paddingX,
+        paddingY,
+        rulerHeight,
+        rootFontSize,
+      } = measurement;
+
+      let footprint: Footprint | null;
+      try {
+        footprint = session.footprint();
+      } catch (error) {
+        applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+        return false;
+      }
+
+      // The row-ruler width only affects the available width; derive it from the height's
+      // extent digits and the current cell metrics so the measurement never reads the previous
+      // painted ruler width.
+      const provisionalWindowSize = windowSizeFor({
+        viewportWidth,
+        viewportHeight,
+        charWidth,
+        lineHeight,
+        paddingX,
+        paddingY,
+        rulerWidth: 0,
+        rulerHeight,
+      });
+      const provisionalExtent = extentCellsFor(footprint, provisionalWindowSize);
+      const rulerWidth = showGridRef.current
+        ? rulerYWidthFor(provisionalExtent.height, charWidth, rootFontSize)
+        : 0;
+      const windowSize = windowSizeFor({
+        viewportWidth,
+        viewportHeight,
+        charWidth,
+        lineHeight,
+        paddingX,
+        paddingY,
+        rulerWidth,
+        rulerHeight,
+      });
+      const extentCells = extentCellsFor(footprint, windowSize);
+      const scrollableSizePx = scrollableSizePxFor({
+        viewportWidth,
+        viewportHeight,
+        rulerWidth,
+        rulerHeight,
+        paddingX,
+        paddingY,
+        charWidth,
+        lineHeight,
+        footprint,
+      });
+      const viewport = viewportRef.current;
+      const scrollLeft = viewport?.scrollLeft ?? 0;
+      const scrollTop = viewport?.scrollTop ?? 0;
+      const previousOrigin = originRef.current;
+
+      let origin: CellOrigin;
+      if (source === "scroll" || (source === "resize" && scrollObserved)) {
+        origin = originForScroll({
+          scrollLeft,
+          scrollTop,
+          charWidth,
+          lineHeight,
+          extentCells,
+          windowSize,
+        });
+      } else if (source === "session" && resetOrigin) {
+        origin = { x: 0, y: 0 };
+      } else {
+        origin = clampOrigin(originRef.current, extentCells, windowSize);
+      }
+
+      const windowRect: WindowRect = {
+        x: origin.x,
+        y: origin.y,
+        width: windowSize.width,
+        height: windowSize.height,
+      };
+      const metrics: CellMetrics = { charWidth, lineHeight };
+      const previous = lastOutcomeRef.current;
+      const lastRender = lastRenderRef.current;
+      const sameLastWindow =
+        lastRender !== null &&
+        lastRender.session === session &&
+        lastRender.window.x === windowRect.x &&
+        lastRender.window.y === windowRect.y &&
+        lastRender.window.width === windowRect.width &&
+        lastRender.window.height === windowRect.height &&
+        lastRender.extentCells.width === extentCells.width &&
+        lastRender.extentCells.height === extentCells.height &&
+        sameFootprint(lastRender.footprint, footprint);
+      // A session-sourced render follows a session replacement or, in spec 0008, a mutation of the
+      // same session. Never deduplicate it even when its footprint and window are unchanged.
+      const canDeduplicate = source !== "session" && sameLastWindow && previous.error === null;
+
+      let nextOutcome: RenderOutcome;
+      if (canDeduplicate) {
+        nextOutcome = {
+          picture: previous.picture,
+          owners: previous.owners,
+          error: null,
+          window: windowRect,
+          extentCells,
+          scrollableSizePx,
+          metrics,
+          rulerWidth,
+        };
+      } else {
+        let picture: RenderedPicture;
+        try {
+          picture = session.render(windowRect);
+        } catch (error) {
+          applyOutcome({ ...previous, error: String(error) });
+          return false;
+        }
+        nextOutcome = {
+          picture,
+          owners: picture.owners,
+          error: null,
+          window: windowRect,
+          extentCells,
+          scrollableSizePx,
+          metrics,
+          rulerWidth,
+        };
+        lastRenderRef.current = { session, window: windowRect, extentCells, footprint };
+      }
+
+      let scrollSync: ScrollSync | null = null;
+      if (source === "session" && resetOrigin) {
+        scrollSync = { left: 0, top: 0 };
+      } else if (source === "resize") {
+        scrollSync = { left: origin.x * charWidth, top: origin.y * lineHeight };
+      } else if (source === "session") {
+        if (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y) {
+          scrollSync = { left: origin.x * charWidth, top: origin.y * lineHeight };
+        }
+      }
+
+      originRef.current = origin;
+      const changed = outcomeDiffers(previous, nextOutcome);
+      if (changed) {
+        if (scrollSync !== null) {
+          pendingScrollSyncRef.current = scrollSync;
+        }
+        applyOutcome(nextOutcome);
+      } else if (scrollSync !== null) {
+        applyScrollSyncNow(scrollSync);
+      }
+      return true;
+    },
+    [applyOutcome, applyScrollSyncNow, measureCurrentViewport],
+  );
+
+  const cancelScheduledRender = useCallback((): void => {
+    if (rafIdRef.current === null) {
+      return;
+    }
+    if (rafIsTimeoutRef.current) {
+      window.clearTimeout(rafIdRef.current);
+    } else if (typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(rafIdRef.current);
+    }
+    rafIdRef.current = null;
+    rafIsTimeoutRef.current = false;
+    pendingRenderRef.current = null;
+  }, []);
+
+  const scheduleRender = useCallback(
+    (source: RenderSource, resetOrigin: boolean): void => {
+      const existing = pendingRenderRef.current;
+      if (source === "scroll") {
+        // Remember that a scroll happened in this frame; a pending resize keeps priority but
+        // derives its preserved origin cell from the scroll position instead of a stale cell.
+        pendingRenderRef.current =
+          existing === null
+            ? { source: "scroll", resetOrigin: false, scrollObserved: true }
+            : { ...existing, scrollObserved: true };
+      } else {
+        pendingRenderRef.current = {
+          source,
+          resetOrigin,
+          scrollObserved: existing?.scrollObserved ?? false,
+        };
+      }
+      if (rafIdRef.current !== null) {
+        return;
+      }
+      const run = (): void => {
+        rafIdRef.current = null;
+        rafIsTimeoutRef.current = false;
+        const pending = pendingRenderRef.current;
+        pendingRenderRef.current = null;
+        if (pending === null) {
+          return;
+        }
+        const session = sessionRef.current;
+        if (session === null) {
+          return;
+        }
+        renderCurrentWindow(session, {
+          source: pending.source,
+          resetOrigin: pending.resetOrigin,
+          scrollObserved: pending.scrollObserved,
+        });
+      };
+      if (typeof requestAnimationFrame === "function") {
+        rafIdRef.current = requestAnimationFrame(run);
+        rafIsTimeoutRef.current = false;
+      } else {
+        rafIdRef.current = window.setTimeout(run, 0);
+        rafIsTimeoutRef.current = true;
+      }
+    },
+    [renderCurrentWindow],
+  );
 
   useEffect(() => {
     return () => {
@@ -199,16 +542,113 @@ export default function App(): ReactElement {
   useLayoutEffect(() => {
     mountedRef.current = true;
     if (sessionRef.current === null) {
-      const opened = openSession(drawing);
-      sessionRef.current = opened.session;
-      setOutcome(opened.outcome);
+      let session: MonospaceSession | null = null;
+      let openError: string | null = null;
+      try {
+        session = MonospaceSession.open(drawing);
+      } catch (error) {
+        openError = String(error);
+      }
+      if (session !== null) {
+        if (renderCurrentWindow(session, { source: "session", resetOrigin: true })) {
+          sessionRef.current = session;
+        } else {
+          freeSession(session);
+        }
+      } else if (openError !== null) {
+        applyOutcome({ ...emptyOutcome(), error: openError });
+      }
     }
     return () => {
       mountedRef.current = false;
       freeSession(sessionRef.current);
       sessionRef.current = null;
+      lastRenderRef.current = null;
+      pendingScrollSyncRef.current = null;
+      programmaticScrollRef.current = null;
     };
-  }, []);
+  }, [applyOutcome, renderCurrentWindow]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewport === null) {
+      return;
+    }
+    const onScroll = (): void => {
+      const expected = programmaticScrollRef.current;
+      if (expected !== null) {
+        programmaticScrollRef.current = null;
+        if (
+          Math.abs(viewport.scrollLeft - expected.left) < 1 &&
+          Math.abs(viewport.scrollTop - expected.top) < 1
+        ) {
+          return;
+        }
+      }
+      scheduleRender("scroll", false);
+    };
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver === "function") {
+      observer = new ResizeObserver(() => {
+        scheduleRender("resize", false);
+      });
+      observer.observe(viewport);
+    }
+    return () => {
+      viewport.removeEventListener("scroll", onScroll);
+      observer?.disconnect();
+      cancelScheduledRender();
+    };
+  }, [cancelScheduledRender, scheduleRender]);
+
+  useLayoutEffect(() => {
+    zoomScaleRef.current = zoomScale;
+    showGridRef.current = showGrid;
+  }, [zoomScale, showGrid]);
+
+  useEffect(() => {
+    const previous = resizeTriggerRef.current;
+    if (
+      previous.zoomScale === zoomScale &&
+      previous.showGrid === showGrid &&
+      previous.roadmapOpen === roadmapOpen
+    ) {
+      return;
+    }
+    resizeTriggerRef.current = { zoomScale, showGrid, roadmapOpen };
+    scheduleRender("resize", false);
+  }, [zoomScale, showGrid, roadmapOpen, scheduleRender]);
+
+  // Applies the pixel scroll after React commits the new scrollable content size, so the browser
+  // cannot clamp the position against the previous, smaller spacer while zooming in.
+  useLayoutEffect(() => {
+    const pending = pendingScrollSyncRef.current;
+    if (pending === null) {
+      return;
+    }
+    pendingScrollSyncRef.current = null;
+    applyScrollSyncNow(pending);
+  });
+
+  // On the first commit with a picture the rulers mount after the initial measure; re-settle the
+  // measurement once (`useLayoutEffect`) when that changes the measured rect.
+  const hasPicture = outcome.picture !== null;
+  useLayoutEffect(() => {
+    if (!hasPicture) {
+      return;
+    }
+    const session = sessionRef.current;
+    if (session === null) {
+      return;
+    }
+    const measurement = measureCurrentViewport();
+    const last = lastMeasurementRef.current;
+    if (last !== null && sameMeasurement(last, measurement)) {
+      return;
+    }
+    renderCurrentWindow(session, { source: "resize", resetOrigin: false });
+  }, [hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
   useEffect(() => {
     if (!roadmapOpen) return;
@@ -246,21 +686,16 @@ export default function App(): ReactElement {
   // showing the error as the alert instead; it answers false so the caller can tell.
   function replaceSession(next: MonospaceSession): boolean {
     const previous = sessionRef.current;
-    let picture: RenderedPicture;
-    try {
-      picture = next.render(WINDOW);
-    } catch (error) {
+    if (!renderCurrentWindow(next, { source: "session", resetOrigin: true })) {
       if (previous !== next) {
         freeSession(next);
       }
-      setOutcome((current) => ({ ...current, error: String(error) }));
       return false;
     }
     if (previous !== next) {
       sessionRef.current = next;
       freeSession(previous);
     }
-    setOutcome({ picture, error: null, owners: picture.owners });
     setGenerationError(null);
     setTelemetry(null);
     return true;
@@ -331,8 +766,18 @@ export default function App(): ReactElement {
   }
 
   function handleCopyDiagram(): void {
-    if (outcome.picture === null) return;
-    const text = outcome.picture.text;
+    const session = sessionRef.current;
+    if (session === null) return;
+    let text: string;
+    try {
+      text = renderCompleteDiagramText(session);
+    } catch (error) {
+      applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+      return;
+    }
+    if (lastOutcomeRef.current.error !== null) {
+      applyOutcome({ ...lastOutcomeRef.current, error: null });
+    }
 
     const markCopied = (): void => {
       setDiagramCopied(true);
@@ -354,6 +799,19 @@ export default function App(): ReactElement {
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
+  const renderedWindow = outcome.window;
+  const originX = renderedWindow?.x ?? 0;
+  const originY = renderedWindow?.y ?? 0;
+  const rowCount = outcome.owners.length || renderedWindow?.height || 0;
+  const colCount = outcome.owners[0]?.length ?? renderedWindow?.width ?? 0;
+  const charWidth = outcome.metrics.charWidth;
+  const lineHeight = outcome.metrics.lineHeight;
+  const columnRuler =
+    renderedWindow === null ? null : buildColumnRuler(originX, renderedWindow.width);
+  const rowRuler =
+    renderedWindow === null
+      ? ""
+      : buildRowRuler(originY, renderedWindow.height, outcome.extentCells.height);
 
   return (
     <div className="studio-shell">
@@ -547,16 +1005,30 @@ export default function App(): ReactElement {
             ) : null}
           </form>
 
-          <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}>
-            {outcome.error !== null ? (
-              <div className="canvas-error-wrap">
-                <p className="render-error" role="alert">
-                  {outcome.error}
-                </p>
-              </div>
-            ) : null}
+          <div
+            className="canvas-metrics-probe"
+            aria-hidden="true"
+            ref={probeRef}
+            style={canvasStyle}
+          >
+            {"MMMMMMMMMM\nMMMMMMMMMM"}
+          </div>
 
-            {outcome.picture !== null ? (
+          {outcome.error !== null ? (
+            <div className="canvas-error-wrap">
+              <p className="render-error" role="alert">
+                {outcome.error}
+              </p>
+            </div>
+          ) : null}
+
+          <main
+            aria-label="Diagram canvas"
+            className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}
+            ref={viewportRef}
+            tabIndex={0}
+          >
+            {outcome.picture !== null && renderedWindow !== null ? (
               <div
                 className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
                 style={canvasStyle}
@@ -566,18 +1038,48 @@ export default function App(): ReactElement {
                     <div className="ruler-corner" aria-hidden="true">
                       0,0
                     </div>
-                    <div className="ruler-x" aria-hidden="true">
-                      <div>{COLUMN_RULER.labels}</div>
-                      <div className="ruler-x-ticks">{COLUMN_RULER.ticks}</div>
+                    <div
+                      className="ruler-x"
+                      aria-hidden="true"
+                      ref={rulerXRef}
+                      style={{ width: outcome.scrollableSizePx.width }}
+                    >
+                      <div className="ruler-x-slice" style={{ left: originX * charWidth }}>
+                        <div>{columnRuler?.labels ?? ""}</div>
+                        <div className="ruler-x-ticks">{columnRuler?.ticks ?? ""}</div>
+                      </div>
                     </div>
-                    <div className="ruler-y" aria-hidden="true">
-                      {ROW_RULER}
+                    <div
+                      className="ruler-y"
+                      aria-hidden="true"
+                      ref={rulerYRef}
+                      style={{
+                        width: outcome.rulerWidth,
+                        height: outcome.scrollableSizePx.height,
+                      }}
+                    >
+                      <div className="ruler-y-slice" style={{ top: originY * lineHeight }}>
+                        {rowRuler}
+                      </div>
                     </div>
                   </>
                 ) : null}
 
-                <div className="diagram-surface">
-                  <pre className="diagram-canvas" data-testid="diagram-output">
+                <div
+                  className="diagram-surface"
+                  style={{
+                    width: outcome.scrollableSizePx.width,
+                    height: outcome.scrollableSizePx.height,
+                  }}
+                >
+                  <pre
+                    className="diagram-canvas"
+                    data-testid="diagram-output"
+                    style={{
+                      left: originX * charWidth,
+                      top: originY * lineHeight,
+                    }}
+                  >
                     {outcome.picture.text}
                   </pre>
                 </div>
@@ -720,10 +1222,10 @@ export default function App(): ReactElement {
 
       <footer className="status-bar">
         <div className="status-bar-left">
-          {outcome.picture !== null ? (
+          {outcome.picture !== null && renderedWindow !== null ? (
             <span className="status-item" data-testid="owners-summary">
               Owners tracked: {outcome.owners.length} rows x {outcome.owners[0]?.length ?? 0}{" "}
-              columns.
+              columns at origin ({renderedWindow.x}, {renderedWindow.y}).
             </span>
           ) : (
             <span className="status-item">No rendered diagram</span>
@@ -732,7 +1234,7 @@ export default function App(): ReactElement {
             |
           </span>
           <span className="status-item status-mono">
-            {rowCount} × {colCount}
+            {rowCount} × {colCount} @ ({originX}, {originY})
           </span>
         </div>
 

@@ -7,6 +7,40 @@ import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
+import { rulerYWidthFor, windowSizeFor } from "./viewport.ts";
+
+const VIEWPORT_WIDTH = 1000;
+const VIEWPORT_HEIGHT = 600;
+// jsdom has no layout or project CSS loaded: the probe falls back to the computed 16px font-size
+// and 1.15 line-height, padding and ruler height measure zero, and the row ruler is derived from
+// the 29-row drawing footprint's 2-digit extent at the 16px root font size.
+const CHAR_WIDTH = 16 * 0.6;
+const LINE_HEIGHT = 16 * 1.15;
+const PROVISIONAL_WINDOW = windowSizeFor({
+  viewportWidth: VIEWPORT_WIDTH,
+  viewportHeight: VIEWPORT_HEIGHT,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
+  paddingX: 0,
+  paddingY: 0,
+  rulerWidth: 0,
+  rulerHeight: 0,
+});
+const EXPECTED_WINDOW = windowSizeFor({
+  viewportWidth: VIEWPORT_WIDTH,
+  viewportHeight: VIEWPORT_HEIGHT,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
+  paddingX: 0,
+  paddingY: 0,
+  rulerWidth: rulerYWidthFor(Math.max(PROVISIONAL_WINDOW.height, 29), CHAR_WIDTH, 16),
+  rulerHeight: 0,
+});
+
+function stubViewport(): void {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(VIEWPORT_WIDTH);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(VIEWPORT_HEIGHT);
+}
 
 // Cleanup is manual because Vitest globals are off: without it the first render is still in
 // the document when the second test asks its questions, and every query finds both.
@@ -53,6 +87,7 @@ function submitPrompt(container: HTMLElement, prompt: string): void {
 
 describe("App", () => {
   it("0003-A2: renders the complete initial drawing without trimming", () => {
+    stubViewport();
     const { container } = render(<App />);
 
     expect(screen.getByRole("heading", { name: "Monospace Studio" })).toBeTruthy();
@@ -61,9 +96,9 @@ describe("App", () => {
     const text = output.textContent ?? "";
     const rows = text.split("\n");
 
-    // 29 window rows plus the empty part after the final newline the renderer emits.
-    expect(rows).toHaveLength(30);
-    expect(rows[0]).toHaveLength(98);
+    // The visible window's rows plus the empty part after the final newline the renderer emits.
+    expect(rows).toHaveLength(EXPECTED_WINDOW.height + 1);
+    expect(rows[0]).toHaveLength(EXPECTED_WINDOW.width);
     expect(text).toContain("Hello");
     expect(text).toContain("World!");
     expect(container.querySelector("pre")).toBe(output);
@@ -81,10 +116,13 @@ describe("App", () => {
     expect(drawing.shapes).toHaveLength(27);
   });
 
-  it("0003-A3: stores owners in state sized to the 98 by 29 window", () => {
+  it("0003-A3: stores owners in state sized to the visible window", () => {
+    stubViewport();
     render(<App />);
 
-    expect(screen.getByTestId("owners-summary").textContent).toContain("29 rows x 98 columns");
+    expect(screen.getByTestId("owners-summary").textContent).toContain(
+      `${EXPECTED_WINDOW.height} rows x ${EXPECTED_WINDOW.width} columns`,
+    );
   });
 
   it("0003-A4: the session snapshot structurally equals the initial drawing", () => {
@@ -115,9 +153,7 @@ describe("App", () => {
       const picture = session.render({ x: 0, y: 0, width: 4, height: 3 });
 
       expect(picture.text).toBe("┌──┐\n│  │\n└──┘\n");
-      // Empty cells are typed `null` but may arrive as `undefined` across the wasm-bindgen
-      // boundary (they serialize to `null` in JSON), so they are normalized before comparing.
-      expect(picture.owners.map((row) => row.map((cell) => cell ?? null))).toEqual([
+      expect(picture.owners).toEqual([
         [1, 1, 1, 1],
         [1, null, null, 1],
         [1, 1, 1, 1],
@@ -153,8 +189,8 @@ describe("App", () => {
       const picture = session.render({ x: 0, y: 0, width: 6, height: 4 });
 
       // Row 2 crosses both boxes: the later shape (2) decides the shared cells, the rest stay
-      // with 1. Empty cells are normalized from the boundary `undefined` to the typed `null`.
-      expect(picture.owners[2]?.map((cell) => cell ?? null)).toEqual([1, 1, 2, 1, null, 2]);
+      // with 1.
+      expect(picture.owners[2]).toEqual([1, 1, 2, 1, null, 2]);
       expect(picture.text).toBe("┌──┐  \n│ ┌┼─┐\n└─┼┘ │\n  └──┘\n");
     } finally {
       session.free();
@@ -189,6 +225,7 @@ describe("App", () => {
         }),
       );
     vi.stubGlobal("fetch", fetchFn);
+    stubViewport();
 
     const { container, unmount } = render(
       <StrictMode>
@@ -235,6 +272,7 @@ describe("App", () => {
         }),
     );
     vi.stubGlobal("fetch", fetchFn);
+    stubViewport();
 
     const { container, unmount } = render(<App />);
     submitPrompt(container, "draw a login box");

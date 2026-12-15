@@ -1,12 +1,43 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { rulerYWidthFor, windowSizeFor } from "./viewport.ts";
+
+const CHAR_WIDTH = 16 * 0.6;
+const LINE_HEIGHT = 16 * 1.15;
+const PROVISIONAL_WINDOW = windowSizeFor({
+  viewportWidth: 1000,
+  viewportHeight: 600,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
+  paddingX: 0,
+  paddingY: 0,
+  rulerWidth: 0,
+  rulerHeight: 0,
+});
+const EXPECTED_WINDOW = windowSizeFor({
+  viewportWidth: 1000,
+  viewportHeight: 600,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
+  paddingX: 0,
+  paddingY: 0,
+  rulerWidth: rulerYWidthFor(Math.max(PROVISIONAL_WINDOW.height, 29), CHAR_WIDTH, 16),
+  rulerHeight: 0,
+});
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
 
 // Cleanup is manual because Vitest globals are off, as in App.test.tsx.
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const STAGES = ["core", "CLI", "terminal editor", "WebAssembly", "web app"] as const;
@@ -83,8 +114,8 @@ describe("App roadmap", () => {
     const text = output.textContent ?? "";
     const rows = text.split("\n");
 
-    expect(rows).toHaveLength(30);
-    expect(rows[0]).toHaveLength(98);
+    expect(rows).toHaveLength(EXPECTED_WINDOW.height + 1);
+    expect(rows[0]).toHaveLength(EXPECTED_WINDOW.width);
     expect(text).toContain("Hello");
     expect(text).toContain("World!");
 
