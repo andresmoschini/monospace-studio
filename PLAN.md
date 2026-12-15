@@ -26,14 +26,14 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer to preview upcoming tools
    (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
-   replaces the picture with a generated diagram. Upcoming next: open/save `.json` or `.txt` files,
-   a viewport-sized render window with scrolling, and select/move shapes with undo/redo.
+   replaces the picture with a generated diagram. Upcoming next: a viewport-sized render window with
+   scrolling, select/move shapes with undo/redo, and open/save `.json` or `.txt` files.
 
 ## Completed Editor Shell
 
-- [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers following the
-      rendered window, which is sized to the available canvas space rather than a fixed cell count,
-      drafting dot grid, `Copy diagram as text`, `Zoom`, and `Grid & Rulers` controls
+- [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers for the rendered
+      window (currently fixed; viewport sizing and scrolling are tracked in Spec 0009), drafting dot
+      grid, `Copy diagram as text`, `Zoom`, and `Grid & Rulers` controls
 - [x] Ghost toolbar framework previewing upcoming `NEXT` (`AI Prompt Generator`,
       `Open/Save JSON / TXT`, `Select & Move`, `Undo / Redo`) and `LATER` (`Draw Shape`,
       `Text Tool`) capabilities
@@ -61,20 +61,23 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-1. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
-   existing `monospace` `.json` drawings and export clean plain-text ASCII/Unicode diagrams for
-   Markdown and PRs.
-2. **Viewport Window & Scroll (Spec 0009):** Size the render window to the cells that fit the canvas
-   on screen (exactly the visible region, no margin, as in the terminal editor) and re-render it as
-   the scroll origin moves, before selection work builds on that window.
-3. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Adopt the stateful `monospace-wasm`
-   session (Spec 0003) to enable `Select & Move` directly on the grid with full `Undo / Redo`
-   history.
+1. **Viewport Window & Scroll (Spec 0009):** After landing `andresmoschini/monospace#479` (with
+   `#464` in the same `monospace-wasm` release bump), size the render window to the cells that fit
+   the canvas on screen (exactly the visible region, no margin, as in the terminal editor) and
+   re-render it as the scroll origin moves, before selection work builds on that window.
+2. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Build on the stateful `monospace-wasm`
+   session (Spec 0003) and viewport window (Spec 0009) to enable `Select & Move` directly on the
+   grid with full `Undo / Redo` history.
+3. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
+   existing `monospace` `.json` drawings and export clean plain-text ASCII/Unicode diagrams over the
+   session footprint for Markdown and PRs.
 
 ## Next 1 Milestone
 
 - **Goal:** Give the 2 required peer feedback notes on the web, share the live v2 link with real
-  target users, and implement Open/Save JSON/TXT (Spec 0007) as the next ship.
+  target users, and land `andresmoschini/monospace#479` (plus `#464` in the same `monospace-wasm`
+  release) to ship Viewport Window & Scroll (Spec 0009) next, followed by Select & Move with
+  Undo/Redo (Spec 0008).
 - **User signal behind it:** v2 (prompt generation) is live and verified in production with 18 real
   users already recorded; peer feedback now gates the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
