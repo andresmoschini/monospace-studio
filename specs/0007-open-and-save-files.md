@@ -23,10 +23,11 @@ unchanged.
 
 The current session can also be saved from the page: downloading as JSON writes
 `session.serialize()` (preserving the complete diagram), and downloading as plain text writes the
-complete diagram rendered as text over its full extent — every shape in the session, never clipped
-to the visible region. That text comes from rendering the session over a window covering the whole
-diagram, not from reusing the displayed picture, whose window only covers the region on screen. All
-file reading and writing happens entirely in the browser; nothing is uploaded anywhere.
+complete diagram rendered as text over its `footprint()` tight bounding box — every shape in the
+session, never clipped to the visible region and independent of viewport size or zoom, writing an
+empty file (`""`) when the diagram is empty. That text reuses spec 0009's complete-diagram render
+helper instead of the displayed picture, whose window only covers the region on screen. All file
+reading and writing happens entirely in the browser; nothing is uploaded anywhere.
 
 ## Acceptance criteria
 
@@ -42,7 +43,8 @@ file reading and writing happens entirely in the browser; nothing is uploaded an
 - A5: Downloading as JSON produces a file whose contents equal `session.serialize()` for the current
   session.
 - A6: Downloading as plain text produces a file whose contents equal the complete diagram rendered
-  as text over its full extent, including shapes outside the visible region.
+  as text over its `footprint()` tight bounding box (including shapes outside the visible region,
+  and `""` for an empty diagram).
 
 ## Out of scope
 
