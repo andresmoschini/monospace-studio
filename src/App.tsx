@@ -16,8 +16,8 @@ interface RenderOutcome {
   picture: RenderedPicture | null;
   error: string | null;
   // `owners[row][column]` is the id of the shape that decided that cell, kept as delivered for the
-  // increments that interact with the drawing. Empty cells are typed `null` but arrive as
-  // `undefined` across the boundary; see andresmoschini/monospace#464.
+  // increments that interact with the drawing. Empty cells are `null`, as typed (the boundary
+  // serialize-as-null fix for andresmoschini/monospace#464 landed in v0.1.10).
   owners: RenderedPicture["owners"];
 }
 
