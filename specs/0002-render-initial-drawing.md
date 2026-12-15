@@ -12,14 +12,16 @@ Objective: the page renders the existing initial drawing in full, through the We
 with the drawing kept as a typed object instead of JSON text.
 
 Superseded by spec 0003, which renders the same drawing through a `MonospaceSession` of
-`monospace-wasm` 0.1.9; this file is kept as history and its test citations moved to spec 0003.
+`monospace-wasm` 0.1.9; this file is kept as history and its test citations moved to spec 0003. The
+fixed-size window named in earlier wording of this file was corrected on 2026-12-15 (see spec 0003):
+the render window is sized to the available canvas space, and the statements below use that window.
 
 - The drawing lives in `src/drawing.ts` as a literal exported as
   `export const drawing: Description = { … }`. No `JSON.parse` or `JSON.stringify` touches the
   drawing anywhere in the app.
 - The app imports `renderDescription` and the types `Description`, `WindowRect` and
-  `RenderedPicture` from `monospace-wasm`, and calls
-  `renderDescription(drawing, { x: 0, y: 0, width: 98, height: 29 })`.
+  `RenderedPicture` from `monospace-wasm`, and calls `renderDescription(drawing, window)` with a
+  window sized to the available canvas space.
 - The returned `text` is painted in a `<pre>` with a monospace font, line height 1 and no trimming
   of spaces, so alignment is exactly what the renderer produced.
 - The returned `owners` is kept in component state, without interaction yet, and its dimensions are
@@ -55,8 +57,8 @@ with only a console error.
 
 ## Acceptance criteria
 
-- A1: The page renders the complete initial drawing — including the box with "Hello\nWorld!" — in a
-  monospace `<pre>` without trimming, at window 98 by 29.
+- A1: The page renders the initial drawing — including the box with "Hello\nWorld!" — in a monospace
+  `<pre>` without trimming, in the render window sized to the available canvas space.
 - A2: The drawing is a typed literal in `src/drawing.ts` exported as
   `export const drawing: Description`, and no app code passes it through JSON text.
 - A3: `owners` from the render result is stored in component state, indexed `[row][column]` by the
@@ -72,4 +74,5 @@ with only a console error.
 - Editing the drawing, interactive selection, and any use of `owners` beyond storing it and
   reporting its dimensions.
 - Reading files, exporting the drawing or its render, and publishing the app to any hosting.
-- Changing the window with zoom or scroll, and choosing glyph styles.
+- Sizing the render window from the available screen space and re-rendering it on zoom or scroll
+  (spec 0009), and choosing glyph styles.

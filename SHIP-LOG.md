@@ -5,6 +5,10 @@ try. Keep entries factual and concise. Never include raw PII, external links fro
 private sponsor tech bugs (Linq, Fetch.ai/Agentverse/ASI:One, Nebius Token Factory, Shelled AI bugs
 go only in private `sponsor_feedback`).
 
+Correction (2026-12-15): the render-window dimensions quoted in the v1 entry below describe that
+ship. The render window is not a fixed cell size: it covers the canvas space available on screen
+(specs 0003, 0007, 0008 and 0009).
+
 ## v2 (2026-12-14) — Generate a drawing from a prompt
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
