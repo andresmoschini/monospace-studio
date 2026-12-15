@@ -1,9 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -236,5 +242,44 @@ describe("App prompt generation", () => {
     expect(alert.textContent).toContain("Prompt must be 1 to 1000 characters");
     expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("0009-A10: accepts a candidate whose shapes fall outside the visible window", async () => {
+    const outside = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 500, y: 500 },
+          size: { width: 20, height: 3 },
+          stroke: "light",
+          text: "Login",
+        },
+      ],
+    });
+    const fetchFn = vi.fn().mockResolvedValue(successResponse(outside));
+    vi.stubGlobal("fetch", fetchFn);
+
+    render(<App />);
+    submitPrompt("a far away login box");
+
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("diagram-output").textContent).not.toContain("Login");
+  });
+
+  it("0009-A10: accepts an empty diagram and renders the current window blank", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(successResponse(JSON.stringify({ next_id: 1, shapes: [] })));
+    vi.stubGlobal("fetch", fetchFn);
+
+    render(<App />);
+    submitPrompt("an empty diagram");
+
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("owners-summary").textContent).toContain("rows x");
   });
 });

@@ -224,6 +224,17 @@ describe("generate candidate validation", () => {
     expect(problems).not.toContain("Box 2 has a label line longer than the box interior");
   });
 
+  it("0006-A1 0009-A10: validates a candidate and returns the picture rendered over its tight footprint", () => {
+    const result = validateCandidate(validCandidate());
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.picture.text).toContain("Login");
+      expect(result.session.footprint()).toEqual({ min: { x: 0, y: 0 }, max: { x: 15, y: 2 } });
+      result.session.free();
+    }
+  });
+
   it("0006-A1: accepts a candidate whose shapes fall outside the current window", () => {
     const outside = JSON.stringify({
       next_id: 2,
@@ -243,6 +254,18 @@ describe("generate candidate validation", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
+      expect(result.picture.text).toContain("Far away");
+      result.session.free();
+    }
+  });
+
+  it("0006-A1: accepts an empty candidate with a null footprint", () => {
+    const result = validateCandidate(JSON.stringify({ next_id: 1, shapes: [] }));
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.session.footprint()).toBeNull();
+      expect(typeof result.picture.text).toBe("string");
       result.session.free();
     }
   });

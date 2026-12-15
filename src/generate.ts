@@ -1,9 +1,6 @@
 import { MonospaceSession } from "monospace-wasm";
-import type { Description, RenderedPicture, WindowRect } from "monospace-wasm";
-
-// The current render window: generation never changes it, and shapes outside it are still a
-// successful candidate that renders blank there.
-export const RENDER_WINDOW: WindowRect = { x: 0, y: 0, width: 98, height: 29 };
+import type { Description, RenderedPicture } from "monospace-wasm";
+import { footprintRect } from "./viewport.ts";
 
 export interface GenerationTelemetry {
   model: string;
@@ -263,10 +260,11 @@ export function collectDiagnostics(value: unknown): string[] {
 }
 
 // Parses, strips the strict-mode nulls the generation schema requires (restoring the format's
-// absence), normalizes (A11), diagnoses (A10) and renders a candidate through a session opened from it into
-// the current window (A1). A refusal carries the candidate to send back: the serialized cleaned
-// and normalized description when either step applied, otherwise the candidate exactly as
-// received.
+// absence), normalizes (A11), diagnoses (A10) and renders a candidate through a session opened
+// from it over its footprint's tight bounding box, only to prove that it renders (A1). The
+// picture on screen is rendered when the session is adopted by the viewport window entry point.
+// A refusal carries the candidate to send back: the serialized cleaned and normalized description
+// when either step applied, otherwise the candidate exactly as received.
 export function validateCandidate(candidate: string): CandidateValidation {
   let parsed: unknown;
   try {
@@ -288,7 +286,8 @@ export function validateCandidate(candidate: string): CandidateValidation {
   try {
     const description = normalized as Description;
     session = MonospaceSession.open(description);
-    const picture = session.render(RENDER_WINDOW);
+    const rect = footprintRect(session.footprint()) ?? { x: 0, y: 0, width: 1, height: 1 };
+    const picture = session.render(rect);
     return { ok: true, description, picture, session };
   } catch (error) {
     session?.free();

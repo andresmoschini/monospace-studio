@@ -73,7 +73,8 @@ what the policy refuses, but the model is not offered it.
 Validation was transitional and deliberately not coupled to spec 0003: the client parses `candidate`
 as JSON, strips the `null` placeholders the strict schema requires for absent optional fields
 (`text`, `fill`, `offset`, `out`), so the format's absence is restored, normalizes its `next_id`
-deterministically (A11), and renders it into the page's current render window. If parsing or
+deterministically (A11), and renders it over its footprint's tight bounding box only to prove that
+it renders — adopting the session renders it into the page's current render window. If parsing or
 rendering throws, or deterministic diagnostics on the parsed description report problems, the client
 sends at most one repair request carrying the original `prompt`, the refused `candidate` (the
 serialized cleaned and normalized description, when either cleaning or normalization applied) and an
