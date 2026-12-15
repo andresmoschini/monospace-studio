@@ -46,12 +46,12 @@ their longest label line and tall enough for all lines, fill omitted or a decora
 non-alphanumeric glyph, exactly the connectors the diagram implies, and `arm` at the `from` end with
 a `solid` symbol at the `to` end for an arrow. There is no fixed generation window: a description
 has no canvas, shapes outside the page's current render window are still a successful candidate, and
-the current 98 by 29 render window and rulers are unchanged by this spec. The handler stays thin for
-the free Worker CPU budget: a plain `fetch`, no provider SDK. `latencyMs` is measured around the
-upstream call, and `tokensPerSec` is derived from reported completion usage and `latencyMs` (or
-`null` when usage is absent or zero). The Worker trims the model's content and strips one
-surrounding Markdown code fence, when present, so `candidate` is always raw JSON text and a merely
-fenced answer never consumes the repair round.
+the page's render window — sized to the available canvas space, not a fixed cell count — and its
+rulers are unchanged by this spec. The handler stays thin for the free Worker CPU budget: a plain
+`fetch`, no provider SDK. `latencyMs` is measured around the upstream call, and `tokensPerSec` is
+derived from reported completion usage and `latencyMs` (or `null` when usage is absent or zero). The
+Worker trims the model's content and strips one surrounding Markdown code fence, when present, so
+`candidate` is always raw JSON text and a merely fenced answer never consumes the repair round.
 
 Because the endpoint is public and backed by an API key, the Worker enforces basic protections: it
 rejects empty or over-length prompts (over 1,000 characters), malformed JSON bodies and malformed
@@ -73,14 +73,14 @@ what the policy refuses, but the model is not offered it.
 Validation was transitional and deliberately not coupled to spec 0003: the client parses `candidate`
 as JSON, strips the `null` placeholders the strict schema requires for absent optional fields
 (`text`, `fill`, `offset`, `out`), so the format's absence is restored, normalizes its `next_id`
-deterministically (A11), and renders it into the existing 98 by 29 window. If parsing or rendering
-throws, or deterministic diagnostics on the parsed description report problems, the client sends at
-most one repair request carrying the original `prompt`, the refused `candidate` (the serialized
-cleaned and normalized description, when either cleaning or normalization applied) and an `error`
-string joining the thrown message or the diagnostic messages, and validates the repaired candidate
-the same way. Diagnostics are checks the renderer cannot make: duplicate shape ids, a connector
-reference to a missing shape or to a connector, a box or line at negative coordinates, a point
-endpoint at negative coordinates, a box smaller than 2 by 2, a label line longer than the box
+deterministically (A11), and renders it into the page's current render window. If parsing or
+rendering throws, or deterministic diagnostics on the parsed description report problems, the client
+sends at most one repair request carrying the original `prompt`, the refused `candidate` (the
+serialized cleaned and normalized description, when either cleaning or normalization applied) and an
+`error` string joining the thrown message or the diagnostic messages, and validates the repaired
+candidate the same way. Diagnostics are checks the renderer cannot make: duplicate shape ids, a
+connector reference to a missing shape or to a connector, a box or line at negative coordinates, a
+point endpoint at negative coordinates, a box smaller than 2 by 2, a label line longer than the box
 interior or with more lines than fit inside the box, an alphanumeric `fill` glyph, a non-standalone
 or unknown `stroke`, and an unknown connector `symbol` terminal `style`. `next_id` is not among
 them, because A11 overwrites it instead of asking the model to fix it. A second refusal shows a
@@ -144,8 +144,8 @@ not change.
 - Downloading or opening drawing files (spec 0007) and editing the generated drawing (spec 0008).
 - Editing commands on the session (spec 0008), beyond the session-based validation and replacement
   of spec 0003.
-- Changing the render window, rulers or zoom, including fitting the whole generated diagram on
-  screen when it extends past the current window.
+- Changing how the render window is sized or re-rendered (spec 0009), including how a generated
+  diagram that extends past the visible region is reached.
 - Confirmation prompts before replacing the current picture.
 - Guaranteeing connector shapes, arrow directions or routing aesthetics in the model's output.
 - Rewriting candidate geometry deterministically beyond the `next_id` normalization of A11; label

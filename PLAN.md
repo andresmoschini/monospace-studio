@@ -27,19 +27,20 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
    replaces the picture with a generated diagram. Upcoming next: open/save `.json` or `.txt` files,
-   and select/move shapes with undo/redo.
+   a viewport-sized render window with scrolling, and select/move shapes with undo/redo.
 
 ## Completed Editor Shell
 
-- [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers (`0..98` cols,
-      `0..29` rows), drafting dot grid, `Copy diagram as text`, `Zoom`, and `Grid & Rulers` controls
+- [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers following the
+      rendered window, which is sized to the available canvas space rather than a fixed cell count,
+      drafting dot grid, `Copy diagram as text`, `Zoom`, and `Grid & Rulers` controls
 - [x] Ghost toolbar framework previewing upcoming `NEXT` (`AI Prompt Generator`,
       `Open/Save JSON / TXT`, `Select & Move`, `Undo / Redo`) and `LATER` (`Draw Shape`,
       `Text Tool`) capabilities
 - [x] Interactive expandable Roadmap drawer (desktop side drawer and mobile full-height sheet) with
       all five monospace stages and `Now` / `Next` / `Later` horizons
-- [x] Bottom status bar with tracked cell owners (`29 × 98`), `monospace-wasm` engine state, and
-      repository links, plus mobile responsive layout (`< 768px`)
+- [x] Bottom status bar with tracked cell owners for the currently rendered window, `monospace-wasm`
+      engine state, and repository links, plus mobile responsive layout (`< 768px`)
 - [x] Generate a diagram from a prompt (Spec 0006, PR #13): prompt bar, `POST /api/generate` Worker
       endpoint with server-side provider key, client validation with one repair round, telemetry
       badge; live in production since 2026-12-14
@@ -63,7 +64,10 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 1. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
    existing `monospace` `.json` drawings and export clean plain-text ASCII/Unicode diagrams for
    Markdown and PRs.
-2. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Adopt the stateful `monospace-wasm`
+2. **Viewport Window & Scroll (Spec 0009):** Size the render window to the cells that fit the canvas
+   on screen (exactly the visible region, no margin, as in the terminal editor) and re-render it as
+   the scroll origin moves, before selection work builds on that window.
+3. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Adopt the stateful `monospace-wasm`
    session (Spec 0003) to enable `Select & Move` directly on the grid with full `Undo / Redo`
    history.
 
