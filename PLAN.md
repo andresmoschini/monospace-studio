@@ -71,9 +71,10 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Next 1 Milestone
 
-- **Goal:** Give the 2 required peer feedback notes on the web, share the live v2 link with real
+- **Goal:** Give the 2 required peer feedback notes on the web, share the live v3 link with real
   target users, and ship Select & Move with Undo/Redo (Spec 0008) next.
-- **User signal behind it:** v2 (prompt generation) is live and verified in production with 18 real
+- **User signal behind it:** v3 (viewport-sized render window) is live in production with 20 real
   users already recorded; peer feedback now gates the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
-  and v3 ships answering that feedback before submissions close (`Sun 20 Dec 04:59` local).
+  and a later version ships answering that feedback before submissions close (`Sun 20 Dec 04:59`
+  local).
