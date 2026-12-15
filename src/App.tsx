@@ -220,12 +220,16 @@ export default function App(): ReactElement {
   const pendingRenderRef = useRef<PendingRender | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const rafIsTimeoutRef = useRef<boolean>(false);
-  const resizeTriggerMountedRef = useRef<boolean>(false);
 
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
   const zoomScale = zoomPercent / 100;
   const zoomScaleRef = useRef<number>(zoomScale);
   const showGridRef = useRef<boolean>(showGrid);
+  const resizeTriggerRef = useRef<{ zoomScale: number; showGrid: boolean; roadmapOpen: boolean }>({
+    zoomScale,
+    showGrid,
+    roadmapOpen,
+  });
 
   const applyOutcome = useCallback((next: RenderOutcome): void => {
     lastOutcomeRef.current = next;
@@ -584,16 +588,21 @@ export default function App(): ReactElement {
     };
   }, [cancelScheduledRender, scheduleRender]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     zoomScaleRef.current = zoomScale;
     showGridRef.current = showGrid;
   }, [zoomScale, showGrid]);
 
   useEffect(() => {
-    if (!resizeTriggerMountedRef.current) {
-      resizeTriggerMountedRef.current = true;
+    const previous = resizeTriggerRef.current;
+    if (
+      previous.zoomScale === zoomScale &&
+      previous.showGrid === showGrid &&
+      previous.roadmapOpen === roadmapOpen
+    ) {
       return;
     }
+    resizeTriggerRef.current = { zoomScale, showGrid, roadmapOpen };
     scheduleRender("resize", false);
   }, [zoomScale, showGrid, roadmapOpen, scheduleRender]);
 

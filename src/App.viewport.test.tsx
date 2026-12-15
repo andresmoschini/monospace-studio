@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Footprint, WindowRect } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -389,6 +390,19 @@ describe("App viewport window", () => {
     });
     expect(viewport.scrollLeft).toBe(50);
     expect(viewport.scrollTop).toBe(60);
+  });
+
+  it("0009-A5: StrictMode does not schedule a resize render on its simulated remount", () => {
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    flushFrames();
+    const active = mock.state.records.find((record) => !record.freed);
+    expect(active).toBeDefined();
+    expect(active?.renderRects).toHaveLength(1);
+    expect(active?.renderRects[0]).toEqual({ x: 0, y: 0, width: 92, height: 28 });
   });
 
   it("0009-A5: scroll followed by resize in one frame preserves the scroll-derived origin cell", () => {
