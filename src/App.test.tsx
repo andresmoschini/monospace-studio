@@ -7,20 +7,33 @@ import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
-import { windowSizeFor } from "./viewport.ts";
+import { rulerYWidthFor, windowSizeFor } from "./viewport.ts";
 
 const VIEWPORT_WIDTH = 1000;
 const VIEWPORT_HEIGHT = 600;
 // jsdom has no layout or project CSS loaded: the probe falls back to the computed 16px font-size
-// and 1.15 line-height, and the rulers and padding measure zero.
-const EXPECTED_WINDOW = windowSizeFor({
+// and 1.15 line-height, padding and ruler height measure zero, and the row ruler is derived from
+// the 29-row drawing footprint's 2-digit extent at the 16px root font size.
+const CHAR_WIDTH = 16 * 0.6;
+const LINE_HEIGHT = 16 * 1.15;
+const PROVISIONAL_WINDOW = windowSizeFor({
   viewportWidth: VIEWPORT_WIDTH,
   viewportHeight: VIEWPORT_HEIGHT,
-  charWidth: 16 * 0.6,
-  lineHeight: 16 * 1.15,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
   paddingX: 0,
   paddingY: 0,
   rulerWidth: 0,
+  rulerHeight: 0,
+});
+const EXPECTED_WINDOW = windowSizeFor({
+  viewportWidth: VIEWPORT_WIDTH,
+  viewportHeight: VIEWPORT_HEIGHT,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
+  paddingX: 0,
+  paddingY: 0,
+  rulerWidth: rulerYWidthFor(Math.max(PROVISIONAL_WINDOW.height, 29), CHAR_WIDTH, 16),
   rulerHeight: 0,
 });
 

@@ -13,6 +13,7 @@ import {
   measureViewport,
   originForScroll,
   renderCompleteDiagramText,
+  rulerYWidthFor,
   scrollableSizePxFor,
   windowSizeFor,
 } from "./viewport.ts";
@@ -42,6 +43,7 @@ interface RenderOutcome {
   extentCells: CellExtent;
   scrollableSizePx: ScrollableSizePx;
   metrics: CellMetrics;
+  rulerWidth: number;
 }
 
 interface LastRender {
@@ -69,6 +71,7 @@ function emptyOutcome(): RenderOutcome {
     extentCells: { width: 0, height: 0 },
     scrollableSizePx: { width: 0, height: 0 },
     metrics: { charWidth: 0, lineHeight: 0 },
+    rulerWidth: 0,
   };
 }
 
@@ -97,8 +100,8 @@ function sameMeasurement(a: ViewportMeasurement, b: ViewportMeasurement): boolea
     a.lineHeight === b.lineHeight &&
     a.paddingX === b.paddingX &&
     a.paddingY === b.paddingY &&
-    a.rulerWidth === b.rulerWidth &&
-    a.rulerHeight === b.rulerHeight
+    a.rulerHeight === b.rulerHeight &&
+    a.rootFontSize === b.rootFontSize
   );
 }
 
@@ -113,7 +116,8 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
     a.scrollableSizePx.width !== b.scrollableSizePx.width ||
     a.scrollableSizePx.height !== b.scrollableSizePx.height ||
     a.metrics.charWidth !== b.metrics.charWidth ||
-    a.metrics.lineHeight !== b.metrics.lineHeight
+    a.metrics.lineHeight !== b.metrics.lineHeight ||
+    a.rulerWidth !== b.rulerWidth
   );
 }
 
@@ -236,15 +240,14 @@ export default function App(): ReactElement {
         lineHeight: 13 * zoomScaleRef.current * 1.15,
         paddingX: 0,
         paddingY: 0,
-        rulerWidth: 0,
         rulerHeight: 0,
+        rootFontSize: 16,
       };
     }
     return measureViewport({
       viewportEl,
       probeEl: probeRef.current,
       rulerXEl: rulerXRef.current,
-      rulerYEl: rulerYRef.current,
       showGrid: showGridRef.current,
       zoomScale: zoomScaleRef.current,
     });
@@ -272,18 +275,16 @@ export default function App(): ReactElement {
       const { source, resetOrigin } = options;
       const measurement = measureCurrentViewport();
       lastMeasurementRef.current = measurement;
-      const { viewportWidth, viewportHeight, charWidth, lineHeight, paddingX, paddingY } =
-        measurement;
-      const windowSize = windowSizeFor({
+      const {
         viewportWidth,
         viewportHeight,
         charWidth,
         lineHeight,
         paddingX,
         paddingY,
-        rulerWidth: measurement.rulerWidth,
-        rulerHeight: measurement.rulerHeight,
-      });
+        rulerHeight,
+        rootFontSize,
+      } = measurement;
 
       let footprint: Footprint | null;
       try {
@@ -293,12 +294,39 @@ export default function App(): ReactElement {
         return false;
       }
 
+      // The row-ruler width only affects the available width; derive it from the height's
+      // extent digits and the current cell metrics so the measurement never reads the previous
+      // painted ruler width.
+      const provisionalWindowSize = windowSizeFor({
+        viewportWidth,
+        viewportHeight,
+        charWidth,
+        lineHeight,
+        paddingX,
+        paddingY,
+        rulerWidth: 0,
+        rulerHeight,
+      });
+      const provisionalExtent = extentCellsFor(footprint, provisionalWindowSize);
+      const rulerWidth = showGridRef.current
+        ? rulerYWidthFor(provisionalExtent.height, charWidth, rootFontSize)
+        : 0;
+      const windowSize = windowSizeFor({
+        viewportWidth,
+        viewportHeight,
+        charWidth,
+        lineHeight,
+        paddingX,
+        paddingY,
+        rulerWidth,
+        rulerHeight,
+      });
       const extentCells = extentCellsFor(footprint, windowSize);
       const scrollableSizePx = scrollableSizePxFor({
         viewportWidth,
         viewportHeight,
-        rulerWidth: measurement.rulerWidth,
-        rulerHeight: measurement.rulerHeight,
+        rulerWidth,
+        rulerHeight,
         paddingX,
         paddingY,
         charWidth,
@@ -356,6 +384,7 @@ export default function App(): ReactElement {
           extentCells,
           scrollableSizePx,
           metrics,
+          rulerWidth,
         };
       } else {
         let picture: RenderedPicture;
@@ -373,6 +402,7 @@ export default function App(): ReactElement {
           extentCells,
           scrollableSizePx,
           metrics,
+          rulerWidth,
         };
         lastRenderRef.current = { session, window: windowRect, extentCells };
       }
@@ -736,8 +766,6 @@ export default function App(): ReactElement {
     renderedWindow === null
       ? ""
       : buildRowRuler(originY, renderedWindow.height, outcome.extentCells.height);
-  const rulerDigits = Math.max(2, String(outcome.extentCells.height).length);
-  const rulerYWidth = `calc(${(rulerDigits + 2) * charWidth}px + 0.84rem)`;
 
   return (
     <div className="studio-shell">
@@ -975,7 +1003,7 @@ export default function App(): ReactElement {
                       aria-hidden="true"
                       ref={rulerYRef}
                       style={{
-                        width: rulerYWidth,
+                        width: outcome.rulerWidth,
                         height: outcome.scrollableSizePx.height,
                       }}
                     >

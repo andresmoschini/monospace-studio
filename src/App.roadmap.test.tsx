@@ -3,16 +3,28 @@ import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
-import { windowSizeFor } from "./viewport.ts";
+import { rulerYWidthFor, windowSizeFor } from "./viewport.ts";
 
-const EXPECTED_WINDOW = windowSizeFor({
+const CHAR_WIDTH = 16 * 0.6;
+const LINE_HEIGHT = 16 * 1.15;
+const PROVISIONAL_WINDOW = windowSizeFor({
   viewportWidth: 1000,
   viewportHeight: 600,
-  charWidth: 16 * 0.6,
-  lineHeight: 16 * 1.15,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
   paddingX: 0,
   paddingY: 0,
   rulerWidth: 0,
+  rulerHeight: 0,
+});
+const EXPECTED_WINDOW = windowSizeFor({
+  viewportWidth: 1000,
+  viewportHeight: 600,
+  charWidth: CHAR_WIDTH,
+  lineHeight: LINE_HEIGHT,
+  paddingX: 0,
+  paddingY: 0,
+  rulerWidth: rulerYWidthFor(Math.max(PROVISIONAL_WINDOW.height, 29), CHAR_WIDTH, 16),
   rulerHeight: 0,
 });
 

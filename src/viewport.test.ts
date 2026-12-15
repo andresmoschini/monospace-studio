@@ -10,6 +10,8 @@ import {
   footprintRect,
   originForScroll,
   renderCompleteDiagramText,
+  rowRulerDigitsFor,
+  rulerYWidthFor,
   scrollableSizePxFor,
   windowSizeFor,
 } from "./viewport.ts";
@@ -227,6 +229,11 @@ describe("viewport helpers", () => {
   });
 
   it("0009-A7: rulers shift by the origin and keep a stable row-ruler width across digit boundaries", () => {
+    expect(rowRulerDigitsFor(99)).toBe(2);
+    expect(rowRulerDigitsFor(100)).toBe(3);
+    expect(rulerYWidthFor(100, 10, 16)).toBe((3 + 2) * 10 + 0.84 * 16 + 1);
+    expect(rulerYWidthFor(100, 12.5, 16)).toBe((3 + 2) * 12.5 + 0.84 * 16 + 1);
+
     const columns = buildColumnRuler(12, 10);
     expect(columns.labels).toBe("        20");
     expect(columns.ticks).toBe("...:....|.");

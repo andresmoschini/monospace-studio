@@ -69,15 +69,14 @@ export interface ViewportMeasurement {
   lineHeight: number;
   paddingX: number;
   paddingY: number;
-  rulerWidth: number;
   rulerHeight: number;
+  rootFontSize: number;
 }
 
 export interface MeasureViewportInput {
   viewportEl: HTMLElement;
   probeEl: HTMLElement | null;
   rulerXEl: HTMLElement | null;
-  rulerYEl: HTMLElement | null;
   showGrid: boolean;
   zoomScale: number;
 }
@@ -211,10 +210,26 @@ export function buildColumnRuler(originX: number, windowWidth: number): ColumnRu
   return { labels: labelChars.join(""), ticks: tickChars.join("") };
 }
 
+export function rowRulerDigitsFor(extentHeight: number): number {
+  return Math.max(2, String(extentHeight).length);
+}
+
+// The row ruler's width is derived from the same inputs as its CSS: fixed digit count, the
+// current cell width, the horizontal padding of `.ruler-y-slice` and its 1px right border under
+// border-box sizing. Deriving it avoids a feedback loop through the previous DOM width.
+export function rulerYWidthFor(
+  extentHeight: number,
+  charWidth: number,
+  rootFontSize: number,
+): number {
+  const characters = rowRulerDigitsFor(extentHeight) + 2;
+  return characters * charWidth + 0.84 * rootFontSize + 1;
+}
+
 // A7: the row-ruler width is fixed by the scrollable extent's digit count, so crossing a
 // digit boundary (99 to 100) while scrolling never shifts the canvas width.
 export function buildRowRuler(originY: number, windowHeight: number, extentHeight: number): string {
-  const digits = Math.max(2, String(extentHeight).length);
+  const digits = rowRulerDigitsFor(extentHeight);
   const lines: string[] = [];
   for (let offset = 0; offset < windowHeight; offset += 1) {
     const row = originY + offset;
@@ -316,8 +331,10 @@ export function measureViewport(input: MeasureViewportInput): ViewportMeasuremen
     input.probeEl === null
       ? fallbackMetrics(null, input.zoomScale)
       : measureCellMetrics(input.probeEl, input.zoomScale);
-  const rulerWidth = input.showGrid && input.rulerYEl !== null ? input.rulerYEl.offsetWidth : 0;
   const rulerHeight = input.showGrid && input.rulerXEl !== null ? input.rulerXEl.offsetHeight : 0;
+  const rootElement = input.viewportEl.ownerDocument.documentElement;
+  const measuredRootFontSize = parsePixelValue(getComputedStyle(rootElement).fontSize);
+  const rootFontSize = measuredRootFontSize > 0 ? measuredRootFontSize : 16;
 
   return {
     viewportWidth: input.viewportEl.clientWidth,
@@ -326,7 +343,7 @@ export function measureViewport(input: MeasureViewportInput): ViewportMeasuremen
     lineHeight: metrics.lineHeight,
     paddingX,
     paddingY,
-    rulerWidth,
     rulerHeight,
+    rootFontSize,
   };
 }
