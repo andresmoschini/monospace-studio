@@ -557,6 +557,7 @@ describe("App viewport window", () => {
     fireEvent.click(screen.getByRole("button", { name: /Copy diagram as text/i }));
 
     expect(screen.getByRole("alert").textContent).toContain("render failed for test");
+    expect(screen.getByRole("alert").closest("main")).toBeNull();
     expect(screen.getByTestId("diagram-output").textContent).toBe(before);
     expect(writeText).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Copy diagram as text/i })).toBeTruthy();

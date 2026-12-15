@@ -968,15 +968,15 @@ export default function App(): ReactElement {
             {"MMMMMMMMMM\nMMMMMMMMMM"}
           </div>
 
-          <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`} ref={viewportRef}>
-            {outcome.error !== null ? (
-              <div className="canvas-error-wrap">
-                <p className="render-error" role="alert">
-                  {outcome.error}
-                </p>
-              </div>
-            ) : null}
+          {outcome.error !== null ? (
+            <div className="canvas-error-wrap">
+              <p className="render-error" role="alert">
+                {outcome.error}
+              </p>
+            </div>
+          ) : null}
 
+          <main className={`canvas-viewport ${showGrid ? "has-grid" : ""}`} ref={viewportRef}>
             {outcome.picture !== null && renderedWindow !== null ? (
               <div
                 className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
