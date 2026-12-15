@@ -22,12 +22,12 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 1. Open `https://monospace-studio.andresmoschini.workers.dev/` with zero login wall — the
    full-screen drafting studio opens immediately with the initial diagram rendered via
    `monospace-wasm`.
-2. Inspect the monospace diagram with sticky top-left cell rulers, copy the diagram as plain text,
-   adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer to preview upcoming tools
-   (`NEXT` and `LATER`).
+2. Inspect the monospace diagram with sticky top-left cell rulers, scroll to off-screen cells, copy
+   the diagram as plain text, adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer
+   to preview upcoming tools (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
-   replaces the picture with a generated diagram. Upcoming next: a viewport-sized render window with
-   scrolling, select/move shapes with undo/redo, and open/save `.json` or `.txt` files.
+   replaces the picture with a generated diagram. Upcoming next: select/move shapes with undo/redo,
+   and open/save `.json` or `.txt` files.
 
 ## Completed Editor Shell
 
