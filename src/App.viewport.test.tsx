@@ -312,6 +312,14 @@ describe("App viewport window", () => {
     });
     expect(viewport.scrollLeft).toBe(5 * 12.5);
     expect(viewport.scrollTop).toBe(3 * 25);
+
+    // A scroll event caused by that programmatic write, even with a sub-pixel browser rounding,
+    // is ignored instead of re-interpreting the cell origin.
+    viewport.scrollLeft = 62;
+    viewport.scrollTop = 75;
+    fireEvent.scroll(viewport);
+    flushFrames();
+    expect(session.renderRects).toHaveLength(3);
   });
 
   it("0009-A5: zoom at origin (0, 0) uses the new ruler width without a stale follow-up render", () => {

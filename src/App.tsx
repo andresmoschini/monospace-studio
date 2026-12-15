@@ -215,6 +215,7 @@ export default function App(): ReactElement {
   const lastRenderRef = useRef<LastRender | null>(null);
   const lastMeasurementRef = useRef<ViewportMeasurement | null>(null);
   const pendingScrollSyncRef = useRef<ScrollSync | null>(null);
+  const programmaticScrollRef = useRef<ScrollSync | null>(null);
   const pendingRenderRef = useRef<PendingRender | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const rafIsTimeoutRef = useRef<boolean>(false);
@@ -261,8 +262,12 @@ export default function App(): ReactElement {
     if (viewport === null) {
       return;
     }
+    const changed = viewport.scrollLeft !== sync.left || viewport.scrollTop !== sync.top;
     viewport.scrollLeft = sync.left;
     viewport.scrollTop = sync.top;
+    // Browsers may round fractional scroll offsets; ignore the scroll event this write causes so
+    // the next scroll-derived origin does not land one cell off.
+    programmaticScrollRef.current = changed ? sync : null;
   }, []);
 
   // Single internal entry point for every render flow: opening, session replacement, generation,
@@ -535,6 +540,7 @@ export default function App(): ReactElement {
       sessionRef.current = null;
       lastRenderRef.current = null;
       pendingScrollSyncRef.current = null;
+      programmaticScrollRef.current = null;
     };
   }, [applyOutcome, renderCurrentWindow]);
 
@@ -544,6 +550,16 @@ export default function App(): ReactElement {
       return;
     }
     const onScroll = (): void => {
+      const expected = programmaticScrollRef.current;
+      if (expected !== null) {
+        programmaticScrollRef.current = null;
+        if (
+          Math.abs(viewport.scrollLeft - expected.left) < 1 &&
+          Math.abs(viewport.scrollTop - expected.top) < 1
+        ) {
+          return;
+        }
+      }
       scheduleRender("scroll", false);
     };
     viewport.addEventListener("scroll", onScroll, { passive: true });
