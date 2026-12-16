@@ -616,6 +616,31 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   // Spec 0008 selection: the press arrives in absolute window coordinates and
   // the lookup reads the owners of the current rendered window.
+  // Spec 0007 open: the file is read in the browser and opened through the same
+  // session factory as every other open, then adopted through the single
+  // replacement path (which frees the previous session, renders the new one and
+  // clears the selection); a refusal at any step alerts and leaves the previous
+  // session and picture untouched.
+  async function handleOpenFile(file: File): Promise<void> {
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    let session: DiagramSession;
+    try {
+      session = openSession(text);
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (replaceSessionAndClearSelection(session)) {
+      generation.clearGenerationState();
+    }
+  }
+
   // Spec 0007 save: JSON is the session's saved description; text is the
   // complete diagram over its footprint, never clipped to the visible window.
   function handleSaveJson(): void {
@@ -784,6 +809,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onMove={handleMoveShape}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
+          onOpenFile={(file) => {
+            void handleOpenFile(file);
+          }}
           onSaveJson={handleSaveJson}
           onSaveText={handleSaveText}
           onGhostToolClick={handleGhostToolClick}
