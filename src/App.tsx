@@ -6,24 +6,17 @@ import { drawing } from "./drawing.ts";
 import { generateFromPrompt } from "./generate.ts";
 import type { GenerationTelemetry } from "./generate.ts";
 import {
-  buildColumnRuler,
-  buildRowRuler,
   clampOrigin,
   extentCellsFor,
-  measureViewport,
   originForScroll,
-  renderCompleteDiagramText,
-  rulerYWidthFor,
   scrollableSizePxFor,
   windowSizeFor,
-} from "./viewport.ts";
-import type {
-  CellExtent,
-  CellMetrics,
-  CellOrigin,
-  ScrollableSizePx,
-  ViewportMeasurement,
-} from "./viewport.ts";
+} from "./canvas/geometry.ts";
+import type { CellExtent, CellMetrics, CellOrigin, ScrollableSizePx } from "./canvas/geometry.ts";
+import { buildColumnRuler, buildRowRuler, rulerYWidthFor } from "./canvas/rulers.ts";
+import { measureViewport } from "./canvas/measure.ts";
+import type { ViewportMeasurement } from "./canvas/measure.ts";
+import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
 import { LIVE_URL, ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";

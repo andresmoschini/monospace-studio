@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactElement, RefObject } from "react";
+import type { ScrollableSizePx } from "./geometry.ts";
+import type { ColumnRuler } from "./rulers.ts";
 
 // Provisional edge types for this step: the window, ruler and scrollable
 // sizes. Later steps replace these with the geometry/rulers types once
@@ -8,16 +10,6 @@ export interface CanvasWindow {
   y: number;
   width: number;
   height: number;
-}
-
-export interface CanvasScrollableSizePx {
-  width: number;
-  height: number;
-}
-
-export interface CanvasColumnRuler {
-  labels: string;
-  ticks: string;
 }
 
 export interface CanvasViewportProps {
@@ -32,11 +24,11 @@ export interface CanvasViewportProps {
   renderedWindow: CanvasWindow | null;
   originX: number;
   originY: number;
-  scrollableSizePx: CanvasScrollableSizePx;
+  scrollableSizePx: ScrollableSizePx;
   rulerWidth: number;
   charWidth: number;
   lineHeight: number;
-  columnRuler: CanvasColumnRuler | null;
+  columnRuler: ColumnRuler | null;
   rowRuler: string;
 }
 

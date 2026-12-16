@@ -2,21 +2,22 @@ import { MonospaceSession } from "monospace-wasm";
 import type { Description } from "monospace-wasm";
 import { describe, expect, it, vi } from "vitest";
 import {
-  buildColumnRuler,
-  buildRowRuler,
   clampOrigin,
   extentCellsFor,
   fitCellsFor,
   footprintRect,
-  measureCellMetrics,
-  measureViewport,
   originForScroll,
-  renderCompleteDiagramText,
-  rowRulerDigitsFor,
-  rulerYWidthFor,
   scrollableSizePxFor,
   windowSizeFor,
-} from "./viewport.ts";
+} from "./canvas/geometry.ts";
+import {
+  buildColumnRuler,
+  buildRowRuler,
+  rowRulerDigitsFor,
+  rulerYWidthFor,
+} from "./canvas/rulers.ts";
+import { measureCellMetrics, measureViewport } from "./canvas/measure.ts";
+import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
 const BASE_METRICS = {
   charWidth: 10,

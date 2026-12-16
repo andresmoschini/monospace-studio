@@ -3,7 +3,7 @@ import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
-import { renderCompleteDiagramText } from "./viewport.ts";
+import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);

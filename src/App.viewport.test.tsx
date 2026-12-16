@@ -93,8 +93,8 @@ vi.mock("monospace-wasm", () => {
   };
 });
 
-vi.mock("./viewport.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./viewport.ts")>();
+vi.mock("./canvas/measure.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./canvas/measure.ts")>();
   return {
     ...actual,
     measureViewport: (input: { showGrid: boolean; zoomScale: number }) => ({

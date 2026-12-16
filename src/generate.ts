@@ -1,6 +1,6 @@
 import { MonospaceSession } from "monospace-wasm";
 import type { Description, Footprint, RenderedPicture, WindowRect } from "monospace-wasm";
-import { footprintRect } from "./viewport.ts";
+import { footprintRect } from "./canvas/geometry.ts";
 
 export interface GenerationTelemetry {
   model: string;
