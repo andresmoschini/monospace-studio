@@ -42,7 +42,7 @@ export function TopBar({
           aria-controls="roadmap-drawer"
           onClick={onToggleRoadmap}
         >
-          <span className="roadmap-toggle-full">Roadmap · Next: Open/Save ➔</span>
+          <span className="roadmap-toggle-full">Roadmap · Next: more editing ➔</span>
           <span className="roadmap-toggle-compact">Roadmap</span>
           <span className="roadmap-chevron" aria-hidden="true">
             {roadmapOpen ? "▾" : "▸"}

@@ -38,18 +38,27 @@ Follow the project in the
 - Rendering the initial typed diagram in the browser through monospace-wasm.
 - Generating a diagram from a written prompt through `POST /api/generate`.
 - Interactive editing: select and move shapes, with undo and redo.
+- Opening and saving JSON and plain-text files.
 
 ### Next
 
 Planned next, not yet available:
 
-- Opening and saving JSON and plain-text files.
+- Start a new empty diagram.
+- Delete the selected shape.
+- Edit the selected shape's text.
+- Change the selected shape's stroke.
 
 ### Later
 
 Longer-term goals:
 
-- Richer shape editing controls.
+- Highlight the selection on the canvas.
+- Drag shapes to move them.
+- Drag shapes to resize them.
+- Undo and redo a generation.
+- Clear the canvas (undo restores it).
+- Remaining editing commands.
 - Keyboard parity with the terminal editor.
 
 ## Run it

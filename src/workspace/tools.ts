@@ -7,14 +7,40 @@ export interface GhostTool {
   hint: string;
 }
 
+// Ghost previews of the roadmap's Next items; each entry leaves this list
+// when its feature lands (issues #33–#36).
 export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
   {
-    id: "open-save",
-    icon: "📂",
-    label: "Open/Save JSON / TXT",
+    id: "new-diagram",
+    icon: "✦",
+    label: "New diagram",
     badge: "NEXT",
     horizon: "next",
-    hint: "Planned next: open and save JSON and plain-text diagram files.",
+    hint: "Planned next: start a new empty diagram, with confirmation.",
+  },
+  {
+    id: "delete-shape",
+    icon: "⌫",
+    label: "Delete shape",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: delete the selected shape (one undo restores it).",
+  },
+  {
+    id: "edit-text",
+    icon: "✎",
+    label: "Edit text",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: edit the selected shape's text.",
+  },
+  {
+    id: "change-stroke",
+    icon: "◐",
+    label: "Change stroke",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: change the selected shape's stroke.",
   },
 ];
 

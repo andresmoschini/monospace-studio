@@ -27,6 +27,8 @@ export interface UseGeneration {
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   /** Drops the telemetry badge only; a recorded edit is no longer attributed to a generation. */
   clearTelemetryBadge: () => void;
+  /** Session replacement by file: clears the badge and any generation error, like adoption. */
+  clearGenerationState: () => void;
 }
 
 interface GenerationState {
@@ -143,5 +145,6 @@ export function useGeneration({
     telemetry: state.telemetry,
     submit,
     clearTelemetryBadge: () => dispatch({ type: "telemetry-cleared" }),
+    clearGenerationState: () => dispatch({ type: "cleared" }),
   };
 }

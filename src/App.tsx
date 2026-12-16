@@ -29,6 +29,7 @@ import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
 import { TopBar } from "./workspace/TopBar.tsx";
 import { copyText } from "./ui/clipboard.ts";
+import { downloadTextFile } from "./ui/download.ts";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
@@ -613,6 +614,65 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     });
   }
 
+  // Spec 0007 open: the file is read in the browser and opened through the same
+  // session factory as every other open, then adopted through the single
+  // replacement path (which frees the previous session, renders the new one and
+  // clears the selection); a refusal at any step alerts and leaves the previous
+  // session and picture untouched.
+  async function handleOpenFile(file: File): Promise<void> {
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    let session: DiagramSession;
+    try {
+      session = openSession(text);
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (replaceSessionAndClearSelection(session)) {
+      generation.clearGenerationState();
+    }
+  }
+
+  // Spec 0007 save: JSON is the session's saved description; text is the
+  // complete diagram over its footprint, never clipped to the visible window.
+  function handleSaveJson(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    try {
+      downloadTextFile("diagram.json", session.serialize(), "application/json");
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (lastOutcomeRef.current.error !== null) {
+      applyOutcome({ ...lastOutcomeRef.current, error: null });
+    }
+  }
+
+  function handleSaveText(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    try {
+      downloadTextFile("diagram.txt", renderCompleteDiagramText(session), "text/plain");
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (lastOutcomeRef.current.error !== null) {
+      applyOutcome({ ...lastOutcomeRef.current, error: null });
+    }
+  }
+
   // Spec 0008 selection: the press arrives in absolute window coordinates and
   // the lookup reads the owners of the current rendered window.
   function handleCellPress(cell: { row: number; column: number }): void {
@@ -749,6 +809,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onMove={handleMoveShape}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
+          onOpenFile={(file) => {
+            void handleOpenFile(file);
+          }}
+          onSaveJson={handleSaveJson}
+          onSaveText={handleSaveText}
           onGhostToolClick={handleGhostToolClick}
         />
 
