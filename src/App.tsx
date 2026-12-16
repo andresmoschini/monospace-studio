@@ -23,6 +23,7 @@ import { buildColumnRuler, buildRowRuler, rulerYWidthFor } from "./canvas/rulers
 import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
 import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
+import { shapeIdAtCell } from "./canvas/selection.ts";
 import { LIVE_URL, ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
@@ -143,6 +144,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // comment); App only renders through the session it exposes.
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
+  const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -597,6 +599,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     });
   }
 
+  // Spec 0008 selection: the press arrives in absolute window coordinates and
+  // the lookup reads the owners of the current rendered window.
+  function handleCellPress(cell: { row: number; column: number }): void {
+    const current = lastOutcomeRef.current;
+    setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
+  }
+
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
@@ -643,6 +652,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onCycleZoom={handleCycleZoom}
           showGrid={showGrid}
           onToggleGrid={() => setShowGrid((visible) => !visible)}
+          selectedShapeId={selectedShapeId}
           onGhostToolClick={handleGhostToolClick}
         />
 
@@ -676,6 +686,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             lineHeight={lineHeight}
             columnRuler={columnRuler}
             rowRuler={rowRuler}
+            onCellPress={handleCellPress}
           />
         </div>
 

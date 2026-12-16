@@ -10,6 +10,7 @@ export interface ToolbarProps {
   onCycleZoom: () => void;
   showGrid: boolean;
   onToggleGrid: () => void;
+  selectedShapeId: number | null;
   onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
@@ -21,6 +22,7 @@ export function Toolbar({
   onCycleZoom,
   showGrid,
   onToggleGrid,
+  selectedShapeId,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   return (
@@ -66,6 +68,13 @@ export function Toolbar({
           </span>
           <span className="tool-label">Grid &amp; Rulers</span>
         </button>
+      </div>
+
+      <div className="toolbar-section">
+        <p className="toolbar-heading">Edit</p>
+        <p className="selected-shape" data-testid="selected-shape">
+          {selectedShapeId === null ? "No shape selected" : `Selected shape: ${selectedShapeId}`}
+        </p>
       </div>
 
       <div className="toolbar-section toolbar-section-ghost">
