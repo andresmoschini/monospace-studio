@@ -29,6 +29,7 @@ import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
 import { TopBar } from "./workspace/TopBar.tsx";
 import { copyText } from "./ui/clipboard.ts";
+import { downloadTextFile } from "./ui/download.ts";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
@@ -615,6 +616,40 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   // Spec 0008 selection: the press arrives in absolute window coordinates and
   // the lookup reads the owners of the current rendered window.
+  // Spec 0007 save: JSON is the session's saved description; text is the
+  // complete diagram over its footprint, never clipped to the visible window.
+  function handleSaveJson(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    try {
+      downloadTextFile("diagram.json", session.serialize(), "application/json");
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (lastOutcomeRef.current.error !== null) {
+      applyOutcome({ ...lastOutcomeRef.current, error: null });
+    }
+  }
+
+  function handleSaveText(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    try {
+      downloadTextFile("diagram.txt", renderCompleteDiagramText(session), "text/plain");
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (lastOutcomeRef.current.error !== null) {
+      applyOutcome({ ...lastOutcomeRef.current, error: null });
+    }
+  }
+
   function handleCellPress(cell: { row: number; column: number }): void {
     const current = lastOutcomeRef.current;
     setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
@@ -749,6 +784,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onMove={handleMoveShape}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
+          onSaveJson={handleSaveJson}
+          onSaveText={handleSaveText}
           onGhostToolClick={handleGhostToolClick}
         />
 

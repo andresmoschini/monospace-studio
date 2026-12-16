@@ -21,6 +21,8 @@ export interface ToolbarProps {
   onMove: (by: MoveBy) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onSaveJson: () => void;
+  onSaveText: () => void;
   onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
@@ -38,6 +40,8 @@ export function Toolbar({
   onMove,
   onUndo,
   onRedo,
+  onSaveJson,
+  onSaveText,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null;
@@ -83,6 +87,34 @@ export function Toolbar({
             ⊞
           </span>
           <span className="tool-label">Grid &amp; Rulers</span>
+        </button>
+      </div>
+
+      <div className="toolbar-section">
+        <p className="toolbar-heading">File</p>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={diagramDisabled}
+          onClick={onSaveJson}
+          title="Download the current diagram as a JSON description file"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⬇
+          </span>
+          <span className="tool-label">Save diagram as JSON</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={diagramDisabled}
+          onClick={onSaveText}
+          title="Download the complete current diagram as plain text"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⬇
+          </span>
+          <span className="tool-label">Save diagram as text</span>
         </button>
       </div>
 
