@@ -658,6 +658,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       const present = session.describe().shapes.some((shape) => shape.id === touched);
       setSelectedShapeId(present ? touched : null);
     } catch (error) {
+      // The undo/redo already changed the picture; without a readable
+      // description the returned id cannot be confirmed present, so the
+      // selection clears instead of pointing at a possibly stale shape.
+      setSelectedShapeId(null);
       showSessionActionError(error);
     }
   }

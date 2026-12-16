@@ -371,4 +371,32 @@ describe("App selection and editing (spec 0008)", () => {
     expect(namedButton("Redo").disabled).toBe(true);
     expect(candidate.redoCalls).toBe(1);
   });
+
+  it("0008-A5 0008-A6: when describe fails after a successful undo, the new picture stays, the error alerts, and the selection clears", () => {
+    let label = "before undo";
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 1, 2]]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      onUndo: () => {
+        label = "after undo";
+        return 1;
+      },
+      onDescribe: () => {
+        throw new Error("describe refused for test");
+      },
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 1);
+    expect(selectedText()).toBe("Selected shape: 2");
+
+    fireEvent.click(namedButton("Undo"));
+
+    expect(pictureText()).toContain("after undo");
+    expect(screen.getByRole("alert").textContent).toContain("describe refused for test");
+    expect(selectedText()).toBe("No shape selected");
+  });
 });
