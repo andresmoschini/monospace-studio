@@ -1,16 +1,8 @@
-import type { CSSProperties, ReactElement, RefObject } from "react";
+import type { CSSProperties, MouseEvent, ReactElement, RefObject } from "react";
+import type { WindowRect } from "monospace-wasm";
+import { cellAtPoint } from "./geometry.ts";
 import type { ScrollableSizePx } from "./geometry.ts";
 import type { ColumnRuler } from "./rulers.ts";
-
-// Provisional edge types for this step: the window, ruler and scrollable
-// sizes. Later steps replace these with the geometry/rulers types once
-// those modules exist, so each shape keeps a single definition.
-export interface CanvasWindow {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
@@ -21,7 +13,7 @@ export interface CanvasViewportProps {
   canvasStyle: CSSProperties;
   error: string | null;
   pictureText: string | null;
-  renderedWindow: CanvasWindow | null;
+  renderedWindow: WindowRect | null;
   originX: number;
   originY: number;
   scrollableSizePx: ScrollableSizePx;
@@ -30,6 +22,7 @@ export interface CanvasViewportProps {
   lineHeight: number;
   columnRuler: ColumnRuler | null;
   rowRuler: string;
+  onCellPress?: (cell: { row: number; column: number }) => void;
 }
 
 export function CanvasViewport({
@@ -50,7 +43,32 @@ export function CanvasViewport({
   lineHeight,
   columnRuler,
   rowRuler,
+  onCellPress,
 }: CanvasViewportProps): ReactElement {
+  function handlePress(event: MouseEvent<HTMLPreElement>): void {
+    if (onCellPress === undefined || renderedWindow === null) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const computed = getComputedStyle(event.currentTarget);
+    const paddingLeft = Number.parseFloat(computed.paddingLeft);
+    const paddingTop = Number.parseFloat(computed.paddingTop);
+    const contentLeft = rect.left + (Number.isFinite(paddingLeft) ? paddingLeft : 0);
+    const contentTop = rect.top + (Number.isFinite(paddingTop) ? paddingTop : 0);
+    const cell = cellAtPoint({
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      contentLeft,
+      contentTop,
+      charWidth,
+      lineHeight,
+      window: renderedWindow,
+    });
+    if (cell !== null) {
+      onCellPress(cell);
+    }
+  }
+
   return (
     <>
       <div className="canvas-metrics-probe" aria-hidden="true" ref={probeRef} style={canvasStyle}>
@@ -118,6 +136,7 @@ export function CanvasViewport({
               <pre
                 className="diagram-canvas"
                 data-testid="diagram-output"
+                onClick={handlePress}
                 style={{
                   left: originX * charWidth,
                   top: originY * lineHeight,
