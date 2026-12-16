@@ -25,6 +25,8 @@ export interface UseGeneration {
   generationError: string | null;
   telemetry: GenerationTelemetry | null;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  /** Drops the telemetry badge only; a recorded edit is no longer attributed to a generation. */
+  clearTelemetryBadge: () => void;
 }
 
 interface GenerationState {
@@ -37,7 +39,8 @@ type GenerationAction =
   | { type: "started" }
   | { type: "succeeded"; telemetry: GenerationTelemetry }
   | { type: "failed"; error: string | null }
-  | { type: "cleared" };
+  | { type: "cleared" }
+  | { type: "telemetry-cleared" };
 
 const INITIAL_STATE: GenerationState = {
   isGenerating: false,
@@ -55,6 +58,8 @@ function generationReducer(state: GenerationState, action: GenerationAction): Ge
       return { ...state, isGenerating: false, generationError: action.error };
     case "cleared":
       return { ...state, generationError: null, telemetry: null };
+    case "telemetry-cleared":
+      return { ...state, telemetry: null };
   }
 }
 
@@ -137,5 +142,6 @@ export function useGeneration({
     generationError: state.generationError,
     telemetry: state.telemetry,
     submit,
+    clearTelemetryBadge: () => dispatch({ type: "telemetry-cleared" }),
   };
 }
