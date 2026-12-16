@@ -31,6 +31,7 @@ import { TopBar } from "./workspace/TopBar.tsx";
 import { copyText } from "./ui/clipboard.ts";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
+import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
 
@@ -736,87 +737,25 @@ export default function App(): ReactElement {
             }}
           />
 
-          <div
-            className="canvas-metrics-probe"
-            aria-hidden="true"
-            ref={probeRef}
-            style={canvasStyle}
-          >
-            {"MMMMMMMMMM\nMMMMMMMMMM"}
-          </div>
-
-          {outcome.error !== null ? (
-            <div className="canvas-error-wrap">
-              <p className="render-error" role="alert">
-                {outcome.error}
-              </p>
-            </div>
-          ) : null}
-
-          <main
-            aria-label="Diagram canvas"
-            className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}
-            ref={viewportRef}
-            tabIndex={0}
-          >
-            {outcome.picture !== null && renderedWindow !== null ? (
-              <div
-                className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
-                style={canvasStyle}
-              >
-                {showGrid ? (
-                  <>
-                    <div className="ruler-corner" aria-hidden="true">
-                      0,0
-                    </div>
-                    <div
-                      className="ruler-x"
-                      aria-hidden="true"
-                      ref={rulerXRef}
-                      style={{ width: outcome.scrollableSizePx.width }}
-                    >
-                      <div className="ruler-x-slice" style={{ left: originX * charWidth }}>
-                        <div>{columnRuler?.labels ?? ""}</div>
-                        <div className="ruler-x-ticks">{columnRuler?.ticks ?? ""}</div>
-                      </div>
-                    </div>
-                    <div
-                      className="ruler-y"
-                      aria-hidden="true"
-                      ref={rulerYRef}
-                      style={{
-                        width: outcome.rulerWidth,
-                        height: outcome.scrollableSizePx.height,
-                      }}
-                    >
-                      <div className="ruler-y-slice" style={{ top: originY * lineHeight }}>
-                        {rowRuler}
-                      </div>
-                    </div>
-                  </>
-                ) : null}
-
-                <div
-                  className="diagram-surface"
-                  style={{
-                    width: outcome.scrollableSizePx.width,
-                    height: outcome.scrollableSizePx.height,
-                  }}
-                >
-                  <pre
-                    className="diagram-canvas"
-                    data-testid="diagram-output"
-                    style={{
-                      left: originX * charWidth,
-                      top: originY * lineHeight,
-                    }}
-                  >
-                    {outcome.picture.text}
-                  </pre>
-                </div>
-              </div>
-            ) : null}
-          </main>
+          <CanvasViewport
+            viewportRef={viewportRef}
+            probeRef={probeRef}
+            rulerXRef={rulerXRef}
+            rulerYRef={rulerYRef}
+            showGrid={showGrid}
+            canvasStyle={canvasStyle}
+            error={outcome.error}
+            pictureText={outcome.picture?.text ?? null}
+            renderedWindow={renderedWindow}
+            originX={originX}
+            originY={originY}
+            scrollableSizePx={outcome.scrollableSizePx}
+            rulerWidth={outcome.rulerWidth}
+            charWidth={charWidth}
+            lineHeight={lineHeight}
+            columnRuler={columnRuler}
+            rowRuler={rowRuler}
+          />
         </div>
 
         <RoadmapDrawer
