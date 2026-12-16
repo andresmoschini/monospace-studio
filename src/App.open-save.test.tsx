@@ -200,4 +200,48 @@ describe("App open and save files (spec 0007)", () => {
     });
     expect(pictureText()).toContain("Login");
   });
+
+  it("0007-A3: an invalid file shows the refusal as a visible alert and leaves the previous session and picture unchanged", async () => {
+    const { blobs } = stubDownloads();
+    render(<App />);
+    expect(pictureText()).toContain("Hello");
+
+    const session = MonospaceSession.open(drawing);
+    let expectedSerialize: string;
+    try {
+      expectedSerialize = session.serialize();
+    } finally {
+      session.free();
+    }
+
+    chooseJsonFile("this is not json");
+    expect((await screen.findByRole("alert")).textContent).toContain("expected ident");
+    expect(pictureText()).toContain("Hello");
+
+    chooseJsonFile(JSON.stringify({ next_id: 1, shapes: [{ kind: "nope" }] }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("unknown variant");
+    });
+    expect(pictureText()).toContain("Hello");
+
+    // The previous session is not just pictured: it is still the live one.
+    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    expect(blobs).toHaveLength(1);
+    expect(await blobs[0]?.text()).toBe(expectedSerialize);
+  });
+
+  it("0007-A3: a file whose text cannot be read shows the error as an alert and keeps the picture", async () => {
+    render(<App />);
+    expect(pictureText()).toContain("Hello");
+
+    const file = new File(["unused"], "diagram.json", { type: "application/json" });
+    Object.defineProperty(file, "text", {
+      value: (): Promise<string> => Promise.reject(new Error("read refused for test")),
+    });
+    const input = screen.getByLabelText("Open JSON file");
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("read refused for test");
+    expect(pictureText()).toContain("Hello");
+  });
 });
