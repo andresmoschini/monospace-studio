@@ -7,16 +7,10 @@ export interface GhostTool {
   hint: string;
 }
 
-export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
-  {
-    id: "open-save",
-    icon: "📂",
-    label: "Open/Save JSON / TXT",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: open and save JSON and plain-text diagram files.",
-  },
-];
+// Every planned NEXT tool has landed (generation, open/save, select & move,
+// undo/redo), so the Coming Next section renders only when a new ghost tool
+// is planned here.
+export const COMING_NEXT_TOOLS: readonly GhostTool[] = [];
 
 export const LATER_TOOLS: readonly GhostTool[] = [
   {

@@ -67,6 +67,19 @@
   color: #e0f2fe;
 }
 
+.tool-btn-file {
+  position: relative;
+  cursor: pointer;
+}
+
+.tool-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
 .selected-shape {
   padding: 0 0.45rem 0.2rem;
   margin: 0;

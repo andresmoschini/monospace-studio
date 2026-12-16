@@ -93,12 +93,13 @@ describe("App roadmap", () => {
     expect(now.textContent).toContain("Generating a diagram from a written prompt");
     expect(now.textContent).toContain("Selecting and moving shapes directly on the canvas");
     expect(now.textContent).toContain("undo and redo");
-    expect(now.textContent).not.toContain("Opening and saving JSON");
+    expect(now.textContent).toContain("Opening and saving JSON and plain-text files");
 
     expect(next.textContent).toContain("not yet available");
     expect(next.textContent).not.toContain("Prompt-based diagram generation");
-    expect(next.textContent).toContain("Opening and saving JSON and plain-text files");
+    expect(next.textContent).not.toContain("Opening and saving JSON and plain-text files");
     expect(next.textContent).not.toContain("Interactive editing");
+    expect(next.textContent).toContain("More editing commands");
 
     expect(screen.getByTestId("roadmap-later").textContent).toContain(
       "Richer shape editing controls",
@@ -154,14 +155,14 @@ describe("App roadmap", () => {
 
     expect(nowSection).toContain("Rendering the initial typed diagram");
     expect(nowSection).toContain("Generating a diagram from a written prompt");
-    expect(nowSection).not.toContain("Opening and saving JSON and plain-text files");
-    expect(nowSection).not.toContain("undo and redo");
+    expect(nowSection).toContain("Opening and saving JSON and plain-text files");
+    expect(nowSection).toContain("Interactive editing: select and move shapes, with undo and redo");
 
     expect(nextSection).toContain("not yet available");
     expect(nextSection).not.toContain("Prompt-based diagram generation");
-    expect(nextSection).toContain("Opening and saving JSON and plain-text files");
-    expect(nextSection).toContain("Interactive editing");
-    expect(nextSection).toContain("undo and redo");
+    expect(nextSection).not.toContain("Opening and saving JSON and plain-text files");
+    expect(nextSection).not.toContain("Interactive editing");
+    expect(nextSection).toContain("More editing commands");
 
     expect(laterSection).toContain("Richer shape editing controls");
     expect(laterSection).toContain("Keyboard parity with the terminal editor");

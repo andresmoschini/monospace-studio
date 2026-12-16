@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "./clipboard.ts";
+import { downloadTextFile } from "./download.ts";
 import { useTimedFeedback } from "./use-timed-feedback.ts";
 
 async function flushMicrotasks(): Promise<void> {
@@ -138,5 +139,28 @@ describe("copyText", () => {
 
     copyText("hello", onDone);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("downloadTextFile", () => {
+  it("0007-A5 0007-A6: downloads the contents through a blob URL and revokes it afterwards", async () => {
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob): string => {
+      blobs.push(blob);
+      return "blob:diagram";
+    });
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    downloadTextFile("diagram.txt", "hello text", "text/plain");
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(blobs).toHaveLength(1);
+    expect(await blobs[0]?.text()).toBe("hello text");
+    expect(blobs[0]?.type).toBe("text/plain");
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:diagram");
   });
 });

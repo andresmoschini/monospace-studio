@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ChangeEvent, ReactElement } from "react";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 
@@ -21,6 +21,9 @@ export interface ToolbarProps {
   onMove: (by: MoveBy) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onOpenFile: (file: File) => void;
+  onSaveJson: () => void;
+  onSaveText: () => void;
   onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
@@ -38,9 +41,21 @@ export function Toolbar({
   onMove,
   onUndo,
   onRedo,
+  onOpenFile,
+  onSaveJson,
+  onSaveText,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null;
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
+    const file = event.target.files?.[0];
+    // Reset the input so choosing the same file again still fires a change.
+    event.target.value = "";
+    if (file !== undefined) {
+      onOpenFile(file);
+    }
+  }
   return (
     <nav className="toolbar" aria-label="Editor tools">
       <div className="toolbar-section">
@@ -83,6 +98,50 @@ export function Toolbar({
             ⊞
           </span>
           <span className="tool-label">Grid &amp; Rulers</span>
+        </button>
+      </div>
+
+      <div className="toolbar-section">
+        <p className="toolbar-heading">File</p>
+        <label
+          className="tool-btn tool-btn-file"
+          title="Open a saved diagram description (.json) from your device"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            📂
+          </span>
+          <span className="tool-label">Open JSON file</span>
+          <input
+            className="tool-file-input"
+            type="file"
+            accept=".json"
+            aria-label="Open JSON file"
+            onChange={handleFileChange}
+          />
+        </label>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={diagramDisabled}
+          onClick={onSaveJson}
+          title="Download the current diagram as a JSON description file"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⬇
+          </span>
+          <span className="tool-label">Save diagram as JSON</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={diagramDisabled}
+          onClick={onSaveText}
+          title="Download the complete current diagram as plain text"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⬇
+          </span>
+          <span className="tool-label">Save diagram as text</span>
         </button>
       </div>
 
@@ -165,25 +224,27 @@ export function Toolbar({
         </button>
       </div>
 
-      <div className="toolbar-section toolbar-section-ghost">
-        <p className="toolbar-heading">Coming Next</p>
-        {COMING_NEXT_TOOLS.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            className="tool-btn tool-btn-ghost"
-            aria-disabled="true"
-            title={tool.hint}
-            onClick={() => onGhostToolClick(tool.horizon)}
-          >
-            <span className="tool-icon" aria-hidden="true">
-              {tool.icon}
-            </span>
-            <span className="tool-label">{tool.label}</span>
-            <span className="tool-badge tool-badge-next">{tool.badge}</span>
-          </button>
-        ))}
-      </div>
+      {COMING_NEXT_TOOLS.length > 0 ? (
+        <div className="toolbar-section toolbar-section-ghost">
+          <p className="toolbar-heading">Coming Next</p>
+          {COMING_NEXT_TOOLS.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              className="tool-btn tool-btn-ghost"
+              aria-disabled="true"
+              title={tool.hint}
+              onClick={() => onGhostToolClick(tool.horizon)}
+            >
+              <span className="tool-icon" aria-hidden="true">
+                {tool.icon}
+              </span>
+              <span className="tool-label">{tool.label}</span>
+              <span className="tool-badge tool-badge-next">{tool.badge}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="toolbar-section toolbar-section-ghost">
         <p className="toolbar-heading">Later</p>
