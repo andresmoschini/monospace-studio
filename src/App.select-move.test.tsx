@@ -399,4 +399,30 @@ describe("App selection and editing (spec 0008)", () => {
     expect(screen.getByRole("alert").textContent).toContain("describe refused for test");
     expect(selectedText()).toBe("No shape selected");
   });
+
+  it("0008-A7: replacing the session through generation clears the selection", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidate: validCandidate(),
+            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const { container } = render(<App />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    await generateDiagram(container);
+
+    expect(selectedText()).toBe("No shape selected");
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+    }
+  });
 });

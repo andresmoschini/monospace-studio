@@ -410,8 +410,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
+  // Session replacement resets session-scoped UI state (spec 0003): a successful
+  // adoption clears the selection, beside the generation funnel's badge clearing.
+  const replaceSessionAndClearSelection = useCallback(
+    (next: DiagramSession): boolean => {
+      const adopted = replaceDiagramSession(next);
+      if (adopted) {
+        setSelectedShapeId(null);
+      }
+      return adopted;
+    },
+    [replaceDiagramSession],
+  );
+
   const generation = useGeneration({
-    replaceSession: replaceDiagramSession,
+    replaceSession: replaceSessionAndClearSelection,
     isMounted,
     openSession,
     fetchFn: browserFetch,
