@@ -634,6 +634,34 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
+  function handleHistoryStep(kind: "undo" | "redo"): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    let touched: number | null;
+    try {
+      touched = kind === "undo" ? session.undo() : session.redo();
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      setSelectedShapeId(null);
+      return;
+    }
+    if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+      return;
+    }
+    generation.clearTelemetryBadge();
+    try {
+      const present = session.describe().shapes.some((shape) => shape.id === touched);
+      setSelectedShapeId(present ? touched : null);
+    } catch (error) {
+      showSessionActionError(error);
+    }
+  }
+
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
@@ -650,6 +678,24 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderedWindow === null
       ? ""
       : buildRowRuler(originY, renderedWindow.height, outcome.extentCells.height);
+
+  // Undo/redo availability is read from the active session on every render, so
+  // the buttons are disabled exactly when the session reports no history step.
+  const activeSession = getSession();
+  let canUndo = false;
+  let canRedo = false;
+  if (activeSession !== null) {
+    try {
+      canUndo = activeSession.canUndo();
+    } catch {
+      canUndo = false;
+    }
+    try {
+      canRedo = activeSession.canRedo();
+    } catch {
+      canRedo = false;
+    }
+  }
 
   const ownersSummary =
     outcome.picture !== null && renderedWindow !== null
@@ -681,7 +727,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           showGrid={showGrid}
           onToggleGrid={() => setShowGrid((visible) => !visible)}
           selectedShapeId={selectedShapeId}
+          canUndo={canUndo}
+          canRedo={canRedo}
           onMove={handleMoveShape}
+          onUndo={() => handleHistoryStep("undo")}
+          onRedo={() => handleHistoryStep("redo")}
           onGhostToolClick={handleGhostToolClick}
         />
 

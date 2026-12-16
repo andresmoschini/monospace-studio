@@ -16,7 +16,11 @@ export interface ToolbarProps {
   showGrid: boolean;
   onToggleGrid: () => void;
   selectedShapeId: number | null;
+  canUndo: boolean;
+  canRedo: boolean;
   onMove: (by: MoveBy) => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
@@ -29,7 +33,11 @@ export function Toolbar({
   showGrid,
   onToggleGrid,
   selectedShapeId,
+  canUndo,
+  canRedo,
   onMove,
+  onUndo,
+  onRedo,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null;
@@ -130,6 +138,30 @@ export function Toolbar({
             →
           </span>
           <span className="tool-label">Move right</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={!canUndo}
+          onClick={onUndo}
+          title="Undo the last edit"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⤺
+          </span>
+          <span className="tool-label">Undo</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={!canRedo}
+          onClick={onRedo}
+          title="Redo the last undone edit"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⤻
+          </span>
+          <span className="tool-label">Redo</span>
         </button>
       </div>
 

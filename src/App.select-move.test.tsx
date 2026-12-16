@@ -40,6 +40,10 @@ function selectedText(): string {
   return screen.getByTestId("selected-shape").textContent ?? "";
 }
 
+function namedButton(name: string): HTMLButtonElement {
+  return screen.getByRole("button", { name });
+}
+
 function pictureText(): string {
   return screen.getByTestId("diagram-output").textContent ?? "";
 }
@@ -175,14 +179,19 @@ describe("App selection and editing (spec 0008)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
   });
 
-  it("0008-A4: a null perform is a no-op (no alert, same picture, same selection)", () => {
+  it("0008-A4 0008-A5: a null perform is a no-op and availability follows canUndo/canRedo exactly", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      canRedo: false,
     });
     const openSession: OpenSession = () => fake;
     render(<App openSession={openSession} />);
+
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
 
     clickCell(0, 0);
     const before = pictureText();
@@ -192,6 +201,8 @@ describe("App selection and editing (spec 0008)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(pictureText()).toBe(before);
     expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
   });
 
   it("0008-A6: a throwing move shows the error as an alert and leaves the picture and selection unchanged", () => {
@@ -199,6 +210,7 @@ describe("App selection and editing (spec 0008)", () => {
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
       onPerform: () => {
         throw new Error("move refused for test");
       },
@@ -213,6 +225,7 @@ describe("App selection and editing (spec 0008)", () => {
     expect(screen.getByRole("alert").textContent).toContain("move refused for test");
     expect(pictureText()).toBe(before);
     expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
   });
 
   it("0008-A7: a recorded move clears the generation telemetry badge", async () => {
@@ -238,5 +251,124 @@ describe("App selection and editing (spec 0008)", () => {
 
     expect(pictureText()).not.toBe(before);
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+  });
+
+  it("0008-A5: undo restores the picture and redo reapplies it, with availability from the session", () => {
+    render(<App />);
+    expect(namedButton("Undo").disabled).toBe(true);
+    expect(namedButton("Redo").disabled).toBe(true);
+    const original = pictureText();
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    const moved = pictureText();
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
+
+    fireEvent.click(namedButton("Undo"));
+    expect(pictureText()).toBe(original);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(true);
+    expect(namedButton("Redo").disabled).toBe(false);
+
+    fireEvent.click(namedButton("Redo"));
+    expect(pictureText()).toBe(moved);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
+  });
+
+  it("0008-A6: a throwing undo shows the error as an alert and leaves the picture and availability unchanged", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      onUndo: () => {
+        throw new Error("undo refused for test");
+      },
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    const before = pictureText();
+    fireEvent.click(namedButton("Undo"));
+
+    expect(screen.getByRole("alert").textContent).toContain("undo refused for test");
+    expect(pictureText()).toBe(before);
+    expect(namedButton("Undo").disabled).toBe(false);
+  });
+
+  it("0008-A5: an undo that returns null clears the selection without an alert", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    const before = pictureText();
+    fireEvent.click(namedButton("Undo"));
+
+    expect(fake.undoCalls).toBe(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("No shape selected");
+  });
+
+  it("0008-A7 0008-A5: a recorded redo clears the badge and moves the selection to the returned shape", async () => {
+    let label = "before redo";
+    let redoAvailable = true;
+    const candidate = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([
+        [0, 0, 1],
+        [0, 1, 2],
+      ]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      canRedo: () => redoAvailable,
+      onRedo: () => {
+        redoAvailable = false;
+        label = "after redo";
+        return 2;
+      },
+    });
+    const initial = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"initial".padEnd(window.width, " ")}\n`,
+    });
+    const queue: FakeSession[] = [initial, candidate];
+    const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidate: validCandidate(),
+            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const { container } = render(<App openSession={openSession} />);
+
+    await generateDiagram(container);
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Redo").disabled).toBe(false);
+
+    fireEvent.click(namedButton("Redo"));
+
+    expect(pictureText()).toContain("after redo");
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(namedButton("Redo").disabled).toBe(true);
+    expect(candidate.redoCalls).toBe(1);
   });
 });
