@@ -1,13 +1,8 @@
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { Footprint, WindowRect } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-interface SessionRecord {
-  footprintCalls: number;
-  renderRects: WindowRect[];
-  freed: boolean;
-}
+import type { Footprint, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
 
 interface ObserverHandle {
   trigger: () => void;
@@ -15,7 +10,7 @@ interface ObserverHandle {
 
 interface MockState {
   footprint: Footprint | null;
-  records: SessionRecord[];
+  records: FakeSession[];
   failRender: ((rect: WindowRect, callIndex: number) => boolean) | null;
   observers: ObserverHandle[];
   textFor: (rect: WindowRect) => string;
@@ -50,49 +45,6 @@ const mock = vi.hoisted(() => {
   return { state, viewport };
 });
 
-vi.mock("monospace-wasm", () => {
-  class FakeSession {
-    record: SessionRecord = { footprintCalls: 0, renderRects: [], freed: false };
-
-    constructor() {
-      mock.state.records.push(this.record);
-    }
-
-    footprint(): Footprint | null {
-      this.record.footprintCalls += 1;
-      return mock.state.footprint;
-    }
-
-    render(rect: WindowRect): { text: string; owners: (number | null)[][] } {
-      this.record.renderRects.push({ ...rect });
-      const callIndex = this.record.renderRects.length;
-      if (mock.state.failRender !== null && mock.state.failRender(rect, callIndex)) {
-        throw new Error("render failed for test");
-      }
-      const owners: (number | null)[][] = Array.from({ length: rect.height }, () =>
-        Array.from({ length: rect.width }, () => null),
-      );
-      return { text: mock.state.textFor(rect), owners };
-    }
-
-    describe(): { next_id: number; shapes: never[] } {
-      return { next_id: 1, shapes: [] };
-    }
-
-    free(): void {
-      this.record.freed = true;
-    }
-  }
-
-  return {
-    MonospaceSession: class {
-      static open(): FakeSession {
-        return new FakeSession();
-      }
-    },
-  };
-});
-
 vi.mock("./canvas/measure.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./canvas/measure.ts")>();
   return {
@@ -111,6 +63,23 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+
+// Session seam (0010-A6): the fake is injected through the App prop instead
+// of mocking the monospace-wasm package module. Measurement stays mocked
+// below through canvas/measure, as before.
+const openFakeSession: OpenSession = () => {
+  const session = new FakeSession({
+    footprint: () => mock.state.footprint,
+    renderText: (rect) => mock.state.textFor(rect),
+    onRender: (rect, callIndex) => {
+      if (mock.state.failRender !== null && mock.state.failRender(rect, callIndex)) {
+        throw new Error("render failed for test");
+      }
+    },
+  });
+  mock.state.records.push(session);
+  return session;
+};
 
 let rafCallbacks: Map<number, FrameRequestCallback>;
 let nextRafId: number;
@@ -236,8 +205,8 @@ afterEach(() => {
 });
 
 describe("App viewport window", () => {
-  it("0009-A3: initial render asks for the exact visible window with no extra margin", () => {
-    render(<App />);
+  it("0010-A6 0009-A3: initial render asks for the exact visible window with no extra margin", () => {
+    render(<App openSession={openFakeSession} />);
 
     const session = mock.state.records[0];
     expect(session).toBeDefined();
@@ -252,7 +221,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A4: scrolling inside a cell renders nothing; crossing a cell or jumping renders once per frame", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -286,7 +255,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: zoom re-renders with new metrics, keeps the origin cell and syncs the pixel scroll", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -324,7 +293,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: zoom at origin (0, 0) uses the new ruler width without a stale follow-up render", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -341,7 +310,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: viewport resize re-renders with the new size and keeps the origin cell", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -366,7 +335,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: roadmap drawer toggle re-renders with the new canvas width and keeps the origin cell", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -395,7 +364,7 @@ describe("App viewport window", () => {
   it("0009-A5: StrictMode does not schedule a resize render on its simulated remount", () => {
     render(
       <StrictMode>
-        <App />
+        <App openSession={openFakeSession} />
       </StrictMode>,
     );
     flushFrames();
@@ -406,7 +375,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: scroll followed by resize in one frame preserves the scroll-derived origin cell", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -424,7 +393,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: resize followed by scroll in one frame preserves the scroll-derived origin cell", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -442,7 +411,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A5: grid and rulers toggle re-renders with the ruler space removed and keeps the origin cell", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -466,7 +435,7 @@ describe("App viewport window", () => {
 
   it("0009-A5: a growing window clamps the preserved origin to the new extent and updates the scroll", () => {
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 100, y: 20 } };
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -498,7 +467,7 @@ describe("App viewport window", () => {
 
   it("0009-A7: scrolled rulers label absolute coordinates with a stable row-ruler width", () => {
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 199 } };
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const viewport = canvasViewport(container);
     const rulerY = container.querySelector(".ruler-y");
     if (rulerY === null) {
@@ -535,7 +504,7 @@ describe("App viewport window", () => {
   });
 
   it("0009-A8: status reports the window origin and dimensions and owners match height by width", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const viewport = canvasViewport(container);
 
     expect(screen.getByTestId("owners-summary").textContent).toContain(
@@ -558,7 +527,7 @@ describe("App viewport window", () => {
       value: { writeText },
       configurable: true,
     });
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -585,7 +554,7 @@ describe("App viewport window", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openFakeSession} />);
     const session = mock.state.records[0];
     if (session === undefined) {
       throw new Error("session was not opened");
@@ -609,7 +578,7 @@ describe("App viewport window", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openFakeSession} />);
     const before = screen.getByTestId("diagram-output").textContent;
 
     fireEvent.click(screen.getByRole("button", { name: /Copy diagram as text/i }));
@@ -644,7 +613,7 @@ describe("App viewport window", () => {
         }),
       ),
     );
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     const initialSession = mock.state.records[0];
     if (initialSession === undefined) {
       throw new Error("initial session was not opened");

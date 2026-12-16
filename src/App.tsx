@@ -3,6 +3,7 @@ import type { CSSProperties, FormEvent, ReactElement } from "react";
 import type {
   DiagramSession,
   Footprint,
+  OpenSession,
   RenderedPicture,
   WindowRect,
 } from "./session/diagram-session.ts";
@@ -131,7 +132,13 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
   );
 }
 
-export default function App(): ReactElement {
+export interface AppProps {
+  // Test seam, not product API: tests inject a fake session factory here
+  // instead of mocking the monospace-wasm package module.
+  openSession?: OpenSession;
+}
+
+export default function App({ openSession = openWasmSession }: AppProps = {}): ReactElement {
   // The session lifecycle itself is owned by useDiagramSession below (see its module
   // comment); App only renders through the session it exposes.
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
@@ -391,7 +398,7 @@ export default function App(): ReactElement {
     isMounted,
   } = useDiagramSession({
     initial: drawing,
-    openSession: openWasmSession,
+    openSession,
     renderSession: (session) =>
       renderCurrentWindow(session, { source: "session", resetOrigin: true }),
     onOpenError: (message) => {
@@ -585,7 +592,7 @@ export default function App(): ReactElement {
     setIsGenerating(true);
     setGenerationError(null);
     try {
-      const result = await generateFromPrompt(prompt);
+      const result = await generateFromPrompt(prompt, undefined, openSession);
       if (!isMounted()) {
         // Unmounted while the generation was in flight: no cleanup will run again for the
         // accepted session, so free it here instead of storing it on a dead component.
