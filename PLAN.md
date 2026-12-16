@@ -26,16 +26,17 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    the diagram as plain text, adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer
    to preview upcoming tools (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
-   replaces the picture with a generated diagram. Upcoming next: select/move shapes with undo/redo,
-   and open/save `.json` or `.txt` files.
+   replaces the picture with a generated diagram, or click a shape on the canvas to select it, move
+   it one cell at a time, and undo or redo the edit. Upcoming next: open/save `.json` or `.txt`
+   files.
 
 ## Completed Editor Shell
 
 - [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers for the rendered
       window, drafting dot grid, `Copy diagram as text`, `Zoom`, and `Grid & Rulers` controls
-- [x] Ghost toolbar framework previewing upcoming `NEXT` (`AI Prompt Generator`,
-      `Open/Save JSON / TXT`, `Select & Move`, `Undo / Redo`) and `LATER` (`Draw Shape`,
-      `Text Tool`) capabilities
+- [x] Ghost toolbar framework previewing upcoming `NEXT` (`AI Prompt Generator` and
+      `Open/Save JSON / TXT`, now landed or in progress) and `LATER` (`Draw Shape`, `Text Tool`)
+      capabilities; `Select & Move` and `Undo / Redo` are live Edit controls (Spec 0008)
 - [x] Interactive expandable Roadmap drawer (desktop side drawer and mobile full-height sheet) with
       all five monospace stages and `Now` / `Next` / `Later` horizons
 - [x] Bottom status bar with tracked cell owners for the currently rendered window, `monospace-wasm`
@@ -45,6 +46,7 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
       badge; live in production since 2026-12-14
 - [x] Viewport-sized render window with scroll re-rendering, absolute cell rulers, and
       complete-diagram text copy (Spec 0009)
+- [x] Interactive canvas selection with one-cell moves and session undo/redo (Spec 0008)
 
 ## Unified Journey Progress
 
@@ -62,17 +64,15 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-1. **Interactive Canvas Selection & Undo/Redo (Spec 0008):** Build on the stateful `monospace-wasm`
-   session (Spec 0003) and viewport window (Spec 0009) to enable `Select & Move` directly on the
-   grid with full `Undo / Redo` history.
-2. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
+1. **JSON / TXT File Serialization (Spec 0007):** Wire `Open/Save JSON / TXT` so builders can import
    existing `monospace` `.json` drawings and export clean plain-text ASCII/Unicode diagrams over the
    session footprint for Markdown and PRs.
 
 ## Next 1 Milestone
 
 - **Goal:** Give the 2 required peer feedback notes on the web, share the live v3 link with real
-  target users, and ship Select & Move with Undo/Redo (Spec 0008) next.
+  target users, and ship Select & Move with Undo/Redo (Spec 0008, implemented) and Open/Save
+  (Spec 0007) next.
 - **User signal behind it:** v3 (viewport-sized render window) is live in production with 20 real
   users already recorded; peer feedback now gates the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,

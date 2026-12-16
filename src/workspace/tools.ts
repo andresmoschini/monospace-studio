@@ -16,22 +16,6 @@ export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
     horizon: "next",
     hint: "Planned next: open and save JSON and plain-text diagram files.",
   },
-  {
-    id: "select-move",
-    icon: "⬈",
-    label: "Select & Move",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: select and move shapes directly on the canvas.",
-  },
-  {
-    id: "undo-redo",
-    icon: "⤺",
-    label: "Undo / ⤻ Redo",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: step backward and forward through edits.",
-  },
 ];
 
 export const LATER_TOOLS: readonly GhostTool[] = [
