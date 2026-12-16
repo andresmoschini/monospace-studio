@@ -11,7 +11,7 @@ import { freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
-import { generateFromPrompt } from "./generate.ts";
+import { generateFromPrompt } from "./generation/client.ts";
 import type { GenerationTelemetry } from "../shared/generate-contract.ts";
 import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
 import {
@@ -132,6 +132,8 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
     a.rulerWidth !== b.rulerWidth
   );
 }
+
+const browserFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
 
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
@@ -593,7 +595,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     setIsGenerating(true);
     setGenerationError(null);
     try {
-      const result = await generateFromPrompt(prompt, undefined, openSession);
+      const result = await generateFromPrompt(prompt, { fetchFn: browserFetch, openSession });
       if (!isMounted()) {
         // Unmounted while the generation was in flight: no cleanup will run again for the
         // accepted session, so free it here instead of storing it on a dead component.

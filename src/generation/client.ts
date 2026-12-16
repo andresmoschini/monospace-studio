@@ -1,8 +1,14 @@
-import type { DiagramSession, OpenSession, RenderedPicture } from "./session/diagram-session.ts";
-import { openWasmSession } from "./session/wasm-session.ts";
-import type { GenerationTelemetry } from "../shared/generate-contract.ts";
-import { isFiniteNumber, isRecord } from "./generation/candidate.ts";
-import { validateCandidate } from "./generation/validate.ts";
+import type { DiagramSession, OpenSession, RenderedPicture } from "../session/diagram-session.ts";
+import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import { isFiniteNumber, isRecord } from "./candidate.ts";
+import { validateCandidate } from "./validate.ts";
+
+export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
+
+export interface GenerationClientDeps {
+  fetchFn: FetchFn;
+  openSession: OpenSession;
+}
 
 export type GenerationOutcome =
   | {
@@ -12,8 +18,6 @@ export type GenerationOutcome =
       telemetry: GenerationTelemetry;
     }
   | { status: "error"; error: string };
-
-type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 interface RepairRequest {
   candidate: string;
@@ -95,9 +99,9 @@ async function requestCandidate(
 // the session passes to the caller.
 export async function generateFromPrompt(
   prompt: string,
-  fetchFn: FetchFn = fetch,
-  openSession: OpenSession = openWasmSession,
+  deps: GenerationClientDeps,
 ): Promise<GenerationOutcome> {
+  const { fetchFn, openSession } = deps;
   const first = await requestCandidate(prompt, undefined, fetchFn);
   if (!first.ok) {
     return { status: "error", error: first.error };

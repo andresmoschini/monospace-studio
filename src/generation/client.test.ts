@@ -1,17 +1,31 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateFromPrompt } from "./generate.ts";
+import { describe, expect, it, vi } from "vitest";
+import type { OpenSession } from "../session/diagram-session.ts";
+import { FakeSession } from "../test/support/fake-session.ts";
 import {
   duplicateCandidate,
   jsonResponse,
   validCandidate,
-} from "./test/support/generation-fixtures.ts";
+} from "../test/support/generation-fixtures.ts";
+import { generateFromPrompt } from "./client.ts";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+function fakeClientHarness(): { openSession: OpenSession } {
+  const openSession: OpenSession = (description) =>
+    new FakeSession({
+      description,
+      renderText: () =>
+        typeof description === "string"
+          ? ""
+          : `${description.shapes
+              .map((shape) =>
+                shape.kind === "box" && typeof shape.text === "string" ? shape.text : "",
+              )
+              .join("\n")}\n`,
+    });
+  return { openSession };
+}
 
-describe("generate candidate validation", () => {
-  it("0006-A7: sends at most one repair request and accepts the repaired candidate with its telemetry", async () => {
+describe("generation client", () => {
+  it("0011-A3 0011-A4 0006-A7: sends at most one repair request and accepts the repaired candidate with its telemetry", async () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(
@@ -26,9 +40,9 @@ describe("generate candidate validation", () => {
           telemetry: { model: "repair-model", latencyMs: 222, tokensPerSec: 44 },
         }),
       );
-    vi.stubGlobal("fetch", fetchFn);
+    const { openSession } = fakeClientHarness();
 
-    const result = await generateFromPrompt("draw a login box");
+    const result = await generateFromPrompt("draw a login box", { fetchFn, openSession });
 
     expect(result.status).toBe("success");
     if (result.status === "success") {
@@ -68,9 +82,9 @@ describe("generate candidate validation", () => {
           telemetry: { model: "repair-model", latencyMs: 222, tokensPerSec: 44 },
         }),
       );
-    vi.stubGlobal("fetch", fetchFn);
+    const { openSession } = fakeClientHarness();
 
-    const result = await generateFromPrompt("draw a login box");
+    const result = await generateFromPrompt("draw a login box", { fetchFn, openSession });
 
     expect(result.status).toBe("error");
     if (result.status === "error") {
@@ -81,9 +95,9 @@ describe("generate candidate validation", () => {
 
   it("0006-A8: a rate-limit response surfaces the server error in English", async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ error: "Rate limit exceeded" }, 429));
-    vi.stubGlobal("fetch", fetchFn);
+    const { openSession } = fakeClientHarness();
 
-    const result = await generateFromPrompt("draw a login box");
+    const result = await generateFromPrompt("draw a login box", { fetchFn, openSession });
 
     expect(result).toEqual({ status: "error", error: "Rate limit exceeded" });
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -91,9 +105,9 @@ describe("generate candidate validation", () => {
 
   it("0006-A8: a network failure reports that the service could not be reached", async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    vi.stubGlobal("fetch", fetchFn);
+    const { openSession } = fakeClientHarness();
 
-    const result = await generateFromPrompt("draw a login box");
+    const result = await generateFromPrompt("draw a login box", { fetchFn, openSession });
 
     expect(result.status).toBe("error");
     if (result.status === "error") {
