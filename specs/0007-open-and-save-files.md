@@ -1,7 +1,7 @@
 ---
 id: 0007
 title: Open and save drawing files
-status: draft
+status: implemented
 ---
 
 # 0007 — Open and save drawing files

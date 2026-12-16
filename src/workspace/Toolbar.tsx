@@ -224,25 +224,27 @@ export function Toolbar({
         </button>
       </div>
 
-      <div className="toolbar-section toolbar-section-ghost">
-        <p className="toolbar-heading">Coming Next</p>
-        {COMING_NEXT_TOOLS.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            className="tool-btn tool-btn-ghost"
-            aria-disabled="true"
-            title={tool.hint}
-            onClick={() => onGhostToolClick(tool.horizon)}
-          >
-            <span className="tool-icon" aria-hidden="true">
-              {tool.icon}
-            </span>
-            <span className="tool-label">{tool.label}</span>
-            <span className="tool-badge tool-badge-next">{tool.badge}</span>
-          </button>
-        ))}
-      </div>
+      {COMING_NEXT_TOOLS.length > 0 ? (
+        <div className="toolbar-section toolbar-section-ghost">
+          <p className="toolbar-heading">Coming Next</p>
+          {COMING_NEXT_TOOLS.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              className="tool-btn tool-btn-ghost"
+              aria-disabled="true"
+              title={tool.hint}
+              onClick={() => onGhostToolClick(tool.horizon)}
+            >
+              <span className="tool-icon" aria-hidden="true">
+                {tool.icon}
+              </span>
+              <span className="tool-label">{tool.label}</span>
+              <span className="tool-badge tool-badge-next">{tool.badge}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="toolbar-section toolbar-section-ghost">
         <p className="toolbar-heading">Later</p>
