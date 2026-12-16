@@ -24,14 +24,10 @@ import type {
   ScrollableSizePx,
   ViewportMeasurement,
 } from "./viewport.ts";
-import {
-  DOCS_URL,
-  LIVE_URL,
-  REPO_URL,
-  SHIPMAS_URL,
-  STUDIO_REPO_URL,
-  ZOOM_LEVELS,
-} from "./config.ts";
+import { LIVE_URL, REPO_URL, ZOOM_LEVELS } from "./config.ts";
+import { isMobileViewport } from "./ui/media.ts";
+import { StatusBar } from "./workspace/StatusBar.tsx";
+import { TopBar } from "./workspace/TopBar.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./workspace/tools.ts";
 
 type RenderSource = "scroll" | "resize" | "session";
@@ -133,14 +129,6 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
     a.metrics.charWidth !== b.metrics.charWidth ||
     a.metrics.lineHeight !== b.metrics.lineHeight ||
     a.rulerWidth !== b.rulerWidth
-  );
-}
-
-function isMobileViewport(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(max-width: 767px)").matches
   );
 }
 
@@ -761,65 +749,25 @@ export default function App(): ReactElement {
       ? ""
       : buildRowRuler(originY, renderedWindow.height, outcome.extentCells.height);
 
+  const ownersSummary =
+    outcome.picture !== null && renderedWindow !== null
+      ? {
+          rows: outcome.owners.length,
+          columns: outcome.owners[0]?.length ?? 0,
+          originX: renderedWindow.x,
+          originY: renderedWindow.y,
+        }
+      : null;
+
   return (
     <div className="studio-shell">
-      <header className="top-bar">
-        <div className="top-bar-left">
-          <span className="brand-mark" aria-hidden="true">
-            ┌┐
-          </span>
-          <h1 className="brand-title">Monospace Studio</h1>
-          <a className="shipmas-badge" href={SHIPMAS_URL} target="_blank" rel="noreferrer">
-            Merry Shipmas &apos;26
-          </a>
-          <span
-            className={`status-pill ${outcome.error !== null ? "status-pill-error" : "status-pill-live"}`}
-          >
-            <span className="status-dot" aria-hidden="true">
-              ●
-            </span>{" "}
-            {outcome.error !== null ? "WASM Error" : "WASM Live"}
-          </span>
-        </div>
-
-        <div className="top-bar-right">
-          <button
-            type="button"
-            className={`roadmap-toggle ${roadmapOpen ? "is-open" : ""}`}
-            aria-expanded={roadmapOpen}
-            aria-controls="roadmap-drawer"
-            onClick={() => setRoadmapOpen((open) => !open)}
-          >
-            <span className="roadmap-toggle-full">Roadmap · Next: Open/Save ➔</span>
-            <span className="roadmap-toggle-compact">Roadmap</span>
-            <span className="roadmap-chevron" aria-hidden="true">
-              {roadmapOpen ? "▾" : "▸"}
-            </span>
-          </button>
-
-          <div className="top-bar-links">
-            <button
-              type="button"
-              className="top-action-btn"
-              title="Copy Monospace Studio URL to share the web app"
-              onClick={handleShare}
-            >
-              {shareCopied ? "Studio link copied" : "Share studio"}
-            </button>
-            <a className="text-link top-bar-link" href={DOCS_URL} target="_blank" rel="noreferrer">
-              Docs
-            </a>
-            <a
-              className="text-link text-link-mono top-bar-link"
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              andresmoschini/monospace
-            </a>
-          </div>
-        </div>
-      </header>
+      <TopBar
+        hasError={outcome.error !== null}
+        roadmapOpen={roadmapOpen}
+        shareCopied={shareCopied}
+        onToggleRoadmap={() => setRoadmapOpen((open) => !open)}
+        onShare={handleShare}
+      />
 
       <div className="studio-body">
         <nav className="toolbar" aria-label="Editor tools">
@@ -1168,41 +1116,14 @@ export default function App(): ReactElement {
         ) : null}
       </div>
 
-      <footer className="status-bar">
-        <div className="status-bar-left">
-          {outcome.picture !== null && renderedWindow !== null ? (
-            <span className="status-item" data-testid="owners-summary">
-              Owners tracked: {outcome.owners.length} rows x {outcome.owners[0]?.length ?? 0}{" "}
-              columns at origin ({renderedWindow.x}, {renderedWindow.y}).
-            </span>
-          ) : (
-            <span className="status-item">No rendered diagram</span>
-          )}
-          <span className="status-sep" aria-hidden="true">
-            |
-          </span>
-          <span className="status-item status-mono">
-            {rowCount} × {colCount} @ ({originX}, {originY})
-          </span>
-        </div>
-
-        <div className="status-bar-right">
-          <span className="status-item status-engine">
-            Engine: monospace-wasm ({outcome.error !== null ? "error" : "active"})
-          </span>
-          <span className="status-sep" aria-hidden="true">
-            |
-          </span>
-          <a
-            className="text-link text-link-mono status-bar-link"
-            href={STUDIO_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-          >
-            andresmoschini/monospace-studio
-          </a>
-        </div>
-      </footer>
+      <StatusBar
+        ownersSummary={ownersSummary}
+        rowCount={rowCount}
+        colCount={colCount}
+        originX={originX}
+        originY={originY}
+        hasError={outcome.error !== null}
+      />
     </div>
   );
 }
