@@ -99,14 +99,21 @@ describe("App roadmap", () => {
     expect(next.textContent).not.toContain("Prompt-based diagram generation");
     expect(next.textContent).not.toContain("Opening and saving JSON and plain-text files");
     expect(next.textContent).not.toContain("Interactive editing");
-    expect(next.textContent).toContain("More editing commands");
+    expect(next.textContent).toContain("Start a new empty diagram");
+    expect(next.textContent).toContain("Delete the selected shape");
+    expect(next.textContent).toContain("Edit the selected shape's text");
+    expect(next.textContent).toContain("Change the selected shape's stroke");
+    expect(next.textContent).not.toContain("Undo and redo a generation");
 
-    expect(screen.getByTestId("roadmap-later").textContent).toContain(
-      "Richer shape editing controls",
-    );
-    expect(screen.getByTestId("roadmap-later").textContent).toContain(
-      "Keyboard parity with the terminal editor",
-    );
+    const later = screen.getByTestId("roadmap-later").textContent;
+    expect(later).toContain("Highlight the selection on the canvas");
+    expect(later).toContain("Drag shapes to move them");
+    expect(later).toContain("Drag shapes to resize them");
+    expect(later).toContain("Undo and redo a generation");
+    expect(later).toContain("Clear the canvas (undo restores it)");
+    expect(later).toContain("Remaining editing commands");
+    expect(later).toContain("Keyboard parity with the terminal editor");
+    expect(later).not.toContain("Richer shape editing controls");
   });
 
   it("0004-A4: keeps the initial rendered diagram first with the same rendered text", () => {
@@ -163,9 +170,18 @@ describe("App roadmap", () => {
     expect(nextSection).not.toContain("Opening and saving JSON and plain-text files");
     expect(nextSection).not.toContain("Interactive editing");
     expect(nextSection).not.toContain("undo and redo");
-    expect(nextSection).toContain("More editing commands");
+    expect(nextSection).toContain("Start a new empty diagram");
+    expect(nextSection).toContain("Delete the selected shape");
+    expect(nextSection).toContain("Edit the selected shape's text");
+    expect(nextSection).toContain("Change the selected shape's stroke");
 
-    expect(laterSection).toContain("Richer shape editing controls");
+    expect(laterSection).toContain("Highlight the selection on the canvas");
+    expect(laterSection).toContain("Drag shapes to move them");
+    expect(laterSection).toContain("Drag shapes to resize them");
+    expect(laterSection).toContain("Undo and redo a generation");
+    expect(laterSection).toContain("Clear the canvas (undo restores it)");
+    expect(laterSection).toContain("Remaining editing commands");
     expect(laterSection).toContain("Keyboard parity with the terminal editor");
+    expect(laterSection).not.toContain("Richer shape editing controls");
   });
 });

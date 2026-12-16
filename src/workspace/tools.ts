@@ -7,10 +7,42 @@ export interface GhostTool {
   hint: string;
 }
 
-// Every planned NEXT tool has landed (generation, open/save, select & move,
-// undo/redo), so the Coming Next section renders only when a new ghost tool
-// is planned here.
-export const COMING_NEXT_TOOLS: readonly GhostTool[] = [];
+// Ghost previews of the roadmap's Next items; each entry leaves this list
+// when its feature lands (issues #33–#36).
+export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
+  {
+    id: "new-diagram",
+    icon: "✦",
+    label: "New diagram",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: start a new empty diagram, with confirmation.",
+  },
+  {
+    id: "delete-shape",
+    icon: "⌫",
+    label: "Delete shape",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: delete the selected shape (one undo restores it).",
+  },
+  {
+    id: "edit-text",
+    icon: "✎",
+    label: "Edit text",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: edit the selected shape's text.",
+  },
+  {
+    id: "change-stroke",
+    icon: "◐",
+    label: "Change stroke",
+    badge: "NEXT",
+    horizon: "next",
+    hint: "Planned next: change the selected shape's stroke.",
+  },
+];
 
 export const LATER_TOOLS: readonly GhostTool[] = [
   {

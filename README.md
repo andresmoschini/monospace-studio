@@ -44,13 +44,21 @@ Follow the project in the
 
 Planned next, not yet available:
 
-- More editing commands: resize, text, stroke and connector endpoints.
+- Start a new empty diagram.
+- Delete the selected shape.
+- Edit the selected shape's text.
+- Change the selected shape's stroke.
 
 ### Later
 
 Longer-term goals:
 
-- Richer shape editing controls.
+- Highlight the selection on the canvas.
+- Drag shapes to move them.
+- Drag shapes to resize them.
+- Undo and redo a generation.
+- Clear the canvas (undo restores it).
+- Remaining editing commands.
 - Keyboard parity with the terminal editor.
 
 ## Run it

@@ -123,7 +123,10 @@ export function RoadmapDrawer({
               </div>
               <p className="horizon-note">Planned next, not yet available:</p>
               <ul>
-                <li>More editing commands: resize, text, stroke and connector endpoints.</li>
+                <li>Start a new empty diagram.</li>
+                <li>Delete the selected shape.</li>
+                <li>Edit the selected shape's text.</li>
+                <li>Change the selected shape's stroke.</li>
               </ul>
             </section>
 
@@ -137,7 +140,12 @@ export function RoadmapDrawer({
               </div>
               <p className="horizon-note">Longer-term goals:</p>
               <ul>
-                <li>Richer shape editing controls.</li>
+                <li>Highlight the selection on the canvas.</li>
+                <li>Drag shapes to move them.</li>
+                <li>Drag shapes to resize them.</li>
+                <li>Undo and redo a generation.</li>
+                <li>Clear the canvas (undo restores it).</li>
+                <li>Remaining editing commands.</li>
                 <li>Keyboard parity with the terminal editor.</li>
               </ul>
             </section>
