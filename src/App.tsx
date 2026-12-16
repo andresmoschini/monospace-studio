@@ -614,8 +614,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     });
   }
 
-  // Spec 0008 selection: the press arrives in absolute window coordinates and
-  // the lookup reads the owners of the current rendered window.
   // Spec 0007 open: the file is read in the browser and opened through the same
   // session factory as every other open, then adopted through the single
   // replacement path (which frees the previous session, renders the new one and
@@ -675,6 +673,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
+  // Spec 0008 selection: the press arrives in absolute window coordinates and
+  // the lookup reads the owners of the current rendered window.
   function handleCellPress(cell: { row: number; column: number }): void {
     const current = lastOutcomeRef.current;
     setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
