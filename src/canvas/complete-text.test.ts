@@ -1,6 +1,6 @@
-import { MonospaceSession } from "monospace-wasm";
-import type { Description } from "monospace-wasm";
 import { describe, expect, it } from "vitest";
+import type { Description } from "../session/diagram-session.ts";
+import { FakeSession } from "../test/support/fake-session.ts";
 import { footprintRect } from "./geometry.ts";
 import { renderCompleteDiagramText } from "./complete-text.ts";
 
@@ -26,7 +26,11 @@ describe("complete diagram text", () => {
         },
       ],
     };
-    const session = MonospaceSession.open(description);
+    const session = new FakeSession({
+      description,
+      footprint: { min: { x: 2, y: 1 }, max: { x: 5, y: 3 } },
+      renderText: () => "┌──┐\n│  │\n└──┘\n",
+    });
     try {
       const footprint = session.footprint();
       expect(footprintRect(footprint)).toEqual({ x: 2, y: 1, width: 4, height: 3 });
@@ -40,7 +44,7 @@ describe("complete diagram text", () => {
       session.free();
     }
 
-    const empty = MonospaceSession.open({ next_id: 1, shapes: [] });
+    const empty = new FakeSession({ footprint: null });
     try {
       expect(empty.footprint()).toBeNull();
       expect(renderCompleteDiagramText(empty)).toBe("");
