@@ -8,13 +8,8 @@ import type {
 } from "./session/diagram-session.ts";
 import { freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
+import type { GenerationTelemetry } from "../shared/generate-contract.ts";
 import { footprintRect } from "./canvas/geometry.ts";
-
-export interface GenerationTelemetry {
-  model: string;
-  latencyMs: number;
-  tokensPerSec: number | null;
-}
 
 // On an accepted candidate the caller owns `session` and frees it when the session is replaced
 // or the page unmounts; a refusal frees its session before returning, so none is handed out.

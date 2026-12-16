@@ -12,7 +12,8 @@ import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import { generateFromPrompt } from "./generate.ts";
-import type { GenerationTelemetry } from "./generate.ts";
+import type { GenerationTelemetry } from "../shared/generate-contract.ts";
+import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
 import {
   clampOrigin,
   extentCellsFor,
@@ -585,7 +586,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (prompt.trim().length === 0) {
-      setGenerationError("Prompt must be 1 to 1000 characters");
+      setGenerationError(`Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`);
       return;
     }
 

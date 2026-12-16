@@ -30,10 +30,22 @@ export default tseslint.config(
   // code, and that is a second way to say nothing.
   ...tseslint.configs.recommendedTypeChecked.map((config) => ({
     ...config,
-    files: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tools/**/*.mjs", "*.config.ts"],
+    files: [
+      "src/**/*.{ts,tsx}",
+      "shared/**/*.ts",
+      "worker/**/*.ts",
+      "tools/**/*.mjs",
+      "*.config.ts",
+    ],
   })),
   {
-    files: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tools/**/*.mjs", "*.config.ts"],
+    files: [
+      "src/**/*.{ts,tsx}",
+      "shared/**/*.ts",
+      "worker/**/*.ts",
+      "tools/**/*.mjs",
+      "*.config.ts",
+    ],
     languageOptions: {
       parserOptions: { projectService: true },
     },

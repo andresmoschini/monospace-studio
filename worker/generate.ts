@@ -1,4 +1,6 @@
 import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
+import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
+import type { GenerationTelemetry } from "../shared/generate-contract.ts";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -27,7 +29,6 @@ export function resolveAiConfig(
 export const GENERATE_TIMEOUT_MS = 30_000;
 export const GENERATE_MAX_COMPLETION_TOKENS = 4_096;
 
-const MAX_PROMPT_LENGTH = 1_000;
 const MAX_REPAIR_CANDIDATE_LENGTH = 20_000;
 const MAX_REPAIR_ERROR_LENGTH = 2_000;
 
@@ -146,15 +147,9 @@ export function normalizeCandidate(content: string): string {
   return fenced?.[1] ? fenced[1].trim() : trimmed;
 }
 
-interface GenerateTelemetry {
-  model: string;
-  latencyMs: number;
-  tokensPerSec: number | null;
-}
-
 interface GenerateSuccess {
   candidate: string;
-  telemetry: GenerateTelemetry;
+  telemetry: GenerationTelemetry;
 }
 
 type JsonBody = { ok: true } | { error: string } | GenerateSuccess;
@@ -244,7 +239,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
 
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
   if (prompt.trim().length === 0 || prompt.length > MAX_PROMPT_LENGTH) {
-    return jsonResponse({ error: "Prompt must be 1 to 1000 characters" }, 400);
+    return jsonResponse({ error: `Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters` }, 400);
   }
 
   const repair = body.repair;

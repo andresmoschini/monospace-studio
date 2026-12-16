@@ -1,5 +1,6 @@
 import type { FormEvent, ReactElement } from "react";
-import type { GenerationTelemetry } from "../generate.ts";
+import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
 
 export interface PromptBarProps {
   prompt: string;
@@ -28,7 +29,7 @@ export function PromptBar({
           id="diagram-prompt"
           className="prompt-input"
           rows={2}
-          maxLength={1000}
+          maxLength={MAX_PROMPT_LENGTH}
           disabled={isGenerating}
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
