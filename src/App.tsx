@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { CSSProperties, FormEvent, ReactElement } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import type {
   DiagramSession,
   Footprint,
@@ -7,13 +7,10 @@ import type {
   RenderedPicture,
   WindowRect,
 } from "./session/diagram-session.ts";
-import { freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
-import { generateFromPrompt } from "./generation/client.ts";
-import type { GenerationTelemetry } from "../shared/generate-contract.ts";
-import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
+import { useGeneration } from "./generation/use-generation.ts";
 import {
   clampOrigin,
   extentCellsFor,
@@ -146,10 +143,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // comment); App only renders through the session it exposes.
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
-  const [prompt, setPrompt] = useState<string>("");
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
-  const [generationError, setGenerationError] = useState<string | null>(null);
-  const [telemetry, setTelemetry] = useState<GenerationTelemetry | null>(null);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -414,6 +407,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
+  const generation = useGeneration({
+    replaceSession: replaceDiagramSession,
+    isMounted,
+    openSession,
+    fetchFn: browserFetch,
+  });
+
   const cancelScheduledRender = useCallback((): void => {
     if (rafIdRef.current === null) {
       return;
@@ -567,62 +567,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     highlightFeedback.activate(horizon);
   }
 
-  // App-side replacement wrapper over the hook's atomic swap: the hook renders the new
-  // session first and only swaps it in (freeing the previous one) after that render
-  // succeeds; a refusal frees the failed session and keeps the previous session,
-  // picture and badge untouched, showing the error as the alert instead. Only on
-  // success does App reset its session-scoped UI (any active generation alert clears
-  // and the telemetry badge drops, unless the caller sets its own right after).
-  function replaceSession(next: DiagramSession): boolean {
-    if (!replaceDiagramSession(next)) {
-      return false;
-    }
-    setGenerationError(null);
-    setTelemetry(null);
-    return true;
-  }
-
-  async function handleGenerateSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (isGenerating) {
-      return;
-    }
-    if (prompt.trim().length === 0) {
-      setGenerationError(`Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`);
-      return;
-    }
-
-    setIsGenerating(true);
-    setGenerationError(null);
-    try {
-      const result = await generateFromPrompt(prompt, { fetchFn: browserFetch, openSession });
-      if (!isMounted()) {
-        // Unmounted while the generation was in flight: no cleanup will run again for the
-        // accepted session, so free it here instead of storing it on a dead component.
-        if (result.status === "success") {
-          freeDiagramSession(result.session);
-        }
-        return;
-      }
-      if (result.status === "success") {
-        if (replaceSession(result.session)) {
-          setTelemetry(result.telemetry);
-        }
-      } else {
-        // A8/A7: the previous picture and telemetry badge stay untouched on any failure.
-        setGenerationError(result.error);
-      }
-    } catch (error) {
-      if (isMounted()) {
-        setGenerationError(String(error));
-      }
-    } finally {
-      if (isMounted()) {
-        setIsGenerating(false);
-      }
-    }
-  }
-
   function handleShare(): void {
     const shareUrl =
       typeof window !== "undefined" && window.location.protocol.startsWith("http")
@@ -704,13 +648,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
         <div className="canvas-column">
           <PromptBar
-            prompt={prompt}
-            isGenerating={isGenerating}
-            generationError={generationError}
-            telemetry={telemetry}
-            onPromptChange={(value) => setPrompt(value)}
+            prompt={generation.prompt}
+            isGenerating={generation.isGenerating}
+            generationError={generation.generationError}
+            telemetry={generation.telemetry}
+            onPromptChange={generation.setPrompt}
             onSubmit={(event) => {
-              void handleGenerateSubmit(event);
+              void generation.submit(event);
             }}
           />
 
