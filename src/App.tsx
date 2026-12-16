@@ -34,6 +34,7 @@ import { PromptBar } from "./workspace/PromptBar.tsx";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
+import type { MoveBy } from "./workspace/Toolbar.tsx";
 
 type RenderSource = "scroll" | "resize" | "session";
 
@@ -606,6 +607,33 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
   }
 
+  function showSessionActionError(error: unknown): void {
+    applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+  }
+
+  // A recorded move re-renders the same session into the current window (its
+  // origin and scroll preserved) and clears the generation badge. A `null`
+  // return changed nothing: no re-render, no alert, nothing cleared.
+  function handleMoveShape(by: MoveBy): void {
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | null;
+    try {
+      touched = session.perform({ kind: "move", id: selectedShapeId, by });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    if (renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+      generation.clearTelemetryBadge();
+    }
+  }
+
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
@@ -653,6 +681,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           showGrid={showGrid}
           onToggleGrid={() => setShowGrid((visible) => !visible)}
           selectedShapeId={selectedShapeId}
+          onMove={handleMoveShape}
           onGhostToolClick={handleGhostToolClick}
         />
 

@@ -2,6 +2,11 @@ import type { ReactElement } from "react";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 
+export interface MoveBy {
+  dx: number;
+  dy: number;
+}
+
 export interface ToolbarProps {
   diagramCopied: boolean;
   diagramDisabled: boolean;
@@ -11,6 +16,7 @@ export interface ToolbarProps {
   showGrid: boolean;
   onToggleGrid: () => void;
   selectedShapeId: number | null;
+  onMove: (by: MoveBy) => void;
   onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
@@ -23,8 +29,10 @@ export function Toolbar({
   showGrid,
   onToggleGrid,
   selectedShapeId,
+  onMove,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
+  const moveDisabled = selectedShapeId === null;
   return (
     <nav className="toolbar" aria-label="Editor tools">
       <div className="toolbar-section">
@@ -75,6 +83,54 @@ export function Toolbar({
         <p className="selected-shape" data-testid="selected-shape">
           {selectedShapeId === null ? "No shape selected" : `Selected shape: ${selectedShapeId}`}
         </p>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={moveDisabled}
+          onClick={() => onMove({ dx: 0, dy: -1 })}
+          title="Move the selected shape up one cell"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ↑
+          </span>
+          <span className="tool-label">Move up</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={moveDisabled}
+          onClick={() => onMove({ dx: 0, dy: 1 })}
+          title="Move the selected shape down one cell"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ↓
+          </span>
+          <span className="tool-label">Move down</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={moveDisabled}
+          onClick={() => onMove({ dx: -1, dy: 0 })}
+          title="Move the selected shape left one cell"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ←
+          </span>
+          <span className="tool-label">Move left</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={moveDisabled}
+          onClick={() => onMove({ dx: 1, dy: 0 })}
+          title="Move the selected shape right one cell"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            →
+          </span>
+          <span className="tool-label">Move right</span>
+        </button>
       </div>
 
       <div className="toolbar-section toolbar-section-ghost">

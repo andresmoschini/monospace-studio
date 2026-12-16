@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
 
 beforeEach(() => {
@@ -37,6 +40,73 @@ function selectedText(): string {
   return screen.getByTestId("selected-shape").textContent ?? "";
 }
 
+function pictureText(): string {
+  return screen.getByTestId("diagram-output").textContent ?? "";
+}
+
+function moveButtons(): HTMLElement[] {
+  return [
+    screen.getByRole("button", { name: "Move up" }),
+    screen.getByRole("button", { name: "Move down" }),
+    screen.getByRole("button", { name: "Move left" }),
+    screen.getByRole("button", { name: "Move right" }),
+  ];
+}
+
+function ownersWith(
+  assignments: [row: number, column: number, id: number][],
+): (window: WindowRect) => (number | null)[][] {
+  return (window) => {
+    const owners: (number | null)[][] = Array.from({ length: window.height }, () =>
+      Array.from({ length: window.width }, () => null),
+    );
+    for (const [row, column, id] of assignments) {
+      const cells = owners[row];
+      if (cells !== undefined) {
+        cells[column] = id;
+      }
+    }
+    return owners;
+  };
+}
+
+const TWO_BOXES: Description = {
+  next_id: 3,
+  shapes: [
+    { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+    { kind: "box", id: 2, at: { x: 8, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+  ],
+};
+
+function validCandidate(): string {
+  return JSON.stringify({
+    next_id: 2,
+    shapes: [
+      {
+        kind: "box",
+        id: 1,
+        at: { x: 0, y: 0 },
+        size: { width: 16, height: 3 },
+        stroke: "light",
+        text: "Login",
+      },
+    ],
+  });
+}
+
+async function generateDiagram(container: HTMLElement): Promise<void> {
+  fireEvent.change(
+    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+    { target: { value: "draw a login box" } },
+  );
+  const form = container.querySelector("form.prompt-bar");
+  if (form === null) {
+    throw new Error("prompt form not found");
+  }
+  fireEvent.submit(form);
+  expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+}
+
 describe("App selection and editing (spec 0008)", () => {
   it("0008-A1: clicking an owned cell selects its shape and displays its id; an unowned cell clears it", () => {
     render(<App />);
@@ -50,5 +120,123 @@ describe("App selection and editing (spec 0008)", () => {
     // Cell (0, 10) belongs to no shape in the initial drawing.
     clickCell(0, 10);
     expect(selectedText()).toBe("No shape selected");
+  });
+
+  it("0008-A2: the four direction controls are disabled with no selection and enabled with one", () => {
+    render(<App />);
+
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+    }
+    clickCell(0, 0);
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(false);
+    }
+    clickCell(0, 10);
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+    }
+  });
+
+  it("0008-A3: moving updates the rendered picture through session.perform", () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    render(<App />);
+    const original = pictureText();
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(performSpy).toHaveBeenCalledWith({ kind: "move", id: 1, by: { dx: 1, dy: 0 } });
+    expect(pictureText()).not.toBe(original);
+    expect(selectedText()).toBe("Selected shape: 1");
+  });
+
+  it("0008-A3: the four direction controls dispatch one-cell moves in their cardinal direction", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      onPerform: (command) => (command.kind === "move" ? command.id : null),
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move left" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(fake.commands).toEqual([
+      { kind: "move", id: 1, by: { dx: 0, dy: -1 } },
+      { kind: "move", id: 1, by: { dx: 0, dy: 1 } },
+      { kind: "move", id: 1, by: { dx: -1, dy: 0 } },
+      { kind: "move", id: 1, by: { dx: 1, dy: 0 } },
+    ]);
+    expect(selectedText()).toBe("Selected shape: 1");
+  });
+
+  it("0008-A4: a null perform is a no-op (no alert, same picture, same selection)", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 0);
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(fake.commands).toEqual([{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+  });
+
+  it("0008-A6: a throwing move shows the error as an alert and leaves the picture and selection unchanged", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      onPerform: () => {
+        throw new Error("move refused for test");
+      },
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 0);
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("move refused for test");
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+  });
+
+  it("0008-A7: a recorded move clears the generation telemetry badge", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidate: validCandidate(),
+            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const { container } = render(<App />);
+
+    await generateDiagram(container);
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(pictureText()).not.toBe(before);
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 });
