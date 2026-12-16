@@ -19,6 +19,6 @@
     "noEmit": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo"
   },
-  "include": ["worker"],
+  "include": ["worker", "shared"],
   "exclude": ["worker/**/*.test.ts"]
 }

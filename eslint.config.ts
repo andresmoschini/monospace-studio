@@ -4,6 +4,18 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
+// Pure modules: no DOM, network or React runtime usage. Every future pure
+// module joins this single list in the same commit that creates it, and the
+// purity block below is enforced against exactly this list.
+const PURE_MODULES = [
+  "src/canvas/geometry.ts",
+  "src/canvas/rulers.ts",
+  "src/canvas/render-plan.ts",
+  "src/editing/selection.ts",
+  "src/generation/candidate.ts",
+  "src/generation/diagnostics.ts",
+];
+
 export default tseslint.config(
   {
     ignores: ["dist/**", "coverage/**", "node_modules/**", ".wrangler/**"],
@@ -18,10 +30,22 @@ export default tseslint.config(
   // code, and that is a second way to say nothing.
   ...tseslint.configs.recommendedTypeChecked.map((config) => ({
     ...config,
-    files: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tools/**/*.mjs", "*.config.ts"],
+    files: [
+      "src/**/*.{ts,tsx}",
+      "shared/**/*.ts",
+      "worker/**/*.ts",
+      "tools/**/*.mjs",
+      "*.config.ts",
+    ],
   })),
   {
-    files: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tools/**/*.mjs", "*.config.ts"],
+    files: [
+      "src/**/*.{ts,tsx}",
+      "shared/**/*.ts",
+      "worker/**/*.ts",
+      "tools/**/*.mjs",
+      "*.config.ts",
+    ],
     languageOptions: {
       parserOptions: { projectService: true },
     },
@@ -66,6 +90,102 @@ export default tseslint.config(
     files: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts", "tools/**/*.test.mjs"],
     rules: {
       "@typescript-eslint/no-floating-promises": "off",
+    },
+  },
+  // Single value import of the package: the MonospaceSession name only in the adapter.
+  // Tests stay exempt (real-package acceptance); the adapter itself turns the rule off below.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "monospace-wasm",
+              importNames: ["MonospaceSession"],
+              message:
+                "Import MonospaceSession only in src/session/wasm-session.ts; use the DiagramSession port.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Package type imports only through the port re-export.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/session/diagram-session.ts",
+      "src/session/wasm-session.ts",
+      "src/**/*.test.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "monospace-wasm",
+              allowTypeImports: false,
+              message: "Import monospace-wasm types from src/session/diagram-session.ts.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/session/wasm-session.ts"],
+    rules: { "no-restricted-imports": "off" },
+  },
+  {
+    files: PURE_MODULES,
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { name: "window", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "document", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "navigator", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "fetch", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "location", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "localStorage", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "sessionStorage", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "history", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "alert", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "XMLHttpRequest", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "WebSocket", message: "Pure modules must not use DOM or runtime globals." },
+        {
+          name: "requestAnimationFrame",
+          message: "Pure modules must not use DOM or runtime globals.",
+        },
+        {
+          name: "cancelAnimationFrame",
+          message: "Pure modules must not use DOM or runtime globals.",
+        },
+        { name: "DOMParser", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "getComputedStyle", message: "Pure modules must not use DOM or runtime globals." },
+        { name: "globalThis", message: "Pure modules must not use DOM or runtime globals." },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "monospace-wasm",
+                "react",
+                "react-dom",
+                "**/measure.ts",
+                "**/wasm-session.ts",
+              ],
+              message:
+                "Pure modules must not import the session adapter, DOM measurement or React.",
+            },
+          ],
+        },
+      ],
     },
   },
 );

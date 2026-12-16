@@ -1,0 +1,342 @@
+import type { FormEvent } from "react";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import type { DiagramSession, OpenSession } from "../session/diagram-session.ts";
+import { FakeSession } from "../test/support/fake-session.ts";
+import type { FetchFn, GenerationOutcome } from "./client.ts";
+import { useGeneration } from "./use-generation.ts";
+import type { UseGenerationOptions } from "./use-generation.ts";
+
+const TELEMETRY_A: GenerationTelemetry = { model: "model-a", latencyMs: 111, tokensPerSec: 10 };
+const TELEMETRY_B: GenerationTelemetry = { model: "model-b", latencyMs: 222, tokensPerSec: 20 };
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason?: unknown) => void;
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolveFn: ((value: T) => void) | null = null;
+  let rejectFn: ((reason?: unknown) => void) | null = null;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolveFn = resolve;
+    rejectFn = reject;
+  });
+  return {
+    promise,
+    resolve: (value) => {
+      if (resolveFn === null) {
+        throw new Error("deferred resolve was not captured");
+      }
+      resolveFn(value);
+    },
+    reject: (reason) => {
+      if (rejectFn === null) {
+        throw new Error("deferred reject was not captured");
+      }
+      rejectFn(reason);
+    },
+  };
+}
+
+async function flushMicrotasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+function successOutcome(
+  session: DiagramSession,
+  telemetry: GenerationTelemetry,
+): GenerationOutcome {
+  return { status: "success", picture: { text: "diagram", owners: [] }, session, telemetry };
+}
+
+function submitEvent(): FormEvent<HTMLFormElement> {
+  return { preventDefault: () => {} } as unknown as FormEvent<HTMLFormElement>;
+}
+
+interface SetupOptions {
+  generate?: UseGenerationOptions["generate"];
+  replaceSessionImpl?: (session: DiagramSession) => boolean;
+}
+
+function setup(options: SetupOptions = {}) {
+  const replaceCalls: DiagramSession[] = [];
+  const replaceSession = vi.fn((session: DiagramSession): boolean => {
+    replaceCalls.push(session);
+    return options.replaceSessionImpl !== undefined ? options.replaceSessionImpl(session) : true;
+  });
+  let mounted = true;
+  const isMounted = vi.fn((): boolean => mounted);
+  const openSession: OpenSession = () => new FakeSession();
+  const fetchFn: FetchFn = vi.fn((): Promise<Response> =>
+    Promise.reject(new Error("fetch must not be called when generate is injected")),
+  );
+  const { result, unmount } = renderHook(() =>
+    useGeneration({
+      replaceSession,
+      isMounted,
+      openSession,
+      fetchFn,
+      generate: options.generate,
+    }),
+  );
+  return {
+    result,
+    unmount,
+    replaceSession,
+    replaceCalls,
+    setMounted: (value: boolean): void => {
+      mounted = value;
+    },
+  };
+}
+
+async function submitPrompt(
+  result: ReturnType<typeof setup>["result"],
+  prompt: string,
+): Promise<void> {
+  act(() => {
+    result.current.setPrompt(prompt);
+  });
+  await act(async () => {
+    await result.current.submit(submitEvent());
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("useGeneration", () => {
+  it("0011-A5 0006-A6: success adopts once, records the outcome telemetry and stops the spinner", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result, replaceCalls } = setup({ generate });
+
+    await submitPrompt(result, "draw a login box");
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith("draw a login box");
+    expect(replaceCalls).toEqual([candidate]);
+    expect(candidate.freeCount).toBe(0);
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.isGenerating).toBe(false);
+    expect(result.current.generationError).toBeNull();
+  });
+
+  it("0011-A5 0006-A6: a second success replaces the previous badge", async () => {
+    const first = new FakeSession();
+    const second = new FakeSession();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(first, TELEMETRY_A))
+      .mockResolvedValueOnce(successOutcome(second, TELEMETRY_B));
+    const { result, replaceCalls } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+
+    await submitPrompt(result, "second diagram");
+    expect(result.current.telemetry).toBe(TELEMETRY_B);
+    expect(replaceCalls).toEqual([first, second]);
+  });
+
+  it("0011-A5 0006-A8: failure keeps the seeded badge exactly and stops the spinner", async () => {
+    const candidate = new FakeSession();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(candidate, TELEMETRY_A))
+      .mockResolvedValueOnce({ status: "error", error: "Generation failed: provider broke" });
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    await submitPrompt(result, "second diagram");
+
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.generationError).toBe("Generation failed: provider broke");
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("0011-A5 0006-A8: started clears a previously seeded error while keeping the badge", async () => {
+    const candidate = new FakeSession();
+    const pending = deferred<GenerationOutcome>();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(candidate, TELEMETRY_A))
+      .mockResolvedValueOnce({ status: "error", error: "previous failure" })
+      .mockReturnValueOnce(pending.promise);
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    await submitPrompt(result, "second diagram");
+    expect(result.current.generationError).toBe("previous failure");
+
+    act(() => {
+      result.current.setPrompt("third diagram");
+    });
+    let pendingSubmit: Promise<void> | null = null;
+    act(() => {
+      pendingSubmit = result.current.submit(submitEvent());
+    });
+    expect(result.current.generationError).toBeNull();
+    expect(result.current.isGenerating).toBe(true);
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+
+    pending.resolve(successOutcome(new FakeSession(), TELEMETRY_B));
+    await act(async () => {
+      await pendingSubmit;
+    });
+    expect(result.current.telemetry).toBe(TELEMETRY_B);
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("0011-A8 0006-A8: refused adoption (candidate already freed by contract) keeps the badge, sets no generation error and records no telemetry", async () => {
+    const first = new FakeSession();
+    const refused = new FakeSession();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(first, TELEMETRY_A))
+      .mockResolvedValueOnce(successOutcome(refused, TELEMETRY_B));
+    const { result, replaceCalls } = setup({
+      generate,
+      replaceSessionImpl: (session) => {
+        if (session === refused) {
+          // The callback contract: returning false means the candidate is freed.
+          refused.free();
+          return false;
+        }
+        return true;
+      },
+    });
+
+    await submitPrompt(result, "first diagram");
+    await submitPrompt(result, "second diagram");
+
+    expect(replaceCalls).toEqual([first, refused]);
+    expect(refused.freeCount).toBe(1);
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.generationError).toBeNull();
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("0011-A6 0006-A4: whitespace-only prompt emits no request, sets the contract length error and keeps the badge", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    expect(generate).toHaveBeenCalledTimes(1);
+
+    await submitPrompt(result, "   ");
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.current.generationError).toBe("Prompt must be 1 to 1000 characters");
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("0011-A6 0006-A2: double submit while in flight emits a single generate call", async () => {
+    const pending = deferred<GenerationOutcome>();
+    const generate = vi.fn((): Promise<GenerationOutcome> => pending.promise);
+    const { result } = setup({ generate });
+
+    act(() => {
+      result.current.setPrompt("draw a login box");
+    });
+    let pendingSubmit: Promise<void> | null = null;
+    act(() => {
+      pendingSubmit = result.current.submit(submitEvent());
+    });
+    act(() => {
+      void result.current.submit(submitEvent());
+    });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.current.isGenerating).toBe(true);
+
+    pending.resolve(successOutcome(new FakeSession(), TELEMETRY_A));
+    await act(async () => {
+      await pendingSubmit;
+    });
+    expect(result.current.isGenerating).toBe(false);
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+  });
+
+  it("0011-A5 0006-A8: generate throwing surfaces its error, keeps the badge and stops the spinner", async () => {
+    const candidate = new FakeSession();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(candidate, TELEMETRY_A))
+      .mockRejectedValueOnce(new Error("network down"));
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    await submitPrompt(result, "second diagram");
+
+    expect(result.current.generationError).toBe("Error: network down");
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("0011-A7: unmount with late success frees the candidate once, never calls replaceSession and dispatches nothing afterwards", async () => {
+    const candidate = new FakeSession();
+    const pending = deferred<GenerationOutcome>();
+    const generate = vi.fn((): Promise<GenerationOutcome> => pending.promise);
+    const { result, unmount, replaceCalls, setMounted } = setup({ generate });
+
+    act(() => {
+      result.current.setPrompt("draw a login box");
+    });
+    let pendingSubmit: Promise<void> | null = null;
+    act(() => {
+      pendingSubmit = result.current.submit(submitEvent());
+    });
+    expect(result.current.isGenerating).toBe(true);
+
+    setMounted(false);
+    unmount();
+    pending.resolve(successOutcome(candidate, TELEMETRY_A));
+    await flushMicrotasks();
+    void pendingSubmit;
+
+    expect(candidate.freeCount).toBe(1);
+    expect(replaceCalls).toHaveLength(0);
+    expect(result.current.telemetry).toBeNull();
+    expect(result.current.generationError).toBeNull();
+  });
+
+  it("0011-A7 0006-A8: unmount with late failure dispatches nothing afterwards", async () => {
+    const pending = deferred<GenerationOutcome>();
+    const generate = vi.fn((): Promise<GenerationOutcome> => pending.promise);
+    const { result, unmount, replaceCalls, setMounted } = setup({ generate });
+
+    act(() => {
+      result.current.setPrompt("draw a login box");
+    });
+    let pendingSubmit: Promise<void> | null = null;
+    act(() => {
+      pendingSubmit = result.current.submit(submitEvent());
+    });
+
+    setMounted(false);
+    unmount();
+    pending.resolve({ status: "error", error: "late failure" });
+    await flushMicrotasks();
+    void pendingSubmit;
+
+    expect(replaceCalls).toHaveLength(0);
+    expect(result.current.generationError).toBeNull();
+    expect(result.current.telemetry).toBeNull();
+    // State stays frozen at its unmount-time values: no late dispatch landed.
+    expect(result.current.isGenerating).toBe(true);
+  });
+});

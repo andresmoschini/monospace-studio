@@ -1,0 +1,45 @@
+/* Bottom Status Bar (30px) */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.875rem;
+  background: var(--bg-chrome);
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  z-index: 20;
+}
+
+.status-bar-left,
+.status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.status-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-mono {
+  color: var(--text-secondary);
+}
+
+.status-engine {
+  color: #7ee787;
+}
+
+.status-sep {
+  color: var(--border-strong);
+}
+
+.status-bar-link {
+  font-size: 0.7rem;
+}

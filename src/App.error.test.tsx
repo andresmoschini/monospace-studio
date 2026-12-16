@@ -1,57 +1,39 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenSession } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
 
-// The session module is replaced for this file only: the happy path needs the real WebAssembly
-// session, and a refusal needs an opening one that throws. While `failOpen` stands, opening
-// throws; clearing it lets the next session open, so a later success can prove the alert
-// clears. While `failSecondRender` stands, a session renders once and throws on the next
-// render (the one replacement makes); `freeCount` records every free. Vitest isolates the
-// mock to this test file.
+// The fake session is injected through the App openSession seam: while
+// `failOpen` stands, opening throws; clearing it lets the next session
+// open, so a later success can prove the alert clears. While
+// `failSecondRender` stands, a session renders once and throws on the next
+// render (the validation proof is the first render, the replacement render
+// the second); `freeCount` aggregates every successful free.
 const mockState = vi.hoisted(() => ({ failOpen: true, failSecondRender: false, freeCount: 0 }));
 
-vi.mock("monospace-wasm", () => {
-  class FakeSession {
-    private renderCount = 0;
-
-    footprint(): { min: { x: number; y: number }; max: { x: number; y: number } } | null {
-      return null;
-    }
-
-    render(rect: { x: number; y: number; width: number; height: number }): {
-      text: string;
-      owners: (number | null)[][];
-    } {
-      this.renderCount += 1;
-      if (mockState.failSecondRender && this.renderCount > 1) {
-        throw new Error("render failed for test");
-      }
+const openFakeSession: OpenSession = () => {
+  if (mockState.failOpen) {
+    throw new Error("invalid drawing for test");
+  }
+  return new FakeSession({
+    renderText: (rect) => {
       const rows: string[] = [];
       for (let row = 0; row < rect.height; row += 1) {
         const line = row === 0 ? "logged in" : "";
         rows.push(line.slice(0, rect.width).padEnd(rect.width, " "));
       }
-      const owners: (number | null)[][] = Array.from({ length: rect.height }, () =>
-        Array.from({ length: rect.width }, () => null),
-      );
-      return { text: `${rows.join("\n")}\n`, owners };
-    }
-
-    free(): void {
-      mockState.freeCount += 1;
-    }
-  }
-
-  return {
-    MonospaceSession: class {
-      static open(): FakeSession {
-        if (mockState.failOpen) {
-          throw new Error("invalid drawing for test");
-        }
-        return new FakeSession();
+      return `${rows.join("\n")}\n`;
+    },
+    onRender: (_rect, callIndex) => {
+      if (mockState.failSecondRender && callIndex > 1) {
+        throw new Error("render failed for test");
       }
     },
-  };
-});
+    onFree: () => {
+      mockState.freeCount += 1;
+    },
+  });
+};
 
 import App from "./App.tsx";
 
@@ -79,14 +61,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 describe("App when opening the session throws", () => {
   it("0003-A7: shows the error as a visible notice instead of a blank page", () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
 
     expect(screen.getByRole("alert").textContent).toContain("invalid drawing for test");
     expect(container.querySelector("pre")).toBeNull();
   });
 
   it("0003-A7: the next successful generation replaces the picture and clears the alert", async () => {
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openFakeSession} />);
     expect(screen.getByRole("alert").textContent).toContain("invalid drawing for test");
 
     mockState.failOpen = false;
@@ -129,7 +111,7 @@ describe("App when opening the session throws", () => {
 
   it("0003-A5 0003-A7: a render failure while replacing keeps the previous session and picture and frees the failed one", async () => {
     mockState.failOpen = false;
-    const { container, unmount } = render(<App />);
+    const { container, unmount } = render(<App openSession={openFakeSession} />);
     expect(screen.getByTestId("diagram-output").textContent).toContain("logged in");
 
     // The validated session renders once for validation, then throws on the render the

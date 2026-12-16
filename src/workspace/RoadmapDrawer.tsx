@@ -1,0 +1,156 @@
+import { useEffect } from "react";
+import type { ReactElement } from "react";
+import { REPO_URL } from "../config.ts";
+
+export interface RoadmapDrawerProps {
+  open: boolean;
+  highlightedHorizon: "next" | "later" | null;
+  onClose: () => void;
+}
+
+export function RoadmapDrawer({
+  open,
+  highlightedHorizon,
+  onClose,
+}: RoadmapDrawerProps): ReactElement | null {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <>
+      <div className="drawer-backdrop" aria-hidden="true" onClick={onClose} />
+      <aside
+        id="roadmap-drawer"
+        className="roadmap-drawer"
+        data-testid="roadmap"
+        aria-labelledby="roadmap-heading"
+      >
+        <div className="roadmap-header">
+          <div>
+            <h2 id="roadmap-heading">Roadmap</h2>
+            <p className="roadmap-subtitle">
+              Monospace Studio belongs to the{" "}
+              <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
+                monospace project
+              </a>
+              , whose stages run in order:
+            </p>
+          </div>
+          <button
+            type="button"
+            className="drawer-close-btn"
+            aria-label="Close roadmap"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="roadmap-scroll">
+          <ol className="roadmap-stages">
+            <li className="stage-done">
+              <span className="stage-num">1.</span>
+              <div>
+                <strong>core</strong> <span className="stage-check">✓</span> — the foundation that
+                every later stage builds on
+              </div>
+            </li>
+            <li className="stage-done">
+              <span className="stage-num">2.</span>
+              <div>
+                <strong>CLI</strong> <span className="stage-check">✓</span> — the command-line tools
+              </div>
+            </li>
+            <li className="stage-done">
+              <span className="stage-num">3.</span>
+              <div>
+                <strong>terminal editor</strong> <span className="stage-check">✓</span> — editing in
+                a terminal
+              </div>
+            </li>
+            <li className="stage-done">
+              <span className="stage-num">4.</span>
+              <div>
+                <strong>WebAssembly</strong> <span className="stage-check">✓</span> — the renderer
+                compiled for the browser
+              </div>
+            </li>
+            <li className="stage-current">
+              <span className="stage-num">5.</span>
+              <div>
+                <strong>web app</strong>{" "}
+                <span className="stage-current-pill">Current Stage 🚀</span> — Monospace Studio is
+                the beginning of this stage
+              </div>
+            </li>
+          </ol>
+
+          <div className="roadmap-horizons">
+            <section className="roadmap-horizon horizon-now" data-testid="roadmap-now">
+              <div className="horizon-head">
+                <h3>Now</h3>
+                <span className="horizon-tag horizon-tag-now">Live</span>
+              </div>
+              <ul>
+                <li>Rendering the initial typed diagram in the browser through monospace-wasm.</li>
+                <li>Generating a diagram from a written prompt through the Worker.</li>
+              </ul>
+            </section>
+
+            <section
+              className={`roadmap-horizon horizon-next ${highlightedHorizon === "next" ? "is-highlighted" : ""}`}
+              data-testid="roadmap-next"
+            >
+              <div className="horizon-head">
+                <h3>Next</h3>
+                <span className="horizon-tag horizon-tag-next">Up next</span>
+              </div>
+              <p className="horizon-note">Planned next, not yet available:</p>
+              <ul>
+                <li>Opening and saving JSON and plain-text files.</li>
+                <li>Interactive editing: select and move shapes, with undo and redo.</li>
+              </ul>
+            </section>
+
+            <section
+              className={`roadmap-horizon horizon-later ${highlightedHorizon === "later" ? "is-highlighted" : ""}`}
+              data-testid="roadmap-later"
+            >
+              <div className="horizon-head">
+                <h3>Later</h3>
+                <span className="horizon-tag horizon-tag-later">Future</span>
+              </div>
+              <p className="horizon-note">Longer-term goals:</p>
+              <ul>
+                <li>Richer shape editing controls.</li>
+                <li>Keyboard parity with the terminal editor.</li>
+              </ul>
+            </section>
+          </div>
+
+          <p className="roadmap-repo-link">
+            Follow the project in the{" "}
+            <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
+              monospace repository on GitHub
+            </a>
+            .
+          </p>
+        </div>
+      </aside>
+    </>
+  );
+}

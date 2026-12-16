@@ -1,16 +1,16 @@
+// 0010-A8: this suite pins the worker split preserved behavior: routes, statuses,
+// error strings, rate limit, timeout, single upstream call and telemetry shape.
+
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
-import {
-  AI_DEFAULT_BASE_URL,
-  GENERATE_SYSTEM_PROMPT,
-  handleRequest,
-  normalizeCandidate,
-  resolveAiConfig,
-} from "./generate.ts";
-import type { Env } from "./generate.ts";
+import { AI_DEFAULT_BASE_URL, resolveAiConfig } from "./config.ts";
+import type { Env } from "./config.ts";
+import { handleRequest } from "./index.ts";
+import { GENERATE_SYSTEM_PROMPT, normalizeCandidate } from "./prompt.ts";
+import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
 
 const workerDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -561,5 +561,23 @@ describe("Worker", () => {
     expect(gitignoreLines).toContain(".dev.vars");
     expect(gitignoreLines).toContain(".dev.vars.*");
     expect(gitignoreLines).toContain(".wrangler/");
+  });
+
+  it("0010-A7: a prompt over MAX_PROMPT_LENGTH returns 400 with the message built from the shared constant", async () => {
+    const { env } = envWithAsset("asset");
+
+    const response = await handleRequest(
+      new Request("http://localhost/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: "x".repeat(MAX_PROMPT_LENGTH + 1) }),
+      }),
+      env,
+    );
+
+    expect(response.status).toBe(400);
+    expect(parseJson(await response.text())).toEqual({
+      error: `Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`,
+    });
   });
 });

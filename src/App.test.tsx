@@ -7,7 +7,8 @@ import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
-import { rulerYWidthFor, windowSizeFor } from "./viewport.ts";
+import { windowSizeFor } from "./canvas/geometry.ts";
+import { rulerYWidthFor } from "./canvas/rulers.ts";
 
 const VIEWPORT_WIDTH = 1000;
 const VIEWPORT_HEIGHT = 600;

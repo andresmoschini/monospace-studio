@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
-import { rulerYWidthFor, windowSizeFor } from "./viewport.ts";
+import { windowSizeFor } from "./canvas/geometry.ts";
+import { rulerYWidthFor } from "./canvas/rulers.ts";
 
 const CHAR_WIDTH = 16 * 0.6;
 const LINE_HEIGHT = 16 * 1.15;

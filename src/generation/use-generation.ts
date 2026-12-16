@@ -1,0 +1,141 @@
+import { useReducer, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
+import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import { freeDiagramSession } from "../session/diagram-session.ts";
+import type { DiagramSession, OpenSession } from "../session/diagram-session.ts";
+import { generateFromPrompt } from "./client.ts";
+import type { FetchFn, GenerationOutcome } from "./client.ts";
+
+export interface UseGenerationOptions {
+  /** Adopts the session; contract: when it returns false it has already freed the candidate session. */
+  replaceSession: (session: DiagramSession) => boolean;
+  /** Single mount guard, injected from the session lifecycle hook; this hook creates no guard of its own. */
+  isMounted: () => boolean;
+  openSession: OpenSession;
+  fetchFn: FetchFn;
+  /** Hook test seam; in production the real client above is used. */
+  generate?: (prompt: string) => Promise<GenerationOutcome>;
+}
+
+export interface UseGeneration {
+  prompt: string;
+  setPrompt: (value: string) => void;
+  isGenerating: boolean;
+  generationError: string | null;
+  telemetry: GenerationTelemetry | null;
+  submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+}
+
+interface GenerationState {
+  isGenerating: boolean;
+  generationError: string | null;
+  telemetry: GenerationTelemetry | null;
+}
+
+type GenerationAction =
+  | { type: "started" }
+  | { type: "succeeded"; telemetry: GenerationTelemetry }
+  | { type: "failed"; error: string | null }
+  | { type: "cleared" };
+
+const INITIAL_STATE: GenerationState = {
+  isGenerating: false,
+  generationError: null,
+  telemetry: null,
+};
+
+function generationReducer(state: GenerationState, action: GenerationAction): GenerationState {
+  switch (action.type) {
+    case "started":
+      return { ...state, isGenerating: true, generationError: null };
+    case "succeeded":
+      return { isGenerating: false, generationError: null, telemetry: action.telemetry };
+    case "failed":
+      return { ...state, isGenerating: false, generationError: action.error };
+    case "cleared":
+      return { ...state, generationError: null, telemetry: null };
+  }
+}
+
+export function useGeneration({
+  replaceSession,
+  isMounted,
+  openSession,
+  fetchFn,
+  generate,
+}: UseGenerationOptions): UseGeneration {
+  const [state, dispatch] = useReducer(generationReducer, INITIAL_STATE);
+  // The prompt text is ordinary form state beside the reducer, not part of it.
+  const [prompt, setPrompt] = useState<string>("");
+  const inFlightRef = useRef<boolean>(false);
+
+  // Internal adoption funnel (not exported): cleared runs only here, after a
+  // successful adoption, mirroring the session-scoped resets adoption implies.
+  function replaceActiveSession(session: DiagramSession): boolean {
+    const adopted = replaceSession(session);
+    if (adopted) {
+      dispatch({ type: "cleared" });
+    }
+    return adopted;
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (inFlightRef.current) {
+      return;
+    }
+    if (prompt.trim().length === 0) {
+      dispatch({
+        type: "failed",
+        error: `Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`,
+      });
+      return;
+    }
+
+    inFlightRef.current = true;
+    dispatch({ type: "started" });
+    try {
+      const runGenerate =
+        generate ?? ((text: string) => generateFromPrompt(text, { fetchFn, openSession }));
+      const result = await runGenerate(prompt);
+      if (!isMounted()) {
+        // Unmounted while in flight: no cleanup will run again for the accepted
+        // session, so free it here instead of adopting it on a dead component.
+        if (result.status === "success") {
+          freeDiagramSession(result.session);
+        }
+        return;
+      }
+      if (result.status === "success") {
+        if (replaceActiveSession(result.session)) {
+          dispatch({ type: "succeeded", telemetry: result.telemetry });
+        } else {
+          // Adoption refused: the candidate is already freed by the callback
+          // contract and the render failure already surfaced through the
+          // outcome error channel, so the flight finishes with no generation
+          // error and the previous badge kept.
+          dispatch({ type: "failed", error: null });
+        }
+      } else {
+        // The previous picture and telemetry badge stay untouched on failure.
+        dispatch({ type: "failed", error: result.error });
+      }
+    } catch (error) {
+      if (isMounted()) {
+        dispatch({ type: "failed", error: String(error) });
+      }
+    } finally {
+      inFlightRef.current = false;
+    }
+  }
+
+  return {
+    prompt,
+    setPrompt,
+    isGenerating: state.isGenerating,
+    generationError: state.generationError,
+    telemetry: state.telemetry,
+    submit,
+  };
+}

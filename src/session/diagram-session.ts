@@ -1,0 +1,32 @@
+import type { Command, Description, Footprint, RenderedPicture, WindowRect } from "monospace-wasm";
+
+export type { Command, Description, Footprint, RenderedPicture, WindowRect };
+
+export interface DiagramSession {
+  footprint(): Footprint | null;
+  render(window: WindowRect): RenderedPicture;
+  describe(): Description;
+  serialize(): string;
+  perform(command: Command): number | null;
+  undo(): number | null;
+  redo(): number | null;
+  canUndo(): boolean;
+  canRedo(): boolean;
+  free(): void;
+}
+
+export type OpenSession = (description: Description | string) => DiagramSession;
+
+// Prompt-safe free: calling it on null, or on a session that was already
+// freed, is a no-op instead of masking the caller's flow with a throw.
+export function freeDiagramSession(session: DiagramSession | null): void {
+  if (session === null) {
+    return;
+  }
+  try {
+    session.free();
+  } catch {
+    // Already freed: freeing exactly once is the caller's contract, and
+    // this helper never turns a cleanup path into a failure path.
+  }
+}
