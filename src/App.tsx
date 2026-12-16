@@ -24,11 +24,15 @@ import type {
   ScrollableSizePx,
   ViewportMeasurement,
 } from "./viewport.ts";
-import { LIVE_URL, REPO_URL, ZOOM_LEVELS } from "./config.ts";
+import { LIVE_URL, ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
 import { TopBar } from "./workspace/TopBar.tsx";
-import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./workspace/tools.ts";
+import { copyText } from "./ui/clipboard.ts";
+import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
+import { PromptBar } from "./workspace/PromptBar.tsx";
+import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
+import { Toolbar } from "./workspace/Toolbar.tsx";
 
 type RenderSource = "scroll" | "resize" | "session";
 
@@ -147,13 +151,9 @@ export default function App(): ReactElement {
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
-  const [shareCopied, setShareCopied] = useState<boolean>(false);
-  const [diagramCopied, setDiagramCopied] = useState<boolean>(false);
-  const [highlightedHorizon, setHighlightedHorizon] = useState<"next" | "later" | null>(null);
-
-  const shareTimerRef = useRef<number | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
-  const highlightTimerRef = useRef<number | null>(null);
+  const shareFeedback = useTimedFeedback<boolean>(false, false, 2000);
+  const diagramFeedback = useTimedFeedback<boolean>(false, false, 2000);
+  const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const viewportRef = useRef<HTMLElement | null>(null);
   const probeRef = useRef<HTMLDivElement | null>(null);
@@ -456,20 +456,6 @@ export default function App(): ReactElement {
     [renderCurrentWindow],
   );
 
-  useEffect(() => {
-    return () => {
-      if (shareTimerRef.current !== null) {
-        window.clearTimeout(shareTimerRef.current);
-      }
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      if (highlightTimerRef.current !== null) {
-        window.clearTimeout(highlightTimerRef.current);
-      }
-    };
-  }, []);
-
   // Opens the initial session before the first paint, so the picture (or the error notice) is
   // already in place when the page shows. The cleanup frees the active session; under
   // StrictMode the simulated unmount frees the first session and the remount effect finds the
@@ -586,32 +572,13 @@ export default function App(): ReactElement {
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
-  useEffect(() => {
-    if (!roadmapOpen) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        setRoadmapOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [roadmapOpen]);
-
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
   }
 
   function handleGhostToolClick(horizon: "next" | "later"): void {
     setRoadmapOpen(true);
-    setHighlightedHorizon(horizon);
-    if (highlightTimerRef.current !== null) {
-      window.clearTimeout(highlightTimerRef.current);
-    }
-    highlightTimerRef.current = window.setTimeout(() => {
-      setHighlightedHorizon(null);
-    }, 1800);
+    highlightFeedback.activate(horizon);
   }
 
   // Single session-replacement path, and atomic: the new session is rendered first, and only
@@ -684,21 +651,9 @@ export default function App(): ReactElement {
         ? window.location.href
         : LIVE_URL;
 
-    const markCopied = (): void => {
-      setShareCopied(true);
-      if (shareTimerRef.current !== null) {
-        window.clearTimeout(shareTimerRef.current);
-      }
-      shareTimerRef.current = window.setTimeout(() => {
-        setShareCopied(false);
-      }, 2000);
-    };
-
-    if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-      void navigator.clipboard.writeText(shareUrl).then(markCopied, markCopied);
-      return;
-    }
-    markCopied();
+    copyText(shareUrl, () => {
+      shareFeedback.activate(true);
+    });
   }
 
   function handleCopyDiagram(): void {
@@ -715,21 +670,9 @@ export default function App(): ReactElement {
       applyOutcome({ ...lastOutcomeRef.current, error: null });
     }
 
-    const markCopied = (): void => {
-      setDiagramCopied(true);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => {
-        setDiagramCopied(false);
-      }, 2000);
-    };
-
-    if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-      void navigator.clipboard.writeText(text).then(markCopied, markCopied);
-      return;
-    }
-    markCopied();
+    copyText(text, () => {
+      diagramFeedback.activate(true);
+    });
   }
 
   const canvasStyle = {
@@ -764,142 +707,34 @@ export default function App(): ReactElement {
       <TopBar
         hasError={outcome.error !== null}
         roadmapOpen={roadmapOpen}
-        shareCopied={shareCopied}
+        shareCopied={shareFeedback.value}
         onToggleRoadmap={() => setRoadmapOpen((open) => !open)}
         onShare={handleShare}
       />
 
       <div className="studio-body">
-        <nav className="toolbar" aria-label="Editor tools">
-          <div className="toolbar-section">
-            <p className="toolbar-heading">Canvas</p>
-            <button
-              type="button"
-              className={`tool-btn ${diagramCopied ? "is-active" : ""}`}
-              disabled={outcome.picture === null}
-              onClick={handleCopyDiagram}
-              title="Copy diagram as text"
-            >
-              <span className="tool-icon" aria-hidden="true">
-                ⧉
-              </span>
-              <span className="tool-label">
-                {diagramCopied ? "Copied as text" : "Copy diagram as text"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="tool-btn"
-              onClick={handleCycleZoom}
-              title="Cycle canvas zoom level (75%, 100%, 125%, 150%)"
-            >
-              <span className="tool-icon" aria-hidden="true">
-                ⊕
-              </span>
-              <span className="tool-label">Zoom ({zoomPercent}%)</span>
-            </button>
-
-            <button
-              type="button"
-              className={`tool-btn ${showGrid ? "is-active" : ""}`}
-              aria-pressed={showGrid}
-              onClick={() => setShowGrid((visible) => !visible)}
-              title="Toggle drafting dot grid and cell rulers"
-            >
-              <span className="tool-icon" aria-hidden="true">
-                ⊞
-              </span>
-              <span className="tool-label">Grid &amp; Rulers</span>
-            </button>
-          </div>
-
-          <div className="toolbar-section toolbar-section-ghost">
-            <p className="toolbar-heading">Coming Next</p>
-            {COMING_NEXT_TOOLS.map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                className="tool-btn tool-btn-ghost"
-                aria-disabled="true"
-                title={tool.hint}
-                onClick={() => handleGhostToolClick(tool.horizon)}
-              >
-                <span className="tool-icon" aria-hidden="true">
-                  {tool.icon}
-                </span>
-                <span className="tool-label">{tool.label}</span>
-                <span className="tool-badge tool-badge-next">{tool.badge}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="toolbar-section toolbar-section-ghost">
-            <p className="toolbar-heading">Later</p>
-            {LATER_TOOLS.map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                className="tool-btn tool-btn-ghost tool-btn-later"
-                aria-disabled="true"
-                title={tool.hint}
-                onClick={() => handleGhostToolClick(tool.horizon)}
-              >
-                <span className="tool-icon" aria-hidden="true">
-                  {tool.icon}
-                </span>
-                <span className="tool-label">{tool.label}</span>
-                <span className="tool-badge tool-badge-later">{tool.badge}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
+        <Toolbar
+          diagramCopied={diagramFeedback.value}
+          diagramDisabled={outcome.picture === null}
+          onCopyDiagram={handleCopyDiagram}
+          zoomPercent={zoomPercent}
+          onCycleZoom={handleCycleZoom}
+          showGrid={showGrid}
+          onToggleGrid={() => setShowGrid((visible) => !visible)}
+          onGhostToolClick={handleGhostToolClick}
+        />
 
         <div className="canvas-column">
-          <form
-            className="prompt-bar"
+          <PromptBar
+            prompt={prompt}
+            isGenerating={isGenerating}
+            generationError={generationError}
+            telemetry={telemetry}
+            onPromptChange={(value) => setPrompt(value)}
             onSubmit={(event) => {
               void handleGenerateSubmit(event);
             }}
-            aria-busy={isGenerating}
-          >
-            <div className="prompt-bar-main">
-              <label className="prompt-label" htmlFor="diagram-prompt">
-                ✨ Describe a diagram
-              </label>
-              <textarea
-                id="diagram-prompt"
-                className="prompt-input"
-                rows={2}
-                maxLength={1000}
-                disabled={isGenerating}
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                placeholder="A login box with a field above a button, both inside a frame"
-              />
-              <button type="submit" className="prompt-submit" disabled={isGenerating}>
-                {isGenerating ? "Generating…" : "Generate diagram"}
-              </button>
-              {telemetry !== null ? (
-                <span className="generation-telemetry" data-testid="generation-telemetry">
-                  ✨ {telemetry.model} · {telemetry.latencyMs} ms ·{" "}
-                  {telemetry.tokensPerSec === null
-                    ? "tokens/s n/a"
-                    : `${String(telemetry.tokensPerSec)} tokens/s`}
-                </span>
-              ) : null}
-            </div>
-            {isGenerating ? (
-              <p className="prompt-loading" role="status">
-                Generating your diagram…
-              </p>
-            ) : null}
-            {generationError !== null ? (
-              <p className="prompt-error" role="alert">
-                {generationError}
-              </p>
-            ) : null}
-          </form>
+          />
 
           <div
             className="canvas-metrics-probe"
@@ -984,136 +819,11 @@ export default function App(): ReactElement {
           </main>
         </div>
 
-        {roadmapOpen ? (
-          <>
-            <div
-              className="drawer-backdrop"
-              aria-hidden="true"
-              onClick={() => setRoadmapOpen(false)}
-            />
-            <aside
-              id="roadmap-drawer"
-              className="roadmap-drawer"
-              data-testid="roadmap"
-              aria-labelledby="roadmap-heading"
-            >
-              <div className="roadmap-header">
-                <div>
-                  <h2 id="roadmap-heading">Roadmap</h2>
-                  <p className="roadmap-subtitle">
-                    Monospace Studio belongs to the{" "}
-                    <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
-                      monospace project
-                    </a>
-                    , whose stages run in order:
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="drawer-close-btn"
-                  aria-label="Close roadmap"
-                  onClick={() => setRoadmapOpen(false)}
-                >
-                  ×
-                </button>
-              </div>
-
-              <div className="roadmap-scroll">
-                <ol className="roadmap-stages">
-                  <li className="stage-done">
-                    <span className="stage-num">1.</span>
-                    <div>
-                      <strong>core</strong> <span className="stage-check">✓</span> — the foundation
-                      that every later stage builds on
-                    </div>
-                  </li>
-                  <li className="stage-done">
-                    <span className="stage-num">2.</span>
-                    <div>
-                      <strong>CLI</strong> <span className="stage-check">✓</span> — the command-line
-                      tools
-                    </div>
-                  </li>
-                  <li className="stage-done">
-                    <span className="stage-num">3.</span>
-                    <div>
-                      <strong>terminal editor</strong> <span className="stage-check">✓</span> —
-                      editing in a terminal
-                    </div>
-                  </li>
-                  <li className="stage-done">
-                    <span className="stage-num">4.</span>
-                    <div>
-                      <strong>WebAssembly</strong> <span className="stage-check">✓</span> — the
-                      renderer compiled for the browser
-                    </div>
-                  </li>
-                  <li className="stage-current">
-                    <span className="stage-num">5.</span>
-                    <div>
-                      <strong>web app</strong>{" "}
-                      <span className="stage-current-pill">Current Stage 🚀</span> — Monospace
-                      Studio is the beginning of this stage
-                    </div>
-                  </li>
-                </ol>
-
-                <div className="roadmap-horizons">
-                  <section className="roadmap-horizon horizon-now" data-testid="roadmap-now">
-                    <div className="horizon-head">
-                      <h3>Now</h3>
-                      <span className="horizon-tag horizon-tag-now">Live</span>
-                    </div>
-                    <ul>
-                      <li>
-                        Rendering the initial typed diagram in the browser through monospace-wasm.
-                      </li>
-                      <li>Generating a diagram from a written prompt through the Worker.</li>
-                    </ul>
-                  </section>
-
-                  <section
-                    className={`roadmap-horizon horizon-next ${highlightedHorizon === "next" ? "is-highlighted" : ""}`}
-                    data-testid="roadmap-next"
-                  >
-                    <div className="horizon-head">
-                      <h3>Next</h3>
-                      <span className="horizon-tag horizon-tag-next">Up next</span>
-                    </div>
-                    <p className="horizon-note">Planned next, not yet available:</p>
-                    <ul>
-                      <li>Opening and saving JSON and plain-text files.</li>
-                      <li>Interactive editing: select and move shapes, with undo and redo.</li>
-                    </ul>
-                  </section>
-
-                  <section
-                    className={`roadmap-horizon horizon-later ${highlightedHorizon === "later" ? "is-highlighted" : ""}`}
-                    data-testid="roadmap-later"
-                  >
-                    <div className="horizon-head">
-                      <h3>Later</h3>
-                      <span className="horizon-tag horizon-tag-later">Future</span>
-                    </div>
-                    <p className="horizon-note">Longer-term goals:</p>
-                    <ul>
-                      <li>Richer shape editing controls.</li>
-                      <li>Keyboard parity with the terminal editor.</li>
-                    </ul>
-                  </section>
-                </div>
-
-                <p className="roadmap-repo-link">
-                  Follow the project in the{" "}
-                  <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
-                    monospace repository on GitHub
-                  </a>
-                  .
-                </p>
-              </div>
-            </aside>
-          </>
-        ) : null}
+        <RoadmapDrawer
+          open={roadmapOpen}
+          highlightedHorizon={highlightFeedback.value}
+          onClose={() => setRoadmapOpen(false)}
+        />
       </div>
 
       <StatusBar
