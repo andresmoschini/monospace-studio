@@ -19,4 +19,5 @@ ratelimits
 rocio
 safecrlf
 Shipmas
+unparseable
 unstub
