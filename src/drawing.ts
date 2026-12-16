@@ -1,4 +1,4 @@
-import type { Description } from "monospace-wasm";
+import type { Description } from "./session/diagram-session.ts";
 
 export const drawing: Description = {
   next_id: 28,

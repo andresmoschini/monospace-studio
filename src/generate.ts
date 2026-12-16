@@ -1,5 +1,13 @@
-import { MonospaceSession } from "monospace-wasm";
-import type { Description, Footprint, RenderedPicture, WindowRect } from "monospace-wasm";
+import type {
+  Description,
+  DiagramSession,
+  Footprint,
+  OpenSession,
+  RenderedPicture,
+  WindowRect,
+} from "./session/diagram-session.ts";
+import { freeDiagramSession } from "./session/diagram-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
 import { footprintRect } from "./canvas/geometry.ts";
 
 export interface GenerationTelemetry {
@@ -11,14 +19,14 @@ export interface GenerationTelemetry {
 // On an accepted candidate the caller owns `session` and frees it when the session is replaced
 // or the page unmounts; a refusal frees its session before returning, so none is handed out.
 export type CandidateValidation =
-  | { ok: true; description: Description; picture: RenderedPicture; session: MonospaceSession }
+  | { ok: true; description: Description; picture: RenderedPicture; session: DiagramSession }
   | { ok: false; refusedCandidate: string; error: string };
 
 export type GenerationOutcome =
   | {
       status: "success";
       picture: RenderedPicture;
-      session: MonospaceSession;
+      session: DiagramSession;
       telemetry: GenerationTelemetry;
     }
   | { status: "error"; error: string };
@@ -298,7 +306,10 @@ export function validationProofRect(footprint: Footprint | null): ValidationProo
 // picture on screen is rendered when the session is adopted by the viewport window entry point.
 // A refusal carries the candidate to send back: the serialized cleaned and normalized description
 // when either step applied, otherwise the candidate exactly as received.
-export function validateCandidate(candidate: string): CandidateValidation {
+export function validateCandidate(
+  candidate: string,
+  openSession: OpenSession = openWasmSession,
+): CandidateValidation {
   let parsed: unknown;
   try {
     parsed = JSON.parse(candidate) as unknown;
@@ -315,19 +326,19 @@ export function validateCandidate(candidate: string): CandidateValidation {
     return { ok: false, refusedCandidate, error: problems.join("; ") };
   }
 
-  let session: MonospaceSession | null = null;
+  let session: DiagramSession | null = null;
   try {
     const description = normalized as Description;
-    session = MonospaceSession.open(description);
+    session = openSession(description);
     const proof = validationProofRect(session.footprint());
     if (!proof.ok) {
-      session.free();
+      freeDiagramSession(session);
       return { ok: false, refusedCandidate, error: proof.error };
     }
     const picture = session.render(proof.rect);
     return { ok: true, description, picture, session };
   } catch (error) {
-    session?.free();
+    freeDiagramSession(session);
     return { ok: false, refusedCandidate, error: String(error) };
   }
 }
@@ -406,13 +417,14 @@ async function requestCandidate(
 export async function generateFromPrompt(
   prompt: string,
   fetchFn: FetchFn = fetch,
+  openSession: OpenSession = openWasmSession,
 ): Promise<GenerationOutcome> {
   const first = await requestCandidate(prompt, undefined, fetchFn);
   if (!first.ok) {
     return { status: "error", error: first.error };
   }
 
-  const validated = validateCandidate(first.candidate);
+  const validated = validateCandidate(first.candidate, openSession);
   if (validated.ok) {
     return {
       status: "success",
@@ -431,7 +443,7 @@ export async function generateFromPrompt(
     return { status: "error", error: repaired.error };
   }
 
-  const revalidated = validateCandidate(repaired.candidate);
+  const revalidated = validateCandidate(repaired.candidate, openSession);
   if (revalidated.ok) {
     return {
       status: "success",

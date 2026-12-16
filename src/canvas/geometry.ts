@@ -1,4 +1,4 @@
-import type { Footprint, WindowRect } from "monospace-wasm";
+import type { Footprint, WindowRect } from "../session/diagram-session.ts";
 
 export interface WindowSize {
   width: number;

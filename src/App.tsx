@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactElement } from "react";
-import { MonospaceSession } from "monospace-wasm";
-import type { Footprint, RenderedPicture, WindowRect } from "monospace-wasm";
+import type {
+  DiagramSession,
+  Footprint,
+  RenderedPicture,
+  WindowRect,
+} from "./session/diagram-session.ts";
+import { freeDiagramSession } from "./session/diagram-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
+import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import { generateFromPrompt } from "./generate.ts";
 import type { GenerationTelemetry } from "./generate.ts";
@@ -44,7 +51,7 @@ interface RenderOutcome {
 }
 
 interface LastRender {
-  session: MonospaceSession;
+  session: DiagramSession;
   window: WindowRect;
   extentCells: CellExtent;
   footprint: Footprint | null;
@@ -88,12 +95,6 @@ function outcomeReducer(_current: RenderOutcome, next: RenderOutcome): RenderOut
   return next;
 }
 
-function freeSession(session: MonospaceSession | null): void {
-  if (session !== null) {
-    session.free();
-  }
-}
-
 function sameWindow(a: WindowRect | null, b: WindowRect | null): boolean {
   if (a === null || b === null) {
     return a === b;
@@ -131,11 +132,8 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
 }
 
 export default function App(): ReactElement {
-  // The active session is held in a ref as the single owner of the diagram. It is opened by the
-  // layout effect below — never in a state initializer, whose double invocation under StrictMode
-  // would open a session nothing frees — and freed on unmount or replacement (see replaceSession).
-  const sessionRef = useRef<MonospaceSession | null>(null);
-  const mountedRef = useRef<boolean>(false);
+  // The session lifecycle itself is owned by useDiagramSession below (see its module
+  // comment); App only renders through the session it exposes.
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [prompt, setPrompt] = useState<string>("");
@@ -220,7 +218,7 @@ export default function App(): ReactElement {
   // scroll, resize, zoom, drawer and grid/rulers toggle all go through it.
   const renderCurrentWindow = useCallback(
     (
-      session: MonospaceSession,
+      session: DiagramSession,
       options: { source: RenderSource; resetOrigin: boolean; scrollObserved?: boolean },
     ): boolean => {
       const { source, resetOrigin, scrollObserved = false } = options;
@@ -387,6 +385,25 @@ export default function App(): ReactElement {
     [applyOutcome, applyScrollSyncNow, measureCurrentViewport],
   );
 
+  const {
+    getSession,
+    replaceSession: replaceDiagramSession,
+    isMounted,
+  } = useDiagramSession({
+    initial: drawing,
+    openSession: openWasmSession,
+    renderSession: (session) =>
+      renderCurrentWindow(session, { source: "session", resetOrigin: true }),
+    onOpenError: (message) => {
+      applyOutcome({ ...emptyOutcome(), error: message });
+    },
+    onCleanup: () => {
+      lastRenderRef.current = null;
+      pendingScrollSyncRef.current = null;
+      programmaticScrollRef.current = null;
+    },
+  });
+
   const cancelScheduledRender = useCallback((): void => {
     if (rafIdRef.current === null) {
       return;
@@ -429,7 +446,7 @@ export default function App(): ReactElement {
         if (pending === null) {
           return;
         }
-        const session = sessionRef.current;
+        const session = getSession();
         if (session === null) {
           return;
         }
@@ -447,43 +464,8 @@ export default function App(): ReactElement {
         rafIsTimeoutRef.current = true;
       }
     },
-    [renderCurrentWindow],
+    [getSession, renderCurrentWindow],
   );
-
-  // Opens the initial session before the first paint, so the picture (or the error notice) is
-  // already in place when the page shows. The cleanup frees the active session; under
-  // StrictMode the simulated unmount frees the first session and the remount effect finds the
-  // ref empty and reopens, so every open is matched by exactly one free and no call ever
-  // lands on a freed instance.
-  useLayoutEffect(() => {
-    mountedRef.current = true;
-    if (sessionRef.current === null) {
-      let session: MonospaceSession | null = null;
-      let openError: string | null = null;
-      try {
-        session = MonospaceSession.open(drawing);
-      } catch (error) {
-        openError = String(error);
-      }
-      if (session !== null) {
-        if (renderCurrentWindow(session, { source: "session", resetOrigin: true })) {
-          sessionRef.current = session;
-        } else {
-          freeSession(session);
-        }
-      } else if (openError !== null) {
-        applyOutcome({ ...emptyOutcome(), error: openError });
-      }
-    }
-    return () => {
-      mountedRef.current = false;
-      freeSession(sessionRef.current);
-      sessionRef.current = null;
-      lastRenderRef.current = null;
-      pendingScrollSyncRef.current = null;
-      programmaticScrollRef.current = null;
-    };
-  }, [applyOutcome, renderCurrentWindow]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -554,7 +536,7 @@ export default function App(): ReactElement {
     if (!hasPicture) {
       return;
     }
-    const session = sessionRef.current;
+    const session = getSession();
     if (session === null) {
       return;
     }
@@ -564,7 +546,7 @@ export default function App(): ReactElement {
       return;
     }
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
-  }, [hasPicture, measureCurrentViewport, renderCurrentWindow]);
+  }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
@@ -575,23 +557,15 @@ export default function App(): ReactElement {
     highlightFeedback.activate(horizon);
   }
 
-  // Single session-replacement path, and atomic: the new session is rendered first, and only
-  // a successful render swaps it in — the previous session is freed, the stored picture is
-  // replaced, and session-scoped UI resets (any active alert clears and the generation
-  // telemetry badge drops, unless the caller sets its own right after). A render refusal
-  // frees the failed session and keeps the previous session, picture and badge untouched,
-  // showing the error as the alert instead; it answers false so the caller can tell.
-  function replaceSession(next: MonospaceSession): boolean {
-    const previous = sessionRef.current;
-    if (!renderCurrentWindow(next, { source: "session", resetOrigin: true })) {
-      if (previous !== next) {
-        freeSession(next);
-      }
+  // App-side replacement wrapper over the hook's atomic swap: the hook renders the new
+  // session first and only swaps it in (freeing the previous one) after that render
+  // succeeds; a refusal frees the failed session and keeps the previous session,
+  // picture and badge untouched, showing the error as the alert instead. Only on
+  // success does App reset its session-scoped UI (any active generation alert clears
+  // and the telemetry badge drops, unless the caller sets its own right after).
+  function replaceSession(next: DiagramSession): boolean {
+    if (!replaceDiagramSession(next)) {
       return false;
-    }
-    if (previous !== next) {
-      sessionRef.current = next;
-      freeSession(previous);
     }
     setGenerationError(null);
     setTelemetry(null);
@@ -612,11 +586,11 @@ export default function App(): ReactElement {
     setGenerationError(null);
     try {
       const result = await generateFromPrompt(prompt);
-      if (!mountedRef.current) {
+      if (!isMounted()) {
         // Unmounted while the generation was in flight: no cleanup will run again for the
         // accepted session, so free it here instead of storing it on a dead component.
         if (result.status === "success") {
-          freeSession(result.session);
+          freeDiagramSession(result.session);
         }
         return;
       }
@@ -629,11 +603,11 @@ export default function App(): ReactElement {
         setGenerationError(result.error);
       }
     } catch (error) {
-      if (mountedRef.current) {
+      if (isMounted()) {
         setGenerationError(String(error));
       }
     } finally {
-      if (mountedRef.current) {
+      if (isMounted()) {
         setIsGenerating(false);
       }
     }
@@ -651,7 +625,7 @@ export default function App(): ReactElement {
   }
 
   function handleCopyDiagram(): void {
-    const session = sessionRef.current;
+    const session = getSession();
     if (session === null) return;
     let text: string;
     try {

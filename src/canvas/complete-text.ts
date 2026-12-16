@@ -1,7 +1,7 @@
-import type { MonospaceSession } from "monospace-wasm";
+import type { DiagramSession } from "../session/diagram-session.ts";
 import { footprintRect } from "./geometry.ts";
 
-export function renderCompleteDiagramText(session: MonospaceSession): string {
+export function renderCompleteDiagramText(session: DiagramSession): string {
   const footprint = session.footprint();
   if (footprint === null) {
     return "";

@@ -1,5 +1,5 @@
 import type { CSSProperties, MouseEvent, ReactElement, RefObject } from "react";
-import type { WindowRect } from "monospace-wasm";
+import type { WindowRect } from "../session/diagram-session.ts";
 import { cellAtPoint } from "./geometry.ts";
 import type { ScrollableSizePx } from "./geometry.ts";
 import type { ColumnRuler } from "./rulers.ts";
