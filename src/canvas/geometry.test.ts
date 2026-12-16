@@ -19,7 +19,7 @@ const BASE_METRICS = {
 };
 
 describe("geometry helpers", () => {
-  it("0009-A1: windowSizeFor ceilings each axis, clamps to 1 by 1, and reacts to zoom and viewport changes", () => {
+  it("0010-A4 0009-A1: windowSizeFor ceilings each axis, clamps to 1 by 1, and reacts to zoom and viewport changes", () => {
     const size = windowSizeFor({
       viewportWidth: 1000,
       viewportHeight: 600,

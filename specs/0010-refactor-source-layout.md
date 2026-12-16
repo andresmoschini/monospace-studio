@@ -1,7 +1,7 @@
 ---
 id: 0010
 title: Refactor source layout without behavior change
-status: draft
+status: implemented
 ---
 
 # 0010 — Refactor source layout without behavior change

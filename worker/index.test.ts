@@ -1,3 +1,6 @@
+// 0010-A8: this suite pins the worker split preserved behavior: routes, statuses,
+// error strings, rate limit, timeout, single upstream call and telemetry shape.
+
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
