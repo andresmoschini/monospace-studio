@@ -67,6 +67,14 @@
   color: #e0f2fe;
 }
 
+.selected-shape {
+  padding: 0 0.45rem 0.2rem;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 .tool-btn-ghost {
   color: var(--text-secondary);
   opacity: 0.68;

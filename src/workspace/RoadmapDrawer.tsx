@@ -108,6 +108,7 @@ export function RoadmapDrawer({
               <ul>
                 <li>Rendering the initial typed diagram in the browser through monospace-wasm.</li>
                 <li>Generating a diagram from a written prompt through the Worker.</li>
+                <li>Selecting and moving shapes directly on the canvas, with undo and redo.</li>
               </ul>
             </section>
 
@@ -122,7 +123,6 @@ export function RoadmapDrawer({
               <p className="horizon-note">Planned next, not yet available:</p>
               <ul>
                 <li>Opening and saving JSON and plain-text files.</li>
-                <li>Interactive editing: select and move shapes, with undo and redo.</li>
               </ul>
             </section>
 

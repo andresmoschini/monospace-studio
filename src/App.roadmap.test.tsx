@@ -91,14 +91,14 @@ describe("App roadmap", () => {
 
     expect(now.textContent).toContain("Rendering the initial typed diagram");
     expect(now.textContent).toContain("Generating a diagram from a written prompt");
+    expect(now.textContent).toContain("Selecting and moving shapes directly on the canvas");
+    expect(now.textContent).toContain("undo and redo");
     expect(now.textContent).not.toContain("Opening and saving JSON");
 
     expect(next.textContent).toContain("not yet available");
     expect(next.textContent).not.toContain("Prompt-based diagram generation");
     expect(next.textContent).toContain("Opening and saving JSON and plain-text files");
-    expect(next.textContent).toContain("Interactive editing");
-    expect(next.textContent).toContain("select and move shapes");
-    expect(next.textContent).toContain("undo and redo");
+    expect(next.textContent).not.toContain("Interactive editing");
 
     expect(screen.getByTestId("roadmap-later").textContent).toContain(
       "Richer shape editing controls",

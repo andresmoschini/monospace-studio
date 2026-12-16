@@ -23,6 +23,7 @@ import { buildColumnRuler, buildRowRuler, rulerYWidthFor } from "./canvas/rulers
 import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
 import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
+import { shapeIdAtCell } from "./canvas/selection.ts";
 import { LIVE_URL, ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
@@ -33,6 +34,7 @@ import { PromptBar } from "./workspace/PromptBar.tsx";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
+import type { MoveBy } from "./workspace/Toolbar.tsx";
 
 type RenderSource = "scroll" | "resize" | "session";
 
@@ -143,6 +145,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // comment); App only renders through the session it exposes.
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
+  const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -407,8 +410,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
+  // Session replacement resets session-scoped UI state (spec 0003): a successful
+  // adoption clears the selection, beside the generation funnel's badge clearing.
+  const replaceSessionAndClearSelection = useCallback(
+    (next: DiagramSession): boolean => {
+      const adopted = replaceDiagramSession(next);
+      if (adopted) {
+        setSelectedShapeId(null);
+      }
+      return adopted;
+    },
+    [replaceDiagramSession],
+  );
+
   const generation = useGeneration({
-    replaceSession: replaceDiagramSession,
+    replaceSession: replaceSessionAndClearSelection,
     isMounted,
     openSession,
     fetchFn: browserFetch,
@@ -597,6 +613,68 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     });
   }
 
+  // Spec 0008 selection: the press arrives in absolute window coordinates and
+  // the lookup reads the owners of the current rendered window.
+  function handleCellPress(cell: { row: number; column: number }): void {
+    const current = lastOutcomeRef.current;
+    setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
+  }
+
+  function showSessionActionError(error: unknown): void {
+    applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+  }
+
+  // A recorded move re-renders the same session into the current window (its
+  // origin and scroll preserved) and clears the generation badge. A `null`
+  // return changed nothing: no re-render, no alert, nothing cleared.
+  function handleMoveShape(by: MoveBy): void {
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | null;
+    try {
+      touched = session.perform({ kind: "move", id: selectedShapeId, by });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    if (renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+      generation.clearTelemetryBadge();
+    }
+  }
+
+  function handleHistoryStep(kind: "undo" | "redo"): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    let touched: number | null;
+    try {
+      touched = kind === "undo" ? session.undo() : session.redo();
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      setSelectedShapeId(null);
+      return;
+    }
+    if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+      return;
+    }
+    generation.clearTelemetryBadge();
+    try {
+      const present = session.describe().shapes.some((shape) => shape.id === touched);
+      setSelectedShapeId(present ? touched : null);
+    } catch (error) {
+      showSessionActionError(error);
+    }
+  }
+
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
@@ -613,6 +691,24 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderedWindow === null
       ? ""
       : buildRowRuler(originY, renderedWindow.height, outcome.extentCells.height);
+
+  // Undo/redo availability is read from the active session on every render, so
+  // the buttons are disabled exactly when the session reports no history step.
+  const activeSession = getSession();
+  let canUndo = false;
+  let canRedo = false;
+  if (activeSession !== null) {
+    try {
+      canUndo = activeSession.canUndo();
+    } catch {
+      canUndo = false;
+    }
+    try {
+      canRedo = activeSession.canRedo();
+    } catch {
+      canRedo = false;
+    }
+  }
 
   const ownersSummary =
     outcome.picture !== null && renderedWindow !== null
@@ -643,6 +739,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onCycleZoom={handleCycleZoom}
           showGrid={showGrid}
           onToggleGrid={() => setShowGrid((visible) => !visible)}
+          selectedShapeId={selectedShapeId}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onMove={handleMoveShape}
+          onUndo={() => handleHistoryStep("undo")}
+          onRedo={() => handleHistoryStep("redo")}
           onGhostToolClick={handleGhostToolClick}
         />
 
@@ -676,6 +778,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             lineHeight={lineHeight}
             columnRuler={columnRuler}
             rowRuler={rowRuler}
+            onCellPress={handleCellPress}
           />
         </div>
 

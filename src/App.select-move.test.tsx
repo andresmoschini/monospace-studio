@@ -1,0 +1,345 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MonospaceSession } from "monospace-wasm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
+import App from "./App.tsx";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+// jsdom has no layout: the <pre> rect is stubbed at (100, 100) with zero
+// padding, and the measured metrics fall back to a 16px font, so cell
+// (row, column) is clicked inside its first-cell bounds.
+function clickCell(row: number, column: number): void {
+  const pre = screen.getByTestId("diagram-output");
+  const rect = {
+    x: 100,
+    y: 100,
+    left: 100,
+    top: 100,
+    width: 1000,
+    height: 600,
+    right: 1100,
+    bottom: 700,
+    toJSON: () => ({}),
+  } as unknown as DOMRect;
+  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
+  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+}
+
+function pictureText(): string {
+  return screen.getByTestId("diagram-output").textContent ?? "";
+}
+
+function namedButton(name: string): HTMLButtonElement {
+  return screen.getByRole("button", { name });
+}
+
+function selectedText(): string {
+  return screen.getByTestId("selected-shape").textContent ?? "";
+}
+
+function moveButtons(): HTMLElement[] {
+  return [
+    screen.getByRole("button", { name: "Move up" }),
+    screen.getByRole("button", { name: "Move down" }),
+    screen.getByRole("button", { name: "Move left" }),
+    screen.getByRole("button", { name: "Move right" }),
+  ];
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function validCandidate(): string {
+  return JSON.stringify({
+    next_id: 2,
+    shapes: [
+      {
+        kind: "box",
+        id: 1,
+        at: { x: 0, y: 0 },
+        size: { width: 16, height: 3 },
+        stroke: "light",
+        text: "Login",
+      },
+    ],
+  });
+}
+
+async function generateDiagram(container: HTMLElement): Promise<void> {
+  fireEvent.change(
+    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+    { target: { value: "draw a login box" } },
+  );
+  const form = container.querySelector("form.prompt-bar");
+  if (form === null) {
+    throw new Error("prompt form not found");
+  }
+  fireEvent.submit(form);
+  expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+}
+
+function ownersWith(
+  assignments: [row: number, column: number, id: number][],
+): (window: WindowRect) => (number | null)[][] {
+  return (window) => {
+    const owners: (number | null)[][] = Array.from({ length: window.height }, () =>
+      Array.from({ length: window.width }, () => null),
+    );
+    for (const [row, column, id] of assignments) {
+      const cells = owners[row];
+      if (cells !== undefined) {
+        cells[column] = id;
+      }
+    }
+    return owners;
+  };
+}
+
+const TWO_BOXES: Description = {
+  next_id: 3,
+  shapes: [
+    { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+    { kind: "box", id: 2, at: { x: 8, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+  ],
+};
+
+describe("App selection and editing (spec 0008)", () => {
+  it("0008-A1 0008-A2: clicking an owned cell selects its shape, an unowned cell clears it, and the move controls follow", () => {
+    render(<App />);
+
+    expect(selectedText()).toBe("No shape selected");
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+    }
+    expect(namedButton("Undo").disabled).toBe(true);
+    expect(namedButton("Redo").disabled).toBe(true);
+
+    // The initial drawing's first box owns cell (0, 0).
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(false);
+    }
+
+    // Cell (0, 10) belongs to no shape in the initial drawing.
+    clickCell(0, 10);
+    expect(selectedText()).toBe("No shape selected");
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+    }
+  });
+
+  it("0008-A3 0008-A5: moving dispatches perform and updates the picture; undo and redo walk the history with availability from the session", () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    render(<App />);
+    const original = pictureText();
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(performSpy).toHaveBeenCalledWith({ kind: "move", id: 1, by: { dx: 1, dy: 0 } });
+    const moved = pictureText();
+    expect(moved).not.toBe(original);
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
+
+    fireEvent.click(namedButton("Undo"));
+    expect(pictureText()).toBe(original);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(true);
+    expect(namedButton("Redo").disabled).toBe(false);
+
+    fireEvent.click(namedButton("Redo"));
+    expect(pictureText()).toBe(moved);
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
+  });
+
+  it("0008-A3: the four direction controls dispatch one-cell moves in their cardinal direction", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      onPerform: (command) => (command.kind === "move" ? command.id : null),
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move left" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(fake.commands).toEqual([
+      { kind: "move", id: 1, by: { dx: 0, dy: -1 } },
+      { kind: "move", id: 1, by: { dx: 0, dy: 1 } },
+      { kind: "move", id: 1, by: { dx: -1, dy: 0 } },
+      { kind: "move", id: 1, by: { dx: 1, dy: 0 } },
+    ]);
+    expect(selectedText()).toBe("Selected shape: 1");
+  });
+
+  it("0008-A4 0008-A5: a null perform is a no-op (no alert, same picture, selection and availability), and availability follows canUndo/canRedo exactly", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      canRedo: false,
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
+
+    clickCell(0, 0);
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(fake.commands).toEqual([{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
+  });
+
+  it("0008-A6: a throwing move shows the error as an alert and leaves the picture, selection and availability unchanged", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      onPerform: () => {
+        throw new Error("move refused for test");
+      },
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    clickCell(0, 0);
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("move refused for test");
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
+  });
+
+  it("0008-A6: a throwing undo shows the error as an alert and leaves the picture and availability unchanged", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      onUndo: () => {
+        throw new Error("undo refused for test");
+      },
+    });
+    const openSession: OpenSession = () => fake;
+    render(<App openSession={openSession} />);
+
+    const before = pictureText();
+    fireEvent.click(namedButton("Undo"));
+
+    expect(screen.getByRole("alert").textContent).toContain("undo refused for test");
+    expect(pictureText()).toBe(before);
+    expect(namedButton("Undo").disabled).toBe(false);
+  });
+
+  it("0008-A7: replacing the session through generation clears the selection, and a recorded move clears the telemetry badge", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          candidate: validCandidate(),
+          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        }),
+      ),
+    );
+    const { container } = render(<App />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    await generateDiagram(container);
+    expect(selectedText()).toBe("No shape selected");
+    for (const button of moveButtons()) {
+      expect(button.hasAttribute("disabled")).toBe(true);
+    }
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+
+    expect(pictureText()).not.toBe(before);
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+  });
+
+  it("0008-A7 0008-A5: a recorded undo clears the badge and moves the selection to the returned shape", async () => {
+    let label = "before undo";
+    let undoAvailable = true;
+    const candidate = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([
+        [0, 0, 1],
+        [0, 1, 2],
+      ]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      canUndo: () => undoAvailable,
+      onUndo: () => {
+        undoAvailable = false;
+        label = "after undo";
+        return 2;
+      },
+    });
+    const initial = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"initial".padEnd(window.width, " ")}\n`,
+    });
+    const queue: FakeSession[] = [initial, candidate];
+    const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          candidate: validCandidate(),
+          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        }),
+      ),
+    );
+    const { container } = render(<App openSession={openSession} />);
+
+    await generateDiagram(container);
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
+
+    fireEvent.click(namedButton("Undo"));
+
+    expect(pictureText()).toContain("after undo");
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(namedButton("Undo").disabled).toBe(true);
+    expect(candidate.undoCalls).toBe(1);
+  });
+});
