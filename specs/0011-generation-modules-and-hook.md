@@ -1,7 +1,7 @@
 ---
 id: 0011
 title: Generation modules and hook without behavior change
-status: draft
+status: implemented
 ---
 
 # 0011 — Generation modules and hook without behavior change

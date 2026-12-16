@@ -1,3 +1,7 @@
+// 0011-A9: the generation suites are split by module (candidate, diagnostics,
+// validate, client, use-generation) with shared fixtures defined once in
+// test/support/generation-fixtures.ts and every pre-existing assertion preserved.
+
 import { describe, expect, it, vi } from "vitest";
 import type { OpenSession } from "../session/diagram-session.ts";
 import { FakeSession } from "../test/support/fake-session.ts";
