@@ -339,4 +339,26 @@ describe("useGeneration", () => {
     // State stays frozen at its unmount-time values: no late dispatch landed.
     expect(result.current.isGenerating).toBe(true);
   });
+
+  it("0008-A7: clearTelemetryBadge drops the badge and keeps a generation error untouched", async () => {
+    const candidate = new FakeSession();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(candidate, TELEMETRY_A))
+      .mockResolvedValueOnce({ status: "error", error: "Generation failed: provider broke" });
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    await submitPrompt(result, "second diagram");
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.generationError).toBe("Generation failed: provider broke");
+
+    act(() => {
+      result.current.clearTelemetryBadge();
+    });
+
+    expect(result.current.telemetry).toBeNull();
+    expect(result.current.generationError).toBe("Generation failed: provider broke");
+    expect(result.current.isGenerating).toBe(false);
+  });
 });
