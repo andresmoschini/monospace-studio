@@ -361,4 +361,26 @@ describe("useGeneration", () => {
     expect(result.current.generationError).toBe("Generation failed: provider broke");
     expect(result.current.isGenerating).toBe(false);
   });
+
+  it("0007-A1: clearGenerationState drops the badge and the generation error on session replacement by file", async () => {
+    const candidate = new FakeSession();
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(successOutcome(candidate, TELEMETRY_A))
+      .mockResolvedValueOnce({ status: "error", error: "Generation failed: provider broke" });
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    await submitPrompt(result, "second diagram");
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.generationError).toBe("Generation failed: provider broke");
+
+    act(() => {
+      result.current.clearGenerationState();
+    });
+
+    expect(result.current.telemetry).toBeNull();
+    expect(result.current.generationError).toBeNull();
+    expect(result.current.isGenerating).toBe(false);
+  });
 });
