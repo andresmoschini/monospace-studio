@@ -1,7 +1,7 @@
 ---
 id: 0016
 title: Highlight the selected shape on the canvas
-status: draft
+status: implemented
 ---
 
 # 0016 — Highlight the selected shape on the canvas
