@@ -684,6 +684,39 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
   }
 
+  // Shared tail of every recorded session mutation: re-render the session into
+  // the current window (origin and scroll preserved), clear the generation
+  // badge, and settle the selection. `"whole"` names no single shape, so the
+  // selection clears; `"follow"` looks up a returned shape id, while `"keep"`
+  // leaves the current selection alone.
+  function settleRecordedStep(
+    session: DiagramSession,
+    touched: number | "whole",
+    selection: "keep" | "follow",
+  ): void {
+    if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+      return;
+    }
+    generation.clearTelemetryBadge();
+    if (touched === "whole") {
+      setSelectedShapeId(null);
+      return;
+    }
+    if (selection === "keep") {
+      return;
+    }
+    try {
+      const present = session.describe().shapes.some((shape) => shape.id === touched);
+      setSelectedShapeId(present ? touched : null);
+    } catch (error) {
+      // The mutation already changed the picture; without a readable
+      // description the returned id cannot be confirmed present, so the
+      // selection clears instead of pointing at a possibly stale shape.
+      setSelectedShapeId(null);
+      showSessionActionError(error);
+    }
+  }
+
   // A recorded move re-renders the same session into the current window (its
   // origin and scroll preserved) and clears the generation badge. A `null`
   // return changed nothing: no re-render, no alert, nothing cleared.
@@ -702,12 +735,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (touched === null) {
       return;
     }
-    if (renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
-      generation.clearTelemetryBadge();
-      if (touched === "whole") {
-        setSelectedShapeId(null);
-      }
-    }
+    settleRecordedStep(session, touched, "keep");
   }
 
   function handleHistoryStep(kind: "undo" | "redo"): void {
@@ -726,24 +754,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       setSelectedShapeId(null);
       return;
     }
-    if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
-      return;
-    }
-    generation.clearTelemetryBadge();
-    if (touched === "whole") {
-      setSelectedShapeId(null);
-      return;
-    }
-    try {
-      const present = session.describe().shapes.some((shape) => shape.id === touched);
-      setSelectedShapeId(present ? touched : null);
-    } catch (error) {
-      // The undo/redo already changed the picture; without a readable
-      // description the returned id cannot be confirmed present, so the
-      // selection clears instead of pointing at a possibly stale shape.
-      setSelectedShapeId(null);
-      showSessionActionError(error);
-    }
+    settleRecordedStep(session, touched, "follow");
   }
 
   const canvasStyle = {
