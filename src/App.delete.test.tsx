@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
@@ -42,6 +42,29 @@ function pictureText(): string {
 
 function deleteButton(): HTMLButtonElement {
   return screen.getByRole("button", { name: "Delete" }) as unknown as HTMLButtonElement;
+}
+
+function installAnimationFrame(): () => void {
+  const callbacks = new Map<number, FrameRequestCallback>();
+  let nextId = 1;
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    const id = nextId;
+    nextId += 1;
+    callbacks.set(id, callback);
+    return id;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+    callbacks.delete(id);
+  });
+  return () => {
+    const pending = Array.from(callbacks.values());
+    callbacks.clear();
+    act(() => {
+      for (const callback of pending) {
+        callback(0);
+      }
+    });
+  };
 }
 
 function ownersWith(
@@ -210,16 +233,33 @@ describe("App delete selected shape (spec 0019)", () => {
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 
-  it("0019-A4: a recorded deletion preserves the current viewport window origin", () => {
+  it("0019-A4: a recorded deletion preserves a non-zero viewport window origin and scroll", () => {
+    const flushFrames = installAnimationFrame();
     const fake = new FakeSession({
       description: TWO_BOXES,
+      footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 150 } },
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
       onPerform: (command) => (command.kind === "remove" ? command.id : null),
     });
-    render(<App openSession={() => fake} />);
+    const { container } = render(<App openSession={() => fake} />);
+    const viewport = container.querySelector("main.canvas-viewport");
+    if (!(viewport instanceof HTMLElement)) {
+      throw new Error("canvas viewport not found");
+    }
+    viewport.scrollLeft = 100;
+    viewport.scrollTop = 90;
+    fireEvent.scroll(viewport);
+    flushFrames();
+
     clickCell(0, 0);
     const beforeWindow = fake.renderCalls[fake.renderCalls.length - 1];
+    expect(beforeWindow).toBeDefined();
+    expect((beforeWindow?.x ?? 0) > 0 && (beforeWindow?.y ?? 0) > 0).toBe(true);
+    const beforeScrollLeft = viewport.scrollLeft;
+    const beforeScrollTop = viewport.scrollTop;
+    expect(beforeScrollLeft).toBeGreaterThan(0);
+    expect(beforeScrollTop).toBeGreaterThan(0);
 
     fireEvent.click(deleteButton());
 
@@ -227,6 +267,8 @@ describe("App delete selected shape (spec 0019)", () => {
     expect(afterWindow).toBeDefined();
     expect(afterWindow?.x).toBe(beforeWindow?.x);
     expect(afterWindow?.y).toBe(beforeWindow?.y);
+    expect(viewport.scrollLeft).toBe(beforeScrollLeft);
+    expect(viewport.scrollTop).toBe(beforeScrollTop);
   });
 
   it("0019-A1: the delete-shape ghost tool is retired", () => {
