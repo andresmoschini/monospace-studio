@@ -436,4 +436,114 @@ describe("App edit selected shape text (spec 0020)", () => {
     fireEvent.change(dialogTextarea(), { target: { value: "Hello" } });
     expect(fake.describeCalls).toBe(callsWhenOpened);
   });
+
+  it("0020-A2: closes the text editor and clears draft/error when async generation completes", async () => {
+    const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
+    const fetchFn = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.resolve = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+
+    render(<App />);
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "a login box" } },
+    );
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+
+    // Open the editor on the existing drawing while generation is still in flight.
+    doubleClickCell(0, 0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.change(dialogTextarea(), { target: { value: "Stale draft" } });
+
+    if (pending.resolve === null) {
+      throw new Error("fetch was not called");
+    }
+    pending.resolve(
+      jsonResponse({
+        candidate: JSON.stringify({
+          next_id: 2,
+          shapes: [
+            {
+              kind: "box",
+              id: 1,
+              at: { x: 0, y: 0 },
+              size: { width: 16, height: 3 },
+              stroke: "light",
+              text: "Fresh",
+            },
+          ],
+        }),
+        telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+      }),
+    );
+
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(selectedText()).toBe("No shape selected");
+    expect(pictureText()).toContain("Fresh");
+
+    // Reopening on the new box starts from the new box's text rather than the stale draft.
+    doubleClickCell(0, 0);
+    expect(dialogTextarea().value).toBe("Fresh");
+  });
+
+  it("0020-A2: closes the text editor on session replacement, Delete, Clear, and Undo", async () => {
+    render(<App />);
+
+    // Delete while modal is open
+    doubleClickCell(0, 0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Undo while modal is open on another box
+    doubleClickCell(1, 2);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Clear while modal is open
+    doubleClickCell(0, 0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Session replacement (Open JSON file) while modal is open
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    doubleClickCell(0, 0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const file = new File(
+      [
+        JSON.stringify({
+          next_id: 2,
+          shapes: [
+            {
+              kind: "box",
+              id: 1,
+              at: { x: 0, y: 0 },
+              size: { width: 12, height: 3 },
+              stroke: "light",
+              text: "Opened",
+            },
+          ],
+        }),
+      ],
+      "opened.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => {
+      expect(pictureText()).toContain("Opened");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

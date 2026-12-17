@@ -435,17 +435,25 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
+  const resetTextEditor = useCallback((): void => {
+    setEditingShapeId(null);
+    setEditingText("");
+    setEditingError(null);
+  }, []);
+
   // Session replacement resets session-scoped UI state (spec 0003): a successful
-  // adoption clears the selection, beside the generation funnel's badge clearing.
+  // adoption clears the selection and closes any open editor, beside the
+  // generation funnel's badge clearing.
   const replaceSessionAndClearSelection = useCallback(
     (next: DiagramSession): boolean => {
       const adopted = replaceDiagramSession(next);
       if (adopted) {
         setSelectedShapeId(null);
+        resetTextEditor();
       }
       return adopted;
     },
-    [replaceDiagramSession],
+    [replaceDiagramSession, resetTextEditor],
   );
 
   // Spec 0013: a validated candidate mutates the live session as undoable steps
@@ -475,9 +483,16 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         return false;
       }
       setSelectedShapeId(null);
+      resetTextEditor();
       return true;
     },
-    [applyOutcome, getSession, renderCurrentWindow, replaceSessionAndClearSelection],
+    [
+      applyOutcome,
+      getSession,
+      renderCurrentWindow,
+      replaceSessionAndClearSelection,
+      resetTextEditor,
+    ],
   );
 
   const generation = useGeneration({
@@ -816,6 +831,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (touched === null) {
       return;
     }
+    resetTextEditor();
     settleRecordedStep(session, touched, "follow");
   }
 
@@ -867,9 +883,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleCancelTextEdit(): void {
-    setEditingShapeId(null);
-    setEditingText("");
-    setEditingError(null);
+    resetTextEditor();
   }
 
   function handleSaveTextEdit(): void {
@@ -885,9 +899,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       setEditingError(String(error));
       return;
     }
-    setEditingShapeId(null);
-    setEditingText("");
-    setEditingError(null);
+    resetTextEditor();
     if (touched === null) {
       return;
     }
@@ -922,8 +934,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     if (touched === null) {
       setSelectedShapeId(null);
+      resetTextEditor();
       return;
     }
+    resetTextEditor();
     settleRecordedStep(session, touched, "follow");
   }
 
@@ -945,6 +959,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (touched === null) {
       return;
     }
+    resetTextEditor();
     settleRecordedStep(session, touched, "follow");
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.
