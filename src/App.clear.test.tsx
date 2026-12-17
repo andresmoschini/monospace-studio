@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
@@ -96,6 +97,96 @@ describe("App clear canvas (spec 0012)", () => {
     expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("0012-A1 0012-A2 0012-A3: Clear dispatches one clear, empties, and Undo/Redo restore and empty again", () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    const confirmSpy = vi.spyOn(window, "confirm");
+    render(<App />);
+
+    const original = pictureText();
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    const clearCalls = performSpy.mock.calls.filter(
+      ([command]) => (command as { kind: string }).kind === "clear",
+    );
+    expect(clearCalls).toHaveLength(1);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(pictureText()).not.toContain("Hello");
+    expect(pictureText()).not.toContain("World!");
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(pictureText()).toBe(original);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(pictureText()).not.toContain("Hello");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0012-A4: a successful clear clears the telemetry badge and any active alert", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidate: JSON.stringify({
+              next_id: 2,
+              shapes: [
+                {
+                  kind: "box",
+                  id: 1,
+                  at: { x: 0, y: 0 },
+                  size: { width: 16, height: 3 },
+                  stroke: "light",
+                  text: "Login",
+                },
+              ],
+            }),
+            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+          status: 429,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchFn);
+    render(<App />);
+
+    const prompt = screen.getByPlaceholderText(
+      "A login box with a field above a button, both inside a frame",
+    );
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.change(prompt, { target: { value: "a login box" } });
+    fireEvent.submit(form);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+
+    fireEvent.change(prompt, { target: { value: "another diagram" } });
+    fireEvent.submit(form);
+    expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
+    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("0012-A7: undo answering whole clears the selection and re-renders the picture", () => {

@@ -701,17 +701,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     session: DiagramSession,
     touched: number | "whole",
     selection: "keep" | "follow",
-  ): void {
+  ): boolean {
     if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
-      return;
+      return false;
     }
     generation.clearTelemetryBadge();
     if (touched === "whole") {
       setSelectedShapeId(null);
-      return;
+      return true;
     }
     if (selection === "keep") {
-      return;
+      return true;
     }
     try {
       const present = session.describe().shapes.some((shape) => shape.id === touched);
@@ -723,6 +723,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       setSelectedShapeId(null);
       showSessionActionError(error);
     }
+    return true;
   }
 
   // A recorded move re-renders the same session into the current window (its
@@ -763,6 +764,29 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     settleRecordedStep(session, touched, "follow");
+  }
+
+  // Clear is one recorded whole-diagram step: a successful answer re-renders
+  // the emptied session in the current window, clears the selection, badge and
+  // alert; `null` (empty diagram) and a throw change nothing.
+  function handleClear(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "clear" });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    if (settleRecordedStep(session, touched, "follow")) {
+      generation.clearGenerationState();
+    }
   }
 
   const canvasStyle = {
@@ -840,7 +864,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onMove={handleMoveShape}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
-          onClear={() => undefined}
+          onClear={handleClear}
           onOpenFile={(file) => {
             void handleOpenFile(file);
           }}
