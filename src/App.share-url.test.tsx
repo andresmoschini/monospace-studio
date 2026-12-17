@@ -30,6 +30,23 @@ function typeText(): string {
   return screen.getByTestId("diagram-output").textContent ?? "";
 }
 
+function clickCell(row: number, column: number): void {
+  const pre = screen.getByTestId("diagram-output");
+  const rect = {
+    x: 100,
+    y: 100,
+    left: 100,
+    top: 100,
+    width: 1000,
+    height: 600,
+    right: 1100,
+    bottom: 700,
+    toJSON: () => ({}),
+  } as unknown as DOMRect;
+  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
+  fireEvent.click(pre, { clientX: 100 + column * 7 + 2, clientY: 100 + row * 14 + 2 });
+}
+
 const SHARED_DIAGRAM = JSON.stringify({
   next_id: 2,
   shapes: [
@@ -228,6 +245,8 @@ describe("App share diagram URL (spec 0024)", () => {
 
   it("0024-A4: corrupted, unknown-version, and invalid-diagram hashes alert and keep the initial sample", async () => {
     for (const hash of [
+      "#d=v1.",
+      "#d=v1.bad*chars",
       "#d=v1.AAAA",
       "#d=v2.abc",
       await encodeDiagramHash(JSON.stringify({ next_id: 1, shapes: "bad" })),
@@ -245,23 +264,38 @@ describe("App share diagram URL (spec 0024)", () => {
 
   it("0024-A5: recorded mutations and file replacement remove any #d hash from the address bar", async () => {
     const hash = await encodeDiagramHash(SHARED_DIAGRAM);
-    window.history.replaceState(null, "", hash);
+    const urlWithHash = `${window.location.pathname}?ref=test${hash}`;
+    window.history.replaceState(null, "", urlWithHash);
     render(<App />);
     await waitFor(() => {
       expect(typeText()).toContain("Shared text");
     });
+    expect(window.location.search).toBe("?ref=test");
     expect(window.location.hash).toBe(hash);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    expect(window.location.search).toBe("?ref=test");
     expect(window.location.hash).toBe("");
 
-    window.history.replaceState(null, "", hash);
+    window.history.replaceState(null, "", urlWithHash);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(window.location.search).toBe("?ref=test");
+    expect(window.location.hash).toBe("");
+
+    window.history.replaceState(null, "", urlWithHash);
     const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
     const file = new File([SHARED_DIAGRAM], "diagram.json", { type: "application/json" });
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => {
       expect(typeText()).toContain("Shared text");
     });
+    expect(window.location.search).toBe("?ref=test");
+    expect(window.location.hash).toBe("");
+
+    window.history.replaceState(null, "", urlWithHash);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(window.location.search).toBe("?ref=test");
     expect(window.location.hash).toBe("");
   });
 
