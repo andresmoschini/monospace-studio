@@ -1,7 +1,7 @@
 ---
 id: 0012
 title: Clear the canvas in one undoable step
-status: draft
+status: implemented
 ---
 
 # 0012 — Clear the canvas in one undoable step
