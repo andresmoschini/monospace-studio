@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Description, WindowRect } from "./session/diagram-session.ts";
+import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import App from "./App.tsx";
 
 beforeEach(() => {
@@ -95,6 +96,26 @@ const BOX_AND_LINE: Description = {
       at: { x: 0, y: 5 },
       len: 6,
       orientation: "horizontal",
+      stroke: "light",
+    },
+  ],
+};
+
+const UNDEFINED_TEXT_BOX_AND_CONNECTOR: Description = {
+  next_id: 3,
+  shapes: [
+    {
+      kind: "box",
+      id: 1,
+      at: { x: 0, y: 0 },
+      size: { width: 10, height: 3 },
+      stroke: "light",
+    },
+    {
+      kind: "connector",
+      id: 2,
+      from: { at: { kind: "point", x: 10, y: 1 }, leaving: "right", terminal: { kind: "arm" } },
+      to: { at: { kind: "point", x: 15, y: 1 }, leaving: "left", terminal: { kind: "arm" } },
       stroke: "light",
     },
   ],
@@ -206,10 +227,11 @@ describe("App edit selected shape text (spec 0020)", () => {
     expect(fake.commands[1]).toEqual({ kind: "setText", id: 1, text: "Line 2" });
   });
 
-  it("0020-A2: a saved edit updates the picture, preserves selection and window, and clears the telemetry badge", async () => {
+  it("0020-A2: a saved edit updates the picture, preserves selection and non-zero window origin, and clears the telemetry badge", async () => {
     let label = "before";
     const fake = new FakeSession({
       description: BOX_AND_LINE,
+      footprint: () => ({ min: { x: 0, y: 0 }, max: { x: 199, y: 99 } }),
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
       onPerform: (command) => {
@@ -220,11 +242,27 @@ describe("App edit selected shape text (spec 0020)", () => {
         return null;
       },
     });
-    render(<App openSession={() => fake} />);
+    const { container } = render(<App openSession={() => fake} />);
 
     clickCell(0, 0);
-    fireEvent.click(editButton());
+    const viewport = container.querySelector("main.canvas-viewport");
+    if (viewport === null) {
+      throw new Error("canvas viewport not found");
+    }
+    viewport.scrollLeft = 40;
+    viewport.scrollTop = 30;
+    fireEvent.scroll(viewport);
+    await waitFor(() => {
+      const latest = fake.renderCalls[fake.renderCalls.length - 1];
+      expect(latest?.x ?? 0).toBeGreaterThan(0);
+      expect(latest?.y ?? 0).toBeGreaterThan(0);
+    });
+
     const beforeWindow = fake.renderCalls[fake.renderCalls.length - 1];
+    expect(beforeWindow?.x).toBeGreaterThan(0);
+    expect(beforeWindow?.y).toBeGreaterThan(0);
+
+    fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "after" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -233,6 +271,8 @@ describe("App edit selected shape text (spec 0020)", () => {
     const afterWindow = fake.renderCalls[fake.renderCalls.length - 1];
     expect(afterWindow?.x).toBe(beforeWindow?.x);
     expect(afterWindow?.y).toBe(beforeWindow?.y);
+    expect(viewport.scrollLeft).toBe(40);
+    expect(viewport.scrollTop).toBe(30);
 
     const fetchFn = vi.fn().mockResolvedValue(
       jsonResponse({
@@ -591,5 +631,45 @@ describe("App edit selected shape text (spec 0020)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(fake.commands).toEqual([{ kind: "setText", id: 1, text: "Old\nText" }]);
+  });
+
+  it("0020-A1: retires the edit-text ghost tool, disables without a session or for connectors, and pre-fills empty for undefined box text", () => {
+    expect(COMING_NEXT_TOOLS.some((tool) => tool.id === "edit-text")).toBe(false);
+
+    const failingOpen: OpenSession = () => {
+      throw new Error("open refused for test");
+    };
+    const first = render(<App openSession={failingOpen} />);
+    expect(editButton().disabled).toBe(true);
+    const editButtons = screen.getAllByRole("button", { name: /^Edit text$/i });
+    expect(editButtons).toHaveLength(1);
+    expect(editButtons[0]?.classList.contains("tool-btn-ghost")).toBe(false);
+    first.unmount();
+
+    const fake = editFake({
+      description: UNDEFINED_TEXT_BOX_AND_CONNECTOR,
+      owners: ownersWith([
+        [0, 0, 1],
+        [1, 0, 2],
+      ]),
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(1, 0);
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(editButton().disabled).toBe(true);
+    doubleClickCell(1, 0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(editButton().disabled).toBe(false);
+    fireEvent.click(editButton());
+    expect(dialogTextarea().value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    doubleClickCell(0, 0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(dialogTextarea().value).toBe("");
   });
 });
