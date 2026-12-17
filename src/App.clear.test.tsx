@@ -120,16 +120,19 @@ describe("App clear canvas (spec 0012)", () => {
     expect(pictureText()).not.toContain("Hello");
     expect(pictureText()).not.toContain("World!");
     expect(selectedText()).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(pictureText()).toBe(original);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(pictureText()).not.toContain("Hello");
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
