@@ -7,12 +7,16 @@ import type { DiagramSession, OpenSession } from "../session/diagram-session.ts"
 import { generateFromPrompt } from "./client.ts";
 import type { FetchFn, GenerationOutcome } from "./client.ts";
 
+export interface ApplyCandidateOptions {
+  keepDrawing: boolean;
+}
+
 export interface UseGenerationOptions {
   /**
    * Applies the validated candidate to the active session; contract: when it returns false it has
    * already freed the candidate session.
    */
-  applyCandidate: (session: DiagramSession) => boolean;
+  applyCandidate: (session: DiagramSession, options: ApplyCandidateOptions) => boolean;
   /** Single mount guard, injected from the session lifecycle hook; this hook creates no guard of its own. */
   isMounted: () => boolean;
   openSession: OpenSession;
@@ -27,7 +31,7 @@ export interface UseGeneration {
   isGenerating: boolean;
   generationError: string | null;
   telemetry: GenerationTelemetry | null;
-  submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  submit: (event: FormEvent<HTMLFormElement>, options?: ApplyCandidateOptions) => Promise<void>;
   /** Drops the telemetry badge only; a recorded edit is no longer attributed to a generation. */
   clearTelemetryBadge: () => void;
   /** Session replacement by file: clears the badge and any generation error, like adoption. */
@@ -82,19 +86,26 @@ export function useGeneration({
 
   // Internal adoption funnel (not exported): cleared runs only here, after a
   // successful candidate application, mirroring the session-scoped resets it implies.
-  function applyValidatedCandidate(session: DiagramSession): boolean {
-    const applied = applyCandidate(session);
+  function applyValidatedCandidate(
+    session: DiagramSession,
+    options: ApplyCandidateOptions,
+  ): boolean {
+    const applied = applyCandidate(session, options);
     if (applied) {
       dispatch({ type: "cleared" });
     }
     return applied;
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function submit(
+    event: FormEvent<HTMLFormElement>,
+    options?: ApplyCandidateOptions,
+  ): Promise<void> {
     event.preventDefault();
     if (inFlightRef.current) {
       return;
     }
+    const keepDrawing = options?.keepDrawing ?? false;
     if (prompt.trim().length === 0) {
       dispatch({
         type: "failed",
@@ -118,7 +129,7 @@ export function useGeneration({
         return;
       }
       if (result.status === "success") {
-        if (applyValidatedCandidate(result.session)) {
+        if (applyValidatedCandidate(result.session, { keepDrawing })) {
           dispatch({ type: "succeeded", telemetry: result.telemetry });
         } else {
           // Adoption refused: the candidate is already freed by the callback

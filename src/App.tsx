@@ -11,7 +11,7 @@ import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import { useGeneration } from "./generation/use-generation.ts";
-import { replaceWithCandidate } from "./generation/apply.ts";
+import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
   extentCellsFor,
@@ -149,6 +149,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [hasShapes, setHasShapes] = useState<boolean>(false);
+  const [keepDrawing, setKeepDrawing] = useState<boolean>(false);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -437,16 +438,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // (clear then import), keeping the render window origin and scroll position;
   // with no active session it is adopted through the replacement path instead.
   const applyCandidate = useCallback(
-    (candidate: DiagramSession): boolean => {
+    (candidate: DiagramSession, options: { keepDrawing: boolean }): boolean => {
       const session = getSession();
       if (session === null) {
         return replaceSessionAndClearSelection(candidate);
       }
       try {
-        replaceWithCandidate(session, candidate);
+        if (options.keepDrawing) {
+          importCandidate(session, candidate);
+        } else {
+          replaceWithCandidate(session, candidate);
+        }
       } catch (error) {
-        // Rollback already undid the clear when the import threw; render
-        // whatever the session holds now and show the error as an alert.
+        // In replace mode the rollback already undid the clear; in keep mode
+        // no clear ran. Render whatever the session holds now and show the
+        // error as an alert.
         renderCurrentWindow(session, { source: "session", resetOrigin: false });
         applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
         return false;
@@ -908,9 +914,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             isGenerating={generation.isGenerating}
             generationError={generation.generationError}
             telemetry={generation.telemetry}
+            keepDrawing={keepDrawing}
             onPromptChange={generation.setPrompt}
+            onKeepDrawingChange={setKeepDrawing}
             onSubmit={(event) => {
-              void generation.submit(event);
+              void generation.submit(event, { keepDrawing });
             }}
           />
 

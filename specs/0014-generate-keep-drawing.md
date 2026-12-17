@@ -1,7 +1,7 @@
 ---
 id: 0014
 title: Generate without clearing the current drawing
-status: draft
+status: implemented
 ---
 
 # 0014 — Generate without clearing the current drawing
