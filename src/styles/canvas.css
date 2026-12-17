@@ -146,6 +146,11 @@ pre.diagram-canvas {
   line-height: 1.15;
   white-space: pre;
   overflow: visible;
+  cursor: default;
+}
+
+pre.diagram-canvas.has-clickable-cell {
+  cursor: pointer;
 }
 
 .diagram-selection {

@@ -1,10 +1,10 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactElement, RefObject } from "react";
 import type { WindowRect } from "../session/diagram-session.ts";
 import { cellAtPoint } from "./geometry.ts";
 import type { ScrollableSizePx } from "./geometry.ts";
 import type { ColumnRuler } from "./rulers.ts";
-import { selectionLines } from "./selection.ts";
+import { selectionLines, shapeIdAtCell } from "./selection.ts";
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
@@ -55,10 +55,21 @@ export function CanvasViewport({
     () => (pictureText === null ? null : selectionLines(pictureText, owners, selectedShapeId)),
     [pictureText, owners, selectedShapeId],
   );
+  const [hoveredTarget, setHoveredTarget] = useState<{
+    owners: (number | null)[][];
+    window: WindowRect;
+  } | null>(null);
+  const isOverShape =
+    onCellPress !== undefined &&
+    hoveredTarget !== null &&
+    hoveredTarget.owners === owners &&
+    hoveredTarget.window === renderedWindow;
 
-  function handlePress(event: MouseEvent<HTMLPreElement>): void {
-    if (onCellPress === undefined || renderedWindow === null) {
-      return;
+  function cellFromMouseEvent(
+    event: MouseEvent<HTMLPreElement>,
+  ): { row: number; column: number } | null {
+    if (renderedWindow === null) {
+      return null;
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const computed = getComputedStyle(event.currentTarget);
@@ -66,7 +77,7 @@ export function CanvasViewport({
     const paddingTop = Number.parseFloat(computed.paddingTop);
     const contentLeft = rect.left + (Number.isFinite(paddingLeft) ? paddingLeft : 0);
     const contentTop = rect.top + (Number.isFinite(paddingTop) ? paddingTop : 0);
-    const cell = cellAtPoint({
+    return cellAtPoint({
       pointerX: event.clientX,
       pointerY: event.clientY,
       contentLeft,
@@ -75,9 +86,38 @@ export function CanvasViewport({
       lineHeight,
       window: renderedWindow,
     });
+  }
+
+  function handlePress(event: MouseEvent<HTMLPreElement>): void {
+    if (onCellPress === undefined) {
+      return;
+    }
+    const cell = cellFromMouseEvent(event);
     if (cell !== null) {
       onCellPress(cell);
     }
+  }
+
+  function handleMouseMove(event: MouseEvent<HTMLPreElement>): void {
+    if (onCellPress === undefined || renderedWindow === null) {
+      setHoveredTarget((current) => (current === null ? current : null));
+      return;
+    }
+    const cell = cellFromMouseEvent(event);
+    const shapeId = cell === null ? null : shapeIdAtCell(owners, renderedWindow, cell);
+    setHoveredTarget((current) => {
+      if (shapeId === null) {
+        return current === null ? current : null;
+      }
+      if (current !== null && current.owners === owners && current.window === renderedWindow) {
+        return current;
+      }
+      return { owners, window: renderedWindow };
+    });
+  }
+
+  function handleMouseLeave(): void {
+    setHoveredTarget((current) => (current === null ? current : null));
   }
 
   return (
@@ -145,9 +185,11 @@ export function CanvasViewport({
               }}
             >
               <pre
-                className="diagram-canvas"
+                className={isOverShape ? "diagram-canvas has-clickable-cell" : "diagram-canvas"}
                 data-testid="diagram-output"
                 onClick={handlePress}
+                onMouseMove={handleMouseMove}
+                onMouseLeave={handleMouseLeave}
                 style={{
                   left: originX * charWidth,
                   top: originY * lineHeight,

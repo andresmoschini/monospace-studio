@@ -1,6 +1,7 @@
 import type { CSSProperties, RefObject } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { WindowRect } from "../session/diagram-session.ts";
 import { CanvasViewport } from "./CanvasViewport.tsx";
 
 function refObject<T extends HTMLElement>(): RefObject<T | null> {
@@ -11,13 +12,14 @@ interface RenderViewportOptions {
   pictureText?: string;
   owners?: (number | null)[][];
   selectedShapeId?: number | null;
+  renderedWindow?: WindowRect;
 }
 
-function renderViewport(
+function viewportElement(
   onCellPress: (cell: { row: number; column: number }) => void,
   options: RenderViewportOptions = {},
-): void {
-  render(
+) {
+  return (
     <CanvasViewport
       viewportRef={refObject<HTMLElement>()}
       probeRef={refObject<HTMLDivElement>()}
@@ -29,7 +31,7 @@ function renderViewport(
       pictureText={options.pictureText ?? "diagram"}
       owners={options.owners ?? []}
       selectedShapeId={options.selectedShapeId ?? null}
-      renderedWindow={{ x: 10, y: 20, width: 5, height: 4 }}
+      renderedWindow={options.renderedWindow ?? { x: 10, y: 20, width: 5, height: 4 }}
       originX={10}
       originY={20}
       scrollableSizePx={{ width: 500, height: 400 }}
@@ -39,8 +41,15 @@ function renderViewport(
       columnRuler={{ labels: "", ticks: "" }}
       rowRuler={""}
       onCellPress={onCellPress}
-    />,
+    />
   );
+}
+
+function renderViewport(
+  onCellPress: (cell: { row: number; column: number }) => void,
+  options: RenderViewportOptions = {},
+): ReturnType<typeof render> {
+  return render(viewportElement(onCellPress, options));
 }
 
 function stubPreGeometry(): HTMLElement {
@@ -148,5 +157,123 @@ describe("CanvasViewport selection highlight", () => {
 
     expect(onCellPress).toHaveBeenCalledTimes(1);
     expect(onCellPress).toHaveBeenCalledWith({ row: 20, column: 10 });
+  });
+});
+
+describe("CanvasViewport pointer cursor", () => {
+  const OWNERS: (number | null)[][] = [
+    [1, 2, null, null, null],
+    [1, 2, null, null, null],
+  ];
+
+  it("0017-A1: hovering owned cells applies has-clickable-cell for selected or unselected shapes", () => {
+    const onCellPress = vi.fn();
+    renderViewport(onCellPress, {
+      pictureText: "AB...",
+      owners: OWNERS,
+      selectedShapeId: null,
+    });
+    const pre = stubPreGeometry();
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+
+    fireEvent.mouseMove(pre, { clientX: 129, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+  });
+
+  it("0017-A2: hovering an unowned cell or outside the grid removes has-clickable-cell", () => {
+    renderViewport(vi.fn(), {
+      pictureText: "AB...",
+      owners: OWNERS,
+      selectedShapeId: null,
+    });
+    const pre = stubPreGeometry();
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+
+    fireEvent.mouseMove(pre, { clientX: 139, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    fireEvent.mouseMove(pre, { clientX: 200, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
+  });
+
+  it("0017-A3: leaving the pre removes has-clickable-cell", () => {
+    renderViewport(vi.fn(), {
+      pictureText: "AB...",
+      owners: OWNERS,
+      selectedShapeId: null,
+    });
+    const pre = stubPreGeometry();
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+
+    fireEvent.mouseLeave(pre);
+    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
+  });
+
+  it("0017-A4: changing owners or the rendered window clears the hover class until the next move", () => {
+    const onCellPress = vi.fn();
+    const ownersA: (number | null)[][] = [[1, null, null, null, null]];
+    const ownersB: (number | null)[][] = [[1, null, null, null, null]];
+    const windowA: WindowRect = { x: 10, y: 20, width: 5, height: 4 };
+    const windowB: WindowRect = { x: 10, y: 20, width: 5, height: 4 };
+    const result = renderViewport(onCellPress, {
+      pictureText: "A....",
+      owners: ownersA,
+      renderedWindow: windowA,
+    });
+    const pre = stubPreGeometry();
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+
+    result.rerender(
+      viewportElement(onCellPress, {
+        pictureText: "A....",
+        owners: ownersB,
+        renderedWindow: windowA,
+      }),
+    );
+    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+
+    result.rerender(
+      viewportElement(onCellPress, {
+        pictureText: "A....",
+        owners: ownersB,
+        renderedWindow: windowB,
+      }),
+    );
+    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
+  });
+
+  it("0017-A5: hovering never clicks, changes the text or disturbs the selection mark", () => {
+    const onCellPress = vi.fn();
+    renderViewport(onCellPress, {
+      pictureText: "AB...",
+      owners: OWNERS,
+      selectedShapeId: 1,
+    });
+    const pre = stubPreGeometry();
+    const before = pre.textContent;
+    const marksBefore = pre.querySelectorAll("mark.diagram-selection").length;
+
+    fireEvent.mouseMove(pre, { clientX: 119, clientY: 122 });
+    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+    expect(onCellPress).not.toHaveBeenCalled();
+    expect(pre.textContent).toBe(before);
+    expect(pre.querySelectorAll("mark.diagram-selection").length).toBe(marksBefore);
+
+    fireEvent.mouseLeave(pre);
+    expect(onCellPress).not.toHaveBeenCalled();
+    expect(pre.textContent).toBe(before);
+    expect(pre.querySelectorAll("mark.diagram-selection").length).toBe(marksBefore);
   });
 });
