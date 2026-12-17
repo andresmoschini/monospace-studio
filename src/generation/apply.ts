@@ -18,8 +18,10 @@ export function importCandidate(
 }
 
 // Replaces the active session's picture as two recorded steps: clear, then import. On an
-// already-empty canvas the clear answers null (no step) and only the import is recorded. The
-// candidate session is freed exactly once either way.
+// already-empty canvas the clear answers null (no step) and only the import is recorded. If the
+// import throws after clear ran, the clear is undone and the import error rethrown; a throwing
+// rollback rethrows the rollback error instead. The candidate session is freed exactly once
+// either way.
 export function replaceWithCandidate(
   session: DiagramSession,
   candidate: DiagramSession,
@@ -30,5 +32,11 @@ export function replaceWithCandidate(
     freeDiagramSession(candidate);
     throw error;
   }
-  return importCandidate(session, candidate);
+  try {
+    return importCandidate(session, candidate);
+  } catch (error) {
+    // A throwing rollback propagates its own error instead of `error`.
+    session.undo();
+    throw error;
+  }
 }
