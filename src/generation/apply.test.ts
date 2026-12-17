@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Description } from "../session/diagram-session.ts";
 import { FakeSession } from "../test/support/fake-session.ts";
-import { importCandidate } from "./apply.ts";
+import { importCandidate, replaceWithCandidate } from "./apply.ts";
 
 const CANDIDATE: Description = {
   next_id: 2,
@@ -39,6 +39,34 @@ describe("apply candidate helpers", () => {
 
     expect(result).toBeNull();
     expect(active.commands).toEqual([{ kind: "import", diagram: { next_id: 1, shapes: [] } }]);
+    expect(candidate.freeCount).toBe(1);
+  });
+
+  it("0013-A1: replaceWithCandidate performs clear then import and frees the candidate once", () => {
+    const active = new FakeSession({
+      onPerform: (command) =>
+        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+    });
+    const candidate = new FakeSession({ description: CANDIDATE });
+
+    const result = replaceWithCandidate(active, candidate);
+
+    expect(result).toBe("whole");
+    expect(active.commands).toEqual([{ kind: "clear" }, { kind: "import", diagram: CANDIDATE }]);
+    expect(candidate.freeCount).toBe(1);
+  });
+
+  it("0013-A3: replaceWithCandidate on an empty canvas leaves only the import step", () => {
+    const active = new FakeSession({
+      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+    });
+    const candidate = new FakeSession({ description: CANDIDATE });
+
+    const result = replaceWithCandidate(active, candidate);
+
+    expect(result).toBe("whole");
+    expect(active.commands[0]).toEqual({ kind: "clear" });
+    expect(active.commands[1]).toEqual({ kind: "import", diagram: CANDIDATE });
     expect(candidate.freeCount).toBe(1);
   });
 

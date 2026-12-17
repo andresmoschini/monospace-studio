@@ -16,3 +16,19 @@ export function importCandidate(
     freeDiagramSession(candidate);
   }
 }
+
+// Replaces the active session's picture as two recorded steps: clear, then import. On an
+// already-empty canvas the clear answers null (no step) and only the import is recorded. The
+// candidate session is freed exactly once either way.
+export function replaceWithCandidate(
+  session: DiagramSession,
+  candidate: DiagramSession,
+): CandidateStepResult {
+  try {
+    session.perform({ kind: "clear" });
+  } catch (error) {
+    freeDiagramSession(candidate);
+    throw error;
+  }
+  return importCandidate(session, candidate);
+}
