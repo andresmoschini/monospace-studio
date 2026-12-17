@@ -266,7 +266,7 @@ export function Toolbar({
           disabled={!canUndo}
           onClick={onUndo}
           aria-keyshortcuts="Control+Z Meta+Z"
-          title="Undo the last edit (Ctrl-Z / Cmd-Z)"
+          title="Undo the last edit (Ctrl+Z / Cmd+Z)"
         >
           <span className="tool-icon" aria-hidden="true">
             ⤺
@@ -282,7 +282,7 @@ export function Toolbar({
           disabled={!canRedo}
           onClick={onRedo}
           aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-          title="Redo the last undone edit (Ctrl-Shift-Z / Ctrl-Y / Cmd-Shift-Z)"
+          title="Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)"
         >
           <span className="tool-icon" aria-hidden="true">
             ⤻

@@ -557,13 +557,13 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
         name: "Undo",
         kbd: "Ctrl+Z",
         keyshortcuts: "Control+Z Meta+Z",
-        title: "Undo the last edit (Ctrl-Z / Cmd-Z)",
+        title: "Undo the last edit (Ctrl+Z / Cmd+Z)",
       },
       {
         name: "Redo",
         kbd: "Ctrl+Y",
         keyshortcuts: "Control+Shift+Z Meta+Shift+Z Control+Y",
-        title: "Redo the last undone edit (Ctrl-Shift-Z / Ctrl-Y / Cmd-Shift-Z)",
+        title: "Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)",
       },
     ];
 
