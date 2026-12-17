@@ -26,9 +26,11 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    the diagram as plain text, adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer
    to preview upcoming tools (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
-   replaces the picture with a generated diagram, or click a shape on the canvas to select it, move
-   it one cell at a time, and undo or redo the edit. Open a saved `.json` diagram, or save the
-   current one as JSON or plain text. Upcoming next: more editing commands.
+   generates a diagram that can be undone or redone, clears the canvas with `Clear` (undo restores
+   it), or checks **Keep current drawing** to add the generated diagram without clearing. Click a
+   shape on the canvas to select it, move it one cell at a time, and undo or redo the edit. Open a
+   saved `.json` diagram, or save the current one as JSON or plain text. Upcoming next: more editing
+   commands.
 
 ## Completed Editor Shell
 
@@ -49,6 +51,10 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Interactive canvas selection with one-cell moves and session undo/redo (Spec 0008)
 - [x] Open saved `.json` diagrams and save the current diagram as JSON or complete plain text
       (Spec 0007)
+- [x] Clear the canvas as one undoable step from the toolbar (Spec 0012)
+- [x] Generate into the live session as undoable steps, with rollback on import failure (Spec 0013)
+- [x] Keep current drawing option when generating without clearing (Spec 0014)
+- [x] Occupied-area hint sent to the model in keep mode (Spec 0015)
 
 ## Unified Journey Progress
 
