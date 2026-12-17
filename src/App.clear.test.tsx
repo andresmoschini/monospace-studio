@@ -189,6 +189,111 @@ describe("App clear canvas (spec 0012)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("0012-A5: a throwing clear shows an alert and leaves picture, selection and availability unchanged", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) =>
+        `${window.width > 0 ? "still here" : ""}`.padEnd(window.width, " ") + "\n",
+      canUndo: true,
+      canRedo: false,
+      onPerform: (command) => {
+        if (command.kind === "clear") {
+          throw new Error("clear refused for test");
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(0, 0);
+    const before = pictureText();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("clear refused for test");
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0012-A6: a null clear answer changes nothing", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidate: JSON.stringify({
+            next_id: 2,
+            shapes: [
+              {
+                kind: "box",
+                id: 1,
+                at: { x: 0, y: 0 },
+                size: { width: 16, height: 3 },
+                stroke: "light",
+                text: "Login",
+              },
+            ],
+          }),
+          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+    const candidate = new FakeSession({
+      description: {
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 16, height: 3 },
+            stroke: "light",
+            text: "Login",
+          },
+        ],
+      },
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n",
+      canUndo: true,
+      canRedo: false,
+      onPerform: () => null,
+    });
+    const initial = new FakeSession({ description: TWO_BOXES });
+    const queue: FakeSession[] = [initial, candidate];
+    render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "a login box" } },
+    );
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    const before = pictureText();
+    const rendersBefore = candidate.renderCalls.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(candidate.commands).toEqual([{ kind: "clear" }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toBe(before);
+    expect(candidate.renderCalls).toHaveLength(rendersBefore);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("0012-A7: undo answering whole clears the selection and re-renders the picture", () => {
     let label = "before undo";
     const fake = new FakeSession({
