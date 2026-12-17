@@ -546,4 +546,50 @@ describe("App edit selected shape text (spec 0020)", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("0020-A2 0020-A3: restores focus to the opener on Save and Cancel and ignores Alt/IME Ctrl+Enter", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+
+    const trigger = editButton();
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    expect(document.activeElement).toBe(dialogTextarea());
+
+    // Alt+Ctrl+Enter and IME composition must not save or close.
+    fireEvent.keyDown(dialogTextarea(), { key: "Enter", ctrlKey: true, altKey: true });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(fake.commands).toEqual([]);
+
+    const imeComposing = new KeyboardEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(imeComposing, "isComposing", { value: true });
+    dialogTextarea().dispatchEvent(imeComposing);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(fake.commands).toEqual([]);
+
+    fireEvent.keyDown(dialogTextarea(), { key: "Enter", ctrlKey: true, keyCode: 229 });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(fake.commands).toEqual([]);
+
+    // Cancel restores focus to the trigger.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    // Save restores focus to the trigger too.
+    fireEvent.click(trigger);
+    expect(document.activeElement).toBe(dialogTextarea());
+    fireEvent.keyDown(dialogTextarea(), { key: "Enter", ctrlKey: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(fake.commands).toEqual([{ kind: "setText", id: 1, text: "Old\nText" }]);
+  });
 });

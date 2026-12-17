@@ -167,6 +167,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   const viewportRef = useRef<HTMLElement | null>(null);
   const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const shouldRestoreFocusRef = useRef<boolean>(false);
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
   const rulerYRef = useRef<HTMLDivElement | null>(null);
@@ -436,6 +438,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   });
 
   const resetTextEditor = useCallback((): void => {
+    shouldRestoreFocusRef.current = false;
+    previousFocusRef.current = null;
     setEditingShapeId(null);
     setEditingText("");
     setEditingError(null);
@@ -568,6 +572,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   useEffect(() => {
     if (editingShapeId !== null) {
       textEditorRef.current?.focus();
+      return;
+    }
+    if (shouldRestoreFocusRef.current) {
+      shouldRestoreFocusRef.current = false;
+      const previousFocus = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previousFocus !== null && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
     }
   }, [editingShapeId]);
 
@@ -848,8 +861,20 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (shape.kind !== "box") {
       return;
     }
+    if (editingShapeId === null) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    shouldRestoreFocusRef.current = false;
     setEditingShapeId(shape.id);
     setEditingText(shape.text ?? "");
+    setEditingError(null);
+  }
+
+  function closeTextEditor(): void {
+    shouldRestoreFocusRef.current = true;
+    setEditingShapeId(null);
+    setEditingText("");
     setEditingError(null);
   }
 
@@ -883,7 +908,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleCancelTextEdit(): void {
-    resetTextEditor();
+    closeTextEditor();
   }
 
   function handleSaveTextEdit(): void {
@@ -899,7 +924,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       setEditingError(String(error));
       return;
     }
-    resetTextEditor();
+    closeTextEditor();
     if (touched === null) {
       return;
     }
@@ -913,7 +938,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       handleCancelTextEdit();
       return;
     }
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    if (
+      event.key === "Enter" &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.nativeEvent.isComposing &&
+      event.keyCode !== 229
+    ) {
       event.preventDefault();
       event.stopPropagation();
       handleSaveTextEdit();

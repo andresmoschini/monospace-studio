@@ -19,6 +19,7 @@ describe("global stylesheet entry", () => {
       '@import "./styles/canvas.css";',
       '@import "./styles/roadmap.css";',
       '@import "./styles/status-bar.css";',
+      '@import "./styles/text-editor.css";',
       '@import "./styles/responsive.css";',
     ]);
   });
