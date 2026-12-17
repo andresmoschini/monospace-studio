@@ -13,7 +13,7 @@ import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import type { OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
-import { isEditableTarget, isTargetInside } from "./shortcuts.ts";
+import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
@@ -1006,6 +1006,20 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
       event.preventDefault();
       handleDeleteShape();
+      return;
+    }
+    if (key === "Enter") {
+      if (
+        plainModifier ||
+        event.shiftKey ||
+        editTextDisabled ||
+        roadmapBlocksCanvas ||
+        isInteractiveControlTarget(event.target)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      handleEditText();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {

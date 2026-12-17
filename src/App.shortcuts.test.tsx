@@ -311,6 +311,161 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fake.commands).toEqual([]);
     expect(fake.undoCalls).toBe(0);
   });
+
+  it("Enter opens the text editor for a selected box without inserting a newline", () => {
+    const fake = sessionWith({
+      description: {
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 8, height: 3 },
+            stroke: "light",
+            text: "Hello",
+          },
+        ],
+      },
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(false);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    const textarea = screen.getByLabelText("Box text") as unknown as HTMLTextAreaElement;
+    expect(textarea.value).toBe("Hello");
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  it("Enter is a no-op without a selected box, with modifiers, on editable targets, on interactive controls, or when Roadmap blocks canvas", () => {
+    const fake = sessionWith({
+      description: {
+        next_id: 4,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 4, height: 3 },
+            stroke: "light",
+            text: "Box",
+          },
+          {
+            kind: "line",
+            id: 2,
+            at: { x: 0, y: 4 },
+            len: 4,
+            orientation: "horizontal",
+            stroke: "light",
+          },
+          {
+            kind: "connector",
+            id: 3,
+            from: {
+              at: { kind: "point", x: 5, y: 1 },
+              leaving: "right",
+              terminal: { kind: "arm" },
+            },
+            to: {
+              at: { kind: "point", x: 9, y: 1 },
+              leaving: "left",
+              terminal: { kind: "symbol", style: "arrow" },
+            },
+            stroke: "light",
+          },
+        ],
+      },
+      owners: ownersWith([
+        [0, 0, 1],
+        [1, 0, 2],
+        [2, 0, 3],
+      ]),
+    });
+    render(<App openSession={() => fake} />);
+
+    // Nothing selected
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Non-box shapes (line and connector)
+    clickCell(1, 0);
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    clickCell(2, 0);
+    expect(selectedText()).toBe("Selected shape: 3");
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Select the box and verify modifier keys, editable targets, interactive controls, and roadmap guards
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    expect(fireEvent.keyDown(window, { key: "Enter", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Enter", ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Enter", metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Enter", altKey: true })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const prompt = screen.getByPlaceholderText(
+      "A login box with a field above a button, both inside a frame",
+    );
+    fireEvent.keyDown(prompt, { key: "Enter" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const moveRight = screen.getByRole("button", { name: "Move right" });
+    expect(fireEvent.keyDown(moveRight, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const roadmapLink = screen.getByRole("link", { name: "monospace project" });
+    expect(fireEvent.keyDown(roadmapLink, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const fixture = document.createElement("div");
+    const input = document.createElement("input");
+    input.type = "text";
+    const link = document.createElement("a");
+    link.href = "https://example.com";
+    link.textContent = "External";
+    const summary = document.createElement("summary");
+    summary.textContent = "Details";
+    const roleButton = document.createElement("div");
+    roleButton.setAttribute("role", "button");
+    const roleLink = document.createElement("span");
+    roleLink.setAttribute("role", "link");
+    fixture.append(input, link, summary, roleButton, roleLink);
+    document.body.appendChild(fixture);
+    try {
+      expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(link, { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(summary, { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(roleButton, { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(roleLink, { key: "Enter" })).toBe(true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      fixture.remove();
+    }
+
+    expect(fireEvent.keyDown(screen.getByTestId("roadmap-now"), { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    cleanup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+      })),
+    );
+    const mobileFake = sessionWith();
+    render(<App openSession={() => mobileFake} />);
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
 
 describe("isEditableTarget", () => {

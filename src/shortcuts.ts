@@ -6,9 +6,17 @@ function toElement(target: EventTarget | null): Element | null {
   return target instanceof Node ? target.parentElement : null;
 }
 
+const INTERACTIVE_CONTROL_SELECTOR = 'button, a[href], summary, [role="button"], [role="link"]';
+
 export function isTargetInside(target: EventTarget | null, selector: string): boolean {
   const element = toElement(target);
   return element !== null && element.closest(selector) !== null;
+}
+
+// True when the target (or an ancestor) is an interactive control whose
+// native activation uses Enter, so global Enter shortcuts must not hijack it.
+export function isInteractiveControlTarget(target: EventTarget | null): boolean {
+  return isTargetInside(target, INTERACTIVE_CONTROL_SELECTOR);
 }
 
 // True for targets where plain key presses belong to text editing, not to
