@@ -155,7 +155,7 @@ export function buildMessages(
   let systemContent = GENERATE_SYSTEM_PROMPT;
   if (occupied !== undefined && occupied !== null) {
     systemContent = `${GENERATE_SYSTEM_PROMPT}${occupiedPlacementBlock(occupied)}`;
-  } else if (currentDiagram !== undefined && currentDiagram !== null) {
+  } else if (currentDiagram !== undefined && currentDiagram !== null && currentDiagram.length > 0) {
     systemContent = `${GENERATE_SYSTEM_PROMPT}${currentDiagramBlock(currentDiagram)}`;
   }
   const messages: ChatMessage[] = [

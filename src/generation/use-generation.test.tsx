@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_CURRENT_DIAGRAM_LENGTH } from "../../shared/generate-contract.ts";
 import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
 import type { DiagramSession, OpenSession } from "../session/diagram-session.ts";
 import { FakeSession } from "../test/support/fake-session.ts";
@@ -144,6 +145,44 @@ describe("useGeneration", () => {
 
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledWith("draw a login box", occupied, null);
+  });
+
+  it("0023-A2: a non-null currentDiagram reaches the generator", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result, applyCandidate } = setup({ generate });
+    const currentDiagram = JSON.stringify({ next_id: 1, shapes: [] });
+
+    await submitPrompt(result, "rename Old to New", { mode: "modify", currentDiagram });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith("rename Old to New", null, currentDiagram);
+    expect(applyCandidate).toHaveBeenCalledWith(candidate, { mode: "modify" });
+  });
+
+  it("0023-A2: oversized currentDiagram emits no request, sets the contract length error and keeps the badge", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    expect(generate).toHaveBeenCalledTimes(1);
+
+    await submitPrompt(result, "rename Old to New", {
+      mode: "modify",
+      currentDiagram: "x".repeat(MAX_CURRENT_DIAGRAM_LENGTH + 1),
+    });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.current.generationError).toBe(
+      `currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters`,
+    );
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.isGenerating).toBe(false);
   });
 
   it("0011-A5 0006-A6: a second success replaces the previous badge", async () => {

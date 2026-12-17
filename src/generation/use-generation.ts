@@ -1,6 +1,6 @@
 import { useReducer, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
+import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
 import type {
   GenerationMode,
   GenerationTelemetry,
@@ -125,6 +125,13 @@ export function useGeneration({
       dispatch({
         type: "failed",
         error: `Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`,
+      });
+      return;
+    }
+    if (currentDiagram !== null && currentDiagram.length > MAX_CURRENT_DIAGRAM_LENGTH) {
+      dispatch({
+        type: "failed",
+        error: `currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters`,
       });
       return;
     }

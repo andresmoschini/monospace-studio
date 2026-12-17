@@ -814,6 +814,7 @@ describe("Worker iterative AI editing (spec 0023)", () => {
       { role: "user", content: "rename Old to New" },
     ]);
     expect(without[0]?.content).not.toContain("<current_diagram>");
+    expect(buildMessages("rename Old to New", undefined, undefined, "")).toEqual(without);
 
     const repaired = buildMessages(
       "rename Old to New",
