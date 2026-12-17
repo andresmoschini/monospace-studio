@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import type { Command, Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
 
@@ -218,6 +218,26 @@ describe("App clear canvas (spec 0012)", () => {
       ),
     );
     let failRender = false;
+    let failClear = false;
+    const onPerform = (command: Command): number | "whole" | null => {
+      if (command.kind === "clear") {
+        if (failClear) {
+          failRender = true;
+        }
+        return "whole";
+      }
+      if (command.kind === "import") {
+        return "whole";
+      }
+      return null;
+    };
+    const renderText = (window: WindowRect): string =>
+      `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n";
+    const onRender = (): void => {
+      if (failRender) {
+        throw new Error("render failed after clear");
+      }
+    };
     const candidate = new FakeSession({
       description: {
         next_id: 2,
@@ -233,22 +253,19 @@ describe("App clear canvas (spec 0012)", () => {
         ],
       },
       owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n",
-      onRender: () => {
-        if (failRender) {
-          throw new Error("render failed after clear");
-        }
-      },
-      onPerform: (command) => {
-        if (command.kind === "clear") {
-          failRender = true;
-          return "whole";
-        }
-        return null;
-      },
+      renderText,
+      onRender,
+      onPerform,
       canUndo: true,
     });
-    const initial = new FakeSession({ description: TWO_BOXES });
+    const initial = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText,
+      onRender,
+      onPerform,
+      canUndo: true,
+    });
     const queue: FakeSession[] = [initial, candidate];
     render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
 
@@ -263,6 +280,7 @@ describe("App clear canvas (spec 0012)", () => {
     fireEvent.submit(form);
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
 
+    failClear = true;
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
 
     expect(screen.getByRole("alert").textContent).toContain("render failed after clear");
