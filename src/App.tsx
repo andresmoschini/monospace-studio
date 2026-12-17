@@ -8,6 +8,7 @@ import type {
   RenderedPicture,
   WindowRect,
 } from "./session/diagram-session.ts";
+import { freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
@@ -719,7 +720,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       try {
         json = await decodeDiagramHash(hash);
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && window.location.hash === hash) {
           applyOutcome({
             ...lastOutcomeRef.current,
             error: `Invalid shared diagram link: ${String(error)}`,
@@ -727,14 +728,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         }
         return;
       }
-      if (cancelled) {
+      if (cancelled || window.location.hash !== hash) {
         return;
       }
       let session: DiagramSession;
       try {
         session = openSession(json);
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && window.location.hash === hash) {
           applyOutcome({
             ...lastOutcomeRef.current,
             error: `Invalid shared diagram link: ${String(error)}`,
@@ -742,7 +743,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         }
         return;
       }
-      if (cancelled) {
+      if (cancelled || window.location.hash !== hash) {
+        freeDiagramSession(session);
         return;
       }
       if (replaceSessionAndClearSelection(session, { clearHash: false })) {

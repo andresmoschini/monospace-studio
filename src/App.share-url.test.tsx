@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
 import { MAX_SHARE_URL_LENGTH, decodeDiagramHash, encodeDiagramHash } from "./share/url-codec.ts";
+import type { OpenSession } from "./session/diagram-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 
 beforeEach(() => {
@@ -55,6 +57,66 @@ function randomText(length: number): string {
     result += alphabet[state % alphabet.length];
   }
   return result;
+}
+
+function createDeferred<T = void>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason?: unknown) => void;
+} {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function stubDeferredDecompression(): {
+  started: Promise<void>;
+  finished: Promise<void>;
+  release: () => void;
+} {
+  const NativeDecompressionStream = globalThis.DecompressionStream;
+  const gate = createDeferred();
+  const started = createDeferred();
+  const finished = createDeferred();
+
+  class DeferredDecompressionStream {
+    readonly writable: WritableStream<BufferSource>;
+    readonly readable: ReadableStream<Uint8Array<ArrayBuffer>>;
+
+    constructor(format: CompressionFormat) {
+      const inner = new NativeDecompressionStream(format);
+      this.writable = inner.writable;
+      const innerReader = inner.readable.getReader();
+      this.readable = new ReadableStream<Uint8Array<ArrayBuffer>>({
+        async pull(controller) {
+          started.resolve();
+          await gate.promise;
+          const { done, value } = await innerReader.read();
+          if (done) {
+            controller.close();
+            finished.resolve();
+          } else {
+            controller.enqueue(value);
+          }
+        },
+        cancel(reason) {
+          finished.resolve();
+          return innerReader.cancel(reason);
+        },
+      });
+    }
+  }
+
+  vi.stubGlobal("DecompressionStream", DeferredDecompressionStream);
+  return {
+    started: started.promise,
+    finished: finished.promise,
+    release: () => gate.resolve(),
+  };
 }
 
 describe("App share diagram URL (spec 0024)", () => {
@@ -198,5 +260,85 @@ describe("App share diagram URL (spec 0024)", () => {
       expect(typeText()).toContain("Shared text");
     });
     expect(window.location.hash).toBe("");
+  });
+
+  it("0024-A3 0024-A5: ignores stale startup hash decode after Clear or Open JSON and frees aborted sessions", async () => {
+    const hash = await encodeDiagramHash(SHARED_DIAGRAM);
+
+    // 1. Clear during pending decode prevents stale hash adoption and skips openSession.
+    window.history.replaceState(null, "", hash);
+    const clearDefer = stubDeferredDecompression();
+    const clearOpenSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
+    const clearView = render(<App openSession={clearOpenSpy} />);
+    await clearDefer.started;
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(window.location.hash).toBe("");
+    clearDefer.release();
+    await clearDefer.finished;
+    await Promise.resolve();
+    expect(clearOpenSpy).toHaveBeenCalledTimes(1);
+    expect(typeText()).not.toContain("Shared text");
+    expect(screen.queryByRole("alert")).toBeNull();
+    clearView.unmount();
+    vi.unstubAllGlobals();
+
+    // 2. Open JSON during pending decode keeps the opened diagram.
+    window.history.replaceState(null, "", hash);
+    const openDefer = stubDeferredDecompression();
+    const openJsonSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
+    const openedDiagram = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 16, height: 3 },
+          stroke: "light",
+          text: "Opened file",
+        },
+      ],
+    });
+    const openView = render(<App openSession={openJsonSpy} />);
+    await openDefer.started;
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const file = new File([openedDiagram], "opened.json", { type: "application/json" });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => {
+      expect(typeText()).toContain("Opened file");
+    });
+    expect(window.location.hash).toBe("");
+    openDefer.release();
+    await openDefer.finished;
+    await Promise.resolve();
+    expect(openJsonSpy).toHaveBeenCalledTimes(2);
+    expect(typeText()).toContain("Opened file");
+    expect(typeText()).not.toContain("Shared text");
+    openView.unmount();
+    vi.unstubAllGlobals();
+
+    // 3. Hash change before post-open adoption frees the newly opened session instead of leaking it.
+    window.history.replaceState(null, "", hash);
+    const abortedSessions: FakeSession[] = [];
+    const postOpenSpy = vi.fn<OpenSession>((desc) => {
+      if (typeof desc === "string") {
+        window.history.replaceState(null, "", window.location.pathname);
+        const session = new FakeSession({
+          description: desc,
+          renderText: (win) => `${"Shared text".padEnd(win.width, " ")}\n`,
+        });
+        abortedSessions.push(session);
+        return session;
+      }
+      return openWasmSession(desc);
+    });
+    render(<App openSession={postOpenSpy} />);
+    await waitFor(() => {
+      expect(postOpenSpy).toHaveBeenCalledTimes(2);
+      expect(abortedSessions[0]?.freed).toBe(true);
+    });
+    expect(abortedSessions[0]?.freeCount).toBe(1);
+    expect(typeText()).toContain("Hello");
+    expect(typeText()).not.toContain("Shared text");
   });
 });
