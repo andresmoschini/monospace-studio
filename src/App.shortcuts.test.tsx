@@ -154,11 +154,15 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     });
     render(<App openSession={() => fake} />);
 
-    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
-    fireEvent.keyDown(window, { key: "z", metaKey: true });
-    fireEvent.keyDown(window, { key: "Z", ctrlKey: true, shiftKey: true });
-    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
-    fireEvent.keyDown(window, { key: "y", ctrlKey: true });
+    expect(fireEvent.keyDown(window, { key: "z", ctrlKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "z", metaKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "Z", ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "y", ctrlKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "y", metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "y", ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "z", ctrlKey: true, altKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "y", ctrlKey: true, altKey: true })).toBe(true);
 
     expect(fake.undoCalls).toBe(2);
     expect(fake.redoCalls).toBe(3);
@@ -224,6 +228,14 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(screen.getByTestId("roadmap")).toBeTruthy();
     expect(selectedText()).toBe("Selected shape: 1");
 
+    fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(selectedText()).toBe("Selected shape: 1");
+
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("roadmap")).toBeNull();
     expect(selectedText()).toBe("Selected shape: 1");
@@ -232,6 +244,36 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(selectedText()).toBe("No shape selected");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(fake.commands).toEqual([]);
+  });
+
+  it("0021-A5: ignores IME composition keystrokes on Escape and other shortcuts", () => {
+    const fake = sessionWith({
+      onUndo: () => "whole",
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    expect(
+      fireEvent.keyDown(screen.getByLabelText("Box text"), { key: "Escape", isComposing: true }),
+    ).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Escape", isComposing: true })).toBe(true);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    expect(fireEvent.keyDown(window, { key: "Escape", isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Process", keyCode: 229 })).toBe(true);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    closeRoadmap();
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "z", ctrlKey: true, isComposing: true })).toBe(true);
+    expect(fake.commands).toEqual([]);
+    expect(fake.undoCalls).toBe(0);
   });
 });
 

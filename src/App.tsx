@@ -586,7 +586,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }, [editingShapeId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     keyDownHandlerRef.current = handleGlobalKeyDown;
   });
 
@@ -948,12 +948,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleTextEditorKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      handleCancelTextEdit();
-      return;
-    }
     if (
       event.key === "Enter" &&
       (event.ctrlKey || event.metaKey) &&
@@ -968,7 +962,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleGlobalKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented) {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
       return;
     }
     if (event.key === "Escape") {
@@ -1021,7 +1015,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         }
         return;
       }
-      if ((lower === "z" && event.shiftKey) || (lower === "y" && !event.shiftKey)) {
+      if (
+        (lower === "z" && event.shiftKey) ||
+        (event.ctrlKey && !event.metaKey && lower === "y" && !event.shiftKey)
+      ) {
         if (canRedo) {
           event.preventDefault();
           handleHistoryStep("redo");
