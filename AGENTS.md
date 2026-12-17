@@ -87,6 +87,9 @@ there are two of each.
 
 - Commit messages are not in the gate: they are not in the tree, so the gate cannot see them. The
   `commit-msg` hook checks them locally and `.github/workflows/commitlint.yml` checks them in CI.
+- Linear history is not in the gate for the same reason: commit parentage is not in the tree. The
+  `pre-merge-commit` hook checks it locally and `.github/workflows/linear-history.yml` checks it in
+  CI.
 - Links between documents are unchecked. Nothing verifies that a file named here exists.
 - The `pre-commit` hook checks the working tree, not the staged snapshot.
 - Typechecking is a gate step (`typecheck`, `tsc -b`), not a command beside the gate: the app and

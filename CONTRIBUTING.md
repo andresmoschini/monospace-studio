@@ -105,6 +105,9 @@ hook every contributor had to install by hand would be a rule nobody checked.
   beginning `ses_`) and stamps `OpenCode-Session:`. Two keys because neither client's id resumes the
   other's conversation. A missing or malformed id stamps nothing and never blocks a commit;
   `--if-exists doNothing` keeps `--amend` from being re-stamped.
+- `pre-merge-commit` refuses a merge commit on any branch but `main`; rebase instead. It only runs
+  where the hooks are installed, so `.github/workflows/linear-history.yml` fails a pull request that
+  contains merge commits, measured against its base branch.
 - The gate's `git-state` step verifies, from the index, that every tracked hook is mode `100755`
   with a `#!/bin/sh` first line — on Windows `git add` otherwise records `100644` and Git silently
   skips the hook. `npm run fix` sets the bit.
