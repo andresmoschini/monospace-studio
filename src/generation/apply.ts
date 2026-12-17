@@ -26,8 +26,9 @@ export function replaceWithCandidate(
   session: DiagramSession,
   candidate: DiagramSession,
 ): CandidateStepResult {
+  let cleared: CandidateStepResult | undefined;
   try {
-    session.perform({ kind: "clear" });
+    cleared = session.perform({ kind: "clear" });
   } catch (error) {
     freeDiagramSession(candidate);
     throw error;
@@ -35,8 +36,12 @@ export function replaceWithCandidate(
   try {
     return importCandidate(session, candidate);
   } catch (error) {
-    // A throwing rollback propagates its own error instead of `error`.
-    session.undo();
+    // Only a recorded clear is rolled back; an already-empty canvas answered null and recorded
+    // no step, so undoing would revert an earlier history entry. A throwing rollback propagates
+    // its own error instead of `error`.
+    if (cleared !== null && cleared !== undefined) {
+      session.undo();
+    }
     throw error;
   }
 }

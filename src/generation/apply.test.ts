@@ -86,6 +86,22 @@ describe("apply candidate helpers", () => {
     expect(candidate.freeCount).toBe(1);
   });
 
+  it("0013-A8: an empty canvas clear answering null is not undone when import throws", () => {
+    const active = new FakeSession({
+      onPerform: (command) => {
+        if (command.kind === "import") {
+          throw new Error("import refused for test");
+        }
+        return null;
+      },
+    });
+    const candidate = new FakeSession({ description: CANDIDATE });
+
+    expect(() => replaceWithCandidate(active, candidate)).toThrow("import refused for test");
+    expect(active.undoCalls).toBe(0);
+    expect(candidate.freeCount).toBe(1);
+  });
+
   it("0013-A8: a throwing rollback surfaces the rollback error and still frees the candidate", () => {
     const active = new FakeSession({
       onPerform: (command) => {
