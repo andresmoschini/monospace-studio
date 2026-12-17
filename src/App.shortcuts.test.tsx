@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
-import { isEditableTarget } from "./shortcuts.ts";
+import { getToolbarShortcutLabels, isApplePlatform, isEditableTarget } from "./shortcuts.ts";
 import App from "./App.tsx";
 
 beforeEach(() => {
@@ -465,6 +465,117 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
     expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+
+    const expected: Array<{
+      name: string;
+      kbd: string;
+      keyshortcuts: string;
+      title: string;
+    }> = [
+      {
+        name: "Move up",
+        kbd: "↑",
+        keyshortcuts: "ArrowUp",
+        title: "Move the selected shape up one cell (↑)",
+      },
+      {
+        name: "Move down",
+        kbd: "↓",
+        keyshortcuts: "ArrowDown",
+        title: "Move the selected shape down one cell (↓)",
+      },
+      {
+        name: "Move left",
+        kbd: "←",
+        keyshortcuts: "ArrowLeft",
+        title: "Move the selected shape left one cell (←)",
+      },
+      {
+        name: "Move right",
+        kbd: "→",
+        keyshortcuts: "ArrowRight",
+        title: "Move the selected shape right one cell (→)",
+      },
+      {
+        name: "Delete",
+        kbd: "Del",
+        keyshortcuts: "Delete Backspace",
+        title: "Delete the selected shape (Del / Backspace; undo restores it)",
+      },
+      {
+        name: "Edit text",
+        kbd: "Enter",
+        keyshortcuts: "Enter",
+        title: "Edit the selected box's text (Enter or double-click)",
+      },
+      {
+        name: "Undo",
+        kbd: "Ctrl+Z",
+        keyshortcuts: "Control+Z Meta+Z",
+        title: "Undo the last edit (Ctrl-Z / Cmd-Z)",
+      },
+      {
+        name: "Redo",
+        kbd: "Ctrl+Y",
+        keyshortcuts: "Control+Shift+Z Meta+Shift+Z Control+Y",
+        title: "Redo the last undone edit (Ctrl-Shift-Z / Ctrl-Y / Cmd-Shift-Z)",
+      },
+    ];
+
+    for (const item of expected) {
+      const button = screen.getByRole("button", { name: item.name });
+      expect(button.getAttribute("aria-keyshortcuts")).toBe(item.keyshortcuts);
+      expect(button.getAttribute("title")).toBe(item.title);
+      const kbd = button.querySelector("kbd.tool-shortcut");
+      expect(kbd).not.toBeNull();
+      expect(kbd?.getAttribute("aria-hidden")).toBe("true");
+      expect(kbd?.textContent).toBe(item.kbd);
+    }
+
+    for (const name of [
+      "Clear",
+      "Zoom (100%)",
+      "Grid & Rulers",
+      "Copy diagram as text",
+      "Save diagram as JSON",
+      "Save diagram as text",
+    ]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.querySelector("kbd.tool-shortcut")).toBeNull();
+      expect(button.getAttribute("aria-keyshortcuts")).toBeNull();
+    }
+
+    cleanup();
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    expect(isApplePlatform()).toBe(true);
+    expect(getToolbarShortcutLabels(true)).toEqual({
+      moveUp: "↑",
+      moveDown: "↓",
+      moveLeft: "←",
+      moveRight: "→",
+      delete: "⌫",
+      editText: "Enter",
+      undo: "⌘Z",
+      redo: "⌘⇧Z",
+    });
+    const macFake = sessionWith();
+    render(<App openSession={() => macFake} />);
+    expect(
+      screen.getByRole("button", { name: "Delete" }).querySelector("kbd.tool-shortcut")
+        ?.textContent,
+    ).toBe("⌫");
+    expect(
+      screen.getByRole("button", { name: "Undo" }).querySelector("kbd.tool-shortcut")?.textContent,
+    ).toBe("⌘Z");
+    expect(
+      screen.getByRole("button", { name: "Redo" }).querySelector("kbd.tool-shortcut")?.textContent,
+    ).toBe("⌘⇧Z");
   });
 });
 

@@ -19,6 +19,38 @@ export function isInteractiveControlTarget(target: EventTarget | null): boolean 
   return isTargetInside(target, INTERACTIVE_CONTROL_SELECTOR);
 }
 
+export interface ToolbarShortcutLabels {
+  moveUp: string;
+  moveDown: string;
+  moveLeft: string;
+  moveRight: string;
+  delete: string;
+  editText: string;
+  undo: string;
+  redo: string;
+}
+
+export function isApplePlatform(): boolean {
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+  const platform = navigator.platform || navigator.userAgent;
+  return /\b(Mac|iPhone|iPad|iPod)/i.test(platform);
+}
+
+export function getToolbarShortcutLabels(isApple: boolean): ToolbarShortcutLabels {
+  return {
+    moveUp: "↑",
+    moveDown: "↓",
+    moveLeft: "←",
+    moveRight: "→",
+    delete: isApple ? "⌫" : "Del",
+    editText: "Enter",
+    undo: isApple ? "⌘Z" : "Ctrl+Z",
+    redo: isApple ? "⌘⇧Z" : "Ctrl+Y",
+  };
+}
+
 // True for targets where plain key presses belong to text editing, not to
 // canvas or history shortcuts: inputs, textareas, selects and contenteditable
 // elements (including descendants and Text nodes inside them).
