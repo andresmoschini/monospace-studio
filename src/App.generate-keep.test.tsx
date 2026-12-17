@@ -195,25 +195,34 @@ describe("App keep current drawing (spec 0014)", () => {
   });
 
   it("0014-A5: a failed generation in keep mode alerts and leaves picture, history and badge unchanged", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(jsonResponse({ error: "Rate limit exceeded" }, 429)),
-    );
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        successResponse(
+          JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Seed")] }),
+          "seed-model",
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse({ error: "Rate limit exceeded" }, 429));
+    vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App />);
-    openJsonFile(JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Left")] }));
-    await waitFor(() => {
-      expect(pictureText()).toContain("Left");
-    });
+
+    submitPrompt(container, "a seed box");
+    expect((await screen.findByTestId("generation-telemetry")).textContent).toContain("seed-model");
     const before = pictureText();
+    const undoBefore = disabled("Undo");
+    const redoBefore = disabled("Redo");
+    expect(undoBefore).toBe(false);
+    expect(redoBefore).toBe(true);
 
     fireEvent.click(keepDrawingCheckbox());
     submitPrompt(container, "a right box");
 
     expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
     expect(pictureText()).toBe(before);
-    expect(disabled("Undo")).toBe(true);
-    expect(disabled("Redo")).toBe(true);
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(disabled("Undo")).toBe(undoBefore);
+    expect(disabled("Redo")).toBe(redoBefore);
+    expect(screen.getByTestId("generation-telemetry").textContent).toContain("seed-model");
   });
 
   it("0014-A6: with no active session, a keep-mode generation adopts the candidate", async () => {
