@@ -7,7 +7,9 @@ export interface PromptBarProps {
   isGenerating: boolean;
   generationError: string | null;
   telemetry: GenerationTelemetry | null;
+  keepDrawing: boolean;
   onPromptChange: (value: string) => void;
+  onKeepDrawingChange: (value: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -16,7 +18,9 @@ export function PromptBar({
   isGenerating,
   generationError,
   telemetry,
+  keepDrawing,
   onPromptChange,
+  onKeepDrawingChange,
   onSubmit,
 }: PromptBarProps): ReactElement {
   return (
@@ -35,6 +39,14 @@ export function PromptBar({
           onChange={(event) => onPromptChange(event.target.value)}
           placeholder="A login box with a field above a button, both inside a frame"
         />
+        <label className="prompt-keep">
+          <input
+            type="checkbox"
+            checked={keepDrawing}
+            onChange={(event) => onKeepDrawingChange(event.target.checked)}
+          />
+          Keep current drawing
+        </label>
         <button type="submit" className="prompt-submit" disabled={isGenerating}>
           {isGenerating ? "Generating…" : "Generate diagram"}
         </button>

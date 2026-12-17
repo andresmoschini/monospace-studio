@@ -149,6 +149,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [hasShapes, setHasShapes] = useState<boolean>(false);
+  const [keepDrawing, setKeepDrawing] = useState<boolean>(false);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -908,7 +909,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             isGenerating={generation.isGenerating}
             generationError={generation.generationError}
             telemetry={generation.telemetry}
+            keepDrawing={keepDrawing}
             onPromptChange={generation.setPrompt}
+            onKeepDrawingChange={setKeepDrawing}
             onSubmit={(event) => {
               void generation.submit(event);
             }}
