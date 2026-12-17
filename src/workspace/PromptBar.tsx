@@ -2,6 +2,8 @@ import { useRef } from "react";
 import type { FormEvent, KeyboardEvent, ReactElement } from "react";
 import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
 import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
+import { STARTER_PROMPTS } from "./starter-prompts.ts";
+import type { StarterPrompt } from "./starter-prompts.ts";
 
 export interface PromptBarProps {
   prompt: string;
@@ -13,30 +15,6 @@ export interface PromptBarProps {
   onKeepDrawingChange: (value: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
-
-interface StarterPrompt {
-  label: string;
-  prompt: string;
-}
-
-const STARTER_PROMPTS: readonly StarterPrompt[] = [
-  {
-    label: "Service flow",
-    prompt: "A client box that sends requests to an API box, which queries a database below it",
-  },
-  {
-    label: "Sequence diagram",
-    prompt: "A login sequence diagram with Browser, Auth service, and Database lifelines",
-  },
-  {
-    label: "Team tree",
-    prompt: "An org tree with a CEO box connected to two team boxes below it",
-  },
-  {
-    label: "Login form",
-    prompt: "A login box with a field above a button, both inside a frame",
-  },
-];
 
 export function PromptBar({
   prompt,

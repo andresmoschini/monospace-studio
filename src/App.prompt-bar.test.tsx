@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { STARTER_PROMPTS } from "./workspace/starter-prompts.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -14,13 +15,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-
-const STARTER_PROMPTS = [
-  { label: "Service flow" },
-  { label: "Sequence diagram" },
-  { label: "Team tree" },
-  { label: "Login form" },
-] as const;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -181,20 +175,34 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
   it("0018-A4: starter chips render, fill and focus the textarea, and do not auto-submit", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
-    render(<App />);
+    const { container } = render(<App />);
 
     expect(STARTER_PROMPTS.length).toBeGreaterThanOrEqual(3);
+    const main = container.querySelector(".prompt-bar-main");
+    const examples = container.querySelector(".prompt-examples");
+    expect(main).not.toBeNull();
+    expect(examples).not.toBeNull();
+    expect((main as HTMLElement).compareDocumentPosition(examples as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     for (const example of STARTER_PROMPTS) {
       expect(screen.getByRole("button", { name: example.label })).toBeTruthy();
     }
 
     const first = STARTER_PROMPTS[0];
-    if (first === undefined) {
+    const second = STARTER_PROMPTS[1];
+    if (first === undefined || second === undefined) {
       throw new Error("missing starter prompt");
     }
-    fireEvent.click(screen.getByRole("button", { name: first.label }));
+    expect(first.prompt).not.toBe(second.prompt);
 
-    expect(promptInput().value.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: first.label }));
+    expect(promptInput().value).toBe(first.prompt);
+    expect(document.activeElement).toBe(promptInput());
+
+    fireEvent.change(promptInput(), { target: { value: "existing draft text" } });
+    fireEvent.click(screen.getByRole("button", { name: second.label }));
+    expect(promptInput().value).toBe(second.prompt);
     expect(document.activeElement).toBe(promptInput());
     expect(fetchFn).not.toHaveBeenCalled();
   });
