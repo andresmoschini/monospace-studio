@@ -153,6 +153,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [editingShapeId, setEditingShapeId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState<string>("");
+  const [editingError, setEditingError] = useState<string | null>(null);
   const [hasShapes, setHasShapes] = useState<boolean>(false);
   const [keepDrawing, setKeepDrawing] = useState<boolean>(false);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
@@ -826,6 +827,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     setEditingShapeId(shape.id);
     setEditingText(shape.text ?? "");
+    setEditingError(null);
   }
 
   function handleEditText(): void {
@@ -860,6 +862,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   function handleCancelTextEdit(): void {
     setEditingShapeId(null);
     setEditingText("");
+    setEditingError(null);
   }
 
   function handleSaveTextEdit(): void {
@@ -872,11 +875,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     try {
       touched = session.perform({ kind: "setText", id: editingShapeId, text });
     } catch (error) {
-      showSessionActionError(error);
+      setEditingError(String(error));
       return;
     }
     setEditingShapeId(null);
     setEditingText("");
+    setEditingError(null);
     if (touched === null) {
       return;
     }
@@ -1114,6 +1118,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               value={editingText}
               onChange={(event) => setEditingText(event.target.value)}
             />
+            {editingError !== null ? (
+              <p className="text-editor-error" role="alert">
+                {editingError}
+              </p>
+            ) : null}
             <div className="text-editor-actions">
               <button type="button" onClick={handleSaveTextEdit}>
                 Save

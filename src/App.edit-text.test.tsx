@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
@@ -363,10 +363,20 @@ describe("App edit selected shape text (spec 0020)", () => {
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
 
-  it("0020-A5: a throwing setText shows an alert and leaves picture, selection and availability unchanged", () => {
+  it("0020-A5: a throwing setText surfaces a scoped alert inside the dialog, keeps draft text, and clears on reopen/cancel/save", () => {
+    let shouldThrow = true;
+    let label = "before";
     const fake = editFake({
-      onPerform: () => {
-        throw new Error("setText refused for test");
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      onPerform: (command) => {
+        if (command.kind !== "setText") {
+          return null;
+        }
+        if (shouldThrow) {
+          throw new Error("setText refused for test");
+        }
+        label = command.text ?? "";
+        return command.id;
       },
     });
     render(<App openSession={() => fake} />);
@@ -377,10 +387,35 @@ describe("App edit selected shape text (spec 0020)", () => {
     fireEvent.change(dialogTextarea(), { target: { value: "Broken" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(screen.getByRole("alert").textContent).toContain("setText refused for test");
+    const dialog = screen.getByRole("dialog");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(within(dialog).getByRole("alert").textContent).toContain("setText refused for test");
+    expect(dialogTextarea().value).toBe("Broken");
     expect(pictureText()).toBe(before);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    // Canceling dismisses both the modal and its scoped alert without changing the picture.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toBe(before);
+
+    // Reopening starts clean, and a subsequent error clears when a retry Save succeeds.
+    fireEvent.click(editButton());
+    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    fireEvent.change(dialogTextarea(), { target: { value: "Retry broken" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toContain(
+      "setText refused for test",
+    );
+
+    shouldThrow = false;
+    fireEvent.change(dialogTextarea(), { target: { value: "Recovered" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toContain("Recovered");
   });
 });

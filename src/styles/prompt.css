@@ -234,6 +234,17 @@
   padding: 0.45rem 0.6rem;
 }
 
+.text-editor-error {
+  margin: 0;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
 .text-editor-actions {
   display: flex;
   justify-content: flex-end;
