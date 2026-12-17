@@ -126,8 +126,7 @@ export function useGeneration({
         generate ??
         ((text: string, occupiedRect?: OccupiedRect | null) =>
           generateFromPrompt(text, { fetchFn, openSession, occupied: occupiedRect ?? null }));
-      const result =
-        occupied === null ? await runGenerate(prompt) : await runGenerate(prompt, occupied);
+      const result = await runGenerate(prompt, occupied);
       if (!isMounted()) {
         // Unmounted while in flight: no cleanup will run again for the accepted
         // session, so free it here instead of adopting it on a dead component.
