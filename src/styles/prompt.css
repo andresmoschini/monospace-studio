@@ -53,6 +53,29 @@
   opacity: 0.55;
 }
 
+.prompt-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.38rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.prompt-keep input[type="checkbox"] {
+  accent-color: var(--accent-sky);
+  margin: 0;
+}
+
+.prompt-keep input[type="checkbox"]:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 2px;
+}
+
 .prompt-submit {
   padding: 0.42rem 0.8rem;
   border-radius: 0.45rem;
