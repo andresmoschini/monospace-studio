@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
 
@@ -84,6 +85,13 @@ function ownersWith(
   };
 }
 
+const ONE_BOX: Description = {
+  next_id: 2,
+  shapes: [
+    { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+  ],
+};
+
 const TWO_BOXES: Description = {
   next_id: 3,
   shapes: [
@@ -161,6 +169,32 @@ describe("App delete selected shape (spec 0019)", () => {
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("0019-A2: deleting the last shape disables Clear, Undo re-enables it, and Redo disables it again", () => {
+    render(<App openSession={() => openWasmSession(ONE_BOX)} />);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(deleteButton());
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("0019-A3: a null remove is a silent no-op", () => {
