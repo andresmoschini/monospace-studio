@@ -147,6 +147,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
+  const [hasShapes, setHasShapes] = useState<boolean>(false);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -378,6 +379,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
 
       originRef.current = origin;
+      if (source === "session") {
+        try {
+          setHasShapes(session.describe().shapes.length > 0);
+        } catch {
+          // Without a readable description the previous availability stands.
+        }
+      }
       const changed = outcomeDiffers(previous, nextOutcome);
       if (changed) {
         if (scrollSync !== null) {
@@ -776,7 +784,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   // Undo/redo availability is read from the active session on every render, so
   // the buttons are disabled exactly when the session reports no history step.
+  // Clear is disabled when there is no active session or the diagram holds no
+  // shapes; `hasShapes` is tracked from session renders instead of asking
+  // `describe()` on every prompt keystroke.
   const activeSession = getSession();
+  const clearDisabled = activeSession === null || !hasShapes;
   let canUndo = false;
   let canRedo = false;
   if (activeSession !== null) {
@@ -824,9 +836,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           selectedShapeId={selectedShapeId}
           canUndo={canUndo}
           canRedo={canRedo}
+          clearDisabled={clearDisabled}
           onMove={handleMoveShape}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
+          onClear={() => undefined}
           onOpenFile={(file) => {
             void handleOpenFile(file);
           }}

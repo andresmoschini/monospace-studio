@@ -66,6 +66,38 @@ const TWO_BOXES: Description = {
 };
 
 describe("App clear canvas (spec 0012)", () => {
+  it("0012-A3: Clear is disabled without an active session or shapes, and Undo/Redo follow canUndo/canRedo", () => {
+    const failingOpen: OpenSession = () => {
+      throw new Error("open refused for test");
+    };
+    const first = render(<App openSession={failingOpen} />);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+    first.unmount();
+
+    const empty = new FakeSession({
+      description: { next_id: 1, shapes: [] },
+      canUndo: true,
+      canRedo: true,
+    });
+    const emptyRender = render(<App openSession={() => empty} />);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+    emptyRender.unmount();
+
+    const filled = new FakeSession({
+      description: TWO_BOXES,
+      canUndo: false,
+      canRedo: true,
+    });
+    render(<App openSession={() => filled} />);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("0012-A7: undo answering whole clears the selection and re-renders the picture", () => {
     let label = "before undo";
     const fake = new FakeSession({

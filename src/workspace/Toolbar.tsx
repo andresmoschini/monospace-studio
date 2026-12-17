@@ -18,9 +18,11 @@ export interface ToolbarProps {
   selectedShapeId: number | null;
   canUndo: boolean;
   canRedo: boolean;
+  clearDisabled: boolean;
   onMove: (by: MoveBy) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onClear: () => void;
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
   onSaveText: () => void;
@@ -38,9 +40,11 @@ export function Toolbar({
   selectedShapeId,
   canUndo,
   canRedo,
+  clearDisabled,
   onMove,
   onUndo,
   onRedo,
+  onClear,
   onOpenFile,
   onSaveJson,
   onSaveText,
@@ -221,6 +225,18 @@ export function Toolbar({
             ⤻
           </span>
           <span className="tool-label">Redo</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={clearDisabled}
+          onClick={onClear}
+          title="Clear the canvas (undo restores it)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ✕
+          </span>
+          <span className="tool-label">Clear</span>
         </button>
       </div>
 
