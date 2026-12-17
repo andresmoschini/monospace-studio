@@ -21,10 +21,16 @@ round. Only the success path changes. On success, with a live active session:
    is already empty the engine answers `null` and records no step.
 2. `session.perform({ kind: "import", diagram })` imports the candidate (monospace#473), where
    `diagram` is the candidate session's `describe()` — the validated shapes, verbatim, under fresh
-   identities.
+   identities. If the accepted candidate has no shapes (`shapes: []`, accepted by spec 0006),
+   `import` answers `null` and records no step (so only `clear` is recorded on a non-empty canvas,
+   or zero steps on an already-empty canvas); the transfer still succeeds, frees the candidate
+   session, re-renders, clears selection and alert, and updates the telemetry badge from the
+   response.
 3. The candidate's validation session is freed after the transfer, whether the import succeeded or
    threw, and the combined picture is rendered into the current render window (spec 0009), which
-   keeps its origin and scroll position.
+   keeps its origin and scroll position. Because generation on a live session no longer replaces the
+   session, spec 0009 A10's origin and scroll reset to `(0, 0)` applies only to session-replacement
+   flows (opening a file under spec 0007, or adopting a candidate when no active session exists).
 
 Generation therefore records **two steps** on a non-empty canvas and **one** on an empty canvas.
 After a generation, one Undo removes the generated shapes and leaves an empty canvas, a second Undo
@@ -85,4 +91,6 @@ All user-facing copy is in English.
 - A single-step replace, or grouping `clear` and `import` into one undoable step.
 - Changing the Worker, its prompt or the request contract.
 - Scrolling to the generated shapes; the scroll position is kept.
+- Disabling or gating concurrent canvas or file edits (`Open`, `Clear`, `Move`, `Undo`, `Redo`)
+  while a generation request is in flight.
 - Interactive editing, files and Clear (specs 0007, 0008 and 0012).

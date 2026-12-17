@@ -20,10 +20,11 @@ Clear differs from the _New_ empty diagram of issue #33, which replaces the sess
 with an empty history. Because the step itself is the safety net, Clear asks for no confirmation.
 
 The control lives in the left toolbar beside Undo and Redo, labelled **Clear**, and is disabled
-exactly while the diagram holds no shapes (`session.describe().shapes` is empty), so an empty canvas
-offers nothing to clear. If the session nevertheless answers `null` — `clear` on an empty diagram
-records no step, following monospace#285 — the handler is a no-op: no alert, no re-render side
-effects, and selection, telemetry badge and history availability stay as they were.
+whenever there is no active session or the diagram holds no shapes (`session.describe().shapes` is
+empty), so an empty or unavailable canvas offers nothing to clear. If the session nevertheless
+answers `null` — `clear` on an empty diagram records no step, following monospace#285 — the handler
+is a no-op: no alert, no re-render side effects, and selection, telemetry badge and history
+availability stay as they were.
 
 A successful clear clears the selection, the generation telemetry badge of spec 0006 and any active
 alert (spec 0003). It keeps the current render window origin and scroll position. If a session call
@@ -43,9 +44,9 @@ widened by the `monospace-wasm` v0.1.11 bump that precedes this spec's implement
   `session.perform`, with no confirmation prompt, renders an empty canvas, and clears the selection.
 - A2: One Undo after a clear restores the pre-clear picture exactly, and one Redo empties the canvas
   again.
-- A3: The Clear control is disabled if and only if the diagram holds no shapes, and Undo and Redo
-  stay disabled exactly when `session.canUndo()` and `session.canRedo()` answer `false`, before and
-  after clear, undo and redo.
+- A3: The Clear control is disabled if and only if there is no active session or the diagram holds
+  no shapes, and Undo and Redo stay disabled exactly when `session.canUndo()` and
+  `session.canRedo()` answer `false`, before and after clear, undo and redo.
 - A4: A successful clear clears the generation telemetry badge and any active alert.
 - A5: When the session throws during clear, the page shows the error as a visible alert
   (`role="alert"`) and leaves the picture, selection and history availability unchanged.

@@ -12,7 +12,8 @@ The prompt bar gains a **Keep current drawing** checkbox, unchecked by default. 
 generation replaces the picture exactly as spec 0013 defines it. Checked, the generation is added on
 top of what the canvas already holds: the accepted candidate is imported with
 `session.perform({ kind: "import", diagram })` and **no `clear` is performed**, so exactly one step
-is recorded, the existing shapes stay, and the generated shapes land in front of them in the drawing
+is recorded for a non-empty candidate (zero steps if the accepted candidate has `shapes: []`, as in
+spec 0013), the existing shapes stay, and the generated shapes land in front of them in the drawing
 order. One Undo removes exactly the generated shapes and one Redo restores them.
 
 The checkbox is plain component state: it lives while the page is open and is neither persisted in
@@ -53,3 +54,5 @@ All user-facing copy is in English.
 - Placing generated shapes away from the existing drawing (spec 0015); this spec imports verbatim.
 - Choosing which existing shapes to keep, or merging by selection.
 - Scrolling to the generated shapes.
+- Disabling or gating concurrent canvas or file edits while a generation request is in flight (same
+  as spec 0013).

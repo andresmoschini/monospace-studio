@@ -22,16 +22,20 @@ the footprint is not `null`; it never sends it in replace mode or on an empty ca
 default layout rules apply. A repair request for the same generation carries the same `occupied`
 value.
 
-The Worker validates `occupied` as numbers only: both corners are integers in the `i16` range
-(-32768 to 32767) and `min` does not exceed `max` on either axis. A malformed `occupied` is refused
-with HTTP 400 before any upstream call, like the other malformed bodies of spec 0006 A4. Only the
-four validated numbers ever reach the prompt, never any text from the request.
+The Worker validates `occupied` strictly as a plain object with `min` and `max` corners whose `x`
+and `y` values are integers in the `i16` range (-32768 to 32767) and where `min` does not exceed
+`max` on either axis. Any other value (`null`, arrays, primitives, missing corners or coordinates,
+non-integers, out-of-range numbers, or `min > max`) is refused with HTTP 400 before any upstream
+call, like the other malformed bodies of spec 0006 A4. Only the four validated numbers ever reach
+the prompt, never any text from the request.
 
-When `occupied` is valid, the Worker adds a conditional block to the model messages stating that the
-rectangle is already occupied and that the new diagram must be laid out entirely outside it — below
-it, starting two rows after `max.y`, unless the prompt says otherwise — overriding the default start
-near `(2, 1)`. When `occupied` is absent, the messages are exactly what they are today. The cost is
-a few prompt tokens and no extra round trip.
+When `occupied` is valid, the Worker appends a conditional block to the system message stating that
+the rectangle is already occupied and that the new diagram must be laid out entirely outside it —
+preferring below it (starting two rows after `max.y` when that stays within the schema coordinate
+bound of 32767, otherwise beside it), unless the prompt says otherwise — overriding the default
+start near `(2, 1)`. Appending to the system message also ensures the repair round inherits the same
+placement constraint automatically. When `occupied` is absent, the messages are byte-identical to
+today's. The cost is a few prompt tokens and no extra round trip.
 
 ## Acceptance criteria
 
@@ -39,8 +43,9 @@ a few prompt tokens and no extra round trip.
   session's footprint, and a repair request for that generation carries the same value.
 - A2: In replace mode, or when the footprint is `null`, the generation request carries no `occupied`
   field.
-- A3: The Worker rejects a malformed `occupied` — a non-integer, an out-of-range value, or a `min`
-  greater than a `max` — with HTTP 400, without calling the upstream provider.
+- A3: The Worker rejects a malformed `occupied` — `null`, a non-object, missing fields, a
+  non-integer, an out-of-range value, or a `min` greater than a `max` — with HTTP 400, without
+  calling the upstream provider.
 - A4: When `occupied` is valid, the messages sent to the provider contain the four rectangle numbers
   and the placement instruction; when it is absent, they are identical to the messages sent without
   this spec.
