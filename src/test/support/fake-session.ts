@@ -14,9 +14,9 @@ export interface FakeSessionOptions {
   owners?: (number | null)[][] | ((window: WindowRect) => (number | null)[][]);
   onRender?: (window: WindowRect, callIndex: number) => void;
   onDescribe?: () => Description;
-  onPerform?: (command: Command) => number | null;
-  onUndo?: () => number | null;
-  onRedo?: () => number | null;
+  onPerform?: (command: Command) => number | "whole" | null;
+  onUndo?: () => number | "whole" | null;
+  onRedo?: () => number | "whole" | null;
   canUndo?: boolean | (() => boolean);
   canRedo?: boolean | (() => boolean);
   onFree?: () => void;
@@ -41,9 +41,9 @@ export class FakeSession implements DiagramSession {
     (number | null)[][] | ((window: WindowRect) => (number | null)[][]) | undefined;
   private readonly onRenderOption: ((window: WindowRect, callIndex: number) => void) | undefined;
   private readonly onDescribeOption: (() => Description) | undefined;
-  private readonly onPerformOption: ((command: Command) => number | null) | undefined;
-  private readonly onUndoOption: (() => number | null) | undefined;
-  private readonly onRedoOption: (() => number | null) | undefined;
+  private readonly onPerformOption: ((command: Command) => number | "whole" | null) | undefined;
+  private readonly onUndoOption: (() => number | "whole" | null) | undefined;
+  private readonly onRedoOption: (() => number | "whole" | null) | undefined;
   private readonly canUndoOption: boolean | (() => boolean);
   private readonly canRedoOption: boolean | (() => boolean);
   private readonly onFreeOption: (() => void) | undefined;
@@ -121,19 +121,19 @@ export class FakeSession implements DiagramSession {
       : JSON.stringify(this.descriptionValue);
   }
 
-  perform(command: Command): number | null {
+  perform(command: Command): number | "whole" | null {
     this.assertAlive();
     this.commands.push(command);
     return this.onPerformOption !== undefined ? this.onPerformOption(command) : null;
   }
 
-  undo(): number | null {
+  undo(): number | "whole" | null {
     this.assertAlive();
     this.undoCalls += 1;
     return this.onUndoOption !== undefined ? this.onUndoOption() : null;
   }
 
-  redo(): number | null {
+  redo(): number | "whole" | null {
     this.assertAlive();
     this.redoCalls += 1;
     return this.onRedoOption !== undefined ? this.onRedoOption() : null;

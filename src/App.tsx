@@ -692,7 +692,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (session === null || selectedShapeId === null) {
       return;
     }
-    let touched: number | null;
+    let touched: number | "whole" | null;
     try {
       touched = session.perform({ kind: "move", id: selectedShapeId, by });
     } catch (error) {
@@ -704,6 +704,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     if (renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
       generation.clearTelemetryBadge();
+      if (touched === "whole") {
+        setSelectedShapeId(null);
+      }
     }
   }
 
@@ -712,7 +715,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (session === null) {
       return;
     }
-    let touched: number | null;
+    let touched: number | "whole" | null;
     try {
       touched = kind === "undo" ? session.undo() : session.redo();
     } catch (error) {
@@ -727,6 +730,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     generation.clearTelemetryBadge();
+    if (touched === "whole") {
+      setSelectedShapeId(null);
+      return;
+    }
     try {
       const present = session.describe().shapes.some((shape) => shape.id === touched);
       setSelectedShapeId(present ? touched : null);
