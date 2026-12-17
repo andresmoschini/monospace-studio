@@ -105,6 +105,20 @@ export function PromptBar({
           {isGenerating ? "Generating…" : "Generate diagram"}
         </button>
       </div>
+      <div className="prompt-examples" role="group" aria-label="Starter prompt examples">
+        {STARTER_PROMPTS.map((example) => (
+          <button
+            key={example.label}
+            type="button"
+            className="prompt-example-chip"
+            title={example.prompt}
+            disabled={isGenerating}
+            onClick={() => handleExampleClick(example)}
+          >
+            {example.label}
+          </button>
+        ))}
+      </div>
       {telemetry !== null ? (
         <div className="prompt-telemetry-row">
           <span className="generation-telemetry" data-testid="generation-telemetry">
@@ -115,19 +129,6 @@ export function PromptBar({
           </span>
         </div>
       ) : null}
-      <div className="prompt-examples">
-        {STARTER_PROMPTS.map((example) => (
-          <button
-            key={example.label}
-            type="button"
-            className="prompt-example-chip"
-            disabled={isGenerating}
-            onClick={() => handleExampleClick(example)}
-          >
-            {example.label}
-          </button>
-        ))}
-      </div>
       {isGenerating ? (
         <p className="prompt-loading" role="status">
           <span className="prompt-spinner" data-testid="prompt-spinner" aria-hidden="true" />
