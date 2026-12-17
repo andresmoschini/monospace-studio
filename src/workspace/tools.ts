@@ -30,14 +30,6 @@ export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
 
 export const LATER_TOOLS: readonly GhostTool[] = [
   {
-    id: "draw-shape",
-    icon: "✏",
-    label: "Draw Shape",
-    badge: "LATER",
-    horizon: "later",
-    hint: "Longer-term goal: richer shape editing controls.",
-  },
-  {
     id: "text-tool",
     icon: "T",
     label: "Text Tool",

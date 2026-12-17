@@ -20,12 +20,14 @@ export interface ToolbarProps {
   selectedShapeId: number | null;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
+  addBoxDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
   clearDisabled: boolean;
   onMove: (by: MoveBy) => void;
   onDelete: () => void;
   onEditText: () => void;
+  onAddBox: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -47,12 +49,14 @@ export function Toolbar({
   selectedShapeId,
   deleteDisabled,
   editTextDisabled,
+  addBoxDisabled,
   canUndo,
   canRedo,
   clearDisabled,
   onMove,
   onDelete,
   onEditText,
+  onAddBox,
   onUndo,
   onRedo,
   onClear,
@@ -261,6 +265,18 @@ export function Toolbar({
           <kbd className="tool-shortcut" aria-hidden="true">
             {shortcuts.editText}
           </kbd>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={addBoxDisabled}
+          onClick={onAddBox}
+          title="Add a box centered in the visible canvas"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ＋
+          </span>
+          <span className="tool-label">Add box</span>
         </button>
         <button
           type="button"

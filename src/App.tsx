@@ -6,6 +6,7 @@ import type {
   Footprint,
   OpenSession,
   RenderedPicture,
+  ShapeInput,
   WindowRect,
 } from "./session/diagram-session.ts";
 import { freeDiagramSession } from "./session/diagram-session.ts";
@@ -15,6 +16,7 @@ import { drawing } from "./drawing.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
+import { buildCenteredBox } from "./editing/create-shape.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
@@ -51,6 +53,7 @@ import type { MoveBy } from "./workspace/Toolbar.tsx";
 type RenderSource = "scroll" | "resize" | "session";
 
 const EMPTY_SHAPES_BY_ID: ReadonlyMap<number, DescriptionShape> = new Map();
+
 
 interface RenderOutcome {
   picture: RenderedPicture | null;
@@ -1100,6 +1103,30 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
+  function performAddShape(session: DiagramSession, shape: ShapeInput): boolean {
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "add", shape });
+    } catch (error) {
+      showSessionActionError(error);
+      return false;
+    }
+    if (touched === null) {
+      return false;
+    }
+    settleRecordedStep(session, touched, "follow");
+    return true;
+  }
+
+  function handleAddBox(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    const window = lastOutcomeRef.current.window ?? { x: 0, y: 0, width: 0, height: 0 };
+    performAddShape(session, buildCenteredBox(window));
+  }
+
   function handleGlobalKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
       return;
@@ -1259,6 +1286,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       ? (shapesById.get(selectedShapeId) ?? null)
       : null;
   const editTextDisabled = selectedShape?.kind !== "box";
+  const addBoxDisabled = activeSession === null;
   const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
   let canUndo = false;
   let canRedo = false;
@@ -1311,12 +1339,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           selectedShapeId={selectedShapeId}
           deleteDisabled={deleteDisabled}
           editTextDisabled={editTextDisabled}
+          addBoxDisabled={addBoxDisabled}
           canUndo={canUndo}
           canRedo={canRedo}
           clearDisabled={clearDisabled}
           onMove={handleMoveShape}
           onDelete={handleDeleteShape}
           onEditText={handleEditText}
+          onAddBox={handleAddBox}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
           onClear={handleClear}
