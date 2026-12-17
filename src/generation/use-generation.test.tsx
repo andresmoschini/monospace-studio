@@ -138,13 +138,27 @@ describe("useGeneration", () => {
     const generate = vi.fn((): Promise<GenerationOutcome> =>
       Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
     );
-    const { result } = setup({ generate });
+    const { result, applyCandidate } = setup({ generate });
     const occupied = { min: { x: 1, y: 2 }, max: { x: 5, y: 6 } };
 
     await submitPrompt(result, "draw a login box", { mode: "add", occupied });
 
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledWith("draw a login box", occupied, null);
+    expect(applyCandidate).toHaveBeenCalledWith(candidate, { mode: "add" });
+  });
+
+  it('0014-A6: forwards { mode: "add" } to applyCandidate when occupied is absent', async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result, applyCandidate } = setup({ generate });
+
+    await submitPrompt(result, "draw a login box", { mode: "add" });
+
+    expect(generate).toHaveBeenCalledWith("draw a login box", null, null);
+    expect(applyCandidate).toHaveBeenCalledWith(candidate, { mode: "add" });
   });
 
   it("0023-A2: a non-null currentDiagram reaches the generator", async () => {

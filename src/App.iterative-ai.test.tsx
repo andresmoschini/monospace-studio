@@ -174,6 +174,7 @@ describe("App iterative AI editing (spec 0023)", () => {
   it("0023-A2: Modify sends currentDiagram on initial and repair, omits occupied, and applies clear + import", async () => {
     const active = new FakeSession({
       description: ACTIVE_DESCRIPTION,
+      footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 120 } },
       owners: ownersWith([[0, 0, 1]]),
       onPerform: (command) =>
         command.kind === "clear" || command.kind === "import" ? "whole" : null,
@@ -190,7 +191,25 @@ describe("App iterative AI editing (spec 0023)", () => {
 
     clickCell(0, 0);
     expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+
+    const viewport = container.querySelector("main.canvas-viewport");
+    if (viewport === null) {
+      throw new Error("canvas viewport not found");
+    }
+    viewport.scrollLeft = 80;
+    viewport.scrollTop = 60;
+    fireEvent.scroll(viewport);
+    await waitFor(() => {
+      const latest = active.renderCalls[active.renderCalls.length - 1];
+      expect(latest?.x).toBeGreaterThan(0);
+      expect(latest?.y).toBeGreaterThan(0);
+    });
+    const rectBefore = active.renderCalls[active.renderCalls.length - 1];
+    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const scrollLeftBefore = viewport.scrollLeft;
+    const scrollTopBefore = viewport.scrollTop;
     const rendersBefore = active.renderCalls.length;
+
     submitPrompt(container, "rename Old to New");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -207,6 +226,10 @@ describe("App iterative AI editing (spec 0023)", () => {
     ]);
     expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
     expect(active.renderCalls.length).toBeGreaterThan(rendersBefore);
+    expect(active.renderCalls[active.renderCalls.length - 1]).toEqual(rectBefore);
+    expect(viewport.scrollLeft).toBe(scrollLeftBefore);
+    expect(viewport.scrollTop).toBe(scrollTopBefore);
+    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
   });
 
   it("0023-A2: Modify rolls back the clear when import throws", async () => {

@@ -17,6 +17,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function modifyModeRadio(): HTMLInputElement {
+  return screen.getByRole("radio", { name: "Modify" }) as unknown as HTMLInputElement;
+}
+
 function addModeRadio(): HTMLInputElement {
   return screen.getByRole("radio", { name: "Add" }) as unknown as HTMLInputElement;
 }
@@ -231,7 +235,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(screen.getByTestId("generation-telemetry").textContent).toContain("seed-model");
   });
 
-  it("0014-A6: with no active session, a keep-mode generation adopts the candidate", async () => {
+  it("0014-A6: with no active session, Modify/Add are disabled, Replace is checked, and generation adopts the candidate", async () => {
     const candidate = new FakeSession({
       description: JSON.parse(validCandidate()) as Description,
       renderText: (window) => `${"Login".padEnd(window.width, " ")}\n`,
@@ -244,13 +248,23 @@ describe("App keep current drawing (spec 0014)", () => {
       }
       return candidate;
     };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(validCandidate())));
+    const fetchFn = vi.fn().mockResolvedValue(successResponse(validCandidate()));
+    vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App openSession={openSession} />);
 
-    fireEvent.click(addModeRadio());
+    expect(modifyModeRadio().disabled).toBe(true);
+    expect(addModeRadio().disabled).toBe(true);
+    expect(replaceModeRadio().disabled).toBe(false);
+    expect(replaceModeRadio().checked).toBe(true);
+
     submitPrompt(container, "a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    const requestBody = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect("occupied" in requestBody).toBe(false);
+    expect("currentDiagram" in requestBody).toBe(false);
     expect(pictureText()).toContain("Login");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(candidate.commands).toEqual([]);
