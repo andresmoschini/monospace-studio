@@ -235,6 +235,35 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect(candidate.freeCount).toBe(1);
   });
 
+  it("0023-A2: aborts Modify submit, preserves the canvas, and alerts if session.serialize throws", async () => {
+    const active = new FakeSession({
+      description: ACTIVE_DESCRIPTION,
+      renderText: (window) => `${"Old diagram".padEnd(window.width, " ")}\n`,
+    });
+    vi.spyOn(active, "serialize").mockImplementation(() => {
+      throw new Error("serialize failed for test");
+    });
+    const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
+    vi.stubGlobal("fetch", fetchFn);
+    const { container } = render(<App openSession={() => active} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "rename Old to New" } },
+    );
+    const form = container.querySelector("form.prompt-bar");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    const notCancelled = fireEvent.submit(form);
+
+    expect(notCancelled).toBe(false);
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(active.commands).toEqual([]);
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Old diagram");
+    expect((await screen.findByRole("alert")).textContent).toContain("serialize failed for test");
+  });
+
   it("0023-A3: Add sends occupied without currentDiagram and imports only; Replace sends neither and clears then imports", async () => {
     const footprint = { min: { x: 1, y: 2 }, max: { x: 10, y: 5 } };
     const fetchFn = vi

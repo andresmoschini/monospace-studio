@@ -11,7 +11,7 @@ import type {
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
-import type { GenerationMode } from "../shared/generate-contract.ts";
+import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
@@ -1211,10 +1211,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onModeChange={setGenerationMode}
             onSubmit={(event) => {
               const mode = effectiveGenerationMode;
-              let occupied: {
-                min: { x: number; y: number };
-                max: { x: number; y: number };
-              } | null = null;
+              let occupied: OccupiedRect | null = null;
               let currentDiagram: string | null = null;
               const session = getSession();
               if (mode === "add" && session !== null) {
@@ -1227,8 +1224,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               if (mode === "modify" && session !== null) {
                 try {
                   currentDiagram = session.serialize();
-                } catch {
-                  currentDiagram = null;
+                } catch (error) {
+                  event.preventDefault();
+                  showSessionActionError(error);
+                  return;
                 }
               }
               void generation.submit(event, { mode, occupied, currentDiagram });
