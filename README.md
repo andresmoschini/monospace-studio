@@ -41,6 +41,7 @@ Follow the project in the
 - Clear the canvas (undo restores it).
 - Keep the current drawing when generating a diagram.
 - Interactive editing: select and move shapes, with undo and redo.
+- Highlight the selection on the canvas.
 - Opening and saving JSON and plain-text files.
 
 ### Next
@@ -56,7 +57,6 @@ Planned next, not yet available:
 
 Longer-term goals:
 
-- Highlight the selection on the canvas.
 - Drag shapes to move them.
 - Drag shapes to resize them.
 - Remaining editing commands.
