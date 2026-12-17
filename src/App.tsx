@@ -28,7 +28,7 @@ import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 import { shapeIdAtCell } from "./canvas/selection.ts";
-import { LIVE_URL, ZOOM_LEVELS } from "./config.ts";
+import { ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
 import { TopBar } from "./workspace/TopBar.tsx";
@@ -36,6 +36,12 @@ import { copyText } from "./ui/clipboard.ts";
 import { downloadTextFile } from "./ui/download.ts";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
+import {
+  MAX_SHARE_URL_LENGTH,
+  decodeDiagramHash,
+  encodeDiagramHash,
+  extractDiagramHashParam,
+} from "./share/url-codec.ts";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
@@ -447,15 +453,25 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     setEditingError(null);
   }, []);
 
+  function clearDiagramHash(): void {
+    if (typeof window === "undefined" || !window.location.hash.startsWith("#d=")) {
+      return;
+    }
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  }
+
   // Session replacement resets session-scoped UI state (spec 0003): a successful
   // adoption clears the selection and closes any open editor, beside the
   // generation funnel's badge clearing.
   const replaceSessionAndClearSelection = useCallback(
-    (next: DiagramSession): boolean => {
+    (next: DiagramSession, options: { clearHash?: boolean } = {}): boolean => {
       const adopted = replaceDiagramSession(next);
       if (adopted) {
         setSelectedShapeId(null);
         resetTextEditor();
+        if (options.clearHash !== false) {
+          clearDiagramHash();
+        }
       }
       return adopted;
     },
@@ -488,6 +504,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
         return false;
       }
+      clearDiagramHash();
       setSelectedShapeId(null);
       resetTextEditor();
       return true;
@@ -681,6 +698,63 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const hash = window.location.hash;
+    let payload: string | null;
+    try {
+      payload = extractDiagramHashParam(hash);
+    } catch (error) {
+      applyOutcome({
+        ...lastOutcomeRef.current,
+        error: `Invalid shared diagram link: ${String(error)}`,
+      });
+      return;
+    }
+    if (payload === null) {
+      return;
+    }
+    void (async () => {
+      let json: string;
+      try {
+        json = await decodeDiagramHash(hash);
+      } catch (error) {
+        if (!cancelled) {
+          applyOutcome({
+            ...lastOutcomeRef.current,
+            error: `Invalid shared diagram link: ${String(error)}`,
+          });
+        }
+        return;
+      }
+      if (cancelled) {
+        return;
+      }
+      let session: DiagramSession;
+      try {
+        session = openSession(json);
+      } catch (error) {
+        if (!cancelled) {
+          applyOutcome({
+            ...lastOutcomeRef.current,
+            error: `Invalid shared diagram link: ${String(error)}`,
+          });
+        }
+        return;
+      }
+      if (cancelled) {
+        return;
+      }
+      if (replaceSessionAndClearSelection(session, { clearHash: false })) {
+        generation.clearGenerationState();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
   }
@@ -690,15 +764,48 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     highlightFeedback.activate(horizon);
   }
 
-  function handleShare(): void {
-    const shareUrl =
-      typeof window !== "undefined" && window.location.protocol.startsWith("http")
-        ? window.location.href
-        : LIVE_URL;
-
-    copyText(shareUrl, () => {
-      shareFeedback.activate(true);
-    });
+  async function handleShare(): Promise<void> {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    let serialized: string;
+    try {
+      serialized = session.serialize();
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    let hash: string;
+    try {
+      hash = await encodeDiagramHash(serialized);
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    if (shareUrl.length > MAX_SHARE_URL_LENGTH) {
+      applyOutcome({
+        ...lastOutcomeRef.current,
+        error: "This diagram is too large for a shareable link. Use Save diagram as JSON instead.",
+      });
+      return;
+    }
+    copyText(
+      shareUrl,
+      () => {
+        if (lastOutcomeRef.current.error !== null) {
+          applyOutcome({ ...lastOutcomeRef.current, error: null });
+        }
+        shareFeedback.activate(true);
+      },
+      (error) => {
+        applyOutcome({
+          ...lastOutcomeRef.current,
+          error: `Could not share diagram: ${String(error)}`,
+        });
+      },
+    );
   }
 
   function handleCopyDiagram(): void {
@@ -816,6 +923,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
       return false;
     }
+    clearDiagramHash();
     generation.clearTelemetryBadge();
     if (touched === "whole") {
       setSelectedShapeId(null);
@@ -1165,8 +1273,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         hasError={outcome.error !== null}
         roadmapOpen={roadmapOpen}
         shareCopied={shareFeedback.value}
+        shareDisabled={activeSession === null}
         onToggleRoadmap={() => setRoadmapOpen((open) => !open)}
-        onShare={handleShare}
+        onShare={() => {
+          void handleShare();
+        }}
       />
 
       <div className="studio-body">

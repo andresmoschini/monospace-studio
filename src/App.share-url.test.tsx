@@ -1,0 +1,202 @@
+import { StrictMode } from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MonospaceSession } from "monospace-wasm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App.tsx";
+import { drawing } from "./drawing.ts";
+import { MAX_SHARE_URL_LENGTH, decodeDiagramHash, encodeDiagramHash } from "./share/url-codec.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  window.history.replaceState(null, "", window.location.pathname);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", window.location.pathname);
+});
+
+function shareButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "Share" }) as unknown as HTMLButtonElement;
+}
+
+function typeText(): string {
+  return screen.getByTestId("diagram-output").textContent ?? "";
+}
+
+const SHARED_DIAGRAM = JSON.stringify({
+  next_id: 2,
+  shapes: [
+    {
+      kind: "box",
+      id: 1,
+      at: { x: 0, y: 0 },
+      size: { width: 20, height: 3 },
+      stroke: "light",
+      text: "Shared text",
+    },
+  ],
+});
+
+function randomText(length: number): string {
+  let state = 0x12345678;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let result = "";
+  for (let index = 0; index < length; index += 1) {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    result += alphabet[state % alphabet.length];
+  }
+  return result;
+}
+
+describe("App share diagram URL (spec 0024)", () => {
+  it("0024-A2: Share copies a #d=v1 payload URL encoding the current diagram and shows feedback", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<App />);
+
+    expect(shareButton().disabled).toBe(false);
+    fireEvent.click(shareButton());
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const url = String(writeText.mock.calls[0]?.[0]);
+    expect(url.startsWith(`${window.location.origin}${window.location.pathname}#d=v1.`)).toBe(true);
+    const session = MonospaceSession.open(drawing);
+    let serialized: string;
+    try {
+      serialized = session.serialize();
+    } finally {
+      session.free();
+    }
+    expect(await decodeDiagramHash(new URL(url).hash)).toBe(serialized);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Copied link" })).toBeTruthy();
+    });
+  });
+
+  it("0024-A2: Share refuses URLs over the length cap with an alert and no clipboard write", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const huge = new FakeSession({
+      description: {
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 20, height: 3 },
+            stroke: "light",
+            text: randomText(25_000),
+          },
+        ],
+      },
+      renderText: (window) => `${"huge".padEnd(window.width, " ")}\n`,
+    });
+    render(<App openSession={() => huge} />);
+
+    fireEvent.click(shareButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("too large for a shareable link");
+    expect(alert.textContent).toContain("Save diagram as JSON");
+    expect(writeText).not.toHaveBeenCalled();
+    expect(MAX_SHARE_URL_LENGTH).toBe(16_384);
+  });
+
+  it("0024-A2: Share is disabled without an active session and alerts on clipboard failure", async () => {
+    const failing = render(
+      <App
+        openSession={() => {
+          throw new Error("open refused for test");
+        }}
+      />,
+    );
+    expect(shareButton().disabled).toBe(true);
+    failing.unmount();
+
+    const writeText = vi.fn().mockRejectedValue(new Error("clipboard denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<App />);
+    fireEvent.click(shareButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("clipboard denied");
+    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+  });
+
+  it("0024-A3: opening with a valid #d hash adopts the diagram with empty undo/redo history", async () => {
+    const hash = await encodeDiagramHash(SHARED_DIAGRAM);
+    window.history.replaceState(null, "", hash);
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    await waitFor(() => {
+      expect(typeText()).toContain("Shared text");
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0024-A4: corrupted, unknown-version, and invalid-diagram hashes alert and keep the initial sample", async () => {
+    for (const hash of [
+      "#d=v1.AAAA",
+      "#d=v2.abc",
+      await encodeDiagramHash(JSON.stringify({ next_id: 1, shapes: "bad" })),
+      await encodeDiagramHash("not json"),
+    ]) {
+      window.history.replaceState(null, "", hash);
+      const view = render(<App />);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("Invalid shared diagram link");
+      expect(typeText()).toContain("Hello");
+      expect(typeText()).toContain("World!");
+      view.unmount();
+    }
+  });
+
+  it("0024-A5: recorded mutations and file replacement remove any #d hash from the address bar", async () => {
+    const hash = await encodeDiagramHash(SHARED_DIAGRAM);
+    window.history.replaceState(null, "", hash);
+    render(<App />);
+    await waitFor(() => {
+      expect(typeText()).toContain("Shared text");
+    });
+    expect(window.location.hash).toBe(hash);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(window.location.hash).toBe("");
+
+    window.history.replaceState(null, "", hash);
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const file = new File([SHARED_DIAGRAM], "diagram.json", { type: "application/json" });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => {
+      expect(typeText()).toContain("Shared text");
+    });
+    expect(window.location.hash).toBe("");
+  });
+});

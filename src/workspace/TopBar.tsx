@@ -5,6 +5,7 @@ export interface TopBarProps {
   hasError: boolean;
   roadmapOpen: boolean;
   shareCopied: boolean;
+  shareDisabled: boolean;
   onToggleRoadmap: () => void;
   onShare: () => void;
 }
@@ -13,6 +14,7 @@ export function TopBar({
   hasError,
   roadmapOpen,
   shareCopied,
+  shareDisabled,
   onToggleRoadmap,
   onShare,
 }: TopBarProps): ReactElement {
@@ -53,10 +55,11 @@ export function TopBar({
           <button
             type="button"
             className="top-action-btn"
-            title="Copy Monospace Studio URL to share the web app"
+            title="Copy a shareable link with the current diagram"
+            disabled={shareDisabled}
             onClick={onShare}
           >
-            {shareCopied ? "Studio link copied" : "Share studio"}
+            {shareCopied ? "Copied link" : "Share"}
           </button>
           <a className="text-link top-bar-link" href={DOCS_URL} target="_blank" rel="noreferrer">
             Docs
