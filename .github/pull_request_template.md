@@ -24,6 +24,12 @@
 <!-- What forced it. A bug report, a decision that had to be made, a dependency that stopped doing
      its job: name the forcing reason so it can be argued with. -->
 
+## Commit map
+
+<!-- Each commit, marked preparatory (refactor, no behavior change) or behavior, with the spec
+     criterion and the test that covers it when serving a spec. A criterion with no commit, or a
+     behavior commit with no test, is the gap this list exists to show. -->
+
 ## Verified
 
 <!-- What was run, and what was observed — not what is expected to happen. Say whether the gate was

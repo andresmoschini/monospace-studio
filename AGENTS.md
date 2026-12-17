@@ -75,18 +75,54 @@ there are two of each.
 
 ## Running a session
 
-- Read ranges, not whole files, and name the file you need instead of repeating what it says.
-- `npm run fix`, then `npm run check`, and report each step by name. "The gate is green" is a claim
-  about `check`; a focused run is a claim about that step.
-- Facts that belong in code stay in code: the gate's step list lives in `tools/gate.mjs`, the Node
-  version in `.nvmrc`, formatting in `.prettierrc.json`. Documents point at them.
-- One session, one piece of work. A change large enough to need this file re-read midway belongs in
-  two commits.
+Every call re-reads the whole context, so a session costs its length squared.
+
+- **Read the part, not the file.** Read ranges or grep with context rather than opening whole files,
+  and name the file you need instead of repeating what it says.
+- **Delegate lookups that span files** so broad exploration never enters the primary context. When
+  your client offers a read-only research agent (such as Antigravity's `research` sub-agent), use it
+  for cross-file discovery instead of sequential reads in the primary thread.
+- **Iterate with focused runs; run `fix` before `check` at the boundary.** Use the focused runs
+  above (`npm run typecheck`, `npm test`, `npx eslint <files>`, `npm run build`) while iterating,
+  and reserve `npm run fix` followed by `npm run check` for pre-commit and pre-PR validation. Report
+  each step by name: "The gate is green" is a claim about `check`; a focused run is a claim about
+  that step.
+- **Do not poll background tasks.** When a long-running command (such as `npm run check` or
+  `npm run build`) yields to the background, do not loop to poll its status; stop tool calls and
+  wait for the harness's completion notification.
+- **Flag disagreements immediately.** Say it in the first paragraph when code and a document or spec
+  disagree; do not reconcile silently or change code to match a document without asking which one is
+  right.
+- **Keep facts in code.** The gate's step list lives in `tools/gate.mjs`, the Node version in
+  `.nvmrc`, formatting in `.prettierrc.json`. Documents point at them.
+- **Keep sessions scoped.** One session, one piece of work. A change large enough to need this file
+  re-read midway belongs in two commits; when a conversation accumulates large history or shifts
+  scope, compact or start a fresh session (`/compact` or `/new`).
+
+## Commits and stacks
+
+- One commit is one unit of behavior, and each commit passes `npm run check` on its own, so any
+  commit can be bisected.
+- Kent Beck's order: "for each desired change, make the change easy (warning: this may be hard),
+  then make the easy change." A _preparatory_ commit is a refactor with no behavior change. A
+  _behavior_ commit is small and carries its test, cited as `NNNN-A<n>` when serving a spec (see
+  `CONTRIBUTING.md`). A message that needs "and" is two commits; formatting, renames and cleanup
+  never ride along.
+- Plan the commits before writing code. The pull request's Commit map lists them with the criterion
+  each covers, so an omitted criterion or a missing test shows as a gap in the list.
+- History is linear. On a working branch never `git merge` or a plain `git pull`; rebase. In a
+  stack, run `git rebase --update-refs` from the top branch when a lower one changes. Once the lower
+  branch is merged, `git rebase --onto main <old-base> <branch>`, point the pull request at `main`,
+  and `git push --force-with-lease`. The `pre-merge-commit` hook and `linear-history.yml` refuse
+  merge commits.
 
 ## What this repository cannot check, and should not pretend to
 
 - Commit messages are not in the gate: they are not in the tree, so the gate cannot see them. The
   `commit-msg` hook checks them locally and `.github/workflows/commitlint.yml` checks them in CI.
+- Linear history is not in the gate for the same reason: commit parentage is not in the tree. The
+  `pre-merge-commit` hook checks it locally and `.github/workflows/linear-history.yml` checks it in
+  CI.
 - Links between documents are unchecked. Nothing verifies that a file named here exists.
 - The `pre-commit` hook checks the working tree, not the staged snapshot.
 - Typechecking is a gate step (`typecheck`, `tsc -b`), not a command beside the gate: the app and
