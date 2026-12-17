@@ -913,7 +913,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onPromptChange={generation.setPrompt}
             onKeepDrawingChange={setKeepDrawing}
             onSubmit={(event) => {
-              void generation.submit(event);
+              void generation.submit(event, { keepDrawing });
             }}
           />
 
