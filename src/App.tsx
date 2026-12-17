@@ -943,6 +943,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             canvasStyle={canvasStyle}
             error={outcome.error}
             pictureText={outcome.picture?.text ?? null}
+            owners={outcome.owners}
+            selectedShapeId={selectedShapeId}
             renderedWindow={renderedWindow}
             originX={originX}
             originY={originY}

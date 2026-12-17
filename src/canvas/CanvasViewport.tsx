@@ -1,8 +1,10 @@
+import { Fragment, useMemo } from "react";
 import type { CSSProperties, MouseEvent, ReactElement, RefObject } from "react";
 import type { WindowRect } from "../session/diagram-session.ts";
 import { cellAtPoint } from "./geometry.ts";
 import type { ScrollableSizePx } from "./geometry.ts";
 import type { ColumnRuler } from "./rulers.ts";
+import { selectionLines } from "./selection.ts";
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
@@ -13,6 +15,8 @@ export interface CanvasViewportProps {
   canvasStyle: CSSProperties;
   error: string | null;
   pictureText: string | null;
+  owners: (number | null)[][];
+  selectedShapeId: number | null;
   renderedWindow: WindowRect | null;
   originX: number;
   originY: number;
@@ -34,6 +38,8 @@ export function CanvasViewport({
   canvasStyle,
   error,
   pictureText,
+  owners,
+  selectedShapeId,
   renderedWindow,
   originX,
   originY,
@@ -45,6 +51,11 @@ export function CanvasViewport({
   rowRuler,
   onCellPress,
 }: CanvasViewportProps): ReactElement {
+  const selection = useMemo(
+    () => (pictureText === null ? null : selectionLines(pictureText, owners, selectedShapeId)),
+    [pictureText, owners, selectedShapeId],
+  );
+
   function handlePress(event: MouseEvent<HTMLPreElement>): void {
     if (onCellPress === undefined || renderedWindow === null) {
       return;
@@ -142,7 +153,22 @@ export function CanvasViewport({
                   top: originY * lineHeight,
                 }}
               >
-                {pictureText}
+                {selection === null
+                  ? pictureText
+                  : selection.map((runs, lineIndex) => (
+                      <Fragment key={lineIndex}>
+                        {runs.map((run, runIndex) =>
+                          run.selected ? (
+                            <mark key={runIndex} className="diagram-selection">
+                              {run.text}
+                            </mark>
+                          ) : (
+                            run.text
+                          ),
+                        )}
+                        {lineIndex < selection.length - 1 ? "\n" : null}
+                      </Fragment>
+                    ))}
               </pre>
             </div>
           </div>
