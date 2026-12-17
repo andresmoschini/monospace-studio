@@ -764,8 +764,11 @@ describe("Worker iterative AI editing (spec 0023)", () => {
         ["shapes"],
         {},
         "",
+        "   ",
         "x".repeat(20_001),
         "not json",
+        "null",
+        "42",
         "[]",
         JSON.stringify({ next_id: 1 }),
         JSON.stringify({ next_id: 1, shapes: "nope" }),
@@ -825,5 +828,76 @@ describe("Worker iterative AI editing (spec 0023)", () => {
     expect(repaired).toHaveLength(4);
     expect(repaired[0]?.content).toContain("<current_diagram>");
     expect(repaired[0]?.content).toContain(validDiagram);
+  });
+
+  it("0023-A4 0023-A5: a valid currentDiagram returns 200 and forwards <current_diagram> to upstream on initial and repair requests", async () => {
+    const upstreamFetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            model: "sample-model-live",
+            choices: [{ message: { content: '{"next_id":1,"shapes":[]}' } }],
+            usage: { completion_tokens: 10 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "sample-model-id",
+      };
+      const response = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: "rename Old to New", currentDiagram: validDiagram }),
+        }),
+        sampleEnv,
+      );
+      expect(response.status).toBe(200);
+      const [, firstInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const firstBody = JSON.parse(firstInit.body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      const firstSystem = firstBody.messages[0]?.content ?? "";
+      expect(firstSystem.startsWith(GENERATE_SYSTEM_PROMPT)).toBe(true);
+      expect(firstSystem).toContain("<current_diagram>");
+      expect(firstSystem).toContain(validDiagram);
+      expect(firstSystem).toContain("</current_diagram>");
+      expect(firstSystem).not.toContain("<occupied_area>");
+      expect(firstBody.messages[1]?.content).toBe("rename Old to New");
+
+      upstreamFetch.mockClear();
+      const repaired = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "rename Old to New",
+            repair: { candidate: "not json", error: "bad" },
+            currentDiagram: validDiagram,
+          }),
+        }),
+        sampleEnv,
+      );
+      expect(repaired.status).toBe(200);
+      const [, repairInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const repairBody = JSON.parse(repairInit.body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(repairBody.messages).toHaveLength(4);
+      const repairSystem = repairBody.messages[0]?.content ?? "";
+      expect(repairSystem).toContain("<current_diagram>");
+      expect(repairSystem).toContain(validDiagram);
+      expect(repairSystem).toContain("</current_diagram>");
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
   });
 });
