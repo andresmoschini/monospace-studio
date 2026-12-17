@@ -120,3 +120,6 @@ hook every contributor had to install by hand would be a rule nobody checked.
 Conventional Commits (`feat:`, `fix:`, `chore:`, …), enforced by commitlint in the hook and in CI.
 Never commit with `--no-verify`: if the gate or the message check fails, fix what it named. If a
 message in shared history fails CI, rebase rather than amend.
+
+Commits are atomic and history is linear; the rules, and how to keep a stack of branches in order,
+are in `AGENTS.md`, under Commits and stacks.

@@ -83,6 +83,23 @@ there are two of each.
 - One session, one piece of work. A change large enough to need this file re-read midway belongs in
   two commits.
 
+## Commits and stacks
+
+- One commit is one unit of behavior, and each commit passes `npm run check` on its own, so any
+  commit can be bisected.
+- Kent Beck's order: "for each desired change, make the change easy (warning: this may be hard),
+  then make the easy change." A _preparatory_ commit is a refactor with no behavior change. A
+  _behavior_ commit is small and carries its test, cited as `NNNN-A<n>` when serving a spec (see
+  `CONTRIBUTING.md`). A message that needs "and" is two commits; formatting, renames and cleanup
+  never ride along.
+- Plan the commits before writing code. The pull request's Commit map lists them with the criterion
+  each covers, so an omitted criterion or a missing test shows as a gap in the list.
+- History is linear. On a working branch never `git merge` or a plain `git pull`; rebase. In a
+  stack, run `git rebase --update-refs` from the top branch when a lower one changes. Once the lower
+  branch is merged, `git rebase --onto main <old-base> <branch>`, point the pull request at `main`,
+  and `git push --force-with-lease`. The `pre-merge-commit` hook and `linear-history.yml` refuse
+  merge commits.
+
 ## What this repository cannot check, and should not pretend to
 
 - Commit messages are not in the gate: they are not in the tree, so the gate cannot see them. The
