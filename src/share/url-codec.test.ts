@@ -34,6 +34,7 @@ describe("share url codec (spec 0024)", () => {
   it("0024-A1: rejects malformed payloads and unknown versions cleanly", async () => {
     expect(extractDiagramHashParam("")).toBeNull();
     expect(extractDiagramHashParam("#other=1")).toBeNull();
+    expect(extractDiagramHashParam("#foo#d=v1.abc")).toBeNull();
     expect(() => extractDiagramHashParam("#d=v2.abc")).toThrow(
       "Unsupported shared diagram version",
     );
@@ -46,6 +47,7 @@ describe("share url codec (spec 0024)", () => {
       "Unsupported shared diagram version",
     );
     await expect(decodeDiagramHash("#other=1")).rejects.toThrow("Missing shared diagram hash");
+    await expect(decodeDiagramHash("#foo#d=v1.abc")).rejects.toThrow("Missing shared diagram hash");
   });
 
   it("0024-A1: rejects compressed payloads whose inflated size exceeds MAX_DECOMPRESSED_BYTES", async () => {

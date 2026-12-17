@@ -92,11 +92,10 @@ async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<Ar
 }
 
 export function extractDiagramHashParam(hash: string): string | null {
-  if (!hash.includes(HASH_PREFIX)) {
+  if (!hash.startsWith(HASH_PREFIX)) {
     return null;
   }
-  const start = hash.indexOf(HASH_PREFIX) + HASH_PREFIX.length;
-  const encoded = hash.slice(start);
+  const encoded = hash.slice(HASH_PREFIX.length);
   if (!encoded.startsWith(VERSION_PREFIX)) {
     throw new Error("Unsupported shared diagram version");
   }
