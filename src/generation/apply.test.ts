@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import type { Description } from "../session/diagram-session.ts";
+import { FakeSession } from "../test/support/fake-session.ts";
+import { importCandidate } from "./apply.ts";
+
+const CANDIDATE: Description = {
+  next_id: 2,
+  shapes: [
+    {
+      kind: "box",
+      id: 1,
+      at: { x: 0, y: 0 },
+      size: { width: 16, height: 3 },
+      stroke: "light",
+      text: "Login",
+    },
+  ],
+};
+
+describe("apply candidate helpers", () => {
+  it("0013-A4: importCandidate imports the candidate description once and frees the candidate once", () => {
+    const active = new FakeSession({
+      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+    });
+    const candidate = new FakeSession({ description: CANDIDATE });
+
+    const result = importCandidate(active, candidate);
+
+    expect(result).toBe("whole");
+    expect(active.commands).toEqual([{ kind: "import", diagram: CANDIDATE }]);
+    expect(candidate.freeCount).toBe(1);
+  });
+
+  it("0013-A4: importCandidate handles an empty candidate returning null and frees it once", () => {
+    const active = new FakeSession({ onPerform: () => null });
+    const candidate = new FakeSession({ description: { next_id: 1, shapes: [] } });
+
+    const result = importCandidate(active, candidate);
+
+    expect(result).toBeNull();
+    expect(active.commands).toEqual([{ kind: "import", diagram: { next_id: 1, shapes: [] } }]);
+    expect(candidate.freeCount).toBe(1);
+  });
+
+  it("0013-A4: importCandidate frees the candidate once when import throws", () => {
+    const active = new FakeSession({
+      onPerform: () => {
+        throw new Error("import refused for test");
+      },
+    });
+    const candidate = new FakeSession({ description: CANDIDATE });
+
+    expect(() => importCandidate(active, candidate)).toThrow("import refused for test");
+    expect(candidate.freeCount).toBe(1);
+  });
+});
