@@ -1,7 +1,7 @@
 ---
 id: 0023
 title: Iterative AI editing — modify the current diagram from a prompt
-status: draft
+status: implemented
 ---
 
 # 0023 — Iterative AI editing — modify the current diagram from a prompt
