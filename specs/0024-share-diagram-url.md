@@ -1,7 +1,7 @@
 ---
 id: 0024
 title: Shareable diagram links via compressed URL hash
-status: draft
+status: implemented
 ---
 
 # 0024 — Shareable diagram links via compressed URL hash
