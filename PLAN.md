@@ -71,14 +71,14 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-No further milestone is drafted: interactive editing (Spec 0008) and JSON/TXT open/save (Spec 0007)
-have landed. Further editing commands (resize, text, stroke, connector endpoints) await a new spec.
+Clear, undoable generation, Keep current drawing and the occupied-area hint (Specs 0012–0015) have
+landed. Further editing commands (resize, text, stroke, connector endpoints) await a new spec.
 
 ## Next 1 Milestone
 
-- **Goal:** Give the 2 required peer feedback notes on the web, share the live v3 link with real
-  target users, and ship Select & Move with Undo/Redo (Spec 0008) and Open/Save (Spec 0007), both
-  implemented, next.
+- **Goal:** Give the 2 required peer feedback notes on the web, share the live link with real target
+  users, and ship the next feedback-driven version now that Clear and undoable generation with Keep
+  current drawing (Specs 0012–0015) are implemented.
 - **User signal behind it:** v3 (viewport-sized render window) is live in production with 20 real
   users already recorded; peer feedback now gates the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
