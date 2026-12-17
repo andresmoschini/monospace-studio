@@ -7,6 +7,7 @@
 
   Every section stays. A section with nothing to say says "None." — a missing section reads as an
   oversight and costs the reviewer a question, where "None." is an answer.
+  Strip these HTML comments before submitting so future readers do not pay for them.
 -->
 
 ## Spec
@@ -27,8 +28,9 @@
 ## Commit map
 
 <!-- Each commit, marked preparatory (refactor, no behavior change) or behavior, with the spec
-     criterion and the test that covers it when serving a spec. A criterion with no commit, or a
-     behavior commit with no test, is the gap this list exists to show. -->
+     criterion and the test that covers it when serving a spec. A single behavior commit is expected
+     when no refactor is needed. A criterion with no commit, or a behavior commit with no test, is
+     the gap this list exists to show. -->
 
 ## Verified
 
