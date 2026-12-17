@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
 import type {
+  DescriptionShape,
   DiagramSession,
   Footprint,
   OpenSession,
@@ -41,7 +42,7 @@ import type { MoveBy } from "./workspace/Toolbar.tsx";
 
 type RenderSource = "scroll" | "resize" | "session";
 
-type DescriptionShape = ReturnType<DiagramSession["describe"]>["shapes"][number];
+const EMPTY_SHAPES_BY_ID: ReadonlyMap<number, DescriptionShape> = new Map();
 
 interface RenderOutcome {
   picture: RenderedPicture | null;
@@ -154,7 +155,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [editingShapeId, setEditingShapeId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState<string>("");
   const [editingError, setEditingError] = useState<string | null>(null);
-  const [hasShapes, setHasShapes] = useState<boolean>(false);
+  const [shapesById, setShapesById] =
+    useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [keepDrawing, setKeepDrawing] = useState<boolean>(false);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
@@ -390,9 +392,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       originRef.current = origin;
       if (source === "session") {
         try {
-          setHasShapes(session.describe().shapes.length > 0);
+          const nextShapes = new Map<number, DescriptionShape>();
+          for (const shape of session.describe().shapes) {
+            nextShapes.set(shape.id, shape);
+          }
+          setShapesById(nextShapes);
         } catch {
-          // Without a readable description the previous availability stands.
+          setShapesById(EMPTY_SHAPES_BY_ID);
         }
       }
       const changed = outcomeDiffers(previous, nextOutcome);
@@ -419,6 +425,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderSession: (session) =>
       renderCurrentWindow(session, { source: "session", resetOrigin: true }),
     onOpenError: (message) => {
+      setShapesById(EMPTY_SHAPES_BY_ID);
       applyOutcome({ ...emptyOutcome(), error: message });
     },
     onCleanup: () => {
@@ -963,22 +970,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   // Undo/redo availability is read from the active session on every render, so
   // the buttons are disabled exactly when the session reports no history step.
-  // Clear is disabled when there is no active session or the diagram holds no
-  // shapes; `hasShapes` is tracked from session renders instead of asking
-  // `describe()` on every prompt keystroke.
+  // Clear availability and selected-shape metadata are derived from `shapesById`
+  // (cached on session-sourced renders) instead of calling `describe()` in render.
   const activeSession = getSession();
-  const clearDisabled = activeSession === null || !hasShapes;
+  const hasShapes = activeSession !== null && shapesById.size > 0;
+  const clearDisabled = !hasShapes;
   const deleteDisabled = activeSession === null || selectedShapeId === null;
-  let selectedShapeKind: string | null = null;
-  if (activeSession !== null && selectedShapeId !== null) {
-    try {
-      selectedShapeKind =
-        activeSession.describe().shapes.find((shape) => shape.id === selectedShapeId)?.kind ?? null;
-    } catch {
-      selectedShapeKind = null;
-    }
-  }
-  const editTextDisabled = activeSession === null || selectedShapeKind !== "box";
+  const selectedShape: DescriptionShape | null =
+    activeSession !== null && selectedShapeId !== null
+      ? (shapesById.get(selectedShapeId) ?? null)
+      : null;
+  const editTextDisabled = selectedShape?.kind !== "box";
   let canUndo = false;
   let canRedo = false;
   if (activeSession !== null) {

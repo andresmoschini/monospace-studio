@@ -418,4 +418,22 @@ describe("App edit selected shape text (spec 0020)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(pictureText()).toContain("Recovered");
   });
+
+  it("0020-A1: selecting a shape and typing in the text editor does not call describe during render", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+
+    const callsAfterMount = fake.describeCalls;
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(editButton().disabled).toBe(false);
+    expect(fake.describeCalls).toBe(callsAfterMount);
+
+    fireEvent.click(editButton());
+    const callsWhenOpened = fake.describeCalls;
+    fireEvent.change(dialogTextarea(), { target: { value: "H" } });
+    fireEvent.change(dialogTextarea(), { target: { value: "He" } });
+    fireEvent.change(dialogTextarea(), { target: { value: "Hello" } });
+    expect(fake.describeCalls).toBe(callsWhenOpened);
+  });
 });
