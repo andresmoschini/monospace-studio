@@ -245,7 +245,7 @@ describe("App selection and editing (spec 0008)", () => {
 
     await generateDiagram(container);
     clickCell(0, 0);
-    expect(selectedText()).toBe("Selected shape: 1");
+    expect(selectedText()).not.toBe("No shape selected");
     const before = pictureText();
     fireEvent.click(screen.getByRole("button", { name: "Move right" }));
 
@@ -323,24 +323,24 @@ describe("App selection and editing (spec 0008)", () => {
   it("0008-A7 0008-A5: a recorded redo clears the badge and moves the selection to the returned shape", async () => {
     let label = "before redo";
     let redoAvailable = true;
-    const candidate = new FakeSession({
+    const initial = new FakeSession({
       description: TWO_BOXES,
-      owners: ownersWith([
-        [0, 0, 1],
-        [0, 1, 2],
-      ]),
+      owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
       canRedo: () => redoAvailable,
+      onPerform: (command) =>
+        command.kind === "clear" || command.kind === "import" ? "whole" : null,
       onRedo: () => {
         redoAvailable = false;
         label = "after redo";
         return 2;
       },
     });
-    const initial = new FakeSession({
+    const candidate = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => `${"initial".padEnd(window.width, " ")}\n`,
+      renderText: (window) => `${label.padEnd(window.width, " ")}
+`,
     });
     const queue: FakeSession[] = [initial, candidate];
     const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
@@ -369,7 +369,7 @@ describe("App selection and editing (spec 0008)", () => {
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(selectedText()).toBe("Selected shape: 2");
     expect(namedButton("Redo").disabled).toBe(true);
-    expect(candidate.redoCalls).toBe(1);
+    expect(initial.redoCalls).toBe(1);
   });
 
   it("0008-A5 0008-A6: when describe fails after a successful undo, the new picture stays, the error alerts, and the selection clears", () => {

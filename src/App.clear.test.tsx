@@ -321,6 +321,14 @@ describe("App clear canvas (spec 0012)", () => {
       ),
     );
     vi.stubGlobal("fetch", fetchFn);
+    const active = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n",
+      canUndo: true,
+      canRedo: false,
+      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+    });
     const candidate = new FakeSession({
       description: {
         next_id: 2,
@@ -335,14 +343,8 @@ describe("App clear canvas (spec 0012)", () => {
           },
         ],
       },
-      owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n",
-      canUndo: true,
-      canRedo: false,
-      onPerform: () => null,
     });
-    const initial = new FakeSession({ description: TWO_BOXES });
-    const queue: FakeSession[] = [initial, candidate];
+    const queue: FakeSession[] = [active, candidate];
     render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
 
     fireEvent.change(
@@ -355,18 +357,20 @@ describe("App clear canvas (spec 0012)", () => {
     }
     fireEvent.submit(form);
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(candidate.freeCount).toBe(1);
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
     const before = pictureText();
-    const rendersBefore = candidate.renderCalls.length;
+    const rendersBefore = active.renderCalls.length;
+    const commandsBefore = active.commands.length;
 
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
 
-    expect(candidate.commands).toEqual([{ kind: "clear" }]);
+    expect(active.commands.slice(commandsBefore)).toEqual([{ kind: "clear" }]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(pictureText()).toBe(before);
-    expect(candidate.renderCalls).toHaveLength(rendersBefore);
+    expect(active.renderCalls).toHaveLength(rendersBefore);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
