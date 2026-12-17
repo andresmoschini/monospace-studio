@@ -1,0 +1,236 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
+import App from "./App.tsx";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function clickCell(row: number, column: number): void {
+  const pre = screen.getByTestId("diagram-output");
+  const rect = {
+    x: 100,
+    y: 100,
+    left: 100,
+    top: 100,
+    width: 1000,
+    height: 600,
+    right: 1100,
+    bottom: 700,
+    toJSON: () => ({}),
+  } as unknown as DOMRect;
+  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
+  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+}
+
+function selectedText(): string {
+  return screen.getByTestId("selected-shape").textContent ?? "";
+}
+
+function pictureText(): string {
+  return screen.getByTestId("diagram-output").textContent ?? "";
+}
+
+function deleteButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "Delete" }) as unknown as HTMLButtonElement;
+}
+
+function ownersWith(
+  assignments: [row: number, column: number, id: number][],
+): (window: WindowRect) => (number | null)[][] {
+  return (window) => {
+    const owners: (number | null)[][] = Array.from({ length: window.height }, () =>
+      Array.from({ length: window.width }, () => null),
+    );
+    for (const [row, column, id] of assignments) {
+      const cells = owners[row];
+      if (cells !== undefined) {
+        cells[column] = id;
+      }
+    }
+    return owners;
+  };
+}
+
+const TWO_BOXES: Description = {
+  next_id: 3,
+  shapes: [
+    { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+    { kind: "box", id: 2, at: { x: 8, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+  ],
+};
+
+function successResponse(): Response {
+  return new Response(
+    JSON.stringify({
+      candidate: JSON.stringify({
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 16, height: 3 },
+            stroke: "light",
+            text: "Login",
+          },
+        ],
+      }),
+      telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+    }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
+  );
+}
+
+describe("App delete selected shape (spec 0019)", () => {
+  it("0019-A1: Delete is disabled without an active session or selection and removes the selected shape", () => {
+    const failingOpen: OpenSession = () => {
+      throw new Error("open refused for test");
+    };
+    const first = render(<App openSession={failingOpen} />);
+    expect(deleteButton().disabled).toBe(true);
+    first.unmount();
+
+    render(<App />);
+    expect(deleteButton().disabled).toBe(true);
+    const original = pictureText();
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(deleteButton().disabled).toBe(false);
+
+    fireEvent.click(deleteButton());
+
+    expect(pictureText()).not.toBe(original);
+    expect(selectedText()).toBe("No shape selected");
+    expect(deleteButton().disabled).toBe(true);
+  });
+
+  it("0019-A2: Undo restores the deleted shape with selection and Redo removes it again", () => {
+    render(<App />);
+    clickCell(0, 0);
+    const original = pictureText();
+
+    fireEvent.click(deleteButton());
+    const deleted = pictureText();
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(pictureText()).toBe(original);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(pictureText()).toBe(deleted);
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("0019-A3: a null remove is a silent no-op", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      onPerform: () => null,
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const before = pictureText();
+    const rendersBefore = fake.renderCalls.length;
+
+    fireEvent.click(deleteButton());
+
+    expect(fake.commands).toEqual([{ kind: "remove", id: 1 }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pictureText()).toBe(before);
+    expect(fake.renderCalls).toHaveLength(rendersBefore);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0019-A3: a throwing remove shows an alert and leaves picture, selection and availability unchanged", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      canRedo: false,
+      onPerform: () => {
+        throw new Error("remove refused for test");
+      },
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const before = pictureText();
+
+    fireEvent.click(deleteButton());
+
+    expect(screen.getByRole("alert").textContent).toContain("remove refused for test");
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0019-A4: a recorded deletion clears the telemetry badge", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse()));
+    render(<App />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "a login box" } },
+    );
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+
+    clickCell(0, 0);
+    expect(selectedText()).not.toBe("No shape selected");
+    fireEvent.click(deleteButton());
+
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+  });
+
+  it("0019-A4: a recorded deletion preserves the current viewport window origin", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      onPerform: (command) => (command.kind === "remove" ? command.id : null),
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const beforeWindow = fake.renderCalls[fake.renderCalls.length - 1];
+
+    fireEvent.click(deleteButton());
+
+    const afterWindow = fake.renderCalls[fake.renderCalls.length - 1];
+    expect(afterWindow).toBeDefined();
+    expect(afterWindow?.x).toBe(beforeWindow?.x);
+    expect(afterWindow?.y).toBe(beforeWindow?.y);
+  });
+
+  it("0019-A1: the delete-shape ghost tool is retired", () => {
+    render(<App />);
+    expect(screen.queryByRole("button", { name: /Delete shape/i })).toBeNull();
+  });
+});

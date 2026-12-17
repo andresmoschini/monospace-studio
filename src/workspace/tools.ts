@@ -19,14 +19,6 @@ export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
     hint: "Planned next: start a new empty diagram, with confirmation.",
   },
   {
-    id: "delete-shape",
-    icon: "⌫",
-    label: "Delete shape",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: delete the selected shape (one undo restores it).",
-  },
-  {
     id: "edit-text",
     icon: "✎",
     label: "Edit text",
