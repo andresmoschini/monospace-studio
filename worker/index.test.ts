@@ -404,6 +404,16 @@ describe("Worker", () => {
     });
     expect(nearRightEdge[0]?.content).not.toContain("32769");
     expect(nearRightEdge[0]?.content).toContain("schema coordinate bounds");
+    expect(system).toContain("unless the prompt says otherwise");
+
+    const bothBounds = buildMessages("draw a box", undefined, {
+      min: { x: 0, y: 0 },
+      max: { x: 32_767, y: 32_767 },
+    });
+    const bothSystem = bothBounds[0]?.content ?? "";
+    expect(bothSystem).not.toContain("32769");
+    expect(bothSystem).toContain("nearest free area within 0..32767 on both axes");
+    expect(bothSystem).toContain("do not start near (2, 1) unless the prompt says otherwise");
   });
 
   it("0015-A3: a malformed occupied area is rejected with 400 without calling the provider", async () => {

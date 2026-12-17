@@ -124,9 +124,9 @@ function occupiedPlacementBlock(occupied: OccupiedRect): string {
   } else if (rightX <= MAX_SCHEMA_COORDINATE) {
     placement = `The area below the occupied area would exceed the schema coordinate bound of ${MAX_SCHEMA_COORDINATE}; place the new diagram beside it to the right instead: start near (${rightX}, ${min.y}), two columns after max.x = ${max.x}, unless the prompt says otherwise.`;
   } else {
-    placement = `The occupied area reaches the schema coordinate bounds; place the new diagram beside it, outside the rectangle, unless the prompt says otherwise.`;
+    placement = `The occupied area reaches the schema coordinate bounds on both axes, so the below and right placements are unavailable; place the new diagram in the nearest free area within 0..${MAX_SCHEMA_COORDINATE} on both axes, entirely outside the rectangle, unless the prompt says otherwise.`;
   }
-  return `\n\n<occupied_area>\nThe rectangle from (${min.x}, ${min.y}) to (${max.x}, ${max.y}) is already occupied by the current drawing. Lay out the new diagram entirely outside this rectangle and do not start near (2, 1). ${placement}\n</occupied_area>`;
+  return `\n\n<occupied_area>\nThe rectangle from (${min.x}, ${min.y}) to (${max.x}, ${max.y}) is already occupied by the current drawing. Lay out the new diagram entirely outside this rectangle and do not start near (2, 1) unless the prompt says otherwise. ${placement}\n</occupied_area>`;
 }
 
 export function normalizeCandidate(content: string): string {
