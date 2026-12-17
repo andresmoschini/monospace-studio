@@ -450,8 +450,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           replaceWithCandidate(session, candidate);
         }
       } catch (error) {
-        // Rollback already undid the clear when the import threw; render
-        // whatever the session holds now and show the error as an alert.
+        // In replace mode the rollback already undid the clear; in keep mode
+        // no clear ran. Render whatever the session holds now and show the
+        // error as an alert.
         renderCurrentWindow(session, { source: "session", resetOrigin: false });
         applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
         return false;
