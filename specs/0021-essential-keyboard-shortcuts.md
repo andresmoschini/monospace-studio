@@ -1,7 +1,7 @@
 ---
 id: 0021
 title: Essential canvas and history keyboard shortcuts
-status: draft
+status: implemented
 ---
 
 # 0021 — Essential canvas and history keyboard shortcuts

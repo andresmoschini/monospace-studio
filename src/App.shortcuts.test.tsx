@@ -1,0 +1,236 @@
+// cspell:ignore contenteditable textareas
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Description, WindowRect } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
+import { isEditableTarget } from "./shortcuts.ts";
+import App from "./App.tsx";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function clickCell(row: number, column: number): void {
+  const pre = screen.getByTestId("diagram-output");
+  const rect = {
+    x: 100,
+    y: 100,
+    left: 100,
+    top: 100,
+    width: 1000,
+    height: 600,
+    right: 1100,
+    bottom: 700,
+    toJSON: () => ({}),
+  } as unknown as DOMRect;
+  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
+  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+}
+
+function closeRoadmap(): void {
+  const close = screen.queryByRole("button", { name: "Close roadmap" });
+  if (close !== null) {
+    fireEvent.click(close);
+  }
+}
+
+function selectedText(): string {
+  return screen.getByTestId("selected-shape").textContent ?? "";
+}
+
+function ownersWith(
+  assignments: [row: number, column: number, id: number][],
+): (window: WindowRect) => (number | null)[][] {
+  return (window) => {
+    const owners: (number | null)[][] = Array.from({ length: window.height }, () =>
+      Array.from({ length: window.width }, () => null),
+    );
+    for (const [row, column, id] of assignments) {
+      const cells = owners[row];
+      if (cells !== undefined) {
+        cells[column] = id;
+      }
+    }
+    return owners;
+  };
+}
+
+const TWO_BOXES: Description = {
+  next_id: 3,
+  shapes: [
+    { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+    { kind: "box", id: 2, at: { x: 8, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+  ],
+};
+
+function sessionWith(
+  overrides: Partial<ConstructorParameters<typeof FakeSession>[0]> = {},
+): FakeSession {
+  return new FakeSession({
+    description: TWO_BOXES,
+    owners: ownersWith([[0, 0, 1]]),
+    renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+    canUndo: true,
+    canRedo: true,
+    onPerform: (command) => {
+      if (command.kind === "move" || command.kind === "remove") {
+        return command.id;
+      }
+      return null;
+    },
+    ...overrides,
+  });
+}
+
+describe("App global keyboard shortcuts (spec 0021)", () => {
+  it("0021-A1: arrow keys move the selected shape and prevent default only when handled", () => {
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+    closeRoadmap();
+
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(true);
+    expect(fake.commands).toEqual([]);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(fireEvent.keyDown(window, { key: "ArrowUp" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowDown" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowLeft" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", altKey: true })).toBe(true);
+
+    expect(fake.commands).toEqual([
+      { kind: "move", id: 1, by: { dx: 0, dy: -1 } },
+      { kind: "move", id: 1, by: { dx: 0, dy: 1 } },
+      { kind: "move", id: 1, by: { dx: -1, dy: 0 } },
+      { kind: "move", id: 1, by: { dx: 1, dy: 0 } },
+    ]);
+  });
+
+  it("0021-A1: arrows are a no-op while the roadmap drawer is open", () => {
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(fake.commands).toEqual([]);
+  });
+
+  it("0021-A2: Delete and Backspace remove the selected shape and are no-ops without a selection", () => {
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+    closeRoadmap();
+
+    fireEvent.keyDown(window, { key: "Delete" });
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(fake.commands).toEqual([]);
+
+    clickCell(0, 0);
+    expect(fireEvent.keyDown(window, { key: "Delete" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "Backspace", ctrlKey: true })).toBe(true);
+    expect(fake.commands).toEqual([{ kind: "remove", id: 1 }]);
+
+    clickCell(0, 0);
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(fake.commands).toEqual([
+      { kind: "remove", id: 1 },
+      { kind: "remove", id: 1 },
+    ]);
+  });
+
+  it("0021-A3: Ctrl/Cmd+Z undo and Ctrl/Cmd+Shift+Z and Ctrl+Y redo when available", () => {
+    const fake = sessionWith({
+      onUndo: () => "whole",
+      onRedo: () => "whole",
+    });
+    render(<App openSession={() => fake} />);
+
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    fireEvent.keyDown(window, { key: "Z", ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    fireEvent.keyDown(window, { key: "y", ctrlKey: true });
+
+    expect(fake.undoCalls).toBe(2);
+    expect(fake.redoCalls).toBe(3);
+  });
+
+  it("0021-A3: history shortcuts do nothing when Undo or Redo is unavailable", () => {
+    const fake = sessionWith({
+      canUndo: false,
+      canRedo: false,
+      onUndo: () => "whole",
+      onRedo: () => "whole",
+    });
+    render(<App openSession={() => fake} />);
+
+    expect(fireEvent.keyDown(window, { key: "z", ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "y", ctrlKey: true })).toBe(true);
+    expect(fake.undoCalls).toBe(0);
+    expect(fake.redoCalls).toBe(0);
+  });
+
+  it("0021-A4: shortcuts do not fire from inputs, textareas, selects, or contenteditable elements", () => {
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+    closeRoadmap();
+    clickCell(0, 0);
+
+    const prompt = screen.getByPlaceholderText(
+      "A login box with a field above a button, both inside a frame",
+    );
+    fireEvent.keyDown(prompt, { key: "ArrowRight" });
+    fireEvent.keyDown(prompt, { key: "Delete" });
+
+    const select = document.createElement("select");
+    document.body.appendChild(select);
+    fireEvent.keyDown(select, { key: "ArrowRight" });
+    fireEvent.keyDown(select, { key: "Delete" });
+
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    document.body.appendChild(editable);
+    fireEvent.keyDown(editable, { key: "ArrowRight" });
+    fireEvent.keyDown(editable, { key: "Delete" });
+
+    expect(fake.commands).toEqual([]);
+    expect(isEditableTarget(prompt)).toBe(true);
+    expect(isEditableTarget(select)).toBe(true);
+    expect(isEditableTarget(editable)).toBe(true);
+    expect(isEditableTarget(window)).toBe(false);
+  });
+
+  it("0021-A5: Escape closes strictly one layer per press in order modal > roadmap > selection", () => {
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByLabelText("Box text"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fake.commands).toEqual([]);
+  });
+});
