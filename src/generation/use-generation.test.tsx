@@ -124,7 +124,7 @@ describe("useGeneration", () => {
     await submitPrompt(result, "draw a login box");
 
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith("draw a login box", null);
+    expect(generate).toHaveBeenCalledWith("draw a login box", null, null);
     expect(applyCalls).toEqual([candidate]);
     expect(candidate.freeCount).toBe(0);
     expect(result.current.telemetry).toBe(TELEMETRY_A);
@@ -140,10 +140,10 @@ describe("useGeneration", () => {
     const { result } = setup({ generate });
     const occupied = { min: { x: 1, y: 2 }, max: { x: 5, y: 6 } };
 
-    await submitPrompt(result, "draw a login box", { keepDrawing: true, occupied });
+    await submitPrompt(result, "draw a login box", { mode: "add", occupied });
 
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith("draw a login box", occupied);
+    expect(generate).toHaveBeenCalledWith("draw a login box", occupied, null);
   });
 
   it("0011-A5 0006-A6: a second success replaces the previous badge", async () => {

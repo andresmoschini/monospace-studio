@@ -1,4 +1,4 @@
-import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
+import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
 import type { GenerationTelemetry, OccupiedRect } from "../shared/generate-contract.ts";
 import { fetchGenerationCandidate } from "./ai-client.ts";
 import { resolveAiConfig } from "./config.ts";
@@ -32,6 +32,7 @@ interface GenerateRequestBody {
   prompt?: unknown;
   repair?: { candidate?: unknown; error?: unknown };
   occupied?: unknown;
+  currentDiagram?: unknown;
 }
 
 const MIN_COORDINATE = -32_768;
@@ -115,6 +116,33 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     occupied = parsed;
   }
 
+  let currentDiagram: string | undefined;
+  if (body.currentDiagram !== undefined) {
+    if (occupied !== undefined) {
+      return jsonResponse({ error: "currentDiagram cannot be combined with occupied" }, 400);
+    }
+    if (
+      typeof body.currentDiagram !== "string" ||
+      body.currentDiagram.length === 0 ||
+      body.currentDiagram.length > MAX_CURRENT_DIAGRAM_LENGTH
+    ) {
+      return jsonResponse(
+        { error: `currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters` },
+        400,
+      );
+    }
+    let parsedDiagram: unknown;
+    try {
+      parsedDiagram = JSON.parse(body.currentDiagram);
+    } catch {
+      return jsonResponse({ error: "currentDiagram must be valid JSON" }, 400);
+    }
+    if (!isPlainRecord(parsedDiagram) || !Array.isArray(parsedDiagram.shapes)) {
+      return jsonResponse({ error: "currentDiagram must contain a shapes array" }, 400);
+    }
+    currentDiagram = body.currentDiagram;
+  }
+
   if (env.AI_RATE_LIMIT) {
     const key = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
     const { success } = await env.AI_RATE_LIMIT.limit({ key });
@@ -142,6 +170,7 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     prompt,
     repair: validRepair,
     occupied,
+    currentDiagram,
   });
   if (!result.ok) {
     return jsonResponse({ error: result.error }, result.status);

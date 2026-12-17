@@ -42,8 +42,12 @@ function submitPrompt(container: HTMLElement, prompt: string): void {
   fireEvent.submit(form);
 }
 
-function keepDrawingCheckbox(): HTMLInputElement {
-  return screen.getByLabelText("Keep current drawing") as unknown as HTMLInputElement;
+function addModeRadio(): HTMLInputElement {
+  return screen.getByRole("radio", { name: "Add" }) as unknown as HTMLInputElement;
+}
+
+function replaceModeRadio(): HTMLInputElement {
+  return screen.getByRole("radio", { name: "Replace" }) as unknown as HTMLInputElement;
 }
 
 function bodies(fetchFn: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
@@ -74,7 +78,7 @@ describe("App occupied area hint (spec 0015)", () => {
     vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App openSession={openSession} />);
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "draw a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -90,6 +94,7 @@ describe("App occupied area hint (spec 0015)", () => {
     vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App />);
 
+    fireEvent.click(replaceModeRadio());
     submitPrompt(container, "draw a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -111,7 +116,7 @@ describe("App occupied area hint (spec 0015)", () => {
     vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "draw a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -155,7 +160,7 @@ describe("App occupied area hint (spec 0015)", () => {
     vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "two boxes");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();

@@ -44,6 +44,8 @@ function boxCandidate(text: string): string {
 }
 
 function submitPrompt(prompt: string): void {
+  const replace = screen.getByRole("radio", { name: "Replace" }) as unknown as HTMLInputElement;
+  fireEvent.click(replace);
   fireEvent.change(screen.getByLabelText(/Describe a diagram/i), { target: { value: prompt } });
   const button = screen.getByRole("button", { name: /Generate diagram/i });
   const form = button.closest("form");

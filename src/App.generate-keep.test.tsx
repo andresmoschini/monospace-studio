@@ -17,8 +17,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function keepDrawingCheckbox(): HTMLInputElement {
-  return screen.getByLabelText("Keep current drawing") as unknown as HTMLInputElement;
+function addModeRadio(): HTMLInputElement {
+  return screen.getByRole("radio", { name: "Add" }) as unknown as HTMLInputElement;
+}
+
+function replaceModeRadio(): HTMLInputElement {
+  return screen.getByRole("radio", { name: "Replace" }) as unknown as HTMLInputElement;
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -73,21 +77,23 @@ function openJsonFile(contents: string): void {
 }
 
 describe("App keep current drawing (spec 0014)", () => {
-  it("0014-A1: the Keep current drawing checkbox is unchecked by default and toggling starts no generation", () => {
+  it("0014-A1: the generation mode defaults to Modify and changing it starts no generation", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
     render(<App />);
 
-    const checkbox = keepDrawingCheckbox();
-    expect(checkbox.checked).toBe(false);
+    const modify = screen.getByRole("radio", { name: "Modify" }) as unknown as HTMLInputElement;
+    const add = addModeRadio();
+    expect(modify.checked).toBe(true);
+    expect(add.checked).toBe(false);
 
-    fireEvent.click(checkbox);
-    expect(checkbox.checked).toBe(true);
+    fireEvent.click(add);
+    expect(add.checked).toBe(true);
     expect(fetchFn).not.toHaveBeenCalled();
     expect(screen.queryByText("Generating your diagram…")).toBeNull();
 
-    fireEvent.click(checkbox);
-    expect(checkbox.checked).toBe(false);
+    fireEvent.click(replaceModeRadio());
+    expect(replaceModeRadio().checked).toBe(true);
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
@@ -106,7 +112,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(disabled("Undo")).toBe(true);
     performSpy.mockClear();
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "a right box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -144,7 +150,7 @@ describe("App keep current drawing (spec 0014)", () => {
       expect(pictureText()).toContain("Left");
     });
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "nothing");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -153,7 +159,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(disabled("Redo")).toBe(true);
   });
 
-  it("0014-A4: the checkbox value used is the one at submit time, even if it changes in flight", async () => {
+  it("0014-A4: the mode used is the one at submit time, even if it changes in flight", async () => {
     const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
     vi.stubGlobal(
       "fetch",
@@ -165,7 +171,7 @@ describe("App keep current drawing (spec 0014)", () => {
       ),
     );
     const active = new FakeSession({
-      description: { next_id: 1, shapes: [] },
+      description: JSON.parse(validCandidate()) as Description,
       renderText: (window) => `${"before".padEnd(window.width, " ")}\n`,
       onPerform: (command) => (command.kind === "import" ? "whole" : null),
     });
@@ -174,14 +180,14 @@ describe("App keep current drawing (spec 0014)", () => {
     const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
     const { container } = render(<App openSession={openSession} />);
 
-    const checkbox = keepDrawingCheckbox();
-    fireEvent.click(checkbox);
-    expect(checkbox.checked).toBe(true);
+    fireEvent.click(addModeRadio());
+    expect(addModeRadio().checked).toBe(true);
     submitPrompt(container, "a login box");
     expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
 
-    fireEvent.click(checkbox);
-    expect(checkbox.checked).toBe(false);
+    fireEvent.click(replaceModeRadio());
+    expect(replaceModeRadio().checked).toBe(true);
+    expect(addModeRadio().checked).toBe(false);
     if (pending.resolve === null) {
       throw new Error("fetch was not called");
     }
@@ -215,7 +221,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(undoBefore).toBe(false);
     expect(redoBefore).toBe(true);
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "a right box");
 
     expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
@@ -241,7 +247,7 @@ describe("App keep current drawing (spec 0014)", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(validCandidate())));
     const { container } = render(<App openSession={openSession} />);
 
-    fireEvent.click(keepDrawingCheckbox());
+    fireEvent.click(addModeRadio());
     submitPrompt(container, "a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -253,7 +259,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(disabled("Redo")).toBe(true);
   });
 
-  it("0014-A7: with the checkbox unchecked, generation still clears then imports", async () => {
+  it("0014-A7: with Modify selected, generation still clears then imports", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const keepBox = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 20, "Right")] });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(keepBox)));
@@ -263,7 +269,7 @@ describe("App keep current drawing (spec 0014)", () => {
     await waitFor(() => {
       expect(pictureText()).toContain("Left");
     });
-    expect(keepDrawingCheckbox().checked).toBe(false);
+    expect(addModeRadio().checked).toBe(false);
     performSpy.mockClear();
 
     submitPrompt(container, "a right box");

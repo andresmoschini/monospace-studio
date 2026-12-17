@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import type { FormEvent, KeyboardEvent, ReactElement } from "react";
-import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import type { GenerationMode, GenerationTelemetry } from "../../shared/generate-contract.ts";
 import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
 import { STARTER_PROMPTS } from "./starter-prompts.ts";
 import type { StarterPrompt } from "./starter-prompts.ts";
@@ -10,9 +10,10 @@ export interface PromptBarProps {
   isGenerating: boolean;
   generationError: string | null;
   telemetry: GenerationTelemetry | null;
-  keepDrawing: boolean;
+  mode: GenerationMode;
+  hasShapes: boolean;
   onPromptChange: (value: string) => void;
-  onKeepDrawingChange: (value: boolean) => void;
+  onModeChange: (value: GenerationMode) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -21,9 +22,10 @@ export function PromptBar({
   isGenerating,
   generationError,
   telemetry,
-  keepDrawing,
+  mode,
+  hasShapes,
   onPromptChange,
-  onKeepDrawingChange,
+  onModeChange,
   onSubmit,
 }: PromptBarProps): ReactElement {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -71,14 +73,28 @@ export function PromptBar({
           onKeyDown={handlePromptKeyDown}
           placeholder="A login box with a field above a button, both inside a frame"
         />
-        <label className="prompt-keep">
-          <input
-            type="checkbox"
-            checked={keepDrawing}
-            onChange={(event) => onKeepDrawingChange(event.target.checked)}
-          />
-          Keep current drawing
-        </label>
+        <fieldset className="prompt-modes">
+          <legend className="prompt-modes-legend">Generation mode</legend>
+          {(
+            [
+              { value: "modify", label: "Modify" },
+              { value: "add", label: "Add" },
+              { value: "replace", label: "Replace" },
+            ] as const
+          ).map((option) => (
+            <label key={option.value} className="prompt-mode">
+              <input
+                type="radio"
+                name="generation-mode"
+                value={option.value}
+                checked={mode === option.value}
+                disabled={!hasShapes && option.value !== "replace"}
+                onChange={() => onModeChange(option.value)}
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
         <button type="submit" className="prompt-submit" disabled={isGenerating}>
           {isGenerating ? "Generating…" : "Generate diagram"}
         </button>
