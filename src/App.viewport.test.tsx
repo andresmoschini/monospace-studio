@@ -562,7 +562,7 @@ describe("App viewport window", () => {
     });
   });
 
-  it("0009-A9: copy with a null footprint copies the empty string without rendering", async () => {
+  it("0009-A9: copy with a null footprint copies an empty Markdown block without rendering", async () => {
     mock.state.footprint = null;
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
