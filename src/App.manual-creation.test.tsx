@@ -414,6 +414,193 @@ describe("App basic manual creation (spec 0025)", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("0025-A4: Duplicate clones a selected box shifted by (+2, +1), selects the clone, and is undoable/redoable", async () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    render(<App />);
+    openJsonFile(
+      JSON.stringify({
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 12, height: 3 },
+            stroke: "light",
+            text: "Single",
+          },
+        ],
+      }),
+    );
+    await waitFor(() => {
+      expect(pictureText()).toContain("Single");
+    });
+    expect(button("Duplicate").disabled).toBe(true);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(button("Duplicate").disabled).toBe(false);
+    const before = pictureText();
+    fireEvent.click(button("Duplicate"));
+
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "add",
+      shape: {
+        kind: "box",
+        at: { x: 2, y: 1 },
+        size: { width: 12, height: 3 },
+        stroke: "light",
+        text: "Single",
+      },
+    });
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(pictureText()).not.toBe(before);
+    expect(button("Undo").disabled).toBe(false);
+    expect(button("Redo").disabled).toBe(true);
+
+    fireEvent.click(button("Undo"));
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("No shape selected");
+    expect(button("Redo").disabled).toBe(false);
+
+    fireEvent.click(button("Redo"));
+    expect(selectedText()).toBe("Selected shape: 2");
+  });
+
+  it("0025-A4: Duplicate clones a selected line and an unattached point connector shifted by (+2, +1)", async () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    render(<App />);
+    openJsonFile(
+      JSON.stringify({
+        next_id: 3,
+        shapes: [
+          {
+            kind: "line",
+            id: 1,
+            at: { x: 0, y: 0 },
+            len: 5,
+            orientation: "horizontal",
+            stroke: "light",
+          },
+          {
+            kind: "connector",
+            id: 2,
+            from: {
+              at: { kind: "point", x: 0, y: 4 },
+              leaving: "right",
+              terminal: { kind: "arm" },
+            },
+            to: {
+              at: { kind: "point", x: 8, y: 4 },
+              leaving: "left",
+              terminal: { kind: "symbol", style: "solid" },
+            },
+            stroke: "light",
+          },
+        ],
+      }),
+    );
+    await waitFor(() => {
+      expect(pictureText()).toContain("─────");
+    });
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(button("Duplicate").disabled).toBe(false);
+    fireEvent.click(button("Duplicate"));
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "add",
+      shape: {
+        kind: "line",
+        at: { x: 2, y: 1 },
+        len: 5,
+        orientation: "horizontal",
+        stroke: "light",
+      },
+    });
+    expect(selectedText()).toBe("Selected shape: 3");
+
+    clickCell(4, 0);
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(button("Duplicate").disabled).toBe(false);
+    fireEvent.click(button("Duplicate"));
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "add",
+      shape: {
+        kind: "connector",
+        from: {
+          at: { kind: "point", x: 2, y: 5 },
+          leaving: "right",
+          terminal: { kind: "arm" },
+        },
+        to: {
+          at: { kind: "point", x: 10, y: 5 },
+          leaving: "left",
+          terminal: { kind: "symbol", style: "solid" },
+        },
+        stroke: "light",
+      },
+    });
+    expect(selectedText()).toBe("Selected shape: 4");
+
+    fireEvent.click(button("Undo"));
+    expect(selectedText()).toBe("No shape selected");
+    fireEvent.click(button("Redo"));
+    expect(selectedText()).toBe("Selected shape: 4");
+  });
+
+  it("0025-A4: Duplicate is disabled when the selected shape is an attached or partially attached connector", () => {
+    const attached = new FakeSession({
+      description: {
+        next_id: 5,
+        shapes: [
+          BOX_ONE,
+          BOX_TWO,
+          {
+            kind: "connector",
+            id: 3,
+            from: {
+              at: { kind: "reference", shape: 1, anchor: "right" },
+              terminal: { kind: "arm" },
+            },
+            to: {
+              at: { kind: "reference", shape: 2, anchor: "left" },
+              terminal: { kind: "symbol", style: "solid" },
+            },
+            stroke: "light",
+          },
+          {
+            kind: "connector",
+            id: 4,
+            from: {
+              at: { kind: "point", x: 10, y: 0 },
+              leaving: "right",
+              terminal: { kind: "arm" },
+            },
+            to: {
+              at: { kind: "reference", shape: 2, anchor: "right" },
+              terminal: { kind: "symbol", style: "solid" },
+            },
+            stroke: "light",
+          },
+        ],
+      },
+      owners: ownersWith([
+        [0, 0, 3],
+        [0, 1, 4],
+      ]),
+      renderText: (window) => `${"attached".padEnd(window.width, " ")}\n`,
+    });
+    render(<App openSession={() => attached} />);
+    expect(button("Duplicate").disabled).toBe(true);
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 3");
+    expect(button("Duplicate").disabled).toBe(true);
+    clickCell(0, 1);
+    expect(selectedText()).toBe("Selected shape: 4");
+    expect(button("Duplicate").disabled).toBe(true);
+  });
+
   it("0025-A5: a null add is a silent no-op and a thrown add shows an alert without changing picture, selection, or history", () => {
     const noop = new FakeSession({
       description: { next_id: 2, shapes: [BOX_ONE] },

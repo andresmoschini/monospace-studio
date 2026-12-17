@@ -23,6 +23,7 @@ export interface ToolbarProps {
   addBoxDisabled: boolean;
   addConnectorDisabled: boolean;
   addConnectorActive: boolean;
+  duplicateDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
   clearDisabled: boolean;
@@ -31,6 +32,7 @@ export interface ToolbarProps {
   onEditText: () => void;
   onAddBox: () => void;
   onAddConnector: () => void;
+  onDuplicate: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -55,6 +57,7 @@ export function Toolbar({
   addBoxDisabled,
   addConnectorDisabled,
   addConnectorActive,
+  duplicateDisabled,
   canUndo,
   canRedo,
   clearDisabled,
@@ -63,6 +66,7 @@ export function Toolbar({
   onEditText,
   onAddBox,
   onAddConnector,
+  onDuplicate,
   onUndo,
   onRedo,
   onClear,
@@ -296,6 +300,18 @@ export function Toolbar({
             ⇢
           </span>
           <span className="tool-label">Add connector</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={duplicateDisabled}
+          onClick={onDuplicate}
+          title="Duplicate the selected shape"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⧉
+          </span>
+          <span className="tool-label">Duplicate</span>
         </button>
         <button
           type="button"

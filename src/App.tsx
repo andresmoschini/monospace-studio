@@ -16,7 +16,12 @@ import { drawing } from "./drawing.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
-import { buildAttachedConnector, buildCenteredBox } from "./editing/create-shape.ts";
+import {
+  buildAttachedConnector,
+  buildCenteredBox,
+  buildDuplicateShape,
+  canDuplicateShape,
+} from "./editing/create-shape.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
@@ -1212,6 +1217,18 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
+  function handleDuplicate(): void {
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    const shape = findShape(session, selectedShapeId);
+    if (shape === null || !canDuplicateShape(shape)) {
+      return;
+    }
+    performAddShape(session, buildDuplicateShape(shape));
+  }
+
   function handleGlobalKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
       return;
@@ -1388,6 +1405,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const editTextDisabled = selectedShape?.kind !== "box";
   const addBoxDisabled = activeSession === null;
   const addConnectorDisabled = activeSession === null || boxCount < 2;
+  const duplicateDisabled =
+    activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
   const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
   let canUndo = false;
   let canRedo = false;
@@ -1443,6 +1462,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           addBoxDisabled={addBoxDisabled}
           addConnectorDisabled={addConnectorDisabled}
           addConnectorActive={addConnectorMode}
+          duplicateDisabled={duplicateDisabled}
           canUndo={canUndo}
           canRedo={canRedo}
           clearDisabled={clearDisabled}
@@ -1451,6 +1471,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onEditText={handleEditText}
           onAddBox={handleAddBox}
           onAddConnector={handleToggleAddConnector}
+          onDuplicate={handleDuplicate}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
           onClear={handleClear}
