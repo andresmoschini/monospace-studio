@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_DECOMPRESSED_BYTES,
   MAX_SHARE_URL_LENGTH,
   decodeDiagramHash,
   encodeDiagramHash,
@@ -45,5 +46,16 @@ describe("share url codec (spec 0024)", () => {
       "Unsupported shared diagram version",
     );
     await expect(decodeDiagramHash("#other=1")).rejects.toThrow("Missing shared diagram hash");
+  });
+
+  it("0024-A1: rejects compressed payloads whose inflated size exceeds MAX_DECOMPRESSED_BYTES", async () => {
+    const atLimit = "a".repeat(MAX_DECOMPRESSED_BYTES);
+    const validHash = await encodeDiagramHash(atLimit);
+    expect(validHash.length).toBeLessThan(MAX_SHARE_URL_LENGTH);
+    await expect(decodeDiagramHash(validHash)).resolves.toBe(atLimit);
+
+    const zipBomb = await encodeDiagramHash("a".repeat(MAX_DECOMPRESSED_BYTES + 1));
+    expect(zipBomb.length).toBeLessThan(MAX_SHARE_URL_LENGTH);
+    await expect(decodeDiagramHash(zipBomb)).rejects.toThrow("Shared diagram payload is too large");
   });
 });
