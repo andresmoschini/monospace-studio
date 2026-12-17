@@ -9,7 +9,7 @@ import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
 import { AI_DEFAULT_BASE_URL, resolveAiConfig } from "./config.ts";
 import type { Env } from "./config.ts";
 import { handleRequest } from "./index.ts";
-import { GENERATE_SYSTEM_PROMPT, normalizeCandidate } from "./prompt.ts";
+import { GENERATE_SYSTEM_PROMPT, buildMessages, normalizeCandidate } from "./prompt.ts";
 import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
 
 const workerDirectory = dirname(fileURLToPath(import.meta.url));
@@ -306,6 +306,156 @@ describe("Worker", () => {
       expect(wrongMethod.status).toBe(405);
       expect(wrongMethod.headers.get("Allow")).toBe("POST");
 
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0015-A4: a valid occupied area adds the placement block to the system message and the repair round inherits it", async () => {
+    const upstreamFetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            model: "sample-model-live",
+            choices: [{ message: { content: '{"next_id":1,"shapes":[]}' } }],
+            usage: { completion_tokens: 10 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "sample-model-id",
+      };
+      const occupied = { min: { x: 1, y: 2 }, max: { x: 10, y: 5 } };
+      const response = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: "draw a box", occupied }),
+        }),
+        sampleEnv,
+      );
+      expect(response.status).toBe(200);
+      const [, init] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const first = JSON.parse(init.body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      const firstSystem = first.messages[0]?.content ?? "";
+      expect(firstSystem.startsWith(GENERATE_SYSTEM_PROMPT)).toBe(true);
+      expect(firstSystem).toContain("(1, 2)");
+      expect(firstSystem).toContain("(10, 5)");
+      expect(firstSystem).toContain("outside this rectangle");
+      expect(firstSystem).toContain("(1, 7)");
+      expect(firstSystem).toContain("unless the prompt says otherwise");
+
+      upstreamFetch.mockClear();
+      const repaired = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "draw a box",
+            repair: { candidate: "not json", error: "bad" },
+            occupied,
+          }),
+        }),
+        sampleEnv,
+      );
+      expect(repaired.status).toBe(200);
+      const [, repairInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const repairBody = JSON.parse(repairInit.body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(repairBody.messages).toHaveLength(4);
+      expect(repairBody.messages[0]?.content).toContain("(1, 2)");
+      expect(repairBody.messages[0]?.content).toContain("(10, 5)");
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0015-A4: buildMessages without occupied matches today's messages and guards the below start against 32767", () => {
+    expect(buildMessages("draw a box", undefined)).toEqual([
+      { role: "system", content: GENERATE_SYSTEM_PROMPT },
+      { role: "user", content: "draw a box" },
+    ]);
+    expect(buildMessages("draw a box", undefined, null)[0]?.content).toBe(GENERATE_SYSTEM_PROMPT);
+
+    const overflow = buildMessages("draw a box", undefined, {
+      min: { x: 1, y: 100 },
+      max: { x: 10, y: 32_767 },
+    });
+    const system = overflow[0]?.content ?? "";
+    expect(system).not.toContain("32769");
+    expect(system).toContain("(12, 100)");
+    expect(system).toContain("beside it");
+
+    const nearRightEdge = buildMessages("draw a box", undefined, {
+      min: { x: 32_760, y: 100 },
+      max: { x: 32_767, y: 32_767 },
+    });
+    expect(nearRightEdge[0]?.content).not.toContain("32769");
+    expect(nearRightEdge[0]?.content).toContain("schema coordinate bounds");
+    expect(system).toContain("unless the prompt says otherwise");
+
+    const bothBounds = buildMessages("draw a box", undefined, {
+      min: { x: 0, y: 0 },
+      max: { x: 32_767, y: 32_767 },
+    });
+    const bothSystem = bothBounds[0]?.content ?? "";
+    expect(bothSystem).not.toContain("32769");
+    expect(bothSystem).toContain("nearest free area within 0..32767 on both axes");
+    expect(bothSystem).toContain("do not start near (2, 1) unless the prompt says otherwise");
+  });
+
+  it("0015-A3: a malformed occupied area is rejected with 400 without calling the provider", async () => {
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "sample-model-id",
+      };
+      const malformed: unknown[] = [
+        null,
+        "area",
+        5,
+        [],
+        {},
+        { min: { x: 0, y: 0 } },
+        { min: { x: 0, y: 0 }, max: { x: 1 } },
+        { min: { x: 0 }, max: { x: 1, y: 1 } },
+        { min: { x: 0, y: 0 }, max: { x: 1.5, y: 1 } },
+        { min: { x: 0, y: 0 }, max: { x: "1", y: 1 } },
+        { min: { x: 0, y: 0 }, max: { x: 32_768, y: 1 } },
+        { min: { x: -32_769, y: 0 }, max: { x: 1, y: 1 } },
+        { min: { x: 2, y: 0 }, max: { x: 1, y: 1 } },
+        { min: { x: 0, y: 2 }, max: { x: 1, y: 1 } },
+        { min: null, max: { x: 1, y: 1 } },
+      ];
+
+      for (const occupied of malformed) {
+        const response = await handleRequest(
+          new Request("http://localhost/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: "draw a box", occupied }),
+          }),
+          sampleEnv,
+        );
+        expect(response.status, JSON.stringify(occupied)).toBe(400);
+      }
       expect(upstreamFetch).not.toHaveBeenCalled();
     } finally {
       vi.stubGlobal("fetch", originalFetch);

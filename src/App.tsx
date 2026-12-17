@@ -10,6 +10,7 @@ import type {
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
+import type { OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
@@ -918,7 +919,18 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onPromptChange={generation.setPrompt}
             onKeepDrawingChange={setKeepDrawing}
             onSubmit={(event) => {
-              void generation.submit(event, { keepDrawing });
+              let occupied: OccupiedRect | null = null;
+              if (keepDrawing) {
+                const session = getSession();
+                if (session !== null) {
+                  try {
+                    occupied = session.footprint();
+                  } catch {
+                    occupied = null;
+                  }
+                }
+              }
+              void generation.submit(event, { keepDrawing, occupied });
             }}
           />
 

@@ -6,7 +6,7 @@ import type { DiagramSession, OpenSession } from "../session/diagram-session.ts"
 import { FakeSession } from "../test/support/fake-session.ts";
 import type { FetchFn, GenerationOutcome } from "./client.ts";
 import { useGeneration } from "./use-generation.ts";
-import type { UseGenerationOptions } from "./use-generation.ts";
+import type { SubmitGenerationOptions, UseGenerationOptions } from "./use-generation.ts";
 
 const TELEMETRY_A: GenerationTelemetry = { model: "model-a", latencyMs: 111, tokensPerSec: 10 };
 const TELEMETRY_B: GenerationTelemetry = { model: "model-b", latencyMs: 222, tokensPerSec: 20 };
@@ -98,12 +98,13 @@ function setup(options: SetupOptions = {}) {
 async function submitPrompt(
   result: ReturnType<typeof setup>["result"],
   prompt: string,
+  options?: SubmitGenerationOptions,
 ): Promise<void> {
   act(() => {
     result.current.setPrompt(prompt);
   });
   await act(async () => {
-    await result.current.submit(submitEvent());
+    await result.current.submit(submitEvent(), options);
   });
 }
 
@@ -123,12 +124,26 @@ describe("useGeneration", () => {
     await submitPrompt(result, "draw a login box");
 
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith("draw a login box");
+    expect(generate).toHaveBeenCalledWith("draw a login box", null);
     expect(applyCalls).toEqual([candidate]);
     expect(candidate.freeCount).toBe(0);
     expect(result.current.telemetry).toBe(TELEMETRY_A);
     expect(result.current.isGenerating).toBe(false);
     expect(result.current.generationError).toBeNull();
+  });
+
+  it("0015-A1: a non-null occupied area reaches the generator", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result } = setup({ generate });
+    const occupied = { min: { x: 1, y: 2 }, max: { x: 5, y: 6 } };
+
+    await submitPrompt(result, "draw a login box", { keepDrawing: true, occupied });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith("draw a login box", occupied);
   });
 
   it("0011-A5 0006-A6: a second success replaces the previous badge", async () => {
