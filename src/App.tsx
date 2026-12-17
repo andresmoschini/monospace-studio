@@ -11,7 +11,7 @@ import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import { useGeneration } from "./generation/use-generation.ts";
-import { replaceWithCandidate } from "./generation/apply.ts";
+import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
   extentCellsFor,
@@ -438,13 +438,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // (clear then import), keeping the render window origin and scroll position;
   // with no active session it is adopted through the replacement path instead.
   const applyCandidate = useCallback(
-    (candidate: DiagramSession): boolean => {
+    (candidate: DiagramSession, options: { keepDrawing: boolean }): boolean => {
       const session = getSession();
       if (session === null) {
         return replaceSessionAndClearSelection(candidate);
       }
       try {
-        replaceWithCandidate(session, candidate);
+        if (options.keepDrawing) {
+          importCandidate(session, candidate);
+        } else {
+          replaceWithCandidate(session, candidate);
+        }
       } catch (error) {
         // Rollback already undid the clear when the import threw; render
         // whatever the session holds now and show the error as an alert.
