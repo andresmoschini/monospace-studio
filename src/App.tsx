@@ -13,7 +13,7 @@ import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import type { OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
-import { isEditableTarget } from "./shortcuts.ts";
+import { isEditableTarget, isTargetInside } from "./shortcuts.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
@@ -987,8 +987,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     const key = event.key;
     const plainModifier = event.ctrlKey || event.metaKey || event.altKey;
+    const roadmapBlocksCanvas =
+      (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
     if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
-      if (plainModifier || selectedShapeId === null || roadmapOpen) {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
         return;
       }
       event.preventDefault();
@@ -999,7 +1001,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (key === "Delete" || key === "Backspace") {
-      if (plainModifier || selectedShapeId === null || roadmapOpen) {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
         return;
       }
       event.preventDefault();

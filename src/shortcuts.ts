@@ -6,6 +6,11 @@ function toElement(target: EventTarget | null): Element | null {
   return target instanceof Node ? target.parentElement : null;
 }
 
+export function isTargetInside(target: EventTarget | null, selector: string): boolean {
+  const element = toElement(target);
+  return element !== null && element.closest(selector) !== null;
+}
+
 // True for targets where plain key presses belong to text editing, not to
 // canvas or history shortcuts: inputs, textareas, selects and contenteditable
 // elements (including descendants and Text nodes inside them).

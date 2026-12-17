@@ -116,13 +116,49 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     ]);
   });
 
-  it("0021-A1: arrows are a no-op while the roadmap drawer is open", () => {
+  it("0021-A1 0021-A2: canvas shortcuts work while desktop Roadmap panel is open, unless target is inside #roadmap-drawer or on mobile overlay", () => {
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
     expect(screen.getByTestId("roadmap")).toBeTruthy();
-    fireEvent.keyDown(window, { key: "ArrowRight" });
+
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "Delete" })).toBe(false);
+    clickCell(0, 0);
+    expect(fireEvent.keyDown(window, { key: "Backspace" })).toBe(false);
+    expect(fake.commands).toEqual([
+      { kind: "move", id: 1, by: { dx: 1, dy: 0 } },
+      { kind: "remove", id: 1 },
+      { kind: "remove", id: 1 },
+    ]);
+
+    fake.commands.length = 0;
+    clickCell(0, 0);
+    const insideRoadmap = screen.getByRole("button", { name: "Close roadmap" });
+    expect(fireEvent.keyDown(insideRoadmap, { key: "ArrowRight" })).toBe(true);
+    expect(fireEvent.keyDown(insideRoadmap, { key: "Delete" })).toBe(true);
+    expect(fireEvent.keyDown(insideRoadmap, { key: "Backspace" })).toBe(true);
     expect(fake.commands).toEqual([]);
+
+    cleanup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+      })),
+    );
+    const mobileFake = sessionWith();
+    render(<App openSession={() => mobileFake} />);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Delete" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Backspace" })).toBe(true);
+    expect(mobileFake.commands).toEqual([]);
   });
 
   it("0021-A2: Delete and Backspace remove the selected shape and are no-ops without a selection", () => {
