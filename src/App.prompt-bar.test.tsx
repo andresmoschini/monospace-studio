@@ -46,6 +46,56 @@ function promptInput(): HTMLTextAreaElement {
   return screen.getByLabelText(/Describe a diagram/i) as unknown as HTMLTextAreaElement;
 }
 
+function stubDeferredFetch(): { resolve: (response: Response) => void } {
+  let resolvePending: ((response: Response) => void) | null = null;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvePending = resolve;
+        }),
+    ),
+  );
+  return {
+    resolve(response: Response) {
+      if (resolvePending === null) {
+        throw new Error("fetch was not called");
+      }
+      resolvePending(response);
+    },
+  };
+}
+
+function expectAllStarterChipsDisabled(disabled: boolean): void {
+  for (const example of STARTER_PROMPTS) {
+    const button = screen.getByRole("button", {
+      name: example.label,
+    }) as unknown as HTMLButtonElement;
+    expect(button.disabled).toBe(disabled);
+  }
+}
+
+function extractReducedMotionBlock(css: string): string {
+  const match = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/.exec(css);
+  if (match === null) {
+    throw new Error("missing @media (prefers-reduced-motion: reduce) block");
+  }
+  const openBrace = match.index + match[0].length - 1;
+  let depth = 0;
+  for (let i = openBrace; i < css.length; i += 1) {
+    if (css[i] === "{") {
+      depth += 1;
+    } else if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return css.slice(match.index, i + 1);
+      }
+    }
+  }
+  throw new Error("unterminated @media (prefers-reduced-motion: reduce) block");
+}
+
 describe("App prompt bar ergonomics (spec 0018)", () => {
   it("0018-A1: telemetry renders in its own row outside .prompt-bar-main", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse()));
@@ -153,23 +203,25 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
     });
 
     const css = readFileSync(join(process.cwd(), "src/styles/prompt.css"), "utf8");
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    const reducedMotion = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    const reducedMotion = extractReducedMotionBlock(css);
     expect(reducedMotion).toContain(".prompt-spinner");
     expect(reducedMotion).toContain("animation: none");
   });
 
-  it("0018-A3: spinner disappears after an error", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(jsonResponse({ error: "Rate limit exceeded" }, 429)),
-    );
+  it("0018-A3: spinner appears while generating and disappears after an error", async () => {
+    const pending = stubDeferredFetch();
     render(<App />);
 
+    expect(screen.queryByTestId("prompt-spinner")).toBeNull();
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
     fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+
+    pending.resolve(jsonResponse({ error: "Rate limit exceeded" }, 429));
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.queryByTestId("prompt-spinner")).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByTestId("prompt-spinner")).toBeNull();
+    });
   });
 
   it("0018-A4: starter chips render, fill and focus the textarea, and do not auto-submit", () => {
@@ -208,40 +260,36 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
   });
 
   it("0018-A5: starter chips are disabled while generating and re-enabled after it settles", async () => {
-    const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            pending.resolve = resolve;
-          }),
-      ),
-    );
+    const pending = stubDeferredFetch();
     render(<App />);
 
-    const chip = screen.getByRole("button", {
-      name: "Service flow",
-    }) as unknown as HTMLButtonElement;
-    expect(chip.disabled).toBe(false);
+    expectAllStarterChipsDisabled(false);
 
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
     fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
-    for (const example of STARTER_PROMPTS) {
-      const button = screen.getByRole("button", {
-        name: example.label,
-      }) as unknown as HTMLButtonElement;
-      expect(button.disabled).toBe(true);
-    }
+    expectAllStarterChipsDisabled(true);
 
-    if (pending.resolve === null) {
-      throw new Error("fetch was not called");
-    }
     pending.resolve(successResponse());
     await screen.findByTestId("generation-telemetry");
     await waitFor(() => {
-      expect(chip.disabled).toBe(false);
+      expectAllStarterChipsDisabled(false);
+    });
+  });
+
+  it("0018-A5: starter chips re-enable after an error settles", async () => {
+    const pending = stubDeferredFetch();
+    render(<App />);
+
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expectAllStarterChipsDisabled(true);
+
+    pending.resolve(jsonResponse({ error: "Rate limit exceeded" }, 429));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await waitFor(() => {
+      expectAllStarterChipsDisabled(false);
     });
   });
 });
