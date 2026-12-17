@@ -1,5 +1,9 @@
 import type { DiagramSession, OpenSession, RenderedPicture } from "../session/diagram-session.ts";
-import type { GenerateRequestBody, GenerationTelemetry } from "../../shared/generate-contract.ts";
+import type {
+  GenerateRequestBody,
+  GenerationTelemetry,
+  OccupiedRect,
+} from "../../shared/generate-contract.ts";
 import { isFiniteNumber, isRecord } from "./candidate.ts";
 import { validateCandidate } from "./validate.ts";
 
@@ -8,6 +12,7 @@ export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 export interface GenerationClientDeps {
   fetchFn: FetchFn;
   openSession: OpenSession;
+  occupied?: OccupiedRect | null;
 }
 
 export type GenerationOutcome =
@@ -48,16 +53,19 @@ function parseTelemetry(value: unknown): GenerationTelemetry | null {
 async function requestCandidate(
   prompt: string,
   repair: RepairRequest | undefined,
+  occupied: OccupiedRect | null,
   fetchFn: FetchFn,
 ): Promise<CandidateResponse> {
+  const requestBody: GenerateRequestBody = repair === undefined ? { prompt } : { prompt, repair };
+  if (occupied !== null) {
+    requestBody.occupied = occupied;
+  }
   let response: Response;
   try {
     response = await fetchFn(GENERATE_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        (repair === undefined ? { prompt } : { prompt, repair }) satisfies GenerateRequestBody,
-      ),
+      body: JSON.stringify(requestBody),
     });
   } catch {
     return { ok: false, error: "Generation failed: could not reach the generation service." };
@@ -104,7 +112,8 @@ export async function generateFromPrompt(
   deps: GenerationClientDeps,
 ): Promise<GenerationOutcome> {
   const { fetchFn, openSession } = deps;
-  const first = await requestCandidate(prompt, undefined, fetchFn);
+  const occupied = deps.occupied ?? null;
+  const first = await requestCandidate(prompt, undefined, occupied, fetchFn);
   if (!first.ok) {
     return { status: "error", error: first.error };
   }
@@ -122,6 +131,7 @@ export async function generateFromPrompt(
   const repaired = await requestCandidate(
     prompt,
     { candidate: validated.refusedCandidate, error: validated.error },
+    occupied,
     fetchFn,
   );
   if (!repaired.ok) {

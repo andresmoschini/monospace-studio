@@ -1,7 +1,7 @@
 import { useReducer, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
-import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import type { GenerationTelemetry, OccupiedRect } from "../../shared/generate-contract.ts";
 import { freeDiagramSession } from "../session/diagram-session.ts";
 import type { DiagramSession, OpenSession } from "../session/diagram-session.ts";
 import { generateFromPrompt } from "./client.ts";
@@ -9,6 +9,10 @@ import type { FetchFn, GenerationOutcome } from "./client.ts";
 
 export interface ApplyCandidateOptions {
   keepDrawing: boolean;
+}
+
+export interface SubmitGenerationOptions extends ApplyCandidateOptions {
+  occupied?: OccupiedRect | null;
 }
 
 export interface UseGenerationOptions {
@@ -22,7 +26,7 @@ export interface UseGenerationOptions {
   openSession: OpenSession;
   fetchFn: FetchFn;
   /** Hook test seam; in production the real client above is used. */
-  generate?: (prompt: string) => Promise<GenerationOutcome>;
+  generate?: (prompt: string, occupied?: OccupiedRect | null) => Promise<GenerationOutcome>;
 }
 
 export interface UseGeneration {
@@ -31,7 +35,7 @@ export interface UseGeneration {
   isGenerating: boolean;
   generationError: string | null;
   telemetry: GenerationTelemetry | null;
-  submit: (event: FormEvent<HTMLFormElement>, options?: ApplyCandidateOptions) => Promise<void>;
+  submit: (event: FormEvent<HTMLFormElement>, options?: SubmitGenerationOptions) => Promise<void>;
   /** Drops the telemetry badge only; a recorded edit is no longer attributed to a generation. */
   clearTelemetryBadge: () => void;
   /** Session replacement by file: clears the badge and any generation error, like adoption. */
@@ -99,13 +103,14 @@ export function useGeneration({
 
   async function submit(
     event: FormEvent<HTMLFormElement>,
-    options?: ApplyCandidateOptions,
+    options?: SubmitGenerationOptions,
   ): Promise<void> {
     event.preventDefault();
     if (inFlightRef.current) {
       return;
     }
     const keepDrawing = options?.keepDrawing ?? false;
+    const occupied = options?.occupied ?? null;
     if (prompt.trim().length === 0) {
       dispatch({
         type: "failed",
@@ -118,8 +123,11 @@ export function useGeneration({
     dispatch({ type: "started" });
     try {
       const runGenerate =
-        generate ?? ((text: string) => generateFromPrompt(text, { fetchFn, openSession }));
-      const result = await runGenerate(prompt);
+        generate ??
+        ((text: string, occupiedRect?: OccupiedRect | null) =>
+          generateFromPrompt(text, { fetchFn, openSession, occupied: occupiedRect ?? null }));
+      const result =
+        occupied === null ? await runGenerate(prompt) : await runGenerate(prompt, occupied);
       if (!isMounted()) {
         // Unmounted while in flight: no cleanup will run again for the accepted
         // session, so free it here instead of adopting it on a dead component.

@@ -97,6 +97,72 @@ describe("generation client", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
+  it("0015-A1: an occupied area is sent on the initial and the repair request", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: duplicateCandidate(),
+          telemetry: { model: "first-model", latencyMs: 111, tokensPerSec: 10 },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: validCandidate(),
+          telemetry: { model: "repair-model", latencyMs: 222, tokensPerSec: 44 },
+        }),
+      );
+    const { openSession } = fakeClientHarness();
+    const occupied = { min: { x: 1, y: 2 }, max: { x: 10, y: 5 } };
+
+    const result = await generateFromPrompt("draw a login box", {
+      fetchFn,
+      openSession,
+      occupied,
+    });
+
+    expect(result.status).toBe("success");
+    if (result.status === "success") {
+      result.session.free();
+    }
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    for (const call of fetchFn.mock.calls) {
+      const [, init] = call as unknown as [string, RequestInit];
+      const body = JSON.parse(init.body as string) as { occupied?: unknown };
+      expect(body.occupied).toEqual(occupied);
+    }
+  });
+
+  it("0015-A2: no occupied field is sent when it is absent or null", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      jsonResponse({
+        candidate: validCandidate(),
+        telemetry: { model: "first-model", latencyMs: 111, tokensPerSec: 10 },
+      }),
+    );
+    const { openSession } = fakeClientHarness();
+
+    const absent = await generateFromPrompt("draw a login box", { fetchFn, openSession });
+    if (absent.status === "success") {
+      absent.session.free();
+    }
+    const empty = await generateFromPrompt("draw a login box", {
+      fetchFn,
+      openSession,
+      occupied: null,
+    });
+    if (empty.status === "success") {
+      empty.session.free();
+    }
+
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    for (const call of fetchFn.mock.calls) {
+      const [, init] = call as unknown as [string, RequestInit];
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      expect("occupied" in body).toBe(false);
+    }
+  });
+
   it("0006-A8: a rate-limit response surfaces the server error in English", async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ error: "Rate limit exceeded" }, 429));
     const { openSession } = fakeClientHarness();
