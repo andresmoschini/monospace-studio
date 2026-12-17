@@ -58,8 +58,9 @@ describe("App copy as Markdown (spec 0022)", () => {
       session.free();
     }
     const expected = formatDiagramAsMarkdown(completeText);
-    expect(expected.startsWith("```text\n")).toBe(true);
-    expect(expected.endsWith("\n```")).toBe(true);
+    expect(completeText.endsWith("\n")).toBe(true);
+    expect(expected).toBe(`\`\`\`text\n${completeText.slice(0, -1)}\n\`\`\``);
+    expect(expected.endsWith("\n\n```")).toBe(false);
 
     fireEvent.click(copyButton());
 
