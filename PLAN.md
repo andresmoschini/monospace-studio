@@ -26,9 +26,11 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    the diagram as plain text, adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer
    to preview upcoming tools (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
-   replaces the picture with a generated diagram, or click a shape on the canvas to select it, move
-   it one cell at a time, and undo or redo the edit. Open a saved `.json` diagram, or save the
-   current one as JSON or plain text. Upcoming next: more editing commands.
+   generates a diagram that can be undone or redone; use `Clear` (undo restores it) or check **Keep
+   current drawing** to add the generated diagram without clearing. Click a shape on the canvas to
+   select and highlight it, move it one cell at a time, and undo or redo the edit; the pointer turns
+   into a hand over clickable cells. Open a saved `.json` diagram, or save the current one as JSON
+   or plain text. Upcoming next: more editing commands.
 
 ## Completed Editor Shell
 
@@ -49,6 +51,12 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Interactive canvas selection with one-cell moves and session undo/redo (Spec 0008)
 - [x] Open saved `.json` diagrams and save the current diagram as JSON or complete plain text
       (Spec 0007)
+- [x] Clear the canvas as one undoable step from the toolbar (Spec 0012)
+- [x] Generate into the live session as undoable steps, with rollback on import failure (Spec 0013)
+- [x] Keep current drawing option when generating without clearing (Spec 0014)
+- [x] Occupied-area hint sent to the model in keep mode (Spec 0015)
+- [x] Highlight the selected shape on the canvas (Spec 0016)
+- [x] Pointer cursor affordance over selectable canvas cells (Spec 0017)
 
 ## Unified Journey Progress
 
@@ -66,14 +74,15 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-No further milestone is drafted: interactive editing (Spec 0008) and JSON/TXT open/save (Spec 0007)
-have landed. Further editing commands (resize, text, stroke, connector endpoints) await a new spec.
+Clear, undoable generation, Keep current drawing, the occupied-area hint, selection highlighting and
+the pointer cursor (Specs 0012–0017) have landed. Further editing commands (resize, text, stroke,
+connector endpoints) await a new spec.
 
 ## Next 1 Milestone
 
-- **Goal:** Give the 2 required peer feedback notes on the web, share the live v3 link with real
-  target users, and ship Select & Move with Undo/Redo (Spec 0008) and Open/Save (Spec 0007), both
-  implemented, next.
+- **Goal:** Give the 2 required peer feedback notes on the web, share the live link with real target
+  users, and ship the next feedback-driven version now that Clear, undoable generation with Keep
+  current drawing, selection highlighting and the pointer cursor (Specs 0012–0017) are implemented.
 - **User signal behind it:** v3 (viewport-sized render window) is live in production with 20 real
   users already recorded; peer feedback now gates the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
