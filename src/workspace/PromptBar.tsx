@@ -51,7 +51,16 @@ export function PromptBar({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   function handlePromptKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (event.key !== "Enter" || event.shiftKey) {
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing ||
+      event.keyCode === 229 ||
+      event.defaultPrevented
+    ) {
       return;
     }
     event.preventDefault();

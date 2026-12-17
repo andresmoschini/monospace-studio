@@ -80,7 +80,16 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
     render(<App />);
 
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
-    fireEvent.keyDown(promptInput(), { key: "Enter", shiftKey: true });
+    expect(fireEvent.keyDown(promptInput(), { key: "Enter", shiftKey: true })).toBe(true);
+    for (const guard of [
+      { isComposing: true },
+      { keyCode: 229 },
+      { altKey: true },
+      { ctrlKey: true },
+      { metaKey: true },
+    ]) {
+      expect(fireEvent.keyDown(promptInput(), { key: "Enter", ...guard })).toBe(true);
+    }
     expect(fetchFn).not.toHaveBeenCalled();
 
     fireEvent.keyDown(promptInput(), { key: "Enter" });
