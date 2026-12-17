@@ -1,5 +1,5 @@
 import type { DiagramSession, OpenSession, RenderedPicture } from "../session/diagram-session.ts";
-import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
+import type { GenerateRequestBody, GenerationTelemetry } from "../../shared/generate-contract.ts";
 import { isFiniteNumber, isRecord } from "./candidate.ts";
 import { validateCandidate } from "./validate.ts";
 
@@ -55,7 +55,9 @@ async function requestCandidate(
     response = await fetchFn(GENERATE_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(repair === undefined ? { prompt } : { prompt, repair }),
+      body: JSON.stringify(
+        (repair === undefined ? { prompt } : { prompt, repair }) satisfies GenerateRequestBody,
+      ),
     });
   } catch {
     return { ok: false, error: "Generation failed: could not reach the generation service." };
