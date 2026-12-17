@@ -108,6 +108,9 @@ export function RoadmapDrawer({
               <ul>
                 <li>Rendering the initial typed diagram in the browser through monospace-wasm.</li>
                 <li>Generating a diagram from a written prompt through the Worker.</li>
+                <li>Undo and redo a generation.</li>
+                <li>Clear the canvas (undo restores it).</li>
+                <li>Keep the current drawing when generating a diagram.</li>
                 <li>Selecting and moving shapes directly on the canvas, with undo and redo.</li>
                 <li>Opening and saving JSON and plain-text files.</li>
               </ul>
@@ -143,8 +146,6 @@ export function RoadmapDrawer({
                 <li>Highlight the selection on the canvas.</li>
                 <li>Drag shapes to move them.</li>
                 <li>Drag shapes to resize them.</li>
-                <li>Undo and redo a generation.</li>
-                <li>Clear the canvas (undo restores it).</li>
                 <li>Remaining editing commands.</li>
                 <li>Keyboard parity with the terminal editor.</li>
               </ul>

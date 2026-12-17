@@ -91,6 +91,9 @@ describe("App roadmap", () => {
 
     expect(now.textContent).toContain("Rendering the initial typed diagram");
     expect(now.textContent).toContain("Generating a diagram from a written prompt");
+    expect(now.textContent).toContain("Undo and redo a generation");
+    expect(now.textContent).toContain("Clear the canvas (undo restores it)");
+    expect(now.textContent).toContain("Keep the current drawing when generating a diagram");
     expect(now.textContent).toContain("Selecting and moving shapes directly on the canvas");
     expect(now.textContent).toContain("undo and redo");
     expect(now.textContent).toContain("Opening and saving JSON and plain-text files");
@@ -109,8 +112,9 @@ describe("App roadmap", () => {
     expect(later).toContain("Highlight the selection on the canvas");
     expect(later).toContain("Drag shapes to move them");
     expect(later).toContain("Drag shapes to resize them");
-    expect(later).toContain("Undo and redo a generation");
-    expect(later).toContain("Clear the canvas (undo restores it)");
+    expect(later).not.toContain("Undo and redo a generation");
+    expect(later).not.toContain("Clear the canvas (undo restores it)");
+    expect(later).not.toContain("Keep the current drawing when generating a diagram");
     expect(later).toContain("Remaining editing commands");
     expect(later).toContain("Keyboard parity with the terminal editor");
     expect(later).not.toContain("Richer shape editing controls");
@@ -162,6 +166,9 @@ describe("App roadmap", () => {
 
     expect(nowSection).toContain("Rendering the initial typed diagram");
     expect(nowSection).toContain("Generating a diagram from a written prompt");
+    expect(nowSection).toContain("Undo and redo a generation");
+    expect(nowSection).toContain("Clear the canvas (undo restores it)");
+    expect(nowSection).toContain("Keep the current drawing when generating a diagram");
     expect(nowSection).toContain("Interactive editing: select and move shapes, with undo and redo");
     expect(nowSection).toContain("Opening and saving JSON and plain-text files");
 
@@ -178,8 +185,9 @@ describe("App roadmap", () => {
     expect(laterSection).toContain("Highlight the selection on the canvas");
     expect(laterSection).toContain("Drag shapes to move them");
     expect(laterSection).toContain("Drag shapes to resize them");
-    expect(laterSection).toContain("Undo and redo a generation");
-    expect(laterSection).toContain("Clear the canvas (undo restores it)");
+    expect(laterSection).not.toContain("Undo and redo a generation");
+    expect(laterSection).not.toContain("Clear the canvas (undo restores it)");
+    expect(laterSection).not.toContain("Keep the current drawing when generating a diagram");
     expect(laterSection).toContain("Remaining editing commands");
     expect(laterSection).toContain("Keyboard parity with the terminal editor");
     expect(laterSection).not.toContain("Richer shape editing controls");
