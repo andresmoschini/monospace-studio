@@ -56,9 +56,11 @@ export function CanvasViewport({
     [pictureText, owners, selectedShapeId],
   );
 
-  function handlePress(event: MouseEvent<HTMLPreElement>): void {
-    if (onCellPress === undefined || renderedWindow === null) {
-      return;
+  function cellFromMouseEvent(
+    event: MouseEvent<HTMLPreElement>,
+  ): { row: number; column: number } | null {
+    if (renderedWindow === null) {
+      return null;
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const computed = getComputedStyle(event.currentTarget);
@@ -66,7 +68,7 @@ export function CanvasViewport({
     const paddingTop = Number.parseFloat(computed.paddingTop);
     const contentLeft = rect.left + (Number.isFinite(paddingLeft) ? paddingLeft : 0);
     const contentTop = rect.top + (Number.isFinite(paddingTop) ? paddingTop : 0);
-    const cell = cellAtPoint({
+    return cellAtPoint({
       pointerX: event.clientX,
       pointerY: event.clientY,
       contentLeft,
@@ -75,6 +77,13 @@ export function CanvasViewport({
       lineHeight,
       window: renderedWindow,
     });
+  }
+
+  function handlePress(event: MouseEvent<HTMLPreElement>): void {
+    if (onCellPress === undefined) {
+      return;
+    }
+    const cell = cellFromMouseEvent(event);
     if (cell !== null) {
       onCellPress(cell);
     }
