@@ -1,7 +1,7 @@
 ---
 id: 0015
 title: Tell the model which area the current drawing occupies
-status: draft
+status: implemented
 ---
 
 # 0015 — Tell the model which area the current drawing occupies
