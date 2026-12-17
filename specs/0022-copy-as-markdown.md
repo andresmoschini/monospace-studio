@@ -1,7 +1,7 @@
 ---
 id: 0022
 title: Copy diagram as Markdown fenced code block
-status: draft
+status: implemented
 ---
 
 # 0022 — Copy diagram as Markdown fenced code block
