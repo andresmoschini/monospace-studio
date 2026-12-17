@@ -75,13 +75,29 @@ there are two of each.
 
 ## Running a session
 
-- Read ranges, not whole files, and name the file you need instead of repeating what it says.
-- `npm run fix`, then `npm run check`, and report each step by name. "The gate is green" is a claim
-  about `check`; a focused run is a claim about that step.
-- Facts that belong in code stay in code: the gate's step list lives in `tools/gate.mjs`, the Node
-  version in `.nvmrc`, formatting in `.prettierrc.json`. Documents point at them.
-- One session, one piece of work. A change large enough to need this file re-read midway belongs in
-  two commits.
+Every call re-reads the whole context, so a session costs its length squared.
+
+- **Read the part, not the file.** Read ranges or grep with context rather than opening whole files,
+  and name the file you need instead of repeating what it says.
+- **Delegate lookups that span files** so broad exploration never enters the primary context. When
+  your client offers a read-only research agent (such as Antigravity's `research` sub-agent), use it
+  for cross-file discovery instead of sequential reads in the primary thread.
+- **Iterate with focused runs; run `fix` before `check` at the boundary.** Use the focused runs
+  above (`npm run typecheck`, `npm test`, `npx eslint <files>`, `npm run build`) while iterating,
+  and reserve `npm run fix` followed by `npm run check` for pre-commit and pre-PR validation. Report
+  each step by name: "The gate is green" is a claim about `check`; a focused run is a claim about
+  that step.
+- **Do not poll background tasks.** When a long-running command (such as `npm run check` or
+  `npm run build`) yields to the background, do not loop to poll its status; stop tool calls and
+  wait for the harness's completion notification.
+- **Flag disagreements immediately.** Say it in the first paragraph when code and a document or spec
+  disagree; do not reconcile silently or change code to match a document without asking which one is
+  right.
+- **Keep facts in code.** The gate's step list lives in `tools/gate.mjs`, the Node version in
+  `.nvmrc`, formatting in `.prettierrc.json`. Documents point at them.
+- **Keep sessions scoped.** One session, one piece of work. A change large enough to need this file
+  re-read midway belongs in two commits; when a conversation accumulates large history or shifts
+  scope, compact or start a fresh session (`/compact` or `/new`).
 
 ## Commits and stacks
 
