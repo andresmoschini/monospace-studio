@@ -60,14 +60,14 @@ function submitEvent(): FormEvent<HTMLFormElement> {
 
 interface SetupOptions {
   generate?: UseGenerationOptions["generate"];
-  replaceSessionImpl?: (session: DiagramSession) => boolean;
+  applyCandidateImpl?: (session: DiagramSession) => boolean;
 }
 
 function setup(options: SetupOptions = {}) {
-  const replaceCalls: DiagramSession[] = [];
-  const replaceSession = vi.fn((session: DiagramSession): boolean => {
-    replaceCalls.push(session);
-    return options.replaceSessionImpl !== undefined ? options.replaceSessionImpl(session) : true;
+  const applyCalls: DiagramSession[] = [];
+  const applyCandidate = vi.fn((session: DiagramSession): boolean => {
+    applyCalls.push(session);
+    return options.applyCandidateImpl !== undefined ? options.applyCandidateImpl(session) : true;
   });
   let mounted = true;
   const isMounted = vi.fn((): boolean => mounted);
@@ -77,7 +77,7 @@ function setup(options: SetupOptions = {}) {
   );
   const { result, unmount } = renderHook(() =>
     useGeneration({
-      replaceSession,
+      applyCandidate,
       isMounted,
       openSession,
       fetchFn,
@@ -87,8 +87,8 @@ function setup(options: SetupOptions = {}) {
   return {
     result,
     unmount,
-    replaceSession,
-    replaceCalls,
+    applyCandidate,
+    applyCalls,
     setMounted: (value: boolean): void => {
       mounted = value;
     },
@@ -118,13 +118,13 @@ describe("useGeneration", () => {
     const generate = vi.fn((): Promise<GenerationOutcome> =>
       Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
     );
-    const { result, replaceCalls } = setup({ generate });
+    const { result, applyCalls } = setup({ generate });
 
     await submitPrompt(result, "draw a login box");
 
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledWith("draw a login box");
-    expect(replaceCalls).toEqual([candidate]);
+    expect(applyCalls).toEqual([candidate]);
     expect(candidate.freeCount).toBe(0);
     expect(result.current.telemetry).toBe(TELEMETRY_A);
     expect(result.current.isGenerating).toBe(false);
@@ -138,14 +138,14 @@ describe("useGeneration", () => {
       .fn()
       .mockResolvedValueOnce(successOutcome(first, TELEMETRY_A))
       .mockResolvedValueOnce(successOutcome(second, TELEMETRY_B));
-    const { result, replaceCalls } = setup({ generate });
+    const { result, applyCalls } = setup({ generate });
 
     await submitPrompt(result, "first diagram");
     expect(result.current.telemetry).toBe(TELEMETRY_A);
 
     await submitPrompt(result, "second diagram");
     expect(result.current.telemetry).toBe(TELEMETRY_B);
-    expect(replaceCalls).toEqual([first, second]);
+    expect(applyCalls).toEqual([first, second]);
   });
 
   it("0011-A5 0006-A8: failure keeps the seeded badge exactly and stops the spinner", async () => {
@@ -204,9 +204,9 @@ describe("useGeneration", () => {
       .fn()
       .mockResolvedValueOnce(successOutcome(first, TELEMETRY_A))
       .mockResolvedValueOnce(successOutcome(refused, TELEMETRY_B));
-    const { result, replaceCalls } = setup({
+    const { result, applyCalls } = setup({
       generate,
-      replaceSessionImpl: (session) => {
+      applyCandidateImpl: (session) => {
         if (session === refused) {
           // The callback contract: returning false means the candidate is freed.
           refused.free();
@@ -219,7 +219,7 @@ describe("useGeneration", () => {
     await submitPrompt(result, "first diagram");
     await submitPrompt(result, "second diagram");
 
-    expect(replaceCalls).toEqual([first, refused]);
+    expect(applyCalls).toEqual([first, refused]);
     expect(refused.freeCount).toBe(1);
     expect(result.current.telemetry).toBe(TELEMETRY_A);
     expect(result.current.generationError).toBeNull();
@@ -287,11 +287,11 @@ describe("useGeneration", () => {
     expect(result.current.isGenerating).toBe(false);
   });
 
-  it("0011-A7: unmount with late success frees the candidate once, never calls replaceSession and dispatches nothing afterwards", async () => {
+  it("0011-A7: unmount with late success frees the candidate once, never calls applyCandidate and dispatches nothing afterwards", async () => {
     const candidate = new FakeSession();
     const pending = deferred<GenerationOutcome>();
     const generate = vi.fn((): Promise<GenerationOutcome> => pending.promise);
-    const { result, unmount, replaceCalls, setMounted } = setup({ generate });
+    const { result, unmount, applyCalls, setMounted } = setup({ generate });
 
     act(() => {
       result.current.setPrompt("draw a login box");
@@ -309,7 +309,7 @@ describe("useGeneration", () => {
     void pendingSubmit;
 
     expect(candidate.freeCount).toBe(1);
-    expect(replaceCalls).toHaveLength(0);
+    expect(applyCalls).toHaveLength(0);
     expect(result.current.telemetry).toBeNull();
     expect(result.current.generationError).toBeNull();
   });
@@ -317,7 +317,7 @@ describe("useGeneration", () => {
   it("0011-A7 0006-A8: unmount with late failure dispatches nothing afterwards", async () => {
     const pending = deferred<GenerationOutcome>();
     const generate = vi.fn((): Promise<GenerationOutcome> => pending.promise);
-    const { result, unmount, replaceCalls, setMounted } = setup({ generate });
+    const { result, unmount, applyCalls, setMounted } = setup({ generate });
 
     act(() => {
       result.current.setPrompt("draw a login box");
@@ -333,7 +333,7 @@ describe("useGeneration", () => {
     await flushMicrotasks();
     void pendingSubmit;
 
-    expect(replaceCalls).toHaveLength(0);
+    expect(applyCalls).toHaveLength(0);
     expect(result.current.generationError).toBeNull();
     expect(result.current.telemetry).toBeNull();
     // State stays frozen at its unmount-time values: no late dispatch landed.

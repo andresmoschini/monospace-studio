@@ -432,8 +432,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     [replaceDiagramSession],
   );
 
+  const applyCandidate = useCallback(
+    (candidate: DiagramSession): boolean => replaceSessionAndClearSelection(candidate),
+    [replaceSessionAndClearSelection],
+  );
+
   const generation = useGeneration({
-    replaceSession: replaceSessionAndClearSelection,
+    applyCandidate,
     isMounted,
     openSession,
     fetchFn: browserFetch,
