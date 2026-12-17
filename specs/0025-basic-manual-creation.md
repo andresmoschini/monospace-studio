@@ -1,7 +1,7 @@
 ---
 id: 0025
 title: Basic manual shape creation (add box, add connector, duplicate)
-status: draft
+status: implemented
 ---
 
 # 0025 — Basic manual shape creation (add box, add connector, duplicate)
