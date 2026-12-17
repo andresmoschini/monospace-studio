@@ -76,6 +76,8 @@ const openFakeSession: OpenSession = () => {
         throw new Error("render failed for test");
       }
     },
+    onPerform: (command) =>
+      command.kind === "clear" || command.kind === "import" ? "whole" : null,
   });
   mock.state.records.push(session);
   return session;
@@ -590,7 +592,60 @@ describe("App viewport window", () => {
     expect(screen.getByRole("button", { name: /Copy diagram as text/i })).toBeTruthy();
   });
 
-  it("0009-A10: generating after scrolling replaces the session, asks its footprint and resets origin and scroll", async () => {
+  it("0009-A10: opening a JSON file after scrolling replaces the session, asks its footprint and resets origin and scroll", async () => {
+    const contents = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 10, height: 3 },
+          stroke: "light",
+          text: "Login",
+        },
+      ],
+    });
+    const { container } = render(<App openSession={openFakeSession} />);
+    const initialSession = mock.state.records[0];
+    if (initialSession === undefined) {
+      throw new Error("initial session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    scrollToOrigin(viewport, 5, 3);
+    expect(initialSession.renderRects[initialSession.renderRects.length - 1]).toEqual({
+      x: 5,
+      y: 3,
+      width: 92,
+      height: 28,
+    });
+
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const file = new File([contents], "diagram.json", { type: "application/json" });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => {
+      expect(mock.state.records.length).toBe(2);
+    });
+    const replacement = mock.state.records[1];
+    if (replacement === undefined) {
+      throw new Error("replacement session was not opened");
+    }
+    expect(initialSession.freed).toBe(true);
+    // Adoption asks the new session's footprint once and renders the current window at the
+    // reset origin.
+    expect(replacement.footprintCalls).toBe(1);
+    expect(replacement.renderRects[replacement.renderRects.length - 1]).toEqual({
+      x: 0,
+      y: 0,
+      width: 92,
+      height: 28,
+    });
+    expect(viewport.scrollLeft).toBe(0);
+    expect(viewport.scrollTop).toBe(0);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+  });
+
+  it("0013-A1: generating after scrolling mutates the live session and keeps origin and scroll", async () => {
     const candidate = JSON.stringify({
       next_id: 2,
       shapes: [
@@ -630,22 +685,17 @@ describe("App viewport window", () => {
     submitPrompt(container, "draw a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
-    const replacement = mock.state.records[mock.state.records.length - 1];
-    if (replacement === undefined || replacement === initialSession) {
-      throw new Error("replacement session was not opened");
-    }
-    expect(initialSession.freed).toBe(true);
-    // Validation asks the footprint once and renders the tight box; adoption asks it again and
-    // renders the current window at the reset origin.
-    expect(replacement.footprintCalls).toBe(2);
-    expect(replacement.renderRects[replacement.renderRects.length - 1]).toEqual({
-      x: 0,
-      y: 0,
+    expect(mock.state.records).toHaveLength(2);
+    expect(initialSession.freed).toBe(false);
+    expect(initialSession.commands.map((command) => command.kind)).toEqual(["clear", "import"]);
+    expect(initialSession.renderRects[initialSession.renderRects.length - 1]).toEqual({
+      x: 5,
+      y: 3,
       width: 92,
       height: 28,
     });
-    expect(viewport.scrollLeft).toBe(0);
-    expect(viewport.scrollTop).toBe(0);
-    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    expect(viewport.scrollLeft).toBe(50);
+    expect(viewport.scrollTop).toBe(60);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (5, 3)");
   });
 });

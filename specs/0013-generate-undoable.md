@@ -1,7 +1,7 @@
 ---
 id: 0013
 title: Generate into the live session as undoable steps
-status: draft
+status: implemented
 ---
 
 # 0013 — Generate into the live session as undoable steps

@@ -8,8 +8,11 @@ import { generateFromPrompt } from "./client.ts";
 import type { FetchFn, GenerationOutcome } from "./client.ts";
 
 export interface UseGenerationOptions {
-  /** Adopts the session; contract: when it returns false it has already freed the candidate session. */
-  replaceSession: (session: DiagramSession) => boolean;
+  /**
+   * Applies the validated candidate to the active session; contract: when it returns false it has
+   * already freed the candidate session.
+   */
+  applyCandidate: (session: DiagramSession) => boolean;
   /** Single mount guard, injected from the session lifecycle hook; this hook creates no guard of its own. */
   isMounted: () => boolean;
   openSession: OpenSession;
@@ -66,7 +69,7 @@ function generationReducer(state: GenerationState, action: GenerationAction): Ge
 }
 
 export function useGeneration({
-  replaceSession,
+  applyCandidate,
   isMounted,
   openSession,
   fetchFn,
@@ -78,13 +81,13 @@ export function useGeneration({
   const inFlightRef = useRef<boolean>(false);
 
   // Internal adoption funnel (not exported): cleared runs only here, after a
-  // successful adoption, mirroring the session-scoped resets adoption implies.
-  function replaceActiveSession(session: DiagramSession): boolean {
-    const adopted = replaceSession(session);
-    if (adopted) {
+  // successful candidate application, mirroring the session-scoped resets it implies.
+  function applyValidatedCandidate(session: DiagramSession): boolean {
+    const applied = applyCandidate(session);
+    if (applied) {
       dispatch({ type: "cleared" });
     }
-    return adopted;
+    return applied;
   }
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -115,7 +118,7 @@ export function useGeneration({
         return;
       }
       if (result.status === "success") {
-        if (replaceActiveSession(result.session)) {
+        if (applyValidatedCandidate(result.session)) {
           dispatch({ type: "succeeded", telemetry: result.telemetry });
         } else {
           // Adoption refused: the candidate is already freed by the callback
