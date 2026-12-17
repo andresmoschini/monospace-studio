@@ -16,8 +16,10 @@ mundo
 Nebius
 opencode
 ratelimits
+redoable
 rocio
 safecrlf
 Shipmas
+undoable
 unparseable
 unstub
