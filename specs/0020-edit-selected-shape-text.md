@@ -1,7 +1,7 @@
 ---
 id: 0020
 title: Edit the selected shape's text
-status: draft
+status: implemented
 ---
 
 # 0020 — Edit the selected shape's text
