@@ -339,8 +339,7 @@ describe("App selection and editing (spec 0008)", () => {
     const candidate = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => `${label.padEnd(window.width, " ")}
-`,
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
     });
     const queue: FakeSession[] = [initial, candidate];
     const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
