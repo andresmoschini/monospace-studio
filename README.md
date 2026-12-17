@@ -36,12 +36,15 @@ Follow the project in the
 ### Now
 
 - Rendering the initial typed diagram in the browser through monospace-wasm.
-- Generating a diagram from a written prompt through `POST /api/generate`.
-- Undo and redo a generation.
+- Generating and iteratively editing diagrams from a written prompt through `POST /api/generate`
+  with Modify, Add, and Replace modes, starter prompt chips, and Enter-to-submit.
+- Undo and redo a generation or edit.
 - Clear the canvas (undo restores it).
-- Keep the current drawing when generating a diagram.
-- Interactive editing: select and move shapes, with undo and redo.
+- Interactive editing: select, move, add boxes and connectors, duplicate, edit box text, and delete
+  shapes, with undo and redo.
+- Essential keyboard shortcuts (Arrow move, Delete/Backspace, Ctrl/Cmd+Z undo/redo, Escape).
 - Highlight the selection on the canvas.
+- Copy diagrams as Markdown fenced code blocks and share diagram links via compressed URL hashes.
 - Opening and saving JSON and plain-text files.
 
 ### Next
@@ -49,8 +52,6 @@ Follow the project in the
 Planned next, not yet available:
 
 - Start a new empty diagram.
-- Delete the selected shape.
-- Edit the selected shape's text.
 - Change the selected shape's stroke.
 
 ### Later
