@@ -1,17 +1,30 @@
 // cspell:ignore contenteditable textareas
+function toElement(target: EventTarget | null): Element | null {
+  if (target instanceof Element) {
+    return target;
+  }
+  return target instanceof Node ? target.parentElement : null;
+}
+
 // True for targets where plain key presses belong to text editing, not to
 // canvas or history shortcuts: inputs, textareas, selects and contenteditable
-// elements.
+// elements (including descendants and Text nodes inside them).
 export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
+  const element = toElement(target);
+  if (element === null) {
     return false;
   }
-  if (target.isContentEditable) {
+  if (element instanceof HTMLElement && element.isContentEditable) {
     return true;
   }
-  const editable = target.getAttribute("contenteditable");
-  if (editable !== null && editable.toLowerCase() !== "false") {
-    return true;
+  const editableHost = element.closest("[contenteditable]");
+  if (editableHost !== null) {
+    const editable = editableHost.getAttribute("contenteditable");
+    if (editable !== null && editable.toLowerCase() !== "false") {
+      return true;
+    }
   }
-  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
+  return (
+    element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.tagName === "SELECT"
+  );
 }

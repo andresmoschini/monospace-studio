@@ -234,3 +234,64 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fake.commands).toEqual([]);
   });
 });
+
+describe("isEditableTarget", () => {
+  it("recognizes contenteditable descendants, empty contenteditable attributes, and Text nodes", () => {
+    const host = document.createElement("div");
+    host.setAttribute("contenteditable", "true");
+    const child = document.createElement("span");
+    const textNode = document.createTextNode("hello");
+    child.appendChild(textNode);
+    host.appendChild(child);
+
+    const emptyHost = document.createElement("div");
+    emptyHost.setAttribute("contenteditable", "");
+    const emptyChild = document.createElement("span");
+    emptyHost.appendChild(emptyChild);
+
+    const optOut = document.createElement("span");
+    optOut.setAttribute("contenteditable", "false");
+    const optOutText = document.createTextNode("locked");
+    optOut.appendChild(optOutText);
+    host.appendChild(optOut);
+
+    const plainDiv = document.createElement("div");
+    const plainText = document.createTextNode("canvas");
+    plainDiv.appendChild(plainText);
+
+    expect(isEditableTarget(child)).toBe(true);
+    expect(isEditableTarget(textNode)).toBe(true);
+    expect(isEditableTarget(emptyChild)).toBe(true);
+    expect(isEditableTarget(optOut)).toBe(false);
+    expect(isEditableTarget(optOutText)).toBe(false);
+    expect(isEditableTarget(plainDiv)).toBe(false);
+    expect(isEditableTarget(plainText)).toBe(false);
+    expect(isEditableTarget(document)).toBe(false);
+    expect(isEditableTarget(null)).toBe(false);
+  });
+
+  it("0021-A4: ignores shortcuts dispatched from a contenteditable child element or Text node", () => {
+    const fake = sessionWith();
+    render(<App openSession={() => fake} />);
+    closeRoadmap();
+    clickCell(0, 0);
+
+    const host = document.createElement("div");
+    host.setAttribute("contenteditable", "true");
+    const child = document.createElement("span");
+    const textNode = document.createTextNode("editing");
+    child.appendChild(textNode);
+    host.appendChild(child);
+    document.body.appendChild(host);
+
+    try {
+      fireEvent.keyDown(child, { key: "ArrowRight" });
+      fireEvent.keyDown(child, { key: "Delete" });
+      fireEvent.keyDown(textNode, { key: "ArrowRight" });
+      fireEvent.keyDown(textNode, { key: "Backspace" });
+      expect(fake.commands).toEqual([]);
+    } finally {
+      host.remove();
+    }
+  });
+});
