@@ -9,6 +9,30 @@ Correction (2026-12-15): the render-window dimensions quoted in the v1 entry bel
 ship. The render window is not a fixed cell size: it covers the canvas space available on screen
 (specs 0003, 0007, 0008 and 0009).
 
+## v5 (2026-12-17) — Interactive selection, file open/save, clear, and keep-drawing generation
+
+- **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
+- **What shipped:** Full interactive editing, file round-tripping, and undoable generation on top of
+  `monospace-wasm` v0.1.11 (PRs #31, #32, #49–#54, #56, #57; up to `fbe230a`):
+  - Select and move shapes one cell at a time with session undo/redo (Spec 0008), highlight the
+    selected shape on the canvas (Spec 0016), and show a pointer cursor over clickable cells (Spec
+    0017).
+  - Open saved `.json` diagrams and save the current diagram as JSON or complete plain text (Spec
+    0007).
+  - Clear the canvas from the toolbar as one undoable step (Spec 0012), run prompt generation as
+    undoable session steps with rollback on failure (Spec 0013), and optionally keep the current
+    drawing while sending its occupied area to the model (Specs 0014 and 0015).
+  - Updated the Roadmap drawer, `README.md`, and `PLAN.md` to reflect these capabilities in `Now`.
+- **User or peer signal:** Fifth ship of build week (recorded as v5 in Merry Shipmas). Completes all
+  `NEXT` tools from the v1 roadmap so a visitor can generate, edit, clear, and save diagrams in one
+  session.
+- **Verification:** `npm run check` passed all 11 gate steps (216 Vitest tests, 19 gate tests,
+  production build) on `fbe230a`, and `https://monospace-studio.andresmoschini.workers.dev/`
+  returned HTTP 200 with the `/u.js` tracking tag active in `<head>`.
+- **Telemetry check:** `/u.js` tracking tag verified live in production `<head>`.
+- **Journey note (optional, for Wrapped):** Turning prompt generation and canvas clear into undoable
+  session commands lets builders iterate and combine drawings without losing prior work.
+
 ## v3 (2026-12-15) — Viewport-sized render window on scroll
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`

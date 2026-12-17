@@ -81,10 +81,11 @@ connector endpoints) await a new spec.
 ## Next 1 Milestone
 
 - **Goal:** Give the 2 required peer feedback notes on the web, share the live link with real target
-  users, and ship the next feedback-driven version now that Clear, undoable generation with Keep
-  current drawing, selection highlighting and the pointer cursor (Specs 0012–0017) are implemented.
-- **User signal behind it:** v3 (viewport-sized render window) is live in production with 20 real
-  users already recorded; peer feedback now gates the next rung.
+  users, and ship the next feedback-driven version (`v6`) building on `v5` (Specs 0007, 0008, and
+  0012–0017).
+- **User signal behind it:** v5 (interactive selection with highlight and pointer cursor, open/save
+  files, clear, and keep-drawing undoable generation) is live in production; peer feedback now gates
+  the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
   and a later version ships answering that feedback before submissions close (`Sun 20 Dec 04:59`
   local).
