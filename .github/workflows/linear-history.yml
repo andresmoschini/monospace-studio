@@ -30,6 +30,8 @@ jobs:
         with:
           # The base has to be present as a ref, not a shallow boundary.
           fetch-depth: 0
+          # Only commit parentage is needed; skip downloading historical blobs.
+          filter: blob:none
 
       - name: Refuse merge commits in the commits this pull request adds
         env:

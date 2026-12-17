@@ -68,6 +68,21 @@ ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, sin
 index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
 type is fixed by editing it.
 
+The orchestrator uses Node built-ins only (`tools/gate.mjs` and `tools/lib/`). Each tool is spawned
+directly from its package `bin` entry via `tools/lib/npm-tool.mjs`, never through
+`node_modules/.bin` or a shell: on Windows `.bin` shims are `.cmd` files that require a shell, and a
+shell breaks checkouts under paths with spaces. `npm` itself is the only exception, for `setup`.
+
+Each formatting concern has one owner so no invariant has two configurations: Prettier owns source,
+JSON, YAML and Markdown line width; markdownlint checks structure only (`MD013` and `MD060` are off
+in `.markdownlint-cli2.jsonc`); editorconfig-checker covers unparsed files with indent-size off; and
+`.gitattributes` decides line endings.
+
+Things outside the tree are deliberately outside the gate: commit messages
+(`.github/workflows/commitlint.yml`), commit parentage (`.github/workflows/linear-history.yml`),
+weekly dependency audits (`.github/workflows/audit.yml`, which needs the network), and links between
+documents (currently unchecked).
+
 Specifications live in `specs/` as `NNNN-slug.md` (start from `specs/0000-template.md`): frontmatter
 `id`/`status`/`title`, then Scope, Acceptance criteria and Out of scope. The `spec` step checks that
 shape and both directions of traceability — every criterion of an `accepted` or `implemented` spec
@@ -95,10 +110,13 @@ Tracked hooks live in `.claude/git-hooks/`. They are installed by a local settin
 SessionStart arrangements set it when an agent session opens: `.claude/settings.json` (Claude Code),
 `.agents/hooks.json` (Antigravity) and `.opencode/plugins/install-git-hooks.js` (OpenCode). Outside
 an agent session nothing installs them, which is deliberate: CI is the enforcement boundary, and a
-hook every contributor had to install by hand would be a rule nobody checked.
+hook every contributor had to install by hand would be a rule nobody checked. OpenCode keeps one
+plugin file per concern so a plugin that throws only takes its own behavior down.
 
-- `pre-commit` runs `npm run check`. Known limitation: it checks the working tree, not the staged
-  snapshot, so unstaged changes are verified as if they were being committed.
+- `pre-commit` rejects in-progress merge commits on working branches (Git skips `pre-merge-commit`
+  when a merge stops for conflict resolution) and runs `npm run check`. Known limitation: the gate
+  checks the working tree, not the staged snapshot, so unstaged changes are verified as if they were
+  being committed.
 - `commit-msg` first stamps a session trailer, then validates the message with commitlint. Claude
   Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; OpenCode exports
   nothing, so `.opencode/plugins/session-trailer.js` injects `MONOSPACE_STUDIO_SESSION_ID` (an id
