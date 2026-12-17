@@ -775,6 +775,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     try {
       serialized = session.serialize();
     } catch (error) {
+      shareFeedback.reset();
       showSessionActionError(error);
       return;
     }
@@ -782,11 +783,19 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     try {
       hash = await encodeDiagramHash(serialized);
     } catch (error) {
+      if (!isMounted()) {
+        return;
+      }
+      shareFeedback.reset();
       showSessionActionError(error);
+      return;
+    }
+    if (!isMounted()) {
       return;
     }
     const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
     if (shareUrl.length > MAX_SHARE_URL_LENGTH) {
+      shareFeedback.reset();
       applyOutcome({
         ...lastOutcomeRef.current,
         error: "This diagram is too large for a shareable link. Use Save diagram as JSON instead.",
@@ -796,12 +805,19 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     copyText(
       shareUrl,
       () => {
+        if (!isMounted()) {
+          return;
+        }
         if (lastOutcomeRef.current.error !== null) {
           applyOutcome({ ...lastOutcomeRef.current, error: null });
         }
         shareFeedback.activate(true);
       },
       (error) => {
+        if (!isMounted()) {
+          return;
+        }
+        shareFeedback.reset();
         applyOutcome({
           ...lastOutcomeRef.current,
           error: `Could not share diagram: ${String(error)}`,

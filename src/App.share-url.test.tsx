@@ -73,22 +73,25 @@ function createDeferred<T = void>(): {
   return { promise, resolve, reject };
 }
 
-function stubDeferredDecompression(): {
+function stubDeferredStream(globalName: "CompressionStream" | "DecompressionStream"): {
   started: Promise<void>;
   finished: Promise<void>;
   release: () => void;
 } {
-  const NativeDecompressionStream = globalThis.DecompressionStream;
+  const NativeStream =
+    globalName === "CompressionStream"
+      ? globalThis.CompressionStream
+      : globalThis.DecompressionStream;
   const gate = createDeferred();
   const started = createDeferred();
   const finished = createDeferred();
 
-  class DeferredDecompressionStream {
+  class DeferredStream {
     readonly writable: WritableStream<BufferSource>;
     readonly readable: ReadableStream<Uint8Array<ArrayBuffer>>;
 
     constructor(format: CompressionFormat) {
-      const inner = new NativeDecompressionStream(format);
+      const inner = new NativeStream(format);
       this.writable = inner.writable;
       const innerReader = inner.readable.getReader();
       this.readable = new ReadableStream<Uint8Array<ArrayBuffer>>({
@@ -111,7 +114,7 @@ function stubDeferredDecompression(): {
     }
   }
 
-  vi.stubGlobal("DecompressionStream", DeferredDecompressionStream);
+  vi.stubGlobal(globalName, DeferredStream);
   return {
     started: started.promise,
     finished: finished.promise,
@@ -267,7 +270,7 @@ describe("App share diagram URL (spec 0024)", () => {
 
     // 1. Clear during pending decode prevents stale hash adoption and skips openSession.
     window.history.replaceState(null, "", hash);
-    const clearDefer = stubDeferredDecompression();
+    const clearDefer = stubDeferredStream("DecompressionStream");
     const clearOpenSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
     const clearView = render(<App openSession={clearOpenSpy} />);
     await clearDefer.started;
@@ -284,7 +287,7 @@ describe("App share diagram URL (spec 0024)", () => {
 
     // 2. Open JSON during pending decode keeps the opened diagram.
     window.history.replaceState(null, "", hash);
-    const openDefer = stubDeferredDecompression();
+    const openDefer = stubDeferredStream("DecompressionStream");
     const openJsonSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
     const openedDiagram = JSON.stringify({
       next_id: 2,
@@ -340,5 +343,106 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(abortedSessions[0]?.freeCount).toBe(1);
     expect(typeText()).toContain("Hello");
     expect(typeText()).not.toContain("Shared text");
+  });
+
+  it("0024-A2: resets Copied link feedback on subsequent errors/size-cap and skips post-unmount share callbacks", async () => {
+    // 1. Subsequent clipboard error resets active "Copied link" feedback.
+    const writeText = vi
+      .fn<() => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("clipboard denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const clipboardView = render(<App />);
+    fireEvent.click(shareButton());
+    const copiedButton = await screen.findByRole("button", { name: "Copied link" });
+    fireEvent.click(copiedButton);
+    const clipboardAlert = await screen.findByRole("alert");
+    expect(clipboardAlert.textContent).toContain("clipboard denied");
+    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(shareButton()).toBeTruthy();
+    clipboardView.unmount();
+
+    // 2. Subsequent size-cap or serialize error resets active "Copied link" feedback.
+    const secondWriteText = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: secondWriteText },
+      configurable: true,
+    });
+    let serializeCount = 0;
+    const hugeOnSecond = new FakeSession({
+      description: SHARED_DIAGRAM,
+      renderText: (win) => `${"Shared text".padEnd(win.width, " ")}\n`,
+    });
+    vi.spyOn(hugeOnSecond, "serialize").mockImplementation(() => {
+      serializeCount += 1;
+      if (serializeCount === 1 || serializeCount === 3) {
+        return SHARED_DIAGRAM;
+      }
+      if (serializeCount === 2) {
+        return JSON.stringify({
+          next_id: 2,
+          shapes: [
+            {
+              kind: "box",
+              id: 1,
+              at: { x: 0, y: 0 },
+              size: { width: 20, height: 3 },
+              stroke: "light",
+              text: randomText(25_000),
+            },
+          ],
+        });
+      }
+      throw new Error("serialize failed");
+    });
+    const capView = render(<App openSession={() => hugeOnSecond} />);
+    fireEvent.click(shareButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
+    const capAlert = await screen.findByRole("alert");
+    expect(capAlert.textContent).toContain("too large for a shareable link");
+    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(secondWriteText).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(shareButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
+    const serializeAlert = await screen.findByRole("alert");
+    expect(serializeAlert.textContent).toContain("serialize failed");
+    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    capView.unmount();
+
+    // 3. Unmounting while encodeDiagramHash or clipboard writeText is pending skips post-unmount work.
+    const unmountWriteText = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: unmountWriteText },
+      configurable: true,
+    });
+    const compressDefer = stubDeferredStream("CompressionStream");
+    const unmountCompressView = render(<App />);
+    fireEvent.click(shareButton());
+    await compressDefer.started;
+    unmountCompressView.unmount();
+    compressDefer.release();
+    await compressDefer.finished;
+    await Promise.resolve();
+    expect(unmountWriteText).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+
+    const clipboardDefer = createDeferred();
+    const pendingClipboardWrite = vi.fn(() => clipboardDefer.promise);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: pendingClipboardWrite },
+      configurable: true,
+    });
+    const unmountClipboardView = render(<App />);
+    fireEvent.click(shareButton());
+    await waitFor(() => {
+      expect(pendingClipboardWrite).toHaveBeenCalledTimes(1);
+    });
+    unmountClipboardView.unmount();
+    clipboardDefer.reject(new Error("late clipboard error"));
+    await Promise.resolve();
   });
 });
