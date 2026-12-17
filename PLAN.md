@@ -28,8 +28,9 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
    generates a diagram that can be undone or redone; use `Clear` (undo restores it) or check **Keep
    current drawing** to add the generated diagram without clearing. Click a shape on the canvas to
-   select it, move it one cell at a time, and undo or redo the edit. Open a saved `.json` diagram,
-   or save the current one as JSON or plain text. Upcoming next: more editing commands.
+   select and highlight it, move it one cell at a time, and undo or redo the edit; the pointer turns
+   into a hand over clickable cells. Open a saved `.json` diagram, or save the current one as JSON
+   or plain text. Upcoming next: more editing commands.
 
 ## Completed Editor Shell
 
@@ -54,6 +55,8 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Generate into the live session as undoable steps, with rollback on import failure (Spec 0013)
 - [x] Keep current drawing option when generating without clearing (Spec 0014)
 - [x] Occupied-area hint sent to the model in keep mode (Spec 0015)
+- [x] Highlight the selected shape on the canvas (Spec 0016)
+- [x] Pointer cursor affordance over selectable canvas cells (Spec 0017)
 
 ## Unified Journey Progress
 
@@ -71,14 +74,15 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-Clear, undoable generation, Keep current drawing and the occupied-area hint (Specs 0012–0015) have
-landed. Further editing commands (resize, text, stroke, connector endpoints) await a new spec.
+Clear, undoable generation, Keep current drawing, the occupied-area hint, selection highlighting and
+the pointer cursor (Specs 0012–0017) have landed. Further editing commands (resize, text, stroke,
+connector endpoints) await a new spec.
 
 ## Next 1 Milestone
 
 - **Goal:** Give the 2 required peer feedback notes on the web, share the live link with real target
-  users, and ship the next feedback-driven version now that Clear and undoable generation with Keep
-  current drawing (Specs 0012–0015) are implemented.
+  users, and ship the next feedback-driven version now that Clear, undoable generation with Keep
+  current drawing, selection highlighting and the pointer cursor (Specs 0012–0017) are implemented.
 - **User signal behind it:** v3 (viewport-sized render window) is live in production with 20 real
   users already recorded; peer feedback now gates the next rung.
 - **Done when:** 2 peer notes are given (>=45 seconds of use each), the feedback inbox is answered,
