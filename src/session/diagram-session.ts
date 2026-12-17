@@ -7,9 +7,9 @@ export interface DiagramSession {
   render(window: WindowRect): RenderedPicture;
   describe(): Description;
   serialize(): string;
-  perform(command: Command): number | null;
-  undo(): number | null;
-  redo(): number | null;
+  perform(command: Command): number | "whole" | null;
+  undo(): number | "whole" | null;
+  redo(): number | "whole" | null;
   canUndo(): boolean;
   canRedo(): boolean;
   free(): void;

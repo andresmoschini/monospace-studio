@@ -425,4 +425,78 @@ describe("App selection and editing (spec 0008)", () => {
       expect(button.hasAttribute("disabled")).toBe(true);
     }
   });
+
+  it("0012-A7: undo answering whole clears the selection and re-renders the picture", () => {
+    let label = "before undo";
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      onUndo: () => {
+        label = "after undo";
+        return "whole";
+      },
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(namedButton("Undo"));
+
+    expect(pictureText()).toContain("after undo");
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("0012-A7: redo answering whole clears the selection and re-renders the picture", () => {
+    let label = "before redo";
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      canRedo: true,
+      onRedo: () => {
+        label = "after redo";
+        return "whole";
+      },
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(namedButton("Redo"));
+
+    expect(pictureText()).toContain("after redo");
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("0008-A3: a move answering whole clears the selection and re-renders the picture", () => {
+    let label = "before move";
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      onPerform: (command) => {
+        if (command.kind === "move") {
+          label = "after move";
+          return "whole";
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(namedButton("Move right"));
+
+    expect(pictureText()).toContain("after move");
+    expect(selectedText()).toBe("No shape selected");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

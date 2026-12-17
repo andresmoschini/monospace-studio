@@ -198,10 +198,10 @@ describe("App", () => {
     }
   });
 
-  it("0003-A1: installs monospace-wasm 0.1.10 from the release tarball and exports MonospaceSession", () => {
+  it("0003-A1: installs monospace-wasm 0.1.11 from the release tarball and exports MonospaceSession", () => {
     const root = process.cwd();
     const tarball =
-      "https://github.com/andresmoschini/monospace/releases/download/v0.1.10/monospace-wasm-v0.1.10-bundler.tar.gz";
+      "https://github.com/andresmoschini/monospace/releases/download/v0.1.11/monospace-wasm-v0.1.11-bundler.tar.gz";
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       dependencies: Record<string, string>;
     };
