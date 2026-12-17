@@ -50,7 +50,7 @@ All user-facing copy on the page is in English.
 
 ## Acceptance criteria
 
-- A1: `package.json` installs `monospace-wasm` from the v0.1.10 release tarball, `package-lock.json`
+- A1: `package.json` installs `monospace-wasm` from the v0.1.11 release tarball, `package-lock.json`
   matches, and a clean install exports `MonospaceSession` alongside the package's types.
 - A2: The page opens a `MonospaceSession` from `src/drawing.ts` and renders the initial drawing —
   including the "Hello\nWorld!" box — in a monospace `<pre>` without trimming, in the render window
