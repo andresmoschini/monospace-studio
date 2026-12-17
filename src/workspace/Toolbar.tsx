@@ -11,6 +11,7 @@ export interface MoveBy {
 export interface ToolbarProps {
   diagramCopied: boolean;
   diagramDisabled: boolean;
+  copyDisabled: boolean;
   onCopyDiagram: () => void;
   zoomPercent: number;
   onCycleZoom: () => void;
@@ -37,6 +38,7 @@ export interface ToolbarProps {
 export function Toolbar({
   diagramCopied,
   diagramDisabled,
+  copyDisabled,
   onCopyDiagram,
   zoomPercent,
   onCycleZoom,
@@ -77,15 +79,15 @@ export function Toolbar({
         <button
           type="button"
           className={`tool-btn ${diagramCopied ? "is-active" : ""}`}
-          disabled={diagramDisabled}
+          disabled={copyDisabled}
           onClick={onCopyDiagram}
-          title="Copy diagram as text"
+          title="Copy as Markdown fenced text"
         >
           <span className="tool-icon" aria-hidden="true">
             ⧉
           </span>
           <span className="tool-label">
-            {diagramCopied ? "Copied as text" : "Copy diagram as text"}
+            {diagramCopied ? "Copied as Markdown" : "Copy as Markdown"}
           </span>
         </button>
 

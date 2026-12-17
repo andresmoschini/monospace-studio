@@ -63,12 +63,25 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+import { formatDiagramAsMarkdown } from "./canvas/complete-text.ts";
 
 // Session seam (0010-A6): the fake is injected through the App prop instead
 // of mocking the monospace-wasm package module. Measurement stays mocked
 // below through canvas/measure, as before.
 const openFakeSession: OpenSession = () => {
   const session = new FakeSession({
+    description: {
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 4, height: 3 },
+          stroke: "light",
+        },
+      ],
+    },
     footprint: () => mock.state.footprint,
     renderText: (rect) => mock.state.textFor(rect),
     onRender: (rect, callIndex) => {
@@ -539,13 +552,13 @@ describe("App viewport window", () => {
     fireEvent.click(screen.getByRole("button", { name: /Zoom \(100%\)/i }));
     flushFrames();
 
-    fireEvent.click(screen.getByRole("button", { name: /Copy diagram as text/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy as Markdown/i }));
 
     const tightRect = { x: 2, y: 1, width: 149, height: 99 };
     expect(session.renderRects[session.renderRects.length - 1]).toEqual(tightRect);
-    expect(writeText).toHaveBeenCalledWith(mock.state.textFor(tightRect));
+    expect(writeText).toHaveBeenCalledWith(formatDiagramAsMarkdown(mock.state.textFor(tightRect)));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Copied as text/i })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Copied as Markdown/i })).toBeTruthy();
     });
   });
 
@@ -563,12 +576,12 @@ describe("App viewport window", () => {
     }
     const rendersBeforeCopy = session.renderRects.length;
 
-    fireEvent.click(screen.getByRole("button", { name: /Copy diagram as text/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy as Markdown/i }));
 
-    expect(writeText).toHaveBeenCalledWith("");
+    expect(writeText).toHaveBeenCalledWith(formatDiagramAsMarkdown(""));
     expect(session.renderRects).toHaveLength(rendersBeforeCopy);
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Copied as text/i })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Copied as Markdown/i })).toBeTruthy();
     });
   });
 
@@ -583,13 +596,13 @@ describe("App viewport window", () => {
     render(<App openSession={openFakeSession} />);
     const before = screen.getByTestId("diagram-output").textContent;
 
-    fireEvent.click(screen.getByRole("button", { name: /Copy diagram as text/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy as Markdown/i }));
 
     expect(screen.getByRole("alert").textContent).toContain("render failed for test");
     expect(screen.getByRole("alert").closest("main")).toBeNull();
     expect(screen.getByTestId("diagram-output").textContent).toBe(before);
     expect(writeText).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Copy diagram as text/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Copy as Markdown/i })).toBeTruthy();
   });
 
   it("0009-A10: opening a JSON file after scrolling replaces the session, asks its footprint and resets origin and scroll", async () => {

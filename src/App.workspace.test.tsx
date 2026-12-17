@@ -3,7 +3,7 @@ import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { drawing } from "./drawing.ts";
-import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
+import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -62,7 +62,7 @@ describe("App editor workspace", () => {
 
     render(<App />);
 
-    const copyButton = screen.getByRole("button", { name: /Copy diagram as text/i });
+    const copyButton = screen.getByRole("button", { name: /Copy as Markdown/i });
     fireEvent.click(copyButton);
 
     const session = MonospaceSession.open(drawing);
@@ -72,7 +72,7 @@ describe("App editor workspace", () => {
     } finally {
       session.free();
     }
-    expect(writeText).toHaveBeenCalledWith(expectedText);
+    expect(writeText).toHaveBeenCalledWith(formatDiagramAsMarkdown(expectedText));
     expect(expectedText).toContain("Hello");
     expect(writeText.mock.calls[0]?.[0]).not.toBe(
       screen.getByTestId("diagram-output").textContent ?? "",
