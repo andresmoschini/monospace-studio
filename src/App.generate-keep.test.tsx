@@ -193,4 +193,85 @@ describe("App keep current drawing (spec 0014)", () => {
     ]);
     expect(candidate.freeCount).toBe(1);
   });
+
+  it("0014-A5: a failed generation in keep mode alerts and leaves picture, history and badge unchanged", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ error: "Rate limit exceeded" }, 429)),
+    );
+    const { container } = render(<App />);
+    openJsonFile(JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Left")] }));
+    await waitFor(() => {
+      expect(pictureText()).toContain("Left");
+    });
+    const before = pictureText();
+
+    fireEvent.click(keepDrawingCheckbox());
+    submitPrompt(container, "a right box");
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
+    expect(pictureText()).toBe(before);
+    expect(disabled("Undo")).toBe(true);
+    expect(disabled("Redo")).toBe(true);
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+  });
+
+  it("0014-A6: with no active session, a keep-mode generation adopts the candidate", async () => {
+    const candidate = new FakeSession({
+      description: JSON.parse(validCandidate()) as Description,
+      renderText: (window) => `${"Login".padEnd(window.width, " ")}\n`,
+    });
+    let opens = 0;
+    const openSession: OpenSession = () => {
+      opens += 1;
+      if (opens === 1) {
+        throw new Error("initial open failed for test");
+      }
+      return candidate;
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(validCandidate())));
+    const { container } = render(<App openSession={openSession} />);
+
+    fireEvent.click(keepDrawingCheckbox());
+    submitPrompt(container, "a login box");
+
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(pictureText()).toContain("Login");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(candidate.commands).toEqual([]);
+    expect(candidate.freed).toBe(false);
+    expect(disabled("Undo")).toBe(true);
+    expect(disabled("Redo")).toBe(true);
+  });
+
+  it("0014-A7: with the checkbox unchecked, generation still clears then imports", async () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    const keepBox = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 20, "Right")] });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(keepBox)));
+    const { container } = render(<App />);
+
+    openJsonFile(JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Left")] }));
+    await waitFor(() => {
+      expect(pictureText()).toContain("Left");
+    });
+    expect(keepDrawingCheckbox().checked).toBe(false);
+    performSpy.mockClear();
+
+    submitPrompt(container, "a right box");
+
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    const commands = performSpy.mock.calls
+      .map(([command]) => command as { kind: string })
+      .filter((command) => command.kind === "clear" || command.kind === "import");
+    expect(commands.map((command) => command.kind)).toEqual(["clear", "import"]);
+    expect(pictureText()).toContain("Right");
+    expect(pictureText()).not.toContain("Left");
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(pictureText()).not.toContain("Right");
+    expect(pictureText()).not.toContain("Left");
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(pictureText()).toContain("Left");
+  });
 });
