@@ -351,7 +351,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fake.undoCalls).toBe(0);
   });
 
-  it("Enter opens the text editor for a selected box without inserting a newline", () => {
+  it("0021-A6: Enter opens the text editor for a selected box without inserting a newline", () => {
     const fake = sessionWith({
       description: {
         next_id: 2,
@@ -377,7 +377,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(document.activeElement).toBe(textarea);
   });
 
-  it("Enter is a no-op without a selected box, with modifiers, on editable targets, on interactive controls, or when Roadmap blocks canvas", () => {
+  it("0021-A6: Enter is a no-op without a selected box, with modifiers, on editable targets, on interactive controls, or when Roadmap blocks canvas", () => {
     const fake = sessionWith({
       description: {
         next_id: 4,
@@ -506,7 +506,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
+  it("0021-A7: Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
