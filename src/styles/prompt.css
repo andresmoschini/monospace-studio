@@ -82,6 +82,11 @@
   cursor: pointer;
 }
 
+.prompt-mode:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .prompt-mode input[type="radio"] {
   accent-color: var(--accent-sky);
   margin: 0;
