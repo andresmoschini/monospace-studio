@@ -784,9 +784,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (touched === null) {
       return;
     }
-    if (settleRecordedStep(session, touched, "follow")) {
-      generation.clearGenerationState();
-    }
+    settleRecordedStep(session, touched, "follow");
+    // A successful clear clears the generation badge and alert even when the
+    // post-clear re-render fails and surfaces its own error.
+    generation.clearGenerationState();
   }
 
   const canvasStyle = {

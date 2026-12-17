@@ -192,6 +192,83 @@ describe("App clear canvas (spec 0012)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("0012-A4: a clear whose re-render fails still clears the generation badge", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidate: JSON.stringify({
+              next_id: 2,
+              shapes: [
+                {
+                  kind: "box",
+                  id: 1,
+                  at: { x: 0, y: 0 },
+                  size: { width: 16, height: 3 },
+                  stroke: "light",
+                  text: "Login",
+                },
+              ],
+            }),
+            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    let failRender = false;
+    const candidate = new FakeSession({
+      description: {
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 16, height: 3 },
+            stroke: "light",
+            text: "Login",
+          },
+        ],
+      },
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n",
+      onRender: () => {
+        if (failRender) {
+          throw new Error("render failed after clear");
+        }
+      },
+      onPerform: (command) => {
+        if (command.kind === "clear") {
+          failRender = true;
+          return "whole";
+        }
+        return null;
+      },
+      canUndo: true,
+    });
+    const initial = new FakeSession({ description: TWO_BOXES });
+    const queue: FakeSession[] = [initial, candidate];
+    render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "a login box" } },
+    );
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("render failed after clear");
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+  });
+
   it("0012-A5: a throwing clear shows an alert and leaves picture, selection and availability unchanged", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
