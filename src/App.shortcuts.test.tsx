@@ -219,8 +219,11 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fake.redoCalls).toBe(0);
   });
 
-  it("0021-A4: shortcuts do not fire from inputs, textareas, selects, or contenteditable elements", () => {
-    const fake = sessionWith();
+  it("0021-A4: shortcuts do not fire from inputs, textareas, selects, contenteditable elements, or while text editor modal is open", () => {
+    const fake = sessionWith({
+      onUndo: () => "whole",
+      onRedo: () => "whole",
+    });
     render(<App openSession={() => fake} />);
     closeRoadmap();
     clickCell(0, 0);
@@ -228,25 +231,61 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     const prompt = screen.getByPlaceholderText(
       "A login box with a field above a button, both inside a frame",
     );
-    fireEvent.keyDown(prompt, { key: "ArrowRight" });
-    fireEvent.keyDown(prompt, { key: "Delete" });
-
+    const input = document.createElement("input");
+    input.type = "text";
     const select = document.createElement("select");
-    document.body.appendChild(select);
-    fireEvent.keyDown(select, { key: "ArrowRight" });
-    fireEvent.keyDown(select, { key: "Delete" });
-
     const editable = document.createElement("div");
     editable.setAttribute("contenteditable", "true");
-    document.body.appendChild(editable);
-    fireEvent.keyDown(editable, { key: "ArrowRight" });
-    fireEvent.keyDown(editable, { key: "Delete" });
+    const fixture = document.createElement("div");
+    fixture.append(input, select, editable);
+    document.body.appendChild(fixture);
 
+    try {
+      for (const target of [prompt, input, select, editable]) {
+        expect(fireEvent.keyDown(target, { key: "ArrowRight" })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "Delete" })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "Backspace" })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "z", ctrlKey: true })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "z", metaKey: true })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "Z", ctrlKey: true, shiftKey: true })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "Z", metaKey: true, shiftKey: true })).toBe(true);
+        expect(fireEvent.keyDown(target, { key: "y", ctrlKey: true })).toBe(true);
+      }
+
+      expect(isEditableTarget(prompt)).toBe(true);
+      expect(isEditableTarget(input)).toBe(true);
+      expect(isEditableTarget(select)).toBe(true);
+      expect(isEditableTarget(editable)).toBe(true);
+      expect(isEditableTarget(window)).toBe(false);
+    } finally {
+      fixture.remove();
+    }
+
+    // While the text editor modal is open, canvas and history shortcuts stay blocked even when
+    // focus is on Save or Cancel buttons (where isEditableTarget is false).
+    fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    const cancelButton = screen.getByRole("button", { name: "Cancel" });
+    expect(isEditableTarget(saveButton)).toBe(false);
+    expect(isEditableTarget(cancelButton)).toBe(false);
+
+    for (const target of [screen.getByLabelText("Box text"), saveButton, cancelButton]) {
+      expect(fireEvent.keyDown(target, { key: "ArrowRight" })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "Delete" })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "Backspace" })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "z", ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "z", metaKey: true })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "Z", ctrlKey: true, shiftKey: true })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "Z", metaKey: true, shiftKey: true })).toBe(true);
+      expect(fireEvent.keyDown(target, { key: "y", ctrlKey: true })).toBe(true);
+    }
+    expect(fireEvent.keyDown(saveButton, { key: "Enter" })).toBe(true);
+    expect(screen.getByRole("dialog")).toBeTruthy();
     expect(fake.commands).toEqual([]);
-    expect(isEditableTarget(prompt)).toBe(true);
-    expect(isEditableTarget(select)).toBe(true);
-    expect(isEditableTarget(editable)).toBe(true);
-    expect(isEditableTarget(window)).toBe(false);
+    expect(fake.undoCalls).toBe(0);
+    expect(fake.redoCalls).toBe(0);
   });
 
   it("0021-A5: Escape closes strictly one layer per press in order modal > roadmap > selection", () => {
