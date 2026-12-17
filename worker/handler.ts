@@ -1,5 +1,5 @@
 import { MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
-import type { GenerationTelemetry } from "../shared/generate-contract.ts";
+import type { GenerationTelemetry, OccupiedRect } from "../shared/generate-contract.ts";
 import { fetchGenerationCandidate } from "./ai-client.ts";
 import { resolveAiConfig } from "./config.ts";
 import type { Env } from "./config.ts";
@@ -31,6 +31,44 @@ export function jsonResponse(
 interface GenerateRequestBody {
   prompt?: unknown;
   repair?: { candidate?: unknown; error?: unknown };
+  occupied?: unknown;
+}
+
+const MIN_COORDINATE = -32_768;
+const MAX_COORDINATE = 32_767;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isCoordinate(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_COORDINATE &&
+    value <= MAX_COORDINATE
+  );
+}
+
+// Strictly validates the optional occupied rectangle: a plain object with min/max plain corners of
+// i16 integers and min <= max on both axes. Returns null for any malformed value.
+function parseOccupied(value: unknown): OccupiedRect | null {
+  if (!isPlainRecord(value)) {
+    return null;
+  }
+  const { min, max } = value;
+  if (!isPlainRecord(min) || !isPlainRecord(max)) {
+    return null;
+  }
+  const { x: minX, y: minY } = min;
+  const { x: maxX, y: maxY } = max;
+  if (!isCoordinate(minX) || !isCoordinate(minY) || !isCoordinate(maxX) || !isCoordinate(maxY)) {
+    return null;
+  }
+  if (minX > maxX || minY > maxY) {
+    return null;
+  }
+  return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
 }
 
 export async function handleGenerate(request: Request, env: Env): Promise<Response> {
@@ -66,6 +104,10 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     if (malformed) {
       return jsonResponse({ error: "Invalid repair request" }, 400);
     }
+  }
+
+  if (body.occupied !== undefined && parseOccupied(body.occupied) === null) {
+    return jsonResponse({ error: "Invalid occupied area" }, 400);
   }
 
   if (env.AI_RATE_LIMIT) {

@@ -312,6 +312,52 @@ describe("Worker", () => {
     }
   });
 
+  it("0015-A3: a malformed occupied area is rejected with 400 without calling the provider", async () => {
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "sample-model-id",
+      };
+      const malformed: unknown[] = [
+        null,
+        "area",
+        5,
+        [],
+        {},
+        { min: { x: 0, y: 0 } },
+        { min: { x: 0, y: 0 }, max: { x: 1 } },
+        { min: { x: 0 }, max: { x: 1, y: 1 } },
+        { min: { x: 0, y: 0 }, max: { x: 1.5, y: 1 } },
+        { min: { x: 0, y: 0 }, max: { x: "1", y: 1 } },
+        { min: { x: 0, y: 0 }, max: { x: 32_768, y: 1 } },
+        { min: { x: -32_769, y: 0 }, max: { x: 1, y: 1 } },
+        { min: { x: 2, y: 0 }, max: { x: 1, y: 1 } },
+        { min: { x: 0, y: 2 }, max: { x: 1, y: 1 } },
+        { min: null, max: { x: 1, y: 1 } },
+      ];
+
+      for (const occupied of malformed) {
+        const response = await handleRequest(
+          new Request("http://localhost/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: "draw a box", occupied }),
+          }),
+          sampleEnv,
+        );
+        expect(response.status, JSON.stringify(occupied)).toBe(400);
+      }
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
   it("0006-A7: a repair request forwards the refused candidate and error as multi-turn messages", async () => {
     const upstreamFetch = vi.fn(() =>
       Promise.resolve(
