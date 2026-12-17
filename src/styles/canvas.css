@@ -147,3 +147,9 @@ pre.diagram-canvas {
   white-space: pre;
   overflow: visible;
 }
+
+.diagram-selection {
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  padding-block: 0.08em;
+}

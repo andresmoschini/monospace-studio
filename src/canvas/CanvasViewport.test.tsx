@@ -7,7 +7,16 @@ function refObject<T extends HTMLElement>(): RefObject<T | null> {
   return { current: null };
 }
 
-function renderViewport(onCellPress: (cell: { row: number; column: number }) => void): void {
+interface RenderViewportOptions {
+  pictureText?: string;
+  owners?: (number | null)[][];
+  selectedShapeId?: number | null;
+}
+
+function renderViewport(
+  onCellPress: (cell: { row: number; column: number }) => void,
+  options: RenderViewportOptions = {},
+): void {
   render(
     <CanvasViewport
       viewportRef={refObject<HTMLElement>()}
@@ -17,7 +26,9 @@ function renderViewport(onCellPress: (cell: { row: number; column: number }) => 
       showGrid={true}
       canvasStyle={{ "--zoom": "1" } as CSSProperties}
       error={null}
-      pictureText={"diagram"}
+      pictureText={options.pictureText ?? "diagram"}
+      owners={options.owners ?? []}
+      selectedShapeId={options.selectedShapeId ?? null}
       renderedWindow={{ x: 10, y: 20, width: 5, height: 4 }}
       originX={10}
       originY={20}
@@ -84,5 +95,58 @@ describe("CanvasViewport cell press", () => {
     // On the left padding, before the content box starts.
     fireEvent.click(pre, { clientX: 105, clientY: 122 });
     expect(onCellPress).not.toHaveBeenCalled();
+  });
+});
+
+describe("CanvasViewport selection highlight", () => {
+  it("0016-A1 0016-A5: renders marks without changing textContent and no marks without selection", () => {
+    const onCellPress = vi.fn();
+    renderViewport(onCellPress, {
+      pictureText: "AB..\nCD..",
+      owners: [
+        [1, 1, null, null],
+        [1, 1, null, null],
+      ],
+      selectedShapeId: 1,
+    });
+    const pre = screen.getByTestId("diagram-output");
+    expect(pre.textContent).toBe("AB..\nCD..");
+    const marks = pre.querySelectorAll("mark.diagram-selection");
+    expect(Array.from(marks, (mark) => mark.textContent)).toEqual(["AB", "CD"]);
+
+    cleanup();
+    renderViewport(onCellPress, {
+      pictureText: "AB..\nCD..",
+      owners: [
+        [1, 1, null, null],
+        [1, 1, null, null],
+      ],
+      selectedShapeId: null,
+    });
+    const unselected = screen.getByTestId("diagram-output");
+    expect(unselected.querySelectorAll("mark.diagram-selection")).toHaveLength(0);
+    expect(unselected.textContent).toBe("AB..\nCD..");
+  });
+
+  it("0016-A5: clicking inside a mark still dispatches the exact cell", () => {
+    const onCellPress = vi.fn();
+    renderViewport(onCellPress, {
+      pictureText: "AB..\nCD..",
+      owners: [
+        [1, 1, null, null],
+        [1, 1, null, null],
+      ],
+      selectedShapeId: 1,
+    });
+    const pre = stubPreGeometry();
+    const mark = pre.querySelector("mark.diagram-selection");
+    if (mark === null) {
+      throw new Error("selection mark not found");
+    }
+
+    fireEvent.click(mark, { clientX: 119, clientY: 122 });
+
+    expect(onCellPress).toHaveBeenCalledTimes(1);
+    expect(onCellPress).toHaveBeenCalledWith({ row: 20, column: 10 });
   });
 });
