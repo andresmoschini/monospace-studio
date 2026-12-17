@@ -106,8 +106,13 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     }
   }
 
-  if (body.occupied !== undefined && parseOccupied(body.occupied) === null) {
-    return jsonResponse({ error: "Invalid occupied area" }, 400);
+  let occupied: OccupiedRect | undefined;
+  if (body.occupied !== undefined) {
+    const parsed = parseOccupied(body.occupied);
+    if (parsed === null) {
+      return jsonResponse({ error: "Invalid occupied area" }, 400);
+    }
+    occupied = parsed;
   }
 
   if (env.AI_RATE_LIMIT) {
@@ -136,6 +141,7 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     apiKey,
     prompt,
     repair: validRepair,
+    occupied,
   });
   if (!result.ok) {
     return jsonResponse({ error: result.error }, result.status);

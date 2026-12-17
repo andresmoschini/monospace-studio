@@ -1,5 +1,5 @@
 import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
-import type { GenerationTelemetry } from "../shared/generate-contract.ts";
+import type { GenerationTelemetry, OccupiedRect } from "../shared/generate-contract.ts";
 import { GENERATE_MAX_COMPLETION_TOKENS, GENERATE_TIMEOUT_MS } from "./config.ts";
 import { buildMessages, normalizeCandidate } from "./prompt.ts";
 
@@ -32,6 +32,7 @@ export interface AiClientRequest {
   apiKey: string;
   prompt: string;
   repair: { candidate: string; error: string } | undefined;
+  occupied?: OccupiedRect | null;
 }
 
 export type AiClientResult =
@@ -44,10 +45,11 @@ export async function fetchGenerationCandidate({
   apiKey,
   prompt,
   repair: validRepair,
+  occupied,
 }: AiClientRequest): Promise<AiClientResult> {
   const upstreamPayload: Record<string, unknown> = {
     model: modelId,
-    messages: buildMessages(prompt, validRepair),
+    messages: buildMessages(prompt, validRepair, occupied),
     response_format: {
       type: "json_schema",
       json_schema: {

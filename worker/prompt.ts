@@ -1,3 +1,5 @@
+import type { OccupiedRect } from "../shared/generate-contract.ts";
+
 export const GENERATE_SYSTEM_PROMPT = `<role>
 You generate Monospace diagram descriptions as strict JSON for a fixed-cell monospace renderer.
 </role>
@@ -107,6 +109,26 @@ User: "Client sends requests to API, which queries a Database below it"
 }
 </example>`;
 
+const MAX_SCHEMA_COORDINATE = 32_767;
+
+// Placement hint appended to the system message in keep mode. Only the four validated integers
+// are interpolated; the default start near (2, 1) is overridden. When `max.y + 2` would leave
+// the schema coordinate bound, the diagram is placed beside the rectangle instead.
+function occupiedPlacementBlock(occupied: OccupiedRect): string {
+  const { min, max } = occupied;
+  const belowY = max.y + 2;
+  const rightX = max.x + 2;
+  let placement: string;
+  if (belowY <= MAX_SCHEMA_COORDINATE) {
+    placement = `Prefer placing the new diagram below the occupied area: start near (${min.x}, ${belowY}), two rows after max.y = ${max.y}, unless the prompt says otherwise.`;
+  } else if (rightX <= MAX_SCHEMA_COORDINATE) {
+    placement = `The area below the occupied area would exceed the schema coordinate bound of ${MAX_SCHEMA_COORDINATE}; place the new diagram beside it to the right instead: start near (${rightX}, ${min.y}), two columns after max.x = ${max.x}, unless the prompt says otherwise.`;
+  } else {
+    placement = `The occupied area reaches the schema coordinate bounds; place the new diagram beside it, outside the rectangle, unless the prompt says otherwise.`;
+  }
+  return `\n\n<occupied_area>\nThe rectangle from (${min.x}, ${min.y}) to (${max.x}, ${max.y}) is already occupied by the current drawing. Lay out the new diagram entirely outside this rectangle and do not start near (2, 1). ${placement}\n</occupied_area>`;
+}
+
 export function normalizeCandidate(content: string): string {
   const trimmed = content.trim();
   const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n?```$/iu.exec(trimmed);
@@ -121,9 +143,14 @@ export interface ChatMessage {
 export function buildMessages(
   prompt: string,
   repair: { candidate: string; error: string } | undefined,
+  occupied?: OccupiedRect | null,
 ): ChatMessage[] {
+  const systemContent =
+    occupied === undefined || occupied === null
+      ? GENERATE_SYSTEM_PROMPT
+      : `${GENERATE_SYSTEM_PROMPT}${occupiedPlacementBlock(occupied)}`;
   const messages: ChatMessage[] = [
-    { role: "system", content: GENERATE_SYSTEM_PROMPT },
+    { role: "system", content: systemContent },
     { role: "user", content: prompt.trim() },
   ];
   if (repair !== undefined) {
