@@ -211,3 +211,12 @@
   font-family: var(--font-mono);
   font-size: 0.8rem;
 }
+
+.connector-status {
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.74rem;
+  color: #e0f2fe;
+  background: var(--accent-sky-soft);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+}

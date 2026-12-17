@@ -21,6 +21,8 @@ export interface ToolbarProps {
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
+  addConnectorDisabled: boolean;
+  addConnectorActive: boolean;
   canUndo: boolean;
   canRedo: boolean;
   clearDisabled: boolean;
@@ -28,6 +30,7 @@ export interface ToolbarProps {
   onDelete: () => void;
   onEditText: () => void;
   onAddBox: () => void;
+  onAddConnector: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -50,6 +53,8 @@ export function Toolbar({
   deleteDisabled,
   editTextDisabled,
   addBoxDisabled,
+  addConnectorDisabled,
+  addConnectorActive,
   canUndo,
   canRedo,
   clearDisabled,
@@ -57,6 +62,7 @@ export function Toolbar({
   onDelete,
   onEditText,
   onAddBox,
+  onAddConnector,
   onUndo,
   onRedo,
   onClear,
@@ -277,6 +283,19 @@ export function Toolbar({
             ＋
           </span>
           <span className="tool-label">Add box</span>
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${addConnectorActive ? "is-active" : ""}`}
+          aria-pressed={addConnectorActive}
+          disabled={addConnectorDisabled}
+          onClick={onAddConnector}
+          title="Connect two boxes: click the source box, then the target box"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⇢
+          </span>
+          <span className="tool-label">Add connector</span>
         </button>
         <button
           type="button"

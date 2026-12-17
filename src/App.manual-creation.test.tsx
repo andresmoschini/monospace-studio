@@ -1,7 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DescriptionShape, ShapeInput, WindowRect } from "./session/diagram-session.ts";
+import type {
+  DescriptionShape,
+  OpenSession,
+  ShapeInput,
+  WindowRect,
+} from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
 
@@ -15,6 +20,26 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+function clickCell(row: number, column: number): void {
+  const pre = screen.getByTestId("diagram-output");
+  const rect = {
+    x: 100,
+    y: 100,
+    left: 100,
+    top: 100,
+    width: 1000,
+    height: 600,
+    right: 1100,
+    bottom: 700,
+    toJSON: () => ({}),
+  } as unknown as DOMRect;
+  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
+  fireEvent.click(pre, {
+    clientX: 100 + (column + 0.5) * (16 * 0.6),
+    clientY: 100 + (row + 0.5) * (16 * 1.15),
+  });
+}
 
 function pictureText(): string {
   return screen.getByTestId("diagram-output").textContent ?? "";
@@ -57,6 +82,20 @@ const BOX_ONE: DescriptionShape = {
   stroke: "light",
   text: "One",
 };
+const BOX_TWO: DescriptionShape = {
+  kind: "box",
+  id: 2,
+  at: { x: 0, y: 5 },
+  size: { width: 6, height: 3 },
+  stroke: "light",
+  text: "Two",
+};
+
+function openJsonFile(contents: string): void {
+  const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+  const file = new File([contents], "diagram.json", { type: "application/json" });
+  fireEvent.change(input, { target: { files: [file] } });
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -161,6 +200,218 @@ describe("App basic manual creation (spec 0025)", () => {
       />,
     );
     expect(button("Add box").disabled).toBe(true);
+  });
+
+  it("0025-A2: Add connector creates an attached connector in two clicks and supports Undo/Redo", () => {
+    let shapes: DescriptionShape[] = [BOX_ONE, BOX_TWO];
+    let undoAvailable = false;
+    let redoAvailable = false;
+    let addedShape: DescriptionShape | null = null;
+    const active = new FakeSession({
+      description: { next_id: 3, shapes },
+      owners: ownersWith([
+        [0, 0, 1],
+        [1, 0, 2],
+      ]),
+      renderText: (window) => `${"two boxes".padEnd(window.width, " ")}\n`,
+      canUndo: () => undoAvailable,
+      canRedo: () => redoAvailable,
+      onDescribe: () => ({ next_id: 4, shapes }),
+      onPerform: (command) => {
+        if (command.kind !== "add") {
+          return null;
+        }
+        addedShape = { ...command.shape, id: 3 };
+        shapes = [...shapes, addedShape];
+        undoAvailable = true;
+        redoAvailable = false;
+        return 3;
+      },
+      onUndo: () => {
+        if (!undoAvailable) return null;
+        undoAvailable = false;
+        redoAvailable = true;
+        shapes = shapes.filter((shape) => shape.id !== 3);
+        return 3;
+      },
+      onRedo: () => {
+        if (!redoAvailable || addedShape === null) return null;
+        redoAvailable = false;
+        undoAvailable = true;
+        shapes = [...shapes, addedShape];
+        return 3;
+      },
+    });
+    render(<App openSession={() => active} />);
+
+    expect(button("Add connector").disabled).toBe(false);
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    clickCell(0, 0);
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
+    clickCell(1, 0);
+
+    expect(active.commands).toHaveLength(1);
+    expect(active.commands[0]).toEqual({
+      kind: "add",
+      shape: {
+        kind: "connector",
+        from: {
+          at: { kind: "reference", shape: 1, anchor: "bottom" },
+          terminal: { kind: "arm" },
+        },
+        to: {
+          at: { kind: "reference", shape: 2, anchor: "top" },
+          terminal: { kind: "symbol", style: "solid" },
+        },
+        stroke: "light",
+      },
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 3");
+    expect(button("Undo").disabled).toBe(false);
+
+    fireEvent.click(button("Undo"));
+    expect(selectedText()).toBe("No shape selected");
+    expect(button("Redo").disabled).toBe(false);
+    fireEvent.click(button("Redo"));
+    expect(selectedText()).toBe("Selected shape: 3");
+  });
+
+  it("0025-A2: Add connector is disabled with fewer than two boxes and enables once two boxes exist", async () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    render(<App />);
+    openJsonFile(JSON.stringify({ next_id: 2, shapes: [BOX_ONE] }));
+    await waitFor(() => {
+      expect(pictureText()).toContain("One");
+    });
+    expect(button("Add connector").disabled).toBe(true);
+
+    performSpy.mockClear();
+    fireEvent.click(button("Add box"));
+    expect(button("Add connector").disabled).toBe(false);
+    const addedBox = (
+      performSpy.mock.calls.find(
+        ([command]) => (command as { kind: string }).kind === "add",
+      )?.[0] as { kind: "add"; shape: Extract<ShapeInput, { kind: "box" }> }
+    ).shape;
+
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+    clickCell(0, 0);
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
+    clickCell(addedBox.at.y, addedBox.at.x);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 3");
+    expect(pictureText()).toMatch(/[▼▶▲◀]/);
+  });
+
+  it("0025-A3: Escape precedence, toggling, file open, clear, generation, and invalid clicks cancel safely", async () => {
+    let shapes: DescriptionShape[] = [
+      BOX_ONE,
+      BOX_TWO,
+      {
+        kind: "line",
+        id: 3,
+        at: { x: 0, y: 10 },
+        len: 4,
+        orientation: "horizontal",
+        stroke: "light",
+      },
+    ];
+    const active = new FakeSession({
+      description: { next_id: 4, shapes },
+      onDescribe: () => ({ next_id: 4, shapes }),
+      owners: ownersWith([
+        [0, 0, 1],
+        [1, 0, 2],
+        [2, 0, 3],
+      ]),
+      renderText: (window) => `${"two boxes".padEnd(window.width, " ")}\n`,
+      onPerform: (command) => {
+        if (command.kind === "clear") {
+          shapes = [];
+          return "whole";
+        }
+        return null;
+      },
+    });
+    const reopened = new FakeSession({
+      description: { next_id: 3, shapes: [BOX_ONE, BOX_TWO] },
+      renderText: (window) => `${"reopened".padEnd(window.width, " ")}\n`,
+    });
+    const openSessionSpy = vi.fn<OpenSession>(() => active);
+    render(<App openSession={openSessionSpy} />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    clickCell(0, 0);
+    clickCell(5, 30);
+    clickCell(2, 0);
+    expect(active.commands).toEqual([]);
+    expect(screen.getByRole("status").textContent).toContain("Click target box");
+
+    // Text editor modal > Add connector mode > RoadmapDrawer > clear selection
+    fireEvent.click(button("Edit text"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText("Box text"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(selectedText()).toBe("No shape selected");
+
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.click(button("Add connector"));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(active.commands).toEqual([]);
+
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status")).toBeTruthy();
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.click(button("Clear"));
+    expect(screen.queryByRole("status")).toBeNull();
+
+    openSessionSpy.mockReturnValueOnce(reopened);
+    openJsonFile(JSON.stringify({ next_id: 3, shapes: [BOX_ONE, BOX_TWO] }));
+    await waitFor(() => {
+      expect(pictureText()).toContain("reopened");
+    });
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    const third = new FakeSession({
+      description: { next_id: 2, shapes: [BOX_ONE] },
+      renderText: (window) => `${"third".padEnd(window.width, " ")}\n`,
+    });
+    openSessionSpy.mockReturnValueOnce(third);
+    openJsonFile(JSON.stringify({ next_id: 2, shapes: [BOX_ONE] }));
+    await waitFor(() => {
+      expect(pictureText()).toContain("third");
+    });
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("0025-A5: a null add is a silent no-op and a thrown add shows an alert without changing picture, selection, or history", () => {
