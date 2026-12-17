@@ -1,0 +1,386 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Description, WindowRect } from "./session/diagram-session.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
+import App from "./App.tsx";
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function stubRect(): void {
+  const pre = screen.getByTestId("diagram-output");
+  const rect = {
+    x: 100,
+    y: 100,
+    left: 100,
+    top: 100,
+    width: 1000,
+    height: 600,
+    right: 1100,
+    bottom: 700,
+    toJSON: () => ({}),
+  } as unknown as DOMRect;
+  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
+}
+
+function pointer(row: number, column: number): { clientX: number; clientY: number } {
+  return { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 };
+}
+
+function clickCell(row: number, column: number): void {
+  stubRect();
+  fireEvent.click(screen.getByTestId("diagram-output"), pointer(row, column));
+}
+
+function doubleClickCell(row: number, column: number): void {
+  stubRect();
+  fireEvent.doubleClick(screen.getByTestId("diagram-output"), pointer(row, column));
+}
+
+function selectedText(): string {
+  return screen.getByTestId("selected-shape").textContent ?? "";
+}
+
+function pictureText(): string {
+  return screen.getByTestId("diagram-output").textContent ?? "";
+}
+
+function editButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "Edit text" }) as unknown as HTMLButtonElement;
+}
+
+function dialogTextarea(): HTMLTextAreaElement {
+  return screen.getByLabelText("Box text") as unknown as HTMLTextAreaElement;
+}
+
+function ownersWith(
+  assignments: [row: number, column: number, id: number][],
+): (window: WindowRect) => (number | null)[][] {
+  return (window) => {
+    const owners: (number | null)[][] = Array.from({ length: window.height }, () =>
+      Array.from({ length: window.width }, () => null),
+    );
+    for (const [row, column, id] of assignments) {
+      const cells = owners[row];
+      if (cells !== undefined) {
+        cells[column] = id;
+      }
+    }
+    return owners;
+  };
+}
+
+const BOX_AND_LINE: Description = {
+  next_id: 3,
+  shapes: [
+    {
+      kind: "box",
+      id: 1,
+      at: { x: 0, y: 0 },
+      size: { width: 10, height: 3 },
+      stroke: "light",
+      text: "Old\nText",
+    },
+    {
+      kind: "line",
+      id: 2,
+      at: { x: 0, y: 5 },
+      len: 6,
+      orientation: "horizontal",
+      stroke: "light",
+    },
+  ],
+};
+
+function editFake(
+  overrides: Partial<ConstructorParameters<typeof FakeSession>[0]> = {},
+): FakeSession {
+  return new FakeSession({
+    description: BOX_AND_LINE,
+    owners: ownersWith([
+      [0, 0, 1],
+      [1, 0, 2],
+    ]),
+    renderText: (window) => `${"box line".padEnd(window.width, " ")}\n`,
+    canUndo: true,
+    canRedo: false,
+    onPerform: (command) => (command.kind === "setText" ? command.id : null),
+    ...overrides,
+  });
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("App edit selected shape text (spec 0020)", () => {
+  it("0020-A1: Edit text is enabled only for a selected box and opens a prefilled dialog with focus", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+
+    expect(editButton().disabled).toBe(true);
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(editButton().disabled).toBe(false);
+
+    fireEvent.click(editButton());
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialogTextarea().value).toBe("Old\nText");
+    expect(document.activeElement).toBe(dialogTextarea());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    clickCell(1, 0);
+    expect(selectedText()).toBe("Selected shape: 2");
+    expect(editButton().disabled).toBe(true);
+    doubleClickCell(1, 0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    doubleClickCell(4, 5);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("0020-A1: double-clicking a box selects it and opens the text editor", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+
+    doubleClickCell(0, 0);
+
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(dialogTextarea().value).toBe("Old\nText");
+  });
+
+  it("0020-A2: Save dispatches setText verbatim, maps an empty string to null, and closes the dialog", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    fireEvent.click(editButton());
+
+    fireEvent.change(dialogTextarea(), { target: { value: "  New\ntext  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(fake.commands).toEqual([{ kind: "setText", id: 1, text: "  New\ntext  " }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(editButton());
+    fireEvent.change(dialogTextarea(), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(fake.commands[1]).toEqual({ kind: "setText", id: 1, text: null });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("0020-A2: Enter inserts a newline and Ctrl/Cmd+Enter saves", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    fireEvent.click(editButton());
+
+    fireEvent.change(dialogTextarea(), { target: { value: "Line 1" } });
+    fireEvent.keyDown(dialogTextarea(), { key: "Enter" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(fake.commands).toEqual([]);
+
+    fireEvent.keyDown(dialogTextarea(), { key: "Enter", ctrlKey: true });
+    expect(fake.commands).toEqual([{ kind: "setText", id: 1, text: "Line 1" }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(editButton());
+    fireEvent.change(dialogTextarea(), { target: { value: "Line 2" } });
+    fireEvent.keyDown(dialogTextarea(), { key: "Enter", metaKey: true });
+    expect(fake.commands[1]).toEqual({ kind: "setText", id: 1, text: "Line 2" });
+  });
+
+  it("0020-A2: a saved edit updates the picture, preserves selection and window, and clears the telemetry badge", async () => {
+    let label = "before";
+    const fake = new FakeSession({
+      description: BOX_AND_LINE,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      onPerform: (command) => {
+        if (command.kind === "setText") {
+          label = command.text ?? "";
+          return command.id;
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(0, 0);
+    fireEvent.click(editButton());
+    const beforeWindow = fake.renderCalls[fake.renderCalls.length - 1];
+    fireEvent.change(dialogTextarea(), { target: { value: "after" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(pictureText()).toContain("after");
+    expect(selectedText()).toBe("Selected shape: 1");
+    const afterWindow = fake.renderCalls[fake.renderCalls.length - 1];
+    expect(afterWindow?.x).toBe(beforeWindow?.x);
+    expect(afterWindow?.y).toBe(beforeWindow?.y);
+
+    const fetchFn = vi.fn().mockResolvedValue(
+      jsonResponse({
+        candidate: JSON.stringify({
+          next_id: 2,
+          shapes: [
+            {
+              kind: "box",
+              id: 1,
+              at: { x: 0, y: 0 },
+              size: { width: 16, height: 3 },
+              stroke: "light",
+              text: "Login",
+            },
+          ],
+        }),
+        telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+    cleanup();
+    render(<App />);
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "a login box" } },
+    );
+    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+
+    doubleClickCell(0, 0);
+    fireEvent.change(dialogTextarea(), { target: { value: "Edited" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(pictureText()).toContain("Edited");
+  });
+
+  it("0020-A3: Cancel and Escape close the dialog without calling perform", () => {
+    const fake = editFake();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const before = pictureText();
+
+    fireEvent.click(editButton());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fake.commands).toEqual([]);
+    expect(pictureText()).toBe(before);
+
+    fireEvent.click(editButton());
+    fireEvent.change(dialogTextarea(), { target: { value: "Discarded" } });
+    fireEvent.keyDown(dialogTextarea(), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fake.commands).toEqual([]);
+    expect(pictureText()).toBe(before);
+  });
+
+  it("0020-A4: Undo restores the previous text and Redo reapplies it", async () => {
+    render(<App />);
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const file = new File(
+      [
+        JSON.stringify({
+          next_id: 2,
+          shapes: [
+            {
+              kind: "box",
+              id: 1,
+              at: { x: 0, y: 0 },
+              size: { width: 12, height: 3 },
+              stroke: "light",
+              text: "Old",
+            },
+          ],
+        }),
+      ],
+      "diagram.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => {
+      expect(pictureText()).toContain("Old");
+    });
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    doubleClickCell(0, 0);
+    fireEvent.change(dialogTextarea(), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(pictureText()).toContain("New");
+    expect(pictureText()).not.toContain("Old");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(pictureText()).toContain("Old");
+    expect(pictureText()).not.toContain("New");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(pictureText()).toContain("New");
+    expect(pictureText()).not.toContain("Old");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0020-A5: a null setText is a silent no-op that still closes the dialog", () => {
+    const fake = editFake({ onPerform: () => null });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const before = pictureText();
+
+    fireEvent.click(editButton());
+    fireEvent.change(dialogTextarea(), { target: { value: "Ignored" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0020-A5: a throwing setText shows an alert and leaves picture, selection and availability unchanged", () => {
+    const fake = editFake({
+      onPerform: () => {
+        throw new Error("setText refused for test");
+      },
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const before = pictureText();
+
+    fireEvent.click(editButton());
+    fireEvent.change(dialogTextarea(), { target: { value: "Broken" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("setText refused for test");
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+});

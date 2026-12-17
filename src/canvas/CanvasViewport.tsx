@@ -27,6 +27,7 @@ export interface CanvasViewportProps {
   columnRuler: ColumnRuler | null;
   rowRuler: string;
   onCellPress?: (cell: { row: number; column: number }) => void;
+  onCellDoubleClick?: (cell: { row: number; column: number }) => void;
 }
 
 export function CanvasViewport({
@@ -50,6 +51,7 @@ export function CanvasViewport({
   columnRuler,
   rowRuler,
   onCellPress,
+  onCellDoubleClick,
 }: CanvasViewportProps): ReactElement {
   const selection = useMemo(
     () => (pictureText === null ? null : selectionLines(pictureText, owners, selectedShapeId)),
@@ -95,6 +97,16 @@ export function CanvasViewport({
     const cell = cellFromMouseEvent(event);
     if (cell !== null) {
       onCellPress(cell);
+    }
+  }
+
+  function handleDoubleClick(event: MouseEvent<HTMLPreElement>): void {
+    if (onCellDoubleClick === undefined) {
+      return;
+    }
+    const cell = cellFromMouseEvent(event);
+    if (cell !== null) {
+      onCellDoubleClick(cell);
     }
   }
 
@@ -188,6 +200,7 @@ export function CanvasViewport({
                 className={isOverShape ? "diagram-canvas has-clickable-cell" : "diagram-canvas"}
                 data-testid="diagram-output"
                 onClick={handlePress}
+                onDoubleClick={handleDoubleClick}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
                 style={{

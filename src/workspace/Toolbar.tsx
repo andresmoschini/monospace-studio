@@ -17,11 +17,13 @@ export interface ToolbarProps {
   onToggleGrid: () => void;
   selectedShapeId: number | null;
   deleteDisabled: boolean;
+  editTextDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
   clearDisabled: boolean;
   onMove: (by: MoveBy) => void;
   onDelete: () => void;
+  onEditText: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -41,11 +43,13 @@ export function Toolbar({
   onToggleGrid,
   selectedShapeId,
   deleteDisabled,
+  editTextDisabled,
   canUndo,
   canRedo,
   clearDisabled,
   onMove,
   onDelete,
+  onEditText,
   onUndo,
   onRedo,
   onClear,
@@ -217,6 +221,18 @@ export function Toolbar({
             ⌫
           </span>
           <span className="tool-label">Delete</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={editTextDisabled}
+          onClick={onEditText}
+          title="Edit the selected box's text"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ✎
+          </span>
+          <span className="tool-label">Edit text</span>
         </button>
         <button
           type="button"

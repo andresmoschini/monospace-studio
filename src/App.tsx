@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
 import type {
   DiagramSession,
   Footprint,
@@ -40,6 +40,8 @@ import { Toolbar } from "./workspace/Toolbar.tsx";
 import type { MoveBy } from "./workspace/Toolbar.tsx";
 
 type RenderSource = "scroll" | "resize" | "session";
+
+type DescriptionShape = ReturnType<DiagramSession["describe"]>["shapes"][number];
 
 interface RenderOutcome {
   picture: RenderedPicture | null;
@@ -149,6 +151,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
+  const [editingShapeId, setEditingShapeId] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState<string>("");
   const [hasShapes, setHasShapes] = useState<boolean>(false);
   const [keepDrawing, setKeepDrawing] = useState<boolean>(false);
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
@@ -159,6 +163,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const viewportRef = useRef<HTMLElement | null>(null);
+  const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
   const rulerYRef = useRef<HTMLDivElement | null>(null);
@@ -538,6 +543,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   );
 
   useEffect(() => {
+    if (editingShapeId !== null) {
+      textEditorRef.current?.focus();
+    }
+  }, [editingShapeId]);
+
+  useEffect(() => {
     const viewport = viewportRef.current;
     if (viewport === null) {
       return;
@@ -800,6 +811,92 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "follow");
   }
 
+  function findShape(session: DiagramSession, id: number): DescriptionShape | null {
+    try {
+      return session.describe().shapes.find((shape) => shape.id === id) ?? null;
+    } catch (error) {
+      showSessionActionError(error);
+      return null;
+    }
+  }
+
+  function openTextEditorForBox(shape: DescriptionShape): void {
+    if (shape.kind !== "box") {
+      return;
+    }
+    setEditingShapeId(shape.id);
+    setEditingText(shape.text ?? "");
+  }
+
+  function handleEditText(): void {
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    const shape = findShape(session, selectedShapeId);
+    if (shape !== null) {
+      openTextEditorForBox(shape);
+    }
+  }
+
+  function handleCellDoubleClick(cell: { row: number; column: number }): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    const current = lastOutcomeRef.current;
+    const shapeId = shapeIdAtCell(current.owners, current.window, cell);
+    if (shapeId === null) {
+      return;
+    }
+    const shape = findShape(session, shapeId);
+    if (shape === null || shape.kind !== "box") {
+      return;
+    }
+    setSelectedShapeId(shapeId);
+    openTextEditorForBox(shape);
+  }
+
+  function handleCancelTextEdit(): void {
+    setEditingShapeId(null);
+    setEditingText("");
+  }
+
+  function handleSaveTextEdit(): void {
+    const session = getSession();
+    if (session === null || editingShapeId === null) {
+      return;
+    }
+    const text = editingText === "" ? null : editingText;
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "setText", id: editingShapeId, text });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    setEditingShapeId(null);
+    setEditingText("");
+    if (touched === null) {
+      return;
+    }
+    settleRecordedStep(session, touched, "keep");
+  }
+
+  function handleTextEditorKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      handleCancelTextEdit();
+      return;
+    }
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleSaveTextEdit();
+    }
+  }
+
   function handleHistoryStep(kind: "undo" | "redo"): void {
     const session = getSession();
     if (session === null) {
@@ -868,6 +965,16 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const activeSession = getSession();
   const clearDisabled = activeSession === null || !hasShapes;
   const deleteDisabled = activeSession === null || selectedShapeId === null;
+  let selectedShapeKind: string | null = null;
+  if (activeSession !== null && selectedShapeId !== null) {
+    try {
+      selectedShapeKind =
+        activeSession.describe().shapes.find((shape) => shape.id === selectedShapeId)?.kind ?? null;
+    } catch {
+      selectedShapeKind = null;
+    }
+  }
+  const editTextDisabled = activeSession === null || selectedShapeKind !== "box";
   let canUndo = false;
   let canRedo = false;
   if (activeSession !== null) {
@@ -914,11 +1021,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onToggleGrid={() => setShowGrid((visible) => !visible)}
           selectedShapeId={selectedShapeId}
           deleteDisabled={deleteDisabled}
+          editTextDisabled={editTextDisabled}
           canUndo={canUndo}
           canRedo={canRedo}
           clearDisabled={clearDisabled}
           onMove={handleMoveShape}
           onDelete={handleDeleteShape}
+          onEditText={handleEditText}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
           onClear={handleClear}
@@ -976,6 +1085,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             columnRuler={columnRuler}
             rowRuler={rowRuler}
             onCellPress={handleCellPress}
+            onCellDoubleClick={handleCellDoubleClick}
           />
         </div>
 
@@ -985,6 +1095,36 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onClose={() => setRoadmapOpen(false)}
         />
       </div>
+
+      {editingShapeId !== null ? (
+        <div className="text-editor-backdrop">
+          <div
+            className="text-editor-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="text-editor-title"
+            onKeyDown={handleTextEditorKeyDown}
+          >
+            <h2 id="text-editor-title">Edit box text</h2>
+            <textarea
+              ref={textEditorRef}
+              className="text-editor-input"
+              aria-label="Box text"
+              rows={5}
+              value={editingText}
+              onChange={(event) => setEditingText(event.target.value)}
+            />
+            <div className="text-editor-actions">
+              <button type="button" onClick={handleSaveTextEdit}>
+                Save
+              </button>
+              <button type="button" onClick={handleCancelTextEdit}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <StatusBar
         ownersSummary={ownersSummary}
