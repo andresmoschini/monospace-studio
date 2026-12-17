@@ -26,11 +26,10 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    the diagram as plain text, adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer
    to preview upcoming tools (`NEXT` and `LATER`).
 3. Type what to draw in the prompt bar ("Three boxes in a row: Start, Process, End") and the studio
-   generates a diagram that can be undone or redone, clears the canvas with `Clear` (undo restores
-   it), or checks **Keep current drawing** to add the generated diagram without clearing. Click a
-   shape on the canvas to select it, move it one cell at a time, and undo or redo the edit. Open a
-   saved `.json` diagram, or save the current one as JSON or plain text. Upcoming next: more editing
-   commands.
+   generates a diagram that can be undone or redone; use `Clear` (undo restores it) or check **Keep
+   current drawing** to add the generated diagram without clearing. Click a shape on the canvas to
+   select it, move it one cell at a time, and undo or redo the edit. Open a saved `.json` diagram,
+   or save the current one as JSON or plain text. Upcoming next: more editing commands.
 
 ## Completed Editor Shell
 
