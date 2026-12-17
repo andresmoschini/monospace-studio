@@ -708,19 +708,23 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     try {
       text = renderCompleteDiagramText(session);
     } catch (error) {
+      diagramFeedback.reset();
       applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
       return;
-    }
-    if (lastOutcomeRef.current.error !== null) {
-      applyOutcome({ ...lastOutcomeRef.current, error: null });
     }
 
     copyText(
       formatDiagramAsMarkdown(text),
       () => {
+        if (!isMounted()) return;
+        if (lastOutcomeRef.current.error !== null) {
+          applyOutcome({ ...lastOutcomeRef.current, error: null });
+        }
         diagramFeedback.activate(true);
       },
       (error) => {
+        if (!isMounted()) return;
+        diagramFeedback.reset();
         applyOutcome({
           ...lastOutcomeRef.current,
           error: `Could not copy diagram: ${String(error)}`,
