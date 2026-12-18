@@ -33,6 +33,7 @@ export interface AiClientRequest {
   prompt: string;
   repair: { candidate: string; error: string } | undefined;
   occupied?: OccupiedRect | null;
+  currentDiagram?: string | null;
 }
 
 export type AiClientResult =
@@ -46,10 +47,11 @@ export async function fetchGenerationCandidate({
   prompt,
   repair: validRepair,
   occupied,
+  currentDiagram,
 }: AiClientRequest): Promise<AiClientResult> {
   const upstreamPayload: Record<string, unknown> = {
     model: modelId,
-    messages: buildMessages(prompt, validRepair, occupied),
+    messages: buildMessages(prompt, validRepair, occupied, currentDiagram),
     response_format: {
       type: "json_schema",
       json_schema: {

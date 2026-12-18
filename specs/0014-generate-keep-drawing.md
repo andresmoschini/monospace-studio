@@ -48,6 +48,9 @@ All user-facing copy is in English.
   session-replacement path, as spec 0013 defines.
 - A7: With the checkbox unchecked, generation behaves as spec 0013 defines (`clear` then `import`).
 
+> Note: spec 0023 replaces the **Keep current drawing** checkbox with a **Modify** / **Add** /
+> **Replace** selector. The **Add** mode preserves the keep-drawing semantics described here.
+
 ## Out of scope
 
 - Persisting the checkbox, or a default chosen from settings.

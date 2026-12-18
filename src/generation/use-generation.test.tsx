@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_CURRENT_DIAGRAM_LENGTH } from "../../shared/generate-contract.ts";
 import type { GenerationTelemetry } from "../../shared/generate-contract.ts";
 import type { DiagramSession, OpenSession } from "../session/diagram-session.ts";
 import { FakeSession } from "../test/support/fake-session.ts";
@@ -124,7 +125,7 @@ describe("useGeneration", () => {
     await submitPrompt(result, "draw a login box");
 
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith("draw a login box", null);
+    expect(generate).toHaveBeenCalledWith("draw a login box", null, null);
     expect(applyCalls).toEqual([candidate]);
     expect(candidate.freeCount).toBe(0);
     expect(result.current.telemetry).toBe(TELEMETRY_A);
@@ -137,13 +138,65 @@ describe("useGeneration", () => {
     const generate = vi.fn((): Promise<GenerationOutcome> =>
       Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
     );
-    const { result } = setup({ generate });
+    const { result, applyCandidate } = setup({ generate });
     const occupied = { min: { x: 1, y: 2 }, max: { x: 5, y: 6 } };
 
-    await submitPrompt(result, "draw a login box", { keepDrawing: true, occupied });
+    await submitPrompt(result, "draw a login box", { mode: "add", occupied });
 
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith("draw a login box", occupied);
+    expect(generate).toHaveBeenCalledWith("draw a login box", occupied, null);
+    expect(applyCandidate).toHaveBeenCalledWith(candidate, { mode: "add" });
+  });
+
+  it('0014-A6: forwards { mode: "add" } to applyCandidate when occupied is absent', async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result, applyCandidate } = setup({ generate });
+
+    await submitPrompt(result, "draw a login box", { mode: "add" });
+
+    expect(generate).toHaveBeenCalledWith("draw a login box", null, null);
+    expect(applyCandidate).toHaveBeenCalledWith(candidate, { mode: "add" });
+  });
+
+  it("0023-A2: a non-null currentDiagram reaches the generator", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result, applyCandidate } = setup({ generate });
+    const currentDiagram = JSON.stringify({ next_id: 1, shapes: [] });
+
+    await submitPrompt(result, "rename Old to New", { mode: "modify", currentDiagram });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith("rename Old to New", null, currentDiagram);
+    expect(applyCandidate).toHaveBeenCalledWith(candidate, { mode: "modify" });
+  });
+
+  it("0023-A2: oversized currentDiagram emits no request, sets the contract length error and keeps the badge", async () => {
+    const candidate = new FakeSession();
+    const generate = vi.fn((): Promise<GenerationOutcome> =>
+      Promise.resolve(successOutcome(candidate, TELEMETRY_A)),
+    );
+    const { result } = setup({ generate });
+
+    await submitPrompt(result, "first diagram");
+    expect(generate).toHaveBeenCalledTimes(1);
+
+    await submitPrompt(result, "rename Old to New", {
+      mode: "modify",
+      currentDiagram: "x".repeat(MAX_CURRENT_DIAGRAM_LENGTH + 1),
+    });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.current.generationError).toBe(
+      `currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters`,
+    );
+    expect(result.current.telemetry).toBe(TELEMETRY_A);
+    expect(result.current.isGenerating).toBe(false);
   });
 
   it("0011-A5 0006-A6: a second success replaces the previous badge", async () => {

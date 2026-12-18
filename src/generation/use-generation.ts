@@ -1,18 +1,23 @@
 import { useReducer, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
-import type { GenerationTelemetry, OccupiedRect } from "../../shared/generate-contract.ts";
+import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
+import type {
+  GenerationMode,
+  GenerationTelemetry,
+  OccupiedRect,
+} from "../../shared/generate-contract.ts";
 import { freeDiagramSession } from "../session/diagram-session.ts";
 import type { DiagramSession, OpenSession } from "../session/diagram-session.ts";
 import { generateFromPrompt } from "./client.ts";
 import type { FetchFn, GenerationOutcome } from "./client.ts";
 
 export interface ApplyCandidateOptions {
-  keepDrawing: boolean;
+  mode: GenerationMode;
 }
 
 export interface SubmitGenerationOptions extends ApplyCandidateOptions {
   occupied?: OccupiedRect | null;
+  currentDiagram?: string | null;
 }
 
 export interface UseGenerationOptions {
@@ -26,7 +31,11 @@ export interface UseGenerationOptions {
   openSession: OpenSession;
   fetchFn: FetchFn;
   /** Hook test seam; in production the real client above is used. */
-  generate?: (prompt: string, occupied?: OccupiedRect | null) => Promise<GenerationOutcome>;
+  generate?: (
+    prompt: string,
+    occupied?: OccupiedRect | null,
+    currentDiagram?: string | null,
+  ) => Promise<GenerationOutcome>;
 }
 
 export interface UseGeneration {
@@ -109,12 +118,20 @@ export function useGeneration({
     if (inFlightRef.current) {
       return;
     }
-    const keepDrawing = options?.keepDrawing ?? false;
+    const mode = options?.mode ?? "replace";
     const occupied = options?.occupied ?? null;
+    const currentDiagram = options?.currentDiagram ?? null;
     if (prompt.trim().length === 0) {
       dispatch({
         type: "failed",
         error: `Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`,
+      });
+      return;
+    }
+    if (currentDiagram !== null && currentDiagram.length > MAX_CURRENT_DIAGRAM_LENGTH) {
+      dispatch({
+        type: "failed",
+        error: `currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters`,
       });
       return;
     }
@@ -124,9 +141,14 @@ export function useGeneration({
     try {
       const runGenerate =
         generate ??
-        ((text: string, occupiedRect?: OccupiedRect | null) =>
-          generateFromPrompt(text, { fetchFn, openSession, occupied: occupiedRect ?? null }));
-      const result = await runGenerate(prompt, occupied);
+        ((text: string, occupiedRect?: OccupiedRect | null, diagram?: string | null) =>
+          generateFromPrompt(text, {
+            fetchFn,
+            openSession,
+            occupied: occupiedRect ?? null,
+            currentDiagram: diagram ?? null,
+          }));
+      const result = await runGenerate(prompt, occupied, currentDiagram);
       if (!isMounted()) {
         // Unmounted while in flight: no cleanup will run again for the accepted
         // session, so free it here instead of adopting it on a dead component.
@@ -136,7 +158,7 @@ export function useGeneration({
         return;
       }
       if (result.status === "success") {
-        if (applyValidatedCandidate(result.session, { keepDrawing })) {
+        if (applyValidatedCandidate(result.session, { mode })) {
           dispatch({ type: "succeeded", telemetry: result.telemetry });
         } else {
           // Adoption refused: the candidate is already freed by the callback

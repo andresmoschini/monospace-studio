@@ -13,6 +13,7 @@ export interface GenerationClientDeps {
   fetchFn: FetchFn;
   openSession: OpenSession;
   occupied?: OccupiedRect | null;
+  currentDiagram?: string | null;
 }
 
 export type GenerationOutcome =
@@ -54,11 +55,15 @@ async function requestCandidate(
   prompt: string,
   repair: RepairRequest | undefined,
   occupied: OccupiedRect | null,
+  currentDiagram: string | null,
   fetchFn: FetchFn,
 ): Promise<CandidateResponse> {
   const requestBody: GenerateRequestBody = repair === undefined ? { prompt } : { prompt, repair };
   if (occupied !== null) {
     requestBody.occupied = occupied;
+  }
+  if (currentDiagram !== null) {
+    requestBody.currentDiagram = currentDiagram;
   }
   let response: Response;
   try {
@@ -113,7 +118,8 @@ export async function generateFromPrompt(
 ): Promise<GenerationOutcome> {
   const { fetchFn, openSession } = deps;
   const occupied = deps.occupied ?? null;
-  const first = await requestCandidate(prompt, undefined, occupied, fetchFn);
+  const currentDiagram = deps.currentDiagram ?? null;
+  const first = await requestCandidate(prompt, undefined, occupied, currentDiagram, fetchFn);
   if (!first.ok) {
     return { status: "error", error: first.error };
   }
@@ -132,6 +138,7 @@ export async function generateFromPrompt(
     prompt,
     { candidate: validated.refusedCandidate, error: validated.error },
     occupied,
+    currentDiagram,
     fetchFn,
   );
   if (!repaired.ok) {

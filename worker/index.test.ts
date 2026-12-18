@@ -731,3 +731,173 @@ describe("Worker", () => {
     });
   });
 });
+
+describe("Worker iterative AI editing (spec 0023)", () => {
+  const validDiagram = JSON.stringify({
+    next_id: 2,
+    shapes: [
+      {
+        kind: "box",
+        id: 1,
+        at: { x: 0, y: 0 },
+        size: { width: 10, height: 3 },
+        stroke: "light",
+        text: "Old",
+      },
+    ],
+  });
+
+  it("0023-A4: rejects malformed currentDiagram and currentDiagram combined with occupied with 400 before the provider", async () => {
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "sample-model-id",
+      };
+      const malformed: unknown[] = [
+        null,
+        5,
+        ["shapes"],
+        {},
+        "",
+        "   ",
+        "x".repeat(20_001),
+        "not json",
+        "null",
+        "42",
+        "[]",
+        JSON.stringify({ next_id: 1 }),
+        JSON.stringify({ next_id: 1, shapes: "nope" }),
+      ];
+      for (const currentDiagram of malformed) {
+        const response = await handleRequest(
+          new Request("http://localhost/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: "rename the box", currentDiagram }),
+          }),
+          sampleEnv,
+        );
+        expect(response.status, JSON.stringify(currentDiagram).slice(0, 60)).toBe(400);
+      }
+
+      const combined = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "rename the box",
+            currentDiagram: validDiagram,
+            occupied: { min: { x: 0, y: 0 }, max: { x: 10, y: 3 } },
+          }),
+        }),
+        sampleEnv,
+      );
+      expect(combined.status).toBe(400);
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0023-A5: buildMessages injects current_diagram only when present and keeps it on repair", () => {
+    const withDiagram = buildMessages("rename Old to New", undefined, undefined, validDiagram);
+    expect(withDiagram[0]?.content.startsWith(GENERATE_SYSTEM_PROMPT)).toBe(true);
+    expect(withDiagram[0]?.content).toContain("<current_diagram>");
+    expect(withDiagram[0]?.content).toContain(validDiagram);
+    expect(withDiagram[0]?.content).toContain("</current_diagram>");
+
+    const without = buildMessages("rename Old to New", undefined);
+    expect(without).toEqual([
+      { role: "system", content: GENERATE_SYSTEM_PROMPT },
+      { role: "user", content: "rename Old to New" },
+    ]);
+    expect(without[0]?.content).not.toContain("<current_diagram>");
+    expect(buildMessages("rename Old to New", undefined, undefined, "")).toEqual(without);
+
+    const repaired = buildMessages(
+      "rename Old to New",
+      { candidate: "not json", error: "bad" },
+      undefined,
+      validDiagram,
+    );
+    expect(repaired).toHaveLength(4);
+    expect(repaired[0]?.content).toContain("<current_diagram>");
+    expect(repaired[0]?.content).toContain(validDiagram);
+  });
+
+  it("0023-A4 0023-A5: a valid currentDiagram returns 200 and forwards <current_diagram> to upstream on initial and repair requests", async () => {
+    const upstreamFetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            model: "sample-model-live",
+            choices: [{ message: { content: '{"next_id":1,"shapes":[]}' } }],
+            usage: { completion_tokens: 10 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_MODEL_ID: "sample-model-id",
+      };
+      const response = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: "rename Old to New", currentDiagram: validDiagram }),
+        }),
+        sampleEnv,
+      );
+      expect(response.status).toBe(200);
+      const [, firstInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const firstBody = JSON.parse(firstInit.body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      const firstSystem = firstBody.messages[0]?.content ?? "";
+      expect(firstSystem.startsWith(GENERATE_SYSTEM_PROMPT)).toBe(true);
+      expect(firstSystem).toContain("<current_diagram>");
+      expect(firstSystem).toContain(validDiagram);
+      expect(firstSystem).toContain("</current_diagram>");
+      expect(firstSystem).not.toContain("<occupied_area>");
+      expect(firstBody.messages[1]?.content).toBe("rename Old to New");
+
+      upstreamFetch.mockClear();
+      const repaired = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "rename Old to New",
+            repair: { candidate: "not json", error: "bad" },
+            currentDiagram: validDiagram,
+          }),
+        }),
+        sampleEnv,
+      );
+      expect(repaired.status).toBe(200);
+      const [, repairInit] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
+      const repairBody = JSON.parse(repairInit.body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(repairBody.messages).toHaveLength(4);
+      const repairSystem = repairBody.messages[0]?.content ?? "";
+      expect(repairSystem).toContain("<current_diagram>");
+      expect(repairSystem).toContain(validDiagram);
+      expect(repairSystem).toContain("</current_diagram>");
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+});

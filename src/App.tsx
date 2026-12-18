@@ -11,7 +11,7 @@ import type {
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
-import type { OccupiedRect } from "../shared/generate-contract.ts";
+import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
@@ -158,7 +158,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [editingError, setEditingError] = useState<string | null>(null);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
-  const [keepDrawing, setKeepDrawing] = useState<boolean>(false);
+  const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -466,13 +466,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // (clear then import), keeping the render window origin and scroll position;
   // with no active session it is adopted through the replacement path instead.
   const applyCandidate = useCallback(
-    (candidate: DiagramSession, options: { keepDrawing: boolean }): boolean => {
+    (candidate: DiagramSession, options: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
         return replaceSessionAndClearSelection(candidate);
       }
       try {
-        if (options.keepDrawing) {
+        if (options.mode === "add") {
           importCandidate(session, candidate);
         } else {
           replaceWithCandidate(session, candidate);
@@ -1133,6 +1133,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       ? (shapesById.get(selectedShapeId) ?? null)
       : null;
   const editTextDisabled = selectedShape?.kind !== "box";
+  const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
   let canUndo = false;
   let canRedo = false;
   if (activeSession !== null) {
@@ -1204,22 +1205,32 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             isGenerating={generation.isGenerating}
             generationError={generation.generationError}
             telemetry={generation.telemetry}
-            keepDrawing={keepDrawing}
+            mode={effectiveGenerationMode}
+            hasShapes={hasShapes}
             onPromptChange={generation.setPrompt}
-            onKeepDrawingChange={setKeepDrawing}
+            onModeChange={setGenerationMode}
             onSubmit={(event) => {
+              const mode = effectiveGenerationMode;
               let occupied: OccupiedRect | null = null;
-              if (keepDrawing) {
-                const session = getSession();
-                if (session !== null) {
-                  try {
-                    occupied = session.footprint();
-                  } catch {
-                    occupied = null;
-                  }
+              let currentDiagram: string | null = null;
+              const session = getSession();
+              if (mode === "add" && session !== null) {
+                try {
+                  occupied = session.footprint();
+                } catch {
+                  occupied = null;
                 }
               }
-              void generation.submit(event, { keepDrawing, occupied });
+              if (mode === "modify" && session !== null) {
+                try {
+                  currentDiagram = session.serialize();
+                } catch (error) {
+                  event.preventDefault();
+                  showSessionActionError(error);
+                  return;
+                }
+              }
+              void generation.submit(event, { mode, occupied, currentDiagram });
             }}
           />
 
