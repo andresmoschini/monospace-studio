@@ -1078,4 +1078,12 @@ describe("Worker generation profiles (spec 0032)", () => {
     expect(envExample).toContain("AI_DEFAULT_PROFILE=luna-medium");
     expect(envExample).not.toContain("AI_MODEL_ID");
   });
+
+  it("0032-A5: spec 0006 is amended for profiles and documents the AI_DEFAULT_PROFILE=mini-low rollback", () => {
+    const spec = readProjectFile("specs/0006-generate-from-a-prompt.md");
+    expect(spec).toContain("Amended by spec 0032");
+    expect(spec).toContain("AI_DEFAULT_PROFILE=mini-low");
+    expect(spec).toContain("· {profile} · effort {effort}");
+    expect(spec).not.toContain("AI_MODEL_ID");
+  });
 });
