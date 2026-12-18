@@ -172,6 +172,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
+  const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
@@ -183,6 +184,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   const viewportRef = useRef<HTMLElement | null>(null);
   const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
+  const newDiagramCancelRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef<boolean>(false);
   const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
@@ -602,6 +604,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   );
 
   useEffect(() => {
+    if (newDiagramModalOpen) {
+      newDiagramCancelRef.current?.focus();
+    }
+  }, [newDiagramModalOpen]);
+
+  useEffect(() => {
     if (editingShapeId !== null) {
       textEditorRef.current?.focus();
       return;
@@ -768,6 +776,36 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function closeNewDiagramModal(restoreFocus: boolean): void {
+    setNewDiagramModalOpen(false);
+    if (restoreFocus) {
+      const previousFocus = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previousFocus !== null && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    } else {
+      previousFocusRef.current = null;
+    }
+  }
+
+  function handleNewDiagramClick(): void {
+    if (shapesById.size > 0) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setNewDiagramModalOpen(true);
+      return;
+    }
+  }
+
+  function handleCancelNewDiagram(): void {
+    closeNewDiagramModal(true);
+  }
+
+  function handleConfirmNewDiagram(): void {
+    closeNewDiagramModal(false);
+  }
 
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
@@ -1233,6 +1271,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
       return;
     }
+    if (newDiagramModalOpen) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        handleCancelNewDiagram();
+      }
+      return;
+    }
     if (event.key === "Escape") {
       if (editingShapeId !== null) {
         event.preventDefault();
@@ -1476,6 +1521,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
           onClear={handleClear}
+          newDiagramDisabled={false}
+          onNewDiagram={handleNewDiagramClick}
           onOpenFile={(file) => {
             void handleOpenFile(file);
           }}
@@ -1559,6 +1606,31 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           onClose={() => setRoadmapOpen(false)}
         />
       </div>
+
+      {newDiagramModalOpen ? (
+        <div className="text-editor-backdrop">
+          <div
+            className="text-editor-dialog new-diagram-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-diagram-title"
+          >
+            <h2 id="new-diagram-title">New empty diagram</h2>
+            <p>
+              Replace the current diagram with an empty canvas? This discards the current drawing
+              and its undo history.
+            </p>
+            <div className="text-editor-actions">
+              <button ref={newDiagramCancelRef} type="button" onClick={handleCancelNewDiagram}>
+                Cancel
+              </button>
+              <button type="button" onClick={handleConfirmNewDiagram}>
+                Start empty diagram
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {editingShapeId !== null ? (
         <div className="text-editor-backdrop">
