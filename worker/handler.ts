@@ -1,11 +1,12 @@
 import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
+import { isGenerationProfile } from "../shared/generate-contract.ts";
 import type {
-  GenerationEffort,
+  GenerationProfile,
   GenerationTelemetry,
   OccupiedRect,
 } from "../shared/generate-contract.ts";
 import { fetchGenerationCandidate } from "./ai-client.ts";
-import { resolveAiConfig } from "./config.ts";
+import { resolveAiConfig, resolveProfileSettings } from "./config.ts";
 import type { Env } from "./config.ts";
 
 const MAX_REPAIR_CANDIDATE_LENGTH = 20_000;
@@ -34,6 +35,7 @@ export function jsonResponse(
 
 interface GenerateRequestBody {
   prompt?: unknown;
+  profile?: unknown;
   repair?: { candidate?: unknown; error?: unknown };
   occupied?: unknown;
   currentDiagram?: unknown;
@@ -44,23 +46,6 @@ const MAX_COORDINATE = 32_767;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-// Prep-only bridge: preserves the old request payload while the profile table replaces it in the
-// next commit. Removed once profiles resolve the effort explicitly.
-function legacyOpenAiEffort(baseUrl: string, modelId: string): GenerationEffort | undefined {
-  try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    if (host !== "api.openai.com") {
-      return undefined;
-    }
-    if (!/^(?:gpt-[56]|o[134])(?:$|[-.])/iu.test(modelId)) {
-      return undefined;
-    }
-    return /^gpt-6(?:$|[-.])/iu.test(modelId) ? "medium" : "low";
-  } catch {
-    return undefined;
-  }
 }
 
 function isCoordinate(value: unknown): value is number {
@@ -164,19 +149,28 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     currentDiagram = body.currentDiagram;
   }
 
+  let requestedProfile: GenerationProfile | undefined;
+  if (body.profile !== undefined) {
+    if (!isGenerationProfile(body.profile)) {
+      return jsonResponse({ error: "Unknown generation profile" }, 400);
+    }
+    requestedProfile = body.profile;
+  }
+
+  const config = resolveAiConfig(env);
+  const apiKey = env.AI_API_KEY?.trim() ?? "";
+  if (config.defaultProfile === null || !config.hasApiKey) {
+    return jsonResponse({ error: "AI provider is not configured" }, 502);
+  }
+  const profile = requestedProfile ?? config.defaultProfile;
+  const settings = resolveProfileSettings(profile);
+
   if (env.AI_RATE_LIMIT) {
     const key = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
     const { success } = await env.AI_RATE_LIMIT.limit({ key });
     if (!success) {
       return jsonResponse({ error: "Rate limit exceeded" }, 429);
     }
-  }
-
-  const config = resolveAiConfig(env);
-  const apiKey = env.AI_API_KEY?.trim() ?? "";
-  const modelId = config.modelId;
-  if (!modelId || !config.hasApiKey) {
-    return jsonResponse({ error: "AI provider is not configured" }, 502);
   }
 
   const validRepair =
@@ -186,8 +180,8 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
 
   const result = await fetchGenerationCandidate({
     baseUrl: config.baseUrl,
-    modelId,
-    effort: legacyOpenAiEffort(config.baseUrl, modelId),
+    modelId: settings.modelId,
+    effort: settings.effort,
     apiKey,
     prompt,
     repair: validRepair,

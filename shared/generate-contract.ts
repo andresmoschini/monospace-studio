@@ -33,6 +33,7 @@ export interface OccupiedRect {
 
 export interface GenerateRequestBody {
   prompt: string;
+  profile?: GenerationProfile;
   repair?: { candidate: string; error: string };
   occupied?: OccupiedRect;
   currentDiagram?: string;

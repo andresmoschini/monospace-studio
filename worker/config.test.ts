@@ -34,17 +34,24 @@ describe("generation profile table (spec 0032)", () => {
     });
   });
 
-  it("0006-A3: resolveAiConfig behavior is unchanged in the prep step", () => {
+  it("0006-A3 0032-A2: resolves base URL, default profile fallback, invalid default and key presence", () => {
     expect(
       resolveAiConfig({
         AI_API_KEY: "key",
-        AI_MODEL_ID: " model ",
+        AI_DEFAULT_PROFILE: " mini-low ",
         AI_BASE_URL: "https://api.openai.com/v1/",
       }),
     ).toEqual({
       baseUrl: "https://api.openai.com/v1",
-      modelId: "model",
+      defaultProfile: "mini-low",
       hasApiKey: true,
     });
+    expect(resolveAiConfig({})).toEqual({
+      baseUrl: "https://api.openai.com/v1",
+      defaultProfile: "luna-medium",
+      hasApiKey: false,
+    });
+    expect(resolveAiConfig({ AI_DEFAULT_PROFILE: "   " }).defaultProfile).toBe("luna-medium");
+    expect(resolveAiConfig({ AI_DEFAULT_PROFILE: "bogus" }).defaultProfile).toBeNull();
   });
 });
