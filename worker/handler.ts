@@ -1,5 +1,9 @@
 import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
-import type { GenerationTelemetry, OccupiedRect } from "../shared/generate-contract.ts";
+import type {
+  GenerationEffort,
+  GenerationTelemetry,
+  OccupiedRect,
+} from "../shared/generate-contract.ts";
 import { fetchGenerationCandidate } from "./ai-client.ts";
 import { resolveAiConfig } from "./config.ts";
 import type { Env } from "./config.ts";
@@ -40,6 +44,23 @@ const MAX_COORDINATE = 32_767;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Prep-only bridge: preserves the old request payload while the profile table replaces it in the
+// next commit. Removed once profiles resolve the effort explicitly.
+function legacyOpenAiEffort(baseUrl: string, modelId: string): GenerationEffort | undefined {
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    if (host !== "api.openai.com") {
+      return undefined;
+    }
+    if (!/^(?:gpt-[56]|o[134])(?:$|[-.])/iu.test(modelId)) {
+      return undefined;
+    }
+    return /^gpt-6(?:$|[-.])/iu.test(modelId) ? "medium" : "low";
+  } catch {
+    return undefined;
+  }
 }
 
 function isCoordinate(value: unknown): value is number {
@@ -166,6 +187,7 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
   const result = await fetchGenerationCandidate({
     baseUrl: config.baseUrl,
     modelId,
+    effort: legacyOpenAiEffort(config.baseUrl, modelId),
     apiKey,
     prompt,
     repair: validRepair,
