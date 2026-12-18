@@ -56,8 +56,8 @@ export function buildCenteredBox(window: WindowRect): ShapeInput {
 
 function boxCenter(shape: DescriptionBoxShape): { x: number; y: number } {
   return {
-    x: shape.at.x + Math.floor((shape.size.width - 1) / 2),
-    y: shape.at.y + Math.floor((shape.size.height - 1) / 2),
+    x: shape.at.x + (shape.size.width - 1) / 2,
+    y: shape.at.y + (shape.size.height - 1) / 2,
   };
 }
 
@@ -133,6 +133,7 @@ function duplicateEndpoint(
       kind: "point",
       ...shiftPoint(endpoint.at),
     },
+    terminal: { ...endpoint.terminal },
   };
 }
 
@@ -142,7 +143,11 @@ function duplicateEndpoint(
  */
 export function buildDuplicateShape(shape: DescriptionShape): ShapeInput {
   if (shape.kind === "box") {
-    return { ...withoutId(shape), at: shiftPoint(shape.at) };
+    return {
+      ...withoutId(shape),
+      at: shiftPoint(shape.at),
+      size: { ...shape.size },
+    };
   }
   if (shape.kind === "line") {
     return { ...withoutId(shape), at: shiftPoint(shape.at) };

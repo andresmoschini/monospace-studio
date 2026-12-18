@@ -1,6 +1,10 @@
 import { MonospaceSession } from "monospace-wasm";
 import { describe, expect, it } from "vitest";
-import type { DescriptionBoxShape, DescriptionShape } from "../session/diagram-session.ts";
+import type {
+  DescriptionBoxShape,
+  DescriptionConnectorShape,
+  DescriptionShape,
+} from "../session/diagram-session.ts";
 import {
   buildAttachedConnector,
   buildCenteredBox,
@@ -18,6 +22,66 @@ function box(id: number, x: number, y: number, width = 10, height = 3): Descript
     text: `Box ${String(id)}`,
   };
 }
+
+const POINT_CONNECTOR: DescriptionConnectorShape = {
+  kind: "connector",
+  id: 3,
+  from: {
+    at: { kind: "point", x: 1, y: 2 },
+    leaving: "right",
+    terminal: { kind: "arm" },
+  },
+  to: {
+    at: { kind: "point", x: 10, y: 2 },
+    leaving: "left",
+    terminal: { kind: "symbol", style: "solid" },
+  },
+  stroke: "light",
+};
+
+const ATTACHED_CONNECTOR: DescriptionConnectorShape = {
+  kind: "connector",
+  id: 4,
+  from: {
+    at: { kind: "reference", shape: 1, anchor: "right" },
+    terminal: { kind: "arm" },
+  },
+  to: {
+    at: { kind: "reference", shape: 2, anchor: "left" },
+    terminal: { kind: "symbol", style: "solid" },
+  },
+  stroke: "light",
+};
+
+const HALF_ATTACHED_FROM_REF: DescriptionConnectorShape = {
+  kind: "connector",
+  id: 6,
+  from: {
+    at: { kind: "reference", shape: 1, anchor: "right" },
+    terminal: { kind: "arm" },
+  },
+  to: {
+    at: { kind: "point", x: 20, y: 2 },
+    leaving: "left",
+    terminal: { kind: "symbol", style: "solid" },
+  },
+  stroke: "light",
+};
+
+const HALF_ATTACHED_TO_REF: DescriptionConnectorShape = {
+  kind: "connector",
+  id: 7,
+  from: {
+    at: { kind: "point", x: 1, y: 2 },
+    leaving: "right",
+    terminal: { kind: "arm" },
+  },
+  to: {
+    at: { kind: "reference", shape: 2, anchor: "left" },
+    terminal: { kind: "symbol", style: "solid" },
+  },
+  stroke: "light",
+};
 
 describe("manual shape creation helpers (spec 0025)", () => {
   it("0025-A1: buildCenteredBox places an 11x3 light box labeled Box deterministically at the window center, clamped", () => {
@@ -71,6 +135,23 @@ describe("manual shape creation helpers (spec 0025)", () => {
       from: { at: { anchor: "right" } },
       to: { at: { anchor: "left" } },
     });
+    // Mixed even/odd dimensions use exact half-cell centers without floor tie-break bias.
+    expect(buildAttachedConnector(box(1, 0, 0, 10, 3), box(2, 9, 10, 11, 3))).toMatchObject({
+      from: { at: { anchor: "bottom" } },
+      to: { at: { anchor: "top" } },
+    });
+    expect(buildAttachedConnector(box(1, 10, 0, 10, 3), box(2, 0, 10, 11, 3))).toMatchObject({
+      from: { at: { anchor: "bottom" } },
+      to: { at: { anchor: "top" } },
+    });
+    expect(buildAttachedConnector(box(1, 10, 0, 10, 3), box(2, 20, 10, 11, 3))).toMatchObject({
+      from: { at: { anchor: "right" } },
+      to: { at: { anchor: "left" } },
+    });
+    expect(buildAttachedConnector(box(1, 0, 10, 3, 4), box(2, 9, 0, 3, 5))).toMatchObject({
+      from: { at: { anchor: "top" } },
+      to: { at: { anchor: "bottom" } },
+    });
 
     const session = MonospaceSession.open(
       JSON.stringify({
@@ -96,62 +177,6 @@ describe("manual shape creation helpers (spec 0025)", () => {
   });
 
   it("0025-A4: canDuplicateShape accepts boxes, lines and point connectors only", () => {
-    const pointConnector: DescriptionShape = {
-      kind: "connector",
-      id: 3,
-      from: {
-        at: { kind: "point", x: 1, y: 2 },
-        leaving: "right",
-        terminal: { kind: "arm" },
-      },
-      to: {
-        at: { kind: "point", x: 10, y: 2 },
-        leaving: "left",
-        terminal: { kind: "symbol", style: "solid" },
-      },
-      stroke: "light",
-    };
-    const attachedConnector: DescriptionShape = {
-      kind: "connector",
-      id: 4,
-      from: {
-        at: { kind: "reference", shape: 1, anchor: "right" },
-        terminal: { kind: "arm" },
-      },
-      to: {
-        at: { kind: "reference", shape: 2, anchor: "left" },
-        terminal: { kind: "symbol", style: "solid" },
-      },
-      stroke: "light",
-    };
-    const halfAttachedFromRef: DescriptionShape = {
-      kind: "connector",
-      id: 6,
-      from: {
-        at: { kind: "reference", shape: 1, anchor: "right" },
-        terminal: { kind: "arm" },
-      },
-      to: {
-        at: { kind: "point", x: 20, y: 2 },
-        leaving: "left",
-        terminal: { kind: "symbol", style: "solid" },
-      },
-      stroke: "light",
-    };
-    const halfAttachedToRef: DescriptionShape = {
-      kind: "connector",
-      id: 7,
-      from: {
-        at: { kind: "point", x: 1, y: 2 },
-        leaving: "right",
-        terminal: { kind: "arm" },
-      },
-      to: {
-        at: { kind: "reference", shape: 2, anchor: "left" },
-        terminal: { kind: "symbol", style: "solid" },
-      },
-      stroke: "light",
-    };
     const line: DescriptionShape = {
       kind: "line",
       id: 5,
@@ -163,13 +188,38 @@ describe("manual shape creation helpers (spec 0025)", () => {
 
     expect(canDuplicateShape(box(1, 0, 0))).toBe(true);
     expect(canDuplicateShape(line)).toBe(true);
-    expect(canDuplicateShape(pointConnector)).toBe(true);
-    expect(canDuplicateShape(attachedConnector)).toBe(false);
-    expect(canDuplicateShape(halfAttachedFromRef)).toBe(false);
-    expect(canDuplicateShape(halfAttachedToRef)).toBe(false);
+    expect(canDuplicateShape(POINT_CONNECTOR)).toBe(true);
+    expect(canDuplicateShape(ATTACHED_CONNECTOR)).toBe(false);
+    expect(canDuplicateShape(HALF_ATTACHED_FROM_REF)).toBe(false);
+    expect(canDuplicateShape(HALF_ATTACHED_TO_REF)).toBe(false);
   });
 
-  it("0025-A4: buildDuplicateShape strips id, shifts (+2, +1), clamps to 16-bit bounds, and refuses attached connectors", () => {
+  it("0025-A4: buildDuplicateShape strips id, shifts (+2, +1), clamps to 16-bit bounds, deep-copies nested fields, and refuses attached connectors", () => {
+    const filledBox: DescriptionBoxShape = {
+      kind: "box",
+      id: 9,
+      at: { x: 1, y: 2 },
+      size: { width: 8, height: 4 },
+      stroke: "double",
+      fill: ".",
+    };
+    const duplicatedFilledBox = buildDuplicateShape(filledBox);
+    expect(duplicatedFilledBox).toEqual({
+      kind: "box",
+      at: { x: 3, y: 3 },
+      size: { width: 8, height: 4 },
+      stroke: "double",
+      fill: ".",
+    });
+    expect("text" in duplicatedFilledBox).toBe(false);
+    if (duplicatedFilledBox.kind !== "box") {
+      throw new Error("expected duplicated box");
+    }
+    expect(duplicatedFilledBox.at).not.toBe(filledBox.at);
+    expect(duplicatedFilledBox.size).not.toBe(filledBox.size);
+    duplicatedFilledBox.size.width = 99;
+    expect(filledBox.size.width).toBe(8);
+
     expect(buildDuplicateShape(box(1, 0, 0))).toEqual({
       kind: "box",
       at: { x: 2, y: 1 },
@@ -199,23 +249,9 @@ describe("manual shape creation helpers (spec 0025)", () => {
     expect(buildDuplicateShape(box(1, -32_768, -32_768))).toMatchObject({
       at: { x: -32_766, y: -32_767 },
     });
-    expect(
-      buildDuplicateShape({
-        kind: "connector",
-        id: 3,
-        from: {
-          at: { kind: "point", x: 1, y: 2 },
-          leaving: "right",
-          terminal: { kind: "arm" },
-        },
-        to: {
-          at: { kind: "point", x: 10, y: 2 },
-          leaving: "left",
-          terminal: { kind: "symbol", style: "solid" },
-        },
-        stroke: "light",
-      }),
-    ).toEqual({
+
+    const duplicatedConnector = buildDuplicateShape(POINT_CONNECTOR);
+    expect(duplicatedConnector).toEqual({
       kind: "connector",
       from: {
         at: { kind: "point", x: 3, y: 3 },
@@ -229,20 +265,22 @@ describe("manual shape creation helpers (spec 0025)", () => {
       },
       stroke: "light",
     });
-    expect(() =>
-      buildDuplicateShape({
-        kind: "connector",
-        id: 4,
-        from: {
-          at: { kind: "reference", shape: 1, anchor: "right" },
-          terminal: { kind: "arm" },
-        },
-        to: {
-          at: { kind: "reference", shape: 2, anchor: "left" },
-          terminal: { kind: "symbol", style: "solid" },
-        },
-        stroke: "light",
-      }),
-    ).toThrow("Attached connectors cannot be duplicated");
+    if (duplicatedConnector.kind !== "connector") {
+      throw new Error("expected duplicated connector");
+    }
+    expect(duplicatedConnector.from).not.toBe(POINT_CONNECTOR.from);
+    expect(duplicatedConnector.from.at).not.toBe(POINT_CONNECTOR.from.at);
+    expect(duplicatedConnector.from.terminal).not.toBe(POINT_CONNECTOR.from.terminal);
+    expect(duplicatedConnector.to).not.toBe(POINT_CONNECTOR.to);
+    expect(duplicatedConnector.to.at).not.toBe(POINT_CONNECTOR.to.at);
+    expect(duplicatedConnector.to.terminal).not.toBe(POINT_CONNECTOR.to.terminal);
+    (duplicatedConnector.to.terminal as { style: string }).style = "open";
+    expect(POINT_CONNECTOR.to.terminal).toEqual({ kind: "symbol", style: "solid" });
+
+    for (const ineligible of [ATTACHED_CONNECTOR, HALF_ATTACHED_FROM_REF, HALF_ATTACHED_TO_REF]) {
+      expect(() => buildDuplicateShape(ineligible)).toThrow(
+        "Attached connectors cannot be duplicated",
+      );
+    }
   });
 });
