@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
 import type {
   GenerationMode,
+  GenerationProfile,
   GenerationTelemetry,
   OccupiedRect,
 } from "../../shared/generate-contract.ts";
@@ -16,6 +17,7 @@ export interface ApplyCandidateOptions {
 }
 
 export interface SubmitGenerationOptions extends ApplyCandidateOptions {
+  profile?: GenerationProfile;
   occupied?: OccupiedRect | null;
   currentDiagram?: string | null;
 }
@@ -137,6 +139,7 @@ export function useGeneration({
       return;
     }
     const mode = options?.mode ?? "replace";
+    const profile = options?.profile ?? "luna-medium";
     const occupied = options?.occupied ?? null;
     const currentDiagram = options?.currentDiagram ?? null;
     if (prompt.trim().length === 0) {
@@ -164,6 +167,7 @@ export function useGeneration({
           generateFromPrompt(text, {
             fetchFn,
             openSession,
+            profile,
             occupied: occupiedRect ?? null,
             currentDiagram: diagram ?? null,
           }));

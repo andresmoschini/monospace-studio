@@ -168,6 +168,12 @@
     padding-top: 0;
   }
 
+  .prompt-profile {
+    order: 4;
+    flex-basis: 100%;
+    padding-top: 0;
+  }
+
   .generation-telemetry {
     white-space: normal;
   }

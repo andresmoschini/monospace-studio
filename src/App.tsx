@@ -17,7 +17,11 @@ import {
   removeDiagramDraft,
   writeDiagramDraft,
 } from "./session/diagram-storage.ts";
-import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
+import type {
+  GenerationMode,
+  GenerationProfile,
+  OccupiedRect,
+} from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import {
@@ -227,6 +231,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const mutationsLockedRef = useRef<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
+  const [generationProfile, setGenerationProfile] = useState<GenerationProfile>("luna-medium");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -1979,12 +1984,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               generationError={generation.generationError}
               telemetry={generation.telemetry}
               mode={effectiveGenerationMode}
+              profile={generationProfile}
               hasShapes={hasShapes}
               onPromptChange={generation.setPrompt}
               onModeChange={setGenerationMode}
+              onProfileChange={setGenerationProfile}
               onSubmit={(event) => {
                 cancelConnectorPickMode();
                 const mode = effectiveGenerationMode;
+                const profile = generationProfile;
                 let occupied: OccupiedRect | null = null;
                 let currentDiagram: string | null = null;
                 const session = getSession();
@@ -2004,7 +2012,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
                     return;
                   }
                 }
-                void generation.submit(event, { mode, occupied, currentDiagram });
+                void generation.submit(event, { mode, profile, occupied, currentDiagram });
               }}
             />
 
