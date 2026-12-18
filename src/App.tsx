@@ -9,10 +9,9 @@ import type {
   ShapeInput,
   WindowRect,
 } from "./session/diagram-session.ts";
-import { freeDiagramSession } from "./session/diagram-session.ts";
+import { EMPTY_DESCRIPTION, freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
-import { drawing } from "./drawing.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
@@ -440,7 +439,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     replaceSession: replaceDiagramSession,
     isMounted,
   } = useDiagramSession({
-    initial: drawing,
+    initial: EMPTY_DESCRIPTION,
     openSession,
     renderSession: (session) =>
       renderCurrentWindow(session, { source: "session", resetOrigin: true }),

@@ -7,6 +7,8 @@ import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
+import type { OpenSession } from "./session/diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import { windowSizeFor } from "./canvas/geometry.ts";
 import { rulerYWidthFor } from "./canvas/rulers.ts";
@@ -104,6 +106,24 @@ describe("App", () => {
     expect(text).toContain("Hello");
     expect(text).toContain("World!");
     expect(container.querySelector("pre")).toBe(output);
+  });
+
+  it("0026-A5: a fresh render opens an empty diagram without importing drawing.ts", () => {
+    stubViewport();
+    const root = process.cwd();
+    const appSource = readFileSync(join(root, "src", "App.tsx"), "utf8");
+    expect(appSource).not.toContain("drawing.ts");
+
+    const openSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
+    render(<App openSession={openSpy} />);
+
+    expect(openSpy.mock.calls[0]?.[0]).toEqual({ next_id: 1, shapes: [] });
+    const text = screen.getByTestId("diagram-output").textContent ?? "";
+    expect(text).not.toContain("Hello");
+    expect(text).not.toContain("World!");
+    expect(text.trim()).toBe("");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("0003-A2: keeps the drawing as a typed literal, never as JSON text", () => {

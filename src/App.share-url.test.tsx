@@ -312,7 +312,7 @@ describe("App share diagram URL (spec 0024)", () => {
     // 1. Clear during pending decode prevents stale hash adoption and skips openSession.
     window.history.replaceState(null, "", hash);
     const clearDefer = stubDeferredStream("DecompressionStream");
-    const clearOpenSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
+    const clearOpenSpy = vi.fn<OpenSession>((desc) => openSampleSession(desc));
     const clearView = render(<App openSession={clearOpenSpy} />);
     await clearDefer.started;
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
@@ -374,7 +374,7 @@ describe("App share diagram URL (spec 0024)", () => {
         abortedSessions.push(session);
         return session;
       }
-      return openWasmSession(desc);
+      return openSampleSession(desc);
     });
     render(<App openSession={postOpenSpy} />);
     await waitFor(() => {
