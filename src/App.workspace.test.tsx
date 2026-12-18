@@ -77,7 +77,7 @@ describe("App editor workspace", () => {
     expect(writeText.mock.calls[0]?.[0]).not.toBe(
       screen.getByTestId("diagram-output").textContent ?? "",
     );
-    expect(screen.getByRole("button", { name: "Share studio" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
   });
 
   it("makes the scrollable canvas viewport keyboard focusable", () => {
