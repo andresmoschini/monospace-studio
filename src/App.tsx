@@ -12,6 +12,7 @@ import type {
 import { EMPTY_DESCRIPTION, freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
+import { writeDiagramDraft } from "./session/diagram-storage.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
@@ -160,6 +161,18 @@ function dialogFocusableElements(dialog: HTMLElement): HTMLElement[] {
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ),
   );
+}
+
+// Spec 0027: write exactly `session.serialize()` after a successful visible change. The storage
+// helper swallows storage failures; a serialize throw also stays silent.
+function persistSessionDraft(session: DiagramSession): void {
+  let serialized: string;
+  try {
+    serialized = session.serialize();
+  } catch {
+    return;
+  }
+  writeDiagramDraft(serialized);
 }
 
 export interface AppProps {
@@ -527,6 +540,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
         return false;
       }
+      persistSessionDraft(session);
       clearDiagramHash();
       setSelectedShapeId(null);
       resetTextEditor();
@@ -1031,6 +1045,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
       return false;
     }
+    persistSessionDraft(session);
     clearDiagramHash();
     generation.clearTelemetryBadge();
     if (addConnectorMode) {
