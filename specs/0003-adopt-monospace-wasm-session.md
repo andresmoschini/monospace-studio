@@ -52,14 +52,17 @@ All user-facing copy on the page is in English.
 
 - A1: `package.json` installs `monospace-wasm` from the v0.1.11 release tarball, `package-lock.json`
   matches, and a clean install exports `MonospaceSession` alongside the package's types.
-- A2: The page opens a `MonospaceSession` from `src/drawing.ts` and renders the initial drawing —
-  including the "Hello\nWorld!" box — in a monospace `<pre>` without trimming, in the render window
-  sized to the available canvas space.
+- A2: The page opens a `MonospaceSession` from the startup description — empty
+  (`{"next_id": 1, "shapes": []}`) by default, or a restored draft or shared link (spec 0026) — and
+  renders it in a monospace `<pre>` without trimming, in the render window sized to the available
+  canvas space. An explicit diagram fixture, such as `src/drawing.ts`, renders its drawing
+  (including the "Hello\nWorld!" box) the same way.
 - A3: `owners` from the session's rendered picture is stored in component state, indexed
   `[row][column]` by the front-most shape id (or empty where unowned), with the rendered window's
   dimensions observable on the page.
-- A4: At open, the session snapshot from `describe()` structurally equals `drawing` (`next_id` and
-  `shapes`).
+- A4: At open, the session snapshot from `describe()` structurally equals the startup description
+  (`{"next_id": 1, "shapes": []}` by default, or the restored/shared diagram; with an explicit
+  fixture, that fixture).
 - A5: Replacing or unmounting the session calls `free()` on the previous `MonospaceSession`
   instance, and mounting under React StrictMode leaves a live rendered session without calling a
   freed instance.

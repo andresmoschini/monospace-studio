@@ -40,8 +40,8 @@ and a concise summary of the now, next and later roadmap horizons.
 - A3: The roadmap names the studio's planned milestones — prompt-based generation, opening and
   saving files, and interactive editing with undo and redo — without claiming unimplemented
   capabilities already work at implementation time.
-- A4: The initial rendered diagram remains on the page with the same rendered text as before this
-  spec.
+- A4: The active diagram is rendered first on the page in the same rendered text as its session
+  (empty by default from spec 0026, or an explicit/restored diagram).
 - A5: `README.md` names the monospace project stages, links to the monospace repository on GitHub,
   and summarizes the studio's now, next and later roadmap horizons without claiming unimplemented
   capabilities already work.
