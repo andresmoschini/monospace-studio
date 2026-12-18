@@ -1205,7 +1205,23 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleStrokeChange(stroke: string): void {
-    void stroke;
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "setStroke", id: selectedShapeId, stroke });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      // Silent no-op: force a render so the controlled select snaps back to the session value.
+      applyOutcome({ ...lastOutcomeRef.current });
+      return;
+    }
+    settleRecordedStep(session, touched, "keep");
   }
 
   function handleDeleteShape(): void {

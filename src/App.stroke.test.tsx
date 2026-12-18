@@ -4,6 +4,7 @@ import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import { DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
 import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 
@@ -101,6 +102,143 @@ describe("App stroke select (spec 0028)", () => {
     expect(select.options[0]?.selected).toBe(true);
     expect(select.options[1]?.value).toBe("light");
     expect(select.options[1]?.disabled).toBe(false);
+  });
+
+  it("0028-A2: choosing a stroke dispatches setStroke, preserves origin and selection, and round-trips Undo/Redo", () => {
+    render(<App openSession={openSampleSession} />);
+    clickCell(0, 0);
+    const select = strokeSelect();
+    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const textBefore = screen.getByTestId("diagram-output").textContent;
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(select, { target: { value: "heavy" } });
+
+    expect(select.value).toBe("heavy");
+    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("diagram-output").textContent).not.toBe(textBefore);
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+    const storedAfter = JSON.parse(window.localStorage.getItem(DIAGRAM_STORAGE_KEY) ?? "{}") as {
+      shapes: { id: number; stroke: string }[];
+    };
+    expect(storedAfter.shapes.find((shape) => shape.id === 1)?.stroke).toBe("heavy");
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(select.value).toBe("light");
+    expect(screen.getByTestId("diagram-output").textContent).toBe(textBefore);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(select.value).toBe("heavy");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("0028-A3: a null setStroke is a silent no-op and snaps the select back", () => {
+    const description: Description = {
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    const fake = new FakeSession({
+      description,
+      owners: ownersAtOrigin(),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      onPerform: () => null,
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const select = strokeSelect();
+    const rendersBefore = fake.renderCalls.length;
+
+    fireEvent.change(select, { target: { value: "heavy" } });
+
+    expect(fake.commands).toEqual([{ kind: "setStroke", id: 1, stroke: "heavy" }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(select.value).toBe("light");
+    expect(screen.getByTestId("diagram-output").textContent).toContain("still here");
+    expect(fake.renderCalls.length).toBe(rendersBefore);
+    expect(fake.undoCalls).toBe(0);
+    expect(fake.redoCalls).toBe(0);
+  });
+
+  it("0028-A3: a throwing setStroke alerts and leaves picture, selection and history availability unchanged", () => {
+    const description: Description = {
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    const fake = new FakeSession({
+      description,
+      owners: ownersAtOrigin(),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: false,
+      canRedo: true,
+      onPerform: () => {
+        throw new Error("setStroke failed for test");
+      },
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const select = strokeSelect();
+    const undoBefore = screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled");
+    const redoBefore = screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled");
+
+    fireEvent.change(select, { target: { value: "heavy" } });
+
+    expect(screen.getByRole("alert").textContent).toContain("setStroke failed for test");
+    expect(select.value).toBe("light");
+    expect(screen.getByTestId("diagram-output").textContent).toContain("still here");
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(undoBefore);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(redoBefore);
+  });
+
+  it("0028-A4: a recorded stroke change clears the generation badge and the #d= hash", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidate: JSON.stringify({
+              next_id: 2,
+              shapes: [
+                {
+                  kind: "box",
+                  id: 1,
+                  at: { x: 0, y: 0 },
+                  size: { width: 10, height: 3 },
+                  stroke: "light",
+                  text: "Login",
+                },
+              ],
+            }),
+            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    render(<App openSession={openSampleSession} />);
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "draw a login box" } },
+    );
+    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    window.history.replaceState(null, "", "#d=v1.fake");
+
+    clickCell(0, 0);
+    fireEvent.change(strokeSelect(), { target: { value: "heavy" } });
+
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(window.location.hash).toBe("");
+    window.history.replaceState(null, "", "/");
   });
 
   it("0028-A5: the change-stroke ghost tool and the Coming Next section are gone", () => {
