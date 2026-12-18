@@ -101,7 +101,9 @@ describe("App roadmap", () => {
       "Selecting, moving, adding boxes and connectors, duplicating, editing box text, and deleting shapes directly on the canvas",
     );
     expect(now.textContent).toContain("undo and redo");
-    expect(now.textContent).toContain("Essential keyboard shortcuts");
+    expect(now.textContent).toContain(
+      "Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape)",
+    );
     expect(now.textContent).toContain("Highlight the selection on the canvas");
     expect(now.textContent).toContain("Copy diagrams as Markdown fenced code blocks");
     expect(now.textContent).toContain("share diagram links via compressed URL hashes");
@@ -184,7 +186,9 @@ describe("App roadmap", () => {
     expect(nowSection).toContain(
       "Interactive editing: select, move, add boxes and connectors, duplicate, edit box text, and delete",
     );
-    expect(nowSection).toContain("Essential keyboard shortcuts");
+    expect(nowSection.replace(/\s+/g, " ")).toContain(
+      "Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape)",
+    );
     expect(nowSection).toContain("Highlight the selection on the canvas");
     expect(nowSection).toContain("Copy diagrams as Markdown fenced code blocks");
     expect(nowSection).toContain("share diagram links via compressed URL hashes");

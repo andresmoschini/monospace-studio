@@ -42,7 +42,8 @@ Follow the project in the
 - Clear the canvas (undo restores it).
 - Interactive editing: select, move, add boxes and connectors, duplicate, edit box text, and delete
   shapes, with undo and redo.
-- Essential keyboard shortcuts (Arrow move, Delete/Backspace, Ctrl/Cmd+Z undo/redo, Escape).
+- Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo,
+  Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape).
 - Highlight the selection on the canvas.
 - Copy diagrams as Markdown fenced code blocks and share diagram links via compressed URL hashes.
 - Opening and saving JSON and plain-text files.

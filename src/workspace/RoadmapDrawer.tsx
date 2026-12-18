@@ -105,8 +105,8 @@ export function RoadmapDrawer({
                   deleting shapes directly on the canvas, with undo and redo.
                 </li>
                 <li>
-                  Essential keyboard shortcuts (Arrow move, Delete/Backspace, Ctrl/Cmd+Z undo/redo,
-                  Escape).
+                  Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace,
+                  Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape).
                 </li>
                 <li>Highlight the selection on the canvas.</li>
                 <li>
