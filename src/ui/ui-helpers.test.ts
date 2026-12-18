@@ -140,6 +140,72 @@ describe("copyText", () => {
     copyText("hello", onDone);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it("calls onError instead of onDone when the clipboard write rejects", async () => {
+    const failure = new Error("denied");
+    const writeText = vi.fn().mockRejectedValue(failure);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const onDone = vi.fn();
+    const onError = vi.fn();
+
+    copyText("hello", onDone, onError);
+    await flushMicrotasks();
+
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(failure);
+  });
+
+  it("calls onError instead of onDone when writeText throws synchronously", () => {
+    const failure = new Error("sync throw");
+    const writeText = vi.fn(() => {
+      throw failure;
+    });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const onDone = vi.fn();
+    const onError = vi.fn();
+
+    copyText("hello", onDone, onError);
+
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(failure);
+  });
+
+  it("falls back to onDone when writeText throws synchronously and onError is omitted", () => {
+    const writeText = vi.fn(() => {
+      throw new Error("sync throw");
+    });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const onDone = vi.fn();
+
+    copyText("hello", onDone);
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith();
+  });
+
+  it("calls onError instead of onDone when the Clipboard API or writeText is unavailable", () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    const onDone = vi.fn();
+    const onError = vi.fn();
+
+    copyText("hello", onDone, onError);
+
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+    expect((onError.mock.calls[0]?.[0] as Error).message).toBe("Clipboard API is not available");
+
+    onError.mockClear();
+    Object.defineProperty(navigator, "clipboard", { value: {}, configurable: true });
+
+    copyText("hello", onDone, onError);
+
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect((onError.mock.calls[0]?.[0] as Error).message).toBe("Clipboard API is not available");
+  });
 });
 
 describe("downloadTextFile", () => {

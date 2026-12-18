@@ -26,7 +26,7 @@ import type { CellExtent, CellMetrics, CellOrigin, ScrollableSizePx } from "./ca
 import { buildColumnRuler, buildRowRuler, rulerYWidthFor } from "./canvas/rulers.ts";
 import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
-import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
+import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 import { shapeIdAtCell } from "./canvas/selection.ts";
 import { LIVE_URL, ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
@@ -708,16 +708,29 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     try {
       text = renderCompleteDiagramText(session);
     } catch (error) {
+      diagramFeedback.reset();
       applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
       return;
     }
-    if (lastOutcomeRef.current.error !== null) {
-      applyOutcome({ ...lastOutcomeRef.current, error: null });
-    }
 
-    copyText(text, () => {
-      diagramFeedback.activate(true);
-    });
+    copyText(
+      formatDiagramAsMarkdown(text),
+      () => {
+        if (!isMounted()) return;
+        if (lastOutcomeRef.current.error !== null) {
+          applyOutcome({ ...lastOutcomeRef.current, error: null });
+        }
+        diagramFeedback.activate(true);
+      },
+      (error) => {
+        if (!isMounted()) return;
+        diagramFeedback.reset();
+        applyOutcome({
+          ...lastOutcomeRef.current,
+          error: `Could not copy diagram: ${String(error)}`,
+        });
+      },
+    );
   }
 
   // Spec 0007 open: the file is read in the browser and opened through the same
@@ -1113,6 +1126,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const activeSession = getSession();
   const hasShapes = activeSession !== null && shapesById.size > 0;
   const clearDisabled = !hasShapes;
+  const copyDisabled = !hasShapes || outcome.picture === null;
   const deleteDisabled = activeSession === null || selectedShapeId === null;
   const selectedShape: DescriptionShape | null =
     activeSession !== null && selectedShapeId !== null
@@ -1158,6 +1172,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         <Toolbar
           diagramCopied={diagramFeedback.value}
           diagramDisabled={outcome.picture === null}
+          copyDisabled={copyDisabled}
           onCopyDiagram={handleCopyDiagram}
           zoomPercent={zoomPercent}
           onCycleZoom={handleCycleZoom}
