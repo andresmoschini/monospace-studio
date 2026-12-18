@@ -21,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function clickCell(row: number, column: number): void {
+function dispatchCellEvent(kind: "click" | "doubleClick", row: number, column: number): void {
   const pre = screen.getByTestId("diagram-output");
   const rect = {
     x: 100,
@@ -35,10 +35,18 @@ function clickCell(row: number, column: number): void {
     toJSON: () => ({}),
   } as unknown as DOMRect;
   Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, {
+  fireEvent[kind](pre, {
     clientX: 100 + (column + 0.5) * (16 * 0.6),
     clientY: 100 + (row + 0.5) * (16 * 1.15),
   });
+}
+
+function clickCell(row: number, column: number): void {
+  dispatchCellEvent("click", row, column);
+}
+
+function doubleClickCell(row: number, column: number): void {
+  dispatchCellEvent("doubleClick", row, column);
 }
 
 function pictureText(): string {
@@ -334,6 +342,10 @@ describe("App basic manual creation (spec 0025)", () => {
           shapes = [];
           return "whole";
         }
+        if (command.kind === "import") {
+          shapes = command.diagram.shapes;
+          return "whole";
+        }
         return null;
       },
     });
@@ -347,13 +359,26 @@ describe("App basic manual creation (spec 0025)", () => {
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
     fireEvent.click(button("Add connector"));
-    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
 
+    // Clicking empty space or a non-box, or double-clicking a box before picking source is a no-op.
+    clickCell(5, 30);
+    clickCell(2, 0);
+    doubleClickCell(0, 0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(active.commands).toEqual([]);
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    // Picking box 1 sets source; clicking the same box again, empty space, a line, or double-clicking stays modal.
+    clickCell(0, 0);
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
     clickCell(0, 0);
     clickCell(5, 30);
     clickCell(2, 0);
+    doubleClickCell(1, 0);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(active.commands).toEqual([]);
-    expect(screen.getByRole("status").textContent).toContain("Click target box");
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
 
     // Text editor modal > Add connector mode > RoadmapDrawer > clear selection
     fireEvent.click(button("Edit text"));
@@ -380,6 +405,8 @@ describe("App basic manual creation (spec 0025)", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(active.commands).toEqual([]);
 
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
     fireEvent.click(button("Add connector"));
     expect(screen.getByRole("status")).toBeTruthy();
     const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
@@ -387,7 +414,43 @@ describe("App basic manual creation (spec 0025)", () => {
       throw new Error("prompt form not found");
     }
     fireEvent.submit(form);
+    expect(screen.queryByText(/Click (source|target) box/i)).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.resolve = resolve;
+        }),
+    );
+    openSessionSpy.mockReturnValueOnce(
+      new FakeSession({
+        description: { next_id: 3, shapes: [BOX_ONE, BOX_TWO] },
+      }),
+    );
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByText("Click source box (Esc to cancel)")).toBeTruthy();
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "two boxes" } },
+    );
+    fireEvent.click(radio("Replace"));
+    fireEvent.submit(form);
+    expect(screen.queryByText(/Click (source|target) box/i)).toBeNull();
+    expect(button("Add connector").getAttribute("aria-pressed")).toBe("false");
+    if (pending.resolve === null) {
+      throw new Error("fetch was not called");
+    }
+    pending.resolve(
+      jsonResponse({
+        candidate: JSON.stringify({ next_id: 3, shapes: [BOX_ONE, BOX_TWO] }),
+        telemetry: { model: "test-model", latencyMs: 10, tokensPerSec: 10 },
+      }),
+    );
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByText(/Click (source|target) box/i)).toBeNull();
 
     fireEvent.click(button("Add connector"));
     expect(screen.getByRole("status")).toBeTruthy();
@@ -752,38 +815,73 @@ describe("App basic manual creation (spec 0025)", () => {
   });
 
   it("0025-A5: a null add is a silent no-op and a thrown add shows an alert without changing picture, selection, or history", () => {
-    const noop = new FakeSession({
+    const singleBox = new FakeSession({
       description: { next_id: 2, shapes: [BOX_ONE] },
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
-      onPerform: () => null,
     });
-    const first = render(<App openSession={() => noop} />);
-    const before = pictureText();
-    fireEvent.click(button("Add box"));
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(pictureText()).toBe(before);
-    expect(selectedText()).toBe("No shape selected");
-    first.unmount();
+    const disabledCheck = render(<App openSession={() => singleBox} />);
+    expect(button("Add connector").disabled).toBe(true);
+    expect(button("Duplicate").disabled).toBe(true);
+    disabledCheck.unmount();
 
-    const throwing = new FakeSession({
-      description: { next_id: 2, shapes: [BOX_ONE] },
-      owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
-      canUndo: false,
-      canRedo: false,
-      onPerform: () => {
-        throw new Error("add refused for test");
-      },
-    });
-    render(<App openSession={() => throwing} />);
-    const beforeThrow = pictureText();
-    fireEvent.click(button("Add box"));
-    expect(screen.getByRole("alert").textContent).toContain("add refused for test");
-    expect(pictureText()).toBe(beforeThrow);
-    expect(selectedText()).toBe("No shape selected");
-    expect(button("Undo").disabled).toBe(true);
-    expect(button("Redo").disabled).toBe(true);
+    const actions: ("Add box" | "Duplicate" | "Add connector")[] = [
+      "Add box",
+      "Duplicate",
+      "Add connector",
+    ];
+    const outcomes: ("null" | "throw")[] = ["null", "throw"];
+
+    for (const action of actions) {
+      for (const outcome of outcomes) {
+        const session = new FakeSession({
+          description: { next_id: 3, shapes: [BOX_ONE, BOX_TWO] },
+          owners: ownersWith([
+            [0, 0, 1],
+            [1, 0, 2],
+          ]),
+          renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+          canUndo: outcome === "throw",
+          canRedo: false,
+          onPerform: () => {
+            if (outcome === "throw") {
+              throw new Error("add refused for test");
+            }
+            return null;
+          },
+        });
+        const rendered = render(<App openSession={() => session} />);
+        expect(button("Duplicate").disabled).toBe(true);
+
+        clickCell(0, 0);
+        expect(selectedText()).toBe("Selected shape: 1");
+        expect(button("Duplicate").disabled).toBe(false);
+        expect(button("Add connector").disabled).toBe(false);
+
+        const before = pictureText();
+        const beforeUndoDisabled = button("Undo").disabled;
+        const beforeRedoDisabled = button("Redo").disabled;
+
+        if (action === "Add connector") {
+          fireEvent.click(button("Add connector"));
+          clickCell(0, 0);
+          clickCell(1, 0);
+        } else {
+          fireEvent.click(button(action));
+        }
+
+        if (outcome === "null") {
+          expect(screen.queryByRole("alert")).toBeNull();
+        } else {
+          expect(screen.getByRole("alert").textContent).toContain("add refused for test");
+        }
+        expect(pictureText()).toBe(before);
+        expect(selectedText()).toBe("Selected shape: 1");
+        expect(button("Undo").disabled).toBe(beforeUndoDisabled);
+        expect(button("Redo").disabled).toBe(beforeRedoDisabled);
+        rendered.unmount();
+      }
+    }
   });
 
   it("0025-A1: the draw-shape ghost tool is retired", () => {
