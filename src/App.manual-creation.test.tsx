@@ -414,6 +414,117 @@ describe("App basic manual creation (spec 0025)", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("0025-A3: resolving an async generation exits Add connector pick mode cleanly regardless of remaining box count", async () => {
+    const cases: {
+      name: string;
+      candidateShapes: DescriptionShape[];
+      expectConnectorDisabled: boolean;
+    }[] = [
+      {
+        name: "< 2 boxes",
+        candidateShapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 10, height: 3 },
+            stroke: "light",
+            text: "Solo",
+          },
+        ],
+        expectConnectorDisabled: true,
+      },
+      {
+        name: ">= 2 boxes",
+        candidateShapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 8, height: 3 },
+            stroke: "light",
+            text: "Alpha",
+          },
+          {
+            kind: "box",
+            id: 2,
+            at: { x: 20, y: 0 },
+            size: { width: 8, height: 3 },
+            stroke: "light",
+            text: "Beta",
+          },
+        ],
+        expectConnectorDisabled: false,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((resolve) => {
+              pending.resolve = resolve;
+            }),
+        ),
+      );
+      const rendered = render(<App />);
+      openJsonFile(JSON.stringify({ next_id: 3, shapes: [BOX_ONE, BOX_TWO] }));
+      await waitFor(() => {
+        expect(pictureText()).toContain("One");
+      });
+
+      fireEvent.change(
+        screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+        { target: { value: `generate ${testCase.name}` } },
+      );
+      const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
+      if (form === null) {
+        throw new Error("prompt form not found");
+      }
+      fireEvent.click(radio("Replace"));
+      fireEvent.submit(form);
+      expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+
+      fireEvent.click(button("Add connector"));
+      expect(button("Add connector").getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByText("Click source box (Esc to cancel)")).toBeTruthy();
+
+      clickCell(0, 0);
+      expect(screen.getByText("Click target box (Esc to cancel)")).toBeTruthy();
+
+      if (pending.resolve === null) {
+        throw new Error("fetch was not called");
+      }
+      pending.resolve(
+        jsonResponse({
+          candidate: JSON.stringify({
+            next_id: testCase.candidateShapes.length + 1,
+            shapes: testCase.candidateShapes,
+          }),
+          telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 20 },
+        }),
+      );
+      expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+
+      expect(screen.queryByText(/Click (source|target) box/i)).toBeNull();
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(button("Add connector").getAttribute("aria-pressed")).toBe("false");
+      expect(button("Add connector").disabled).toBe(testCase.expectConnectorDisabled);
+      expect(selectedText()).toBe("No shape selected");
+
+      if (!testCase.expectConnectorDisabled) {
+        clickCell(0, 20);
+        expect(selectedText()).toBe("Selected shape: 4");
+        expect(pictureText()).not.toMatch(/[▼▶▲◀]/);
+      }
+
+      rendered.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("0025-A4: Duplicate clones a selected box shifted by (+2, +1), selects the clone, and is undoable/redoable", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     render(<App />);

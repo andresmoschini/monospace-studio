@@ -520,6 +520,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       clearDiagramHash();
       setSelectedShapeId(null);
       resetTextEditor();
+      setAddConnectorMode(false);
+      setConnectorSourceId(null);
       return true;
     },
     [
