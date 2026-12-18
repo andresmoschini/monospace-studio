@@ -1,7 +1,7 @@
 ---
 id: 0019
 title: Delete the selected shape
-status: draft
+status: implemented
 ---
 
 # 0019 — Delete the selected shape

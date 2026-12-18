@@ -782,6 +782,24 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
+  function handleDeleteShape(): void {
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "remove", id: selectedShapeId });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    settleRecordedStep(session, touched, "follow");
+  }
+
   function handleHistoryStep(kind: "undo" | "redo"): void {
     const session = getSession();
     if (session === null) {
@@ -849,6 +867,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // `describe()` on every prompt keystroke.
   const activeSession = getSession();
   const clearDisabled = activeSession === null || !hasShapes;
+  const deleteDisabled = activeSession === null || selectedShapeId === null;
   let canUndo = false;
   let canRedo = false;
   if (activeSession !== null) {
@@ -894,10 +913,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           showGrid={showGrid}
           onToggleGrid={() => setShowGrid((visible) => !visible)}
           selectedShapeId={selectedShapeId}
+          deleteDisabled={deleteDisabled}
           canUndo={canUndo}
           canRedo={canRedo}
           clearDisabled={clearDisabled}
           onMove={handleMoveShape}
+          onDelete={handleDeleteShape}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
           onClear={handleClear}

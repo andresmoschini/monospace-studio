@@ -16,10 +16,12 @@ export interface ToolbarProps {
   showGrid: boolean;
   onToggleGrid: () => void;
   selectedShapeId: number | null;
+  deleteDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
   clearDisabled: boolean;
   onMove: (by: MoveBy) => void;
+  onDelete: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -38,10 +40,12 @@ export function Toolbar({
   showGrid,
   onToggleGrid,
   selectedShapeId,
+  deleteDisabled,
   canUndo,
   canRedo,
   clearDisabled,
   onMove,
+  onDelete,
   onUndo,
   onRedo,
   onClear,
@@ -201,6 +205,18 @@ export function Toolbar({
             →
           </span>
           <span className="tool-label">Move right</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={deleteDisabled}
+          onClick={onDelete}
+          title="Delete the selected shape (undo restores it)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⌫
+          </span>
+          <span className="tool-label">Delete</span>
         </button>
         <button
           type="button"
