@@ -9,6 +9,9 @@ import type {
 } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {

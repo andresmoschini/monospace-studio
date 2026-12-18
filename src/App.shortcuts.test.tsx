@@ -5,6 +5,9 @@ import type { Description, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { getToolbarShortcutLabels, isApplePlatform, isEditableTarget } from "./shortcuts.ts";
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);

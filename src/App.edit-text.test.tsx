@@ -4,6 +4,9 @@ import type { Description, OpenSession, WindowRect } from "./session/diagram-ses
 import { FakeSession } from "./test/support/fake-session.ts";
 import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
