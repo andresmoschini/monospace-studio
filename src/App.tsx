@@ -59,7 +59,6 @@ type RenderSource = "scroll" | "resize" | "session";
 
 const EMPTY_SHAPES_BY_ID: ReadonlyMap<number, DescriptionShape> = new Map();
 
-
 interface RenderOutcome {
   picture: RenderedPicture | null;
   error: string | null;
@@ -1289,6 +1288,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         event.shiftKey ||
         editTextDisabled ||
         roadmapBlocksCanvas ||
+        addConnectorMode ||
         isInteractiveControlTarget(event.target)
       ) {
         return;

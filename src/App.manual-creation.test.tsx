@@ -627,6 +627,35 @@ describe("App basic manual creation (spec 0025)", () => {
     expect(active.commands).toEqual([{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }]);
   });
 
+  it("0025-A3: Add connector pick mode ignores Enter shortcut to open Edit text for a prior box selection", () => {
+    const active = new FakeSession({
+      description: { next_id: 3, shapes: [BOX_ONE, BOX_TWO] },
+      owners: ownersWith([
+        [0, 0, 1],
+        [1, 0, 2],
+      ]),
+      renderText: (window) => `${"two boxes".padEnd(window.width, " ")}\n`,
+    });
+    render(<App openSession={() => active} />);
+    fireEvent.click(button("Close roadmap"));
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(false);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("0025-A4: Duplicate clones a selected box shifted by (+2, +1), selects the clone, and is undoable/redoable", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     render(<App />);
