@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, vi } from "vitest";
+import { DIAGRAM_STORAGE_KEY } from "../../session/diagram-storage.ts";
 
-export const DIAGRAM_STORAGE_KEY = "monospace-studio.diagram.v1";
+export { DIAGRAM_STORAGE_KEY };
 
 // Clears the persisted diagram key around every test and restores storage spies, so suites that
 // mount App never share a saved draft or a throwing-storage stub.
