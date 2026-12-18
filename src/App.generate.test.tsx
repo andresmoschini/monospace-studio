@@ -27,7 +27,13 @@ function jsonResponse(body: unknown, status = 200): Response {
 function successResponse(candidate: string, tokensPerSec: number | null = 56.7): Response {
   return jsonResponse({
     candidate,
-    telemetry: { model: "sample-model", latencyMs: 1234, tokensPerSec },
+    telemetry: {
+      model: "sample-model",
+      latencyMs: 1234,
+      tokensPerSec,
+      profile: "luna-medium",
+      effort: "medium",
+    },
   });
 }
 

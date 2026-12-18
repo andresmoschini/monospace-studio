@@ -78,7 +78,13 @@ function validCandidate(): string {
 function successResponse(): Response {
   return jsonResponse({
     candidate: validCandidate(),
-    telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+    telemetry: {
+      model: "test-model",
+      latencyMs: 50,
+      tokensPerSec: 40,
+      profile: "luna-medium",
+      effort: "medium",
+    },
   });
 }
 
@@ -205,7 +211,13 @@ describe("App generation mutation guard (spec 0029)", () => {
       .mockResolvedValueOnce(
         jsonResponse({
           candidate: "not json",
-          telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 50,
+            tokensPerSec: 40,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       )
       .mockImplementationOnce(
@@ -282,7 +294,13 @@ describe("App generation mutation guard (spec 0029)", () => {
     const fetchFn = vi.fn().mockResolvedValue(
       jsonResponse({
         candidate: "not json",
-        telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+        telemetry: {
+          model: "test-model",
+          latencyMs: 50,
+          tokensPerSec: 40,
+          profile: "luna-medium",
+          effort: "medium",
+        },
       }),
     );
     vi.stubGlobal("fetch", fetchFn);

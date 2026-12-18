@@ -97,7 +97,13 @@ describe("App autosave in localStorage (spec 0027)", () => {
       vi.fn().mockResolvedValue(
         jsonResponse({
           candidate: validCandidate(),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );
@@ -209,7 +215,13 @@ describe("App autosave in localStorage (spec 0027)", () => {
       vi.fn().mockResolvedValue(
         jsonResponse({
           candidate: validCandidate(),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );

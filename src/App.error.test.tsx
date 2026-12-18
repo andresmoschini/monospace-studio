@@ -92,7 +92,13 @@ describe("App when opening the session throws", () => {
               },
             ],
           }),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );
@@ -137,7 +143,13 @@ describe("App when opening the session throws", () => {
               },
             ],
           }),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );

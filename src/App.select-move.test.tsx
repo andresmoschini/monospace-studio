@@ -239,7 +239,13 @@ describe("App selection and editing (spec 0008)", () => {
         new Response(
           JSON.stringify({
             candidate: validCandidate(),
-            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+            telemetry: {
+              model: "test-model",
+              latencyMs: 123,
+              tokensPerSec: 45,
+              profile: "luna-medium",
+              effort: "medium",
+            },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
@@ -353,7 +359,13 @@ describe("App selection and editing (spec 0008)", () => {
         new Response(
           JSON.stringify({
             candidate: validCandidate(),
-            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+            telemetry: {
+              model: "test-model",
+              latencyMs: 123,
+              tokensPerSec: 45,
+              profile: "luna-medium",
+              effort: "medium",
+            },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
@@ -410,7 +422,13 @@ describe("App selection and editing (spec 0008)", () => {
         new Response(
           JSON.stringify({
             candidate: validCandidate(),
-            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+            telemetry: {
+              model: "test-model",
+              latencyMs: 123,
+              tokensPerSec: 45,
+              profile: "luna-medium",
+              effort: "medium",
+            },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),

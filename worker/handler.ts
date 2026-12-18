@@ -181,6 +181,7 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
   const result = await fetchGenerationCandidate({
     baseUrl: config.baseUrl,
     modelId: settings.modelId,
+    profile,
     effort: settings.effort,
     apiKey,
     prompt,

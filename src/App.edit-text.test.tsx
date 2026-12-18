@@ -293,7 +293,13 @@ describe("App edit selected shape text (spec 0020)", () => {
             },
           ],
         }),
-        telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        telemetry: {
+          model: "test-model",
+          latencyMs: 123,
+          tokensPerSec: 45,
+          profile: "luna-medium",
+          effort: "medium",
+        },
       }),
     );
     vi.stubGlobal("fetch", fetchFn);
@@ -527,7 +533,13 @@ describe("App edit selected shape text (spec 0020)", () => {
             },
           ],
         }),
-        telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+        telemetry: {
+          model: "test-model",
+          latencyMs: 50,
+          tokensPerSec: 40,
+          profile: "luna-medium",
+          effort: "medium",
+        },
       }),
     );
 

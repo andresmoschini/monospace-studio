@@ -1,6 +1,7 @@
 import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
 import type {
   GenerationEffort,
+  GenerationProfile,
   GenerationTelemetry,
   OccupiedRect,
 } from "../shared/generate-contract.ts";
@@ -30,7 +31,8 @@ function isAbortError(error: unknown): boolean {
 export interface AiClientRequest {
   baseUrl: string;
   modelId: string;
-  effort?: GenerationEffort;
+  profile: GenerationProfile;
+  effort: GenerationEffort;
   apiKey: string;
   prompt: string;
   repair: { candidate: string; error: string } | undefined;
@@ -45,6 +47,7 @@ export type AiClientResult =
 export async function fetchGenerationCandidate({
   baseUrl,
   modelId,
+  profile,
   effort,
   apiKey,
   prompt,
@@ -65,7 +68,7 @@ export async function fetchGenerationCandidate({
     },
     max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
   };
-  if (isOpenAiHost(baseUrl) && effort !== undefined) {
+  if (isOpenAiHost(baseUrl)) {
     // Effort is supplied explicitly by the caller; this client never derives it from the model id.
     upstreamPayload.reasoning_effort = effort;
   }
@@ -125,5 +128,5 @@ export async function fetchGenerationCandidate({
       : null;
   const model = typeof completion.model === "string" ? completion.model : modelId;
 
-  return { ok: true, candidate, telemetry: { model, latencyMs, tokensPerSec } };
+  return { ok: true, candidate, telemetry: { model, latencyMs, tokensPerSec, profile, effort } };
 }

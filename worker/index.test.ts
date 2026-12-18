@@ -210,12 +210,20 @@ describe("Worker", () => {
       expect(text).not.toContain("sample-not-a-real-key");
       const body = parseJson(text) as {
         candidate: string;
-        telemetry: { model: string; latencyMs: number; tokensPerSec: number | null };
+        telemetry: {
+          model: string;
+          latencyMs: number;
+          tokensPerSec: number | null;
+          profile: string;
+          effort: string;
+        };
       };
       expect(body.candidate).toBe('{"kind":"description"}');
       expect(body.telemetry.model).toBe("sample-model-live");
       expect(body.telemetry.latencyMs).toBeGreaterThanOrEqual(0);
       expect(body.telemetry.tokensPerSec === null || body.telemetry.tokensPerSec > 0).toBe(true);
+      expect(body.telemetry.profile).toBe("luna-medium");
+      expect(body.telemetry.effort).toBe("medium");
 
       expect(upstreamFetch).toHaveBeenCalledTimes(1);
       const [url, init] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];

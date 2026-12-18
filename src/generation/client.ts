@@ -1,4 +1,5 @@
 import type { DiagramSession, OpenSession, RenderedPicture } from "../session/diagram-session.ts";
+import { isGenerationProfile } from "../../shared/generate-contract.ts";
 import type {
   GenerateRequestBody,
   GenerationTelemetry,
@@ -48,7 +49,11 @@ function parseTelemetry(value: unknown): GenerationTelemetry | null {
   if (Number.isNaN(tokensPerSec)) {
     return null;
   }
-  return { model: value.model, latencyMs: value.latencyMs, tokensPerSec };
+  const { profile, effort } = value;
+  if (!isGenerationProfile(profile) || (effort !== "low" && effort !== "medium")) {
+    return null;
+  }
+  return { model: value.model, latencyMs: value.latencyMs, tokensPerSec, profile, effort };
 }
 
 async function requestCandidate(
