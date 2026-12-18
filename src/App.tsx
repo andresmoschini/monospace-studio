@@ -12,7 +12,11 @@ import type {
 import { EMPTY_DESCRIPTION, freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
-import { writeDiagramDraft } from "./session/diagram-storage.ts";
+import {
+  readDiagramDraft,
+  removeDiagramDraft,
+  writeDiagramDraft,
+} from "./session/diagram-storage.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
@@ -771,6 +775,37 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
+  // Spec 0027: a valid saved draft opens through the same session factory and replacement path
+  // with empty history, no selection and origin (0,0). An unopenable draft is removed silently.
+  function restoreSavedDraft(clearAlert: boolean): boolean {
+    const draft = readDiagramDraft();
+    if (draft === null) {
+      return false;
+    }
+    let session: DiagramSession;
+    try {
+      session = openSession(draft);
+    } catch {
+      removeDiagramDraft();
+      return false;
+    }
+    const previousError = lastOutcomeRef.current.error;
+    const adopted = replaceSessionAndClearSelection(session, {
+      clearHash: true,
+      clearAlert,
+      persist: false,
+    });
+    if (adopted) {
+      generation.clearGenerationState();
+      return true;
+    }
+    removeDiagramDraft();
+    if (lastOutcomeRef.current.error !== previousError) {
+      applyOutcome({ ...lastOutcomeRef.current, error: clearAlert ? null : previousError });
+    }
+    return false;
+  }
+
   useEffect(() => {
     let cancelled = false;
     const hash = window.location.hash;
@@ -785,7 +820,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (payload === null) {
-      return;
+      void (async () => {
+        await Promise.resolve();
+        if (!cancelled) {
+          restoreSavedDraft(true);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
     void (async () => {
       let json: string;

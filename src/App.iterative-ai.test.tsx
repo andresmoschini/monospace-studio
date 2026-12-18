@@ -4,7 +4,7 @@ import type { Description, OpenSession, WindowRect } from "./session/diagram-ses
 import { FakeSession } from "./test/support/fake-session.ts";
 import { validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
-import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
@@ -315,6 +315,7 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect("currentDiagram" in (addBody ?? {})).toBe(false);
     expect(addActive.commands).toEqual([{ kind: "import", diagram: CANDIDATE_DESCRIPTION }]);
     addRender.unmount();
+    window.localStorage.removeItem(DIAGRAM_STORAGE_KEY);
 
     fetchFn.mockClear();
     const replaceActive = new FakeSession({

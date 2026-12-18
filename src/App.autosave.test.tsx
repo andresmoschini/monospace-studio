@@ -252,6 +252,64 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(storedDescription()?.shapes[0]).toMatchObject({ text: "Shared", at: { x: 1, y: 0 } });
   });
 
+  it("0027-A3: startup opens a valid saved draft with empty history, no selection and origin (0,0)", async () => {
+    const draft = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 9, height: 3 },
+          stroke: "light",
+          text: "Draft",
+        },
+      ],
+    });
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, draft);
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).toContain("Draft");
+    });
+    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(draft);
+  });
+
+  it("0027-A3 0027-A5: malformed or unopenable drafts fall back to empty without alert and are removed", async () => {
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, "not json");
+    const first = render(<App />);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("diagram-output").textContent?.trim()).toBe("");
+    first.unmount();
+
+    window.localStorage.setItem(
+      DIAGRAM_STORAGE_KEY,
+      JSON.stringify({ next_id: 1, shapes: [{ kind: "box" }] }),
+    );
+    render(<App />);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("diagram-output").textContent?.trim()).toBe("");
+  });
+
+  it("0027-A5: throwing storage read leaves the app usable", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage denied");
+    });
+    render(<App />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add box" }));
+    expect(screen.getByTestId("diagram-output").textContent).toContain("┌");
+  });
+
   it("0027-A1 0027-A5: null or throwing mutations do not write and throwing storage never alerts", () => {
     const noop = new FakeSession({
       description: oneBox(),
