@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   cellAtPoint,
   clampOrigin,
+  contentMinFor,
   extentCellsFor,
+  farFor,
   fitCellsFor,
   originForScroll,
+  scrollForOrigin,
   scrollableSizePxFor,
   windowSizeFor,
 } from "./geometry.ts";
@@ -149,13 +152,14 @@ describe("geometry helpers", () => {
     expect(
       extentCellsFor({ min: { x: 2, y: 1 }, max: { x: 14, y: 8 } }, { width: 10, height: 5 }),
     ).toEqual({ width: 15, height: 9 });
-    // Negative minimum coordinates do not shrink the extent: content stays anchored at (0, 0).
+    // 0030-A1: negative minimum coordinates are kept, measured from contentMin through the
+    // union with a full first screen at (0, 0).
     expect(
       extentCellsFor({ min: { x: -5, y: -3 }, max: { x: 3, y: 2 } }, { width: 2, height: 2 }),
-    ).toEqual({ width: 4, height: 3 });
+    ).toEqual({ width: 9, height: 6 });
     expect(
       extentCellsFor({ min: { x: -10, y: -10 }, max: { x: -1, y: -1 } }, { width: 2, height: 2 }),
-    ).toEqual({ width: 2, height: 2 });
+    ).toEqual({ width: 12, height: 12 });
 
     const input = {
       viewportWidth: 100,
@@ -219,6 +223,127 @@ describe("geometry helpers", () => {
       footprint: { min: { x: 0, y: 0 }, max: { x: 14, y: 8 } },
     });
     expect(scrollable).toEqual({ width: 15 * 10 + 20, height: 9 * 20 + 16 });
+  });
+
+  it("0030-A1: contentMin is never positive, far covers the union with the first screen, and negative axes scroll", () => {
+    expect(contentMinFor(null)).toEqual({ x: 0, y: 0 });
+    expect(contentMinFor({ min: { x: 2, y: 1 }, max: { x: 4, y: 2 } })).toEqual({ x: 0, y: 0 });
+    expect(contentMinFor({ min: { x: -5, y: -3 }, max: { x: 3, y: 2 } })).toEqual({
+      x: -5,
+      y: -3,
+    });
+    // Negative zero normalizes to positive zero.
+    const normalized = contentMinFor({ min: { x: -0, y: -0 }, max: { x: 1, y: 1 } });
+    expect(Object.is(normalized.x, 0)).toBe(true);
+    expect(Object.is(normalized.y, 0)).toBe(true);
+
+    expect(farFor(null, { width: 10, height: 5 })).toEqual({ width: 10, height: 5 });
+    expect(farFor({ min: { x: -5, y: -3 }, max: { x: 3, y: 2 } }, { width: 2, height: 2 })).toEqual(
+      {
+        width: 4,
+        height: 3,
+      },
+    );
+    expect(
+      farFor({ min: { x: -10, y: -10 }, max: { x: -1, y: -1 } }, { width: 2, height: 2 }),
+    ).toEqual({
+      width: 2,
+      height: 2,
+    });
+
+    const base = {
+      viewportWidth: 100,
+      viewportHeight: 60,
+      charWidth: 10,
+      lineHeight: 20,
+      paddingX: 0,
+      paddingY: 0,
+      rulerWidth: 0,
+      rulerHeight: 0,
+    };
+    // A negative-only footprint still scrolls because it spans its negative cells through (0, 0).
+    expect(
+      scrollableSizePxFor({
+        ...base,
+        footprint: { min: { x: -5, y: -2 }, max: { x: -1, y: -1 } },
+      }),
+    ).toEqual({ width: 15 * 10, height: 5 * 20 });
+    // Only the negative axis becomes scrollable; the nonnegative axis keeps the viewport size.
+    expect(
+      scrollableSizePxFor({
+        ...base,
+        footprint: { min: { x: -3, y: 0 }, max: { x: 2, y: 2 } },
+      }),
+    ).toEqual({ width: 13 * 10, height: 60 });
+  });
+
+  it("0030-A2: origin and pixel scroll convert relative to contentMin with signed clamping", () => {
+    const windowSize = { width: 10, height: 5 };
+    const contentMin = { x: -5, y: -3 };
+    const extentCells = { width: 25, height: 12 };
+
+    // Scroll position zero renders contentMin.
+    expect(
+      originForScroll({
+        scrollLeft: 0,
+        scrollTop: 0,
+        charWidth: 10,
+        lineHeight: 20,
+        extentCells,
+        windowSize,
+        contentMin,
+      }),
+    ).toEqual({ x: -5, y: -3 });
+    expect(
+      originForScroll({
+        scrollLeft: 50,
+        scrollTop: 40,
+        charWidth: 10,
+        lineHeight: 20,
+        extentCells,
+        windowSize,
+        contentMin,
+      }),
+    ).toEqual({ x: 0, y: -1 });
+    // Clamps to [contentMin, far - window] = [-5, 10] and [-3, 4].
+    expect(
+      originForScroll({
+        scrollLeft: 10_000,
+        scrollTop: 10_000,
+        charWidth: 10,
+        lineHeight: 20,
+        extentCells,
+        windowSize,
+        contentMin,
+      }),
+    ).toEqual({ x: 10, y: 4 });
+    expect(
+      originForScroll({
+        scrollLeft: -100,
+        scrollTop: -100,
+        charWidth: 10,
+        lineHeight: 20,
+        extentCells,
+        windowSize,
+        contentMin,
+      }),
+    ).toEqual({ x: -5, y: -3 });
+
+    expect(clampOrigin({ x: -9, y: -9 }, extentCells, windowSize, contentMin)).toEqual({
+      x: -5,
+      y: -3,
+    });
+    expect(scrollForOrigin({ x: 0, y: 0 }, contentMin, { charWidth: 10, lineHeight: 20 })).toEqual({
+      left: 50,
+      top: 60,
+    });
+    expect(
+      scrollForOrigin({ x: -5, y: -3 }, contentMin, { charWidth: 10, lineHeight: 20 }),
+    ).toEqual({ left: 0, top: 0 });
+    // A nonnegative diagram at origin zero still maps to pixel scroll zero.
+    expect(
+      scrollForOrigin({ x: 0, y: 0 }, { x: 0, y: 0 }, { charWidth: 10, lineHeight: 20 }),
+    ).toEqual({ left: 0, top: 0 });
   });
 
   it("0010-A5: cellAtPoint converts a pointer position to the absolute cell, subtracting padding", () => {
