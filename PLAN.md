@@ -23,9 +23,9 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    full-screen drafting studio opens immediately with the initial diagram rendered via
    `monospace-wasm`.
 2. Inspect the monospace diagram with sticky top-left cell rulers, scroll to off-screen cells, copy
-   the diagram as a Markdown fenced code block (`Copy as Markdown`), share a `#d=v1` diagram link
-   (`Share`), adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer to preview
-   upcoming tools (`NEXT` and `LATER`).
+   the diagram as a Markdown fenced code block (`Copy as Markdown`), share a `#d=v1.<payload>`
+   diagram link (`Share`), adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer to
+   preview upcoming tools (`NEXT` and `LATER`).
 3. Click a starter prompt chip or type what to draw in the prompt bar (press `Enter` to submit,
    `Shift+Enter` for a newline) using **Modify** (default when shapes exist), **Add**, or
    **Replace** mode, and undo or redo any generation or edit. Click a shape on the canvas to select
@@ -50,7 +50,7 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
       endpoint with server-side provider key, client validation with one repair round, telemetry
       badge; live in production since 2026-12-14
 - [x] Viewport-sized render window with scroll re-rendering, absolute cell rulers, and
-      complete-diagram text copy (Spec 0009)
+      complete-diagram text copy (Spec 0009; wrapped as Markdown in Spec 0022)
 - [x] Interactive canvas selection with one-cell moves and session undo/redo (Spec 0008)
 - [x] Open saved `.json` diagrams and save the current diagram as JSON or complete plain text
       (Spec 0007)
@@ -102,7 +102,7 @@ tool, and full keyboard parity) await future specs.
 
 - **Goal:** Merge and deploy the Wave 1 & core editing stack (Specs 0018–0025), give the 2 required
   peer feedback notes on the web, share the live link with real target users, and ship the next
-  feedback-driven version building on `v5` (Specs 0007, 0008, and 0012–0025).
+  feedback-driven version building on `v5` (Specs 0007, 0008, and 0012–0017).
 - **User signal behind it:** `v5` (interactive selection with highlight and pointer cursor,
   open/save files, clear, and keep-drawing undoable generation) is live in production while Specs
   0018–0025 await merge/deploy; peer feedback now gates the next rung.
