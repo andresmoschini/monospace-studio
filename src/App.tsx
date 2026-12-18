@@ -1265,7 +1265,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     const roadmapBlocksCanvas =
       (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
     if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
-      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas || addConnectorMode) {
         return;
       }
       event.preventDefault();
@@ -1276,7 +1276,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (key === "Delete" || key === "Backspace") {
-      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas || addConnectorMode) {
         return;
       }
       event.preventDefault();

@@ -525,6 +525,45 @@ describe("App basic manual creation (spec 0025)", () => {
     }
   });
 
+  it("0025-A3: Add connector pick mode ignores Arrow, Delete, and Backspace shortcuts for a prior selection", () => {
+    const active = new FakeSession({
+      description: { next_id: 3, shapes: [BOX_ONE, BOX_TWO] },
+      owners: ownersWith([
+        [0, 0, 1],
+        [1, 0, 2],
+      ]),
+      renderText: (window) => `${"two boxes".padEnd(window.width, " ")}\n`,
+      onPerform: (command) => {
+        if (command.kind === "move" || command.kind === "remove") {
+          return command.id;
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => active} />);
+    fireEvent.click(button("Close roadmap"));
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    fireEvent.click(button("Add connector"));
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete", "Backspace"]) {
+      expect(fireEvent.keyDown(window, { key })).toBe(true);
+    }
+
+    expect(active.commands).toEqual([]);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(false);
+    expect(active.commands).toEqual([{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }]);
+  });
+
   it("0025-A4: Duplicate clones a selected box shifted by (+2, +1), selects the clone, and is undoable/redoable", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     render(<App />);
