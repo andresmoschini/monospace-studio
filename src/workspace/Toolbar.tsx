@@ -1,4 +1,5 @@
 import type { ChangeEvent, ReactElement } from "react";
+import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 
@@ -59,6 +60,7 @@ export function Toolbar({
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null;
+  const shortcuts = getToolbarShortcutLabels(isApplePlatform());
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
     const file = event.target.files?.[0];
@@ -167,96 +169,128 @@ export function Toolbar({
           className="tool-btn"
           disabled={moveDisabled}
           onClick={() => onMove({ dx: 0, dy: -1 })}
-          title="Move the selected shape up one cell"
+          aria-keyshortcuts="ArrowUp"
+          title="Move the selected shape up one cell (↑)"
         >
           <span className="tool-icon" aria-hidden="true">
             ↑
           </span>
           <span className="tool-label">Move up</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.moveUp}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={moveDisabled}
           onClick={() => onMove({ dx: 0, dy: 1 })}
-          title="Move the selected shape down one cell"
+          aria-keyshortcuts="ArrowDown"
+          title="Move the selected shape down one cell (↓)"
         >
           <span className="tool-icon" aria-hidden="true">
             ↓
           </span>
           <span className="tool-label">Move down</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.moveDown}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={moveDisabled}
           onClick={() => onMove({ dx: -1, dy: 0 })}
-          title="Move the selected shape left one cell"
+          aria-keyshortcuts="ArrowLeft"
+          title="Move the selected shape left one cell (←)"
         >
           <span className="tool-icon" aria-hidden="true">
             ←
           </span>
           <span className="tool-label">Move left</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.moveLeft}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={moveDisabled}
           onClick={() => onMove({ dx: 1, dy: 0 })}
-          title="Move the selected shape right one cell"
+          aria-keyshortcuts="ArrowRight"
+          title="Move the selected shape right one cell (→)"
         >
           <span className="tool-icon" aria-hidden="true">
             →
           </span>
           <span className="tool-label">Move right</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.moveRight}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={deleteDisabled}
           onClick={onDelete}
-          title="Delete the selected shape (undo restores it)"
+          aria-keyshortcuts="Delete Backspace"
+          title="Delete the selected shape (Del / Backspace; undo restores it)"
         >
           <span className="tool-icon" aria-hidden="true">
             ⌫
           </span>
           <span className="tool-label">Delete</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.delete}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={editTextDisabled}
           onClick={onEditText}
-          title="Edit the selected box's text"
+          aria-keyshortcuts="Enter"
+          title="Edit the selected box's text (Enter or double-click)"
         >
           <span className="tool-icon" aria-hidden="true">
             ✎
           </span>
           <span className="tool-label">Edit text</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.editText}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={!canUndo}
           onClick={onUndo}
-          title="Undo the last edit"
+          aria-keyshortcuts="Control+Z Meta+Z"
+          title="Undo the last edit (Ctrl+Z / Cmd+Z)"
         >
           <span className="tool-icon" aria-hidden="true">
             ⤺
           </span>
           <span className="tool-label">Undo</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.undo}
+          </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
           disabled={!canRedo}
           onClick={onRedo}
-          title="Redo the last undone edit"
+          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+          title="Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)"
         >
           <span className="tool-icon" aria-hidden="true">
             ⤻
           </span>
           <span className="tool-label">Redo</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.redo}
+          </kbd>
         </button>
         <button
           type="button"

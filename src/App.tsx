@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactElement } from "react";
 import type {
   DescriptionShape,
   DiagramSession,
@@ -13,6 +13,7 @@ import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import type { OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
+import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
@@ -169,6 +170,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef<boolean>(false);
+  const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
   const rulerYRef = useRef<HTMLDivElement | null>(null);
@@ -584,6 +586,20 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }, [editingShapeId]);
 
+  useLayoutEffect(() => {
+    keyDownHandlerRef.current = handleGlobalKeyDown;
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      keyDownHandlerRef.current(event);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (viewport === null) {
@@ -931,13 +947,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
-  function handleTextEditorKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      handleCancelTextEdit();
-      return;
-    }
+  function handleTextEditorKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
     if (
       event.key === "Enter" &&
       (event.ctrlKey || event.metaKey) &&
@@ -948,6 +958,88 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       event.preventDefault();
       event.stopPropagation();
       handleSaveTextEdit();
+    }
+  }
+
+  function handleGlobalKeyDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+      return;
+    }
+    if (event.key === "Escape") {
+      if (editingShapeId !== null) {
+        event.preventDefault();
+        handleCancelTextEdit();
+        return;
+      }
+      if (roadmapOpen) {
+        event.preventDefault();
+        setRoadmapOpen(false);
+        return;
+      }
+      if (selectedShapeId !== null) {
+        event.preventDefault();
+        setSelectedShapeId(null);
+      }
+      return;
+    }
+    if (isEditableTarget(event.target) || editingShapeId !== null) {
+      return;
+    }
+    const key = event.key;
+    const plainModifier = event.ctrlKey || event.metaKey || event.altKey;
+    const roadmapBlocksCanvas =
+      (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
+    if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
+        return;
+      }
+      event.preventDefault();
+      if (key === "ArrowUp") handleMoveShape({ dx: 0, dy: -1 });
+      else if (key === "ArrowDown") handleMoveShape({ dx: 0, dy: 1 });
+      else if (key === "ArrowLeft") handleMoveShape({ dx: -1, dy: 0 });
+      else handleMoveShape({ dx: 1, dy: 0 });
+      return;
+    }
+    if (key === "Delete" || key === "Backspace") {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
+        return;
+      }
+      event.preventDefault();
+      handleDeleteShape();
+      return;
+    }
+    if (key === "Enter") {
+      if (
+        plainModifier ||
+        event.shiftKey ||
+        editTextDisabled ||
+        roadmapBlocksCanvas ||
+        isInteractiveControlTarget(event.target)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      handleEditText();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const lower = key.toLowerCase();
+      if (lower === "z" && !event.shiftKey) {
+        if (canUndo) {
+          event.preventDefault();
+          handleHistoryStep("undo");
+        }
+        return;
+      }
+      if (
+        (lower === "z" && event.shiftKey) ||
+        (event.ctrlKey && !event.metaKey && lower === "y" && !event.shiftKey)
+      ) {
+        if (canRedo) {
+          event.preventDefault();
+          handleHistoryStep("redo");
+        }
+      }
     }
   }
 

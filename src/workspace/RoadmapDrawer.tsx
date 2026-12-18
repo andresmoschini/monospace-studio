@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import type { ReactElement } from "react";
 import { REPO_URL } from "../config.ts";
 
@@ -13,19 +12,6 @@ export function RoadmapDrawer({
   highlightedHorizon,
   onClose,
 }: RoadmapDrawerProps): ReactElement | null {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onClose]);
-
   if (!open) {
     return null;
   }
