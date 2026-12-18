@@ -487,4 +487,32 @@ describe("App generation mutation guard (spec 0029)", () => {
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(typeText()).not.toBe(pictureBefore);
   });
+
+  it("0029-A5: an accepted candidate applies internally while locked and clears selection and alert", async () => {
+    const pending = stubDeferredFetch();
+    const { container } = render(<App openSession={openSampleSession} />);
+    await flushStartup();
+    submitPrompt(container, "draw a login box");
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+
+    // Selection changes are allowed while locked.
+    clickCell(1, 2);
+    expect(screen.getByTestId("selected-shape").textContent).not.toBe("No shape selected");
+
+    pending.resolve(successResponse());
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(typeText()).toContain("Login");
+    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Controls re-enable per the settled state: selection was cleared and the adoption is undoable.
+    expect(button("New diagram").disabled).toBe(false);
+    expect(button("Clear").disabled).toBe(false);
+    expect(button("Add box").disabled).toBe(false);
+    expect(button("Undo").disabled).toBe(false);
+    expect(button("Redo").disabled).toBe(true);
+    expect(button("Delete").disabled).toBe(true);
+    expect(button("Edit text").disabled).toBe(true);
+    expect((screen.getByLabelText("Stroke") as unknown as HTMLSelectElement).disabled).toBe(true);
+    expect(button("Add connector").disabled).toBe(true);
+  });
 });
