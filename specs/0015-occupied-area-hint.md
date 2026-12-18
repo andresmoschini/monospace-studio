@@ -56,5 +56,6 @@ today's. The cost is a few prompt tokens and no extra round trip.
 
 - Guaranteeing, or measuring, that the generated diagram does not overlap the existing drawing.
 - Sending the existing shapes or the current description to the model.
-- Placing shapes deterministically on the client, or scrolling to the generated shapes.
+- Placing shapes deterministically on the client; scrolling to the generated shapes is now specified
+  by spec 0031.
 - Latency or reasoning-budget work (issue #21).
