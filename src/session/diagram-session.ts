@@ -1,13 +1,26 @@
 import type {
   Command,
   Description,
+  DescriptionBoxShape,
+  DescriptionConnectorShape,
   DescriptionShape,
   Footprint,
   RenderedPicture,
+  ShapeInput,
   WindowRect,
 } from "monospace-wasm";
 
-export type { Command, Description, DescriptionShape, Footprint, RenderedPicture, WindowRect };
+export type {
+  Command,
+  Description,
+  DescriptionBoxShape,
+  DescriptionConnectorShape,
+  DescriptionShape,
+  Footprint,
+  RenderedPicture,
+  ShapeInput,
+  WindowRect,
+};
 
 export interface DiagramSession {
   footprint(): Footprint | null;

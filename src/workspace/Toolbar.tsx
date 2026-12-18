@@ -20,12 +20,19 @@ export interface ToolbarProps {
   selectedShapeId: number | null;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
+  addBoxDisabled: boolean;
+  addConnectorDisabled: boolean;
+  addConnectorActive: boolean;
+  duplicateDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
   clearDisabled: boolean;
   onMove: (by: MoveBy) => void;
   onDelete: () => void;
   onEditText: () => void;
+  onAddBox: () => void;
+  onAddConnector: () => void;
+  onDuplicate: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -47,12 +54,19 @@ export function Toolbar({
   selectedShapeId,
   deleteDisabled,
   editTextDisabled,
+  addBoxDisabled,
+  addConnectorDisabled,
+  addConnectorActive,
+  duplicateDisabled,
   canUndo,
   canRedo,
   clearDisabled,
   onMove,
   onDelete,
   onEditText,
+  onAddBox,
+  onAddConnector,
+  onDuplicate,
   onUndo,
   onRedo,
   onClear,
@@ -261,6 +275,43 @@ export function Toolbar({
           <kbd className="tool-shortcut" aria-hidden="true">
             {shortcuts.editText}
           </kbd>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={addBoxDisabled}
+          onClick={onAddBox}
+          title="Add a box centered in the visible canvas"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ＋
+          </span>
+          <span className="tool-label">Add box</span>
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${addConnectorActive ? "is-active" : ""}`}
+          aria-pressed={addConnectorActive}
+          disabled={addConnectorDisabled}
+          onClick={onAddConnector}
+          title="Connect two boxes: click the source box, then the target box"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⇢
+          </span>
+          <span className="tool-label">Add connector</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={duplicateDisabled}
+          onClick={onDuplicate}
+          title="Duplicate the selected shape"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⧉
+          </span>
+          <span className="tool-label">Duplicate</span>
         </button>
         <button
           type="button"

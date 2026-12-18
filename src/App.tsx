@@ -6,6 +6,7 @@ import type {
   Footprint,
   OpenSession,
   RenderedPicture,
+  ShapeInput,
   WindowRect,
 } from "./session/diagram-session.ts";
 import { freeDiagramSession } from "./session/diagram-session.ts";
@@ -15,6 +16,12 @@ import { drawing } from "./drawing.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
+import {
+  buildAttachedConnector,
+  buildCenteredBox,
+  buildDuplicateShape,
+  canDuplicateShape,
+} from "./editing/create-shape.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
@@ -165,6 +172,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [editingError, setEditingError] = useState<string | null>(null);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
+  const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
+  const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
@@ -470,6 +479,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (adopted) {
         setSelectedShapeId(null);
         resetTextEditor();
+        setAddConnectorMode(false);
+        setConnectorSourceId(null);
         if (options.clearHash !== false) {
           clearDiagramHash();
         }
@@ -508,6 +519,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       clearDiagramHash();
       setSelectedShapeId(null);
       resetTextEditor();
+      setAddConnectorMode(false);
+      setConnectorSourceId(null);
       return true;
     },
     [
@@ -920,6 +933,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // Spec 0008 selection: the press arrives in absolute window coordinates and
   // the lookup reads the owners of the current rendered window.
   function handleCellPress(cell: { row: number; column: number }): void {
+    if (addConnectorMode) {
+      handleConnectorPick(cell);
+      return;
+    }
     const current = lastOutcomeRef.current;
     setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
   }
@@ -943,6 +960,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     clearDiagramHash();
     generation.clearTelemetryBadge();
+    if (addConnectorMode) {
+      try {
+        const boxes = session.describe().shapes.filter((shape) => shape.kind === "box");
+        if (boxes.length < 2) {
+          cancelConnectorPickMode();
+        } else if (
+          connectorSourceId !== null &&
+          !boxes.some((box) => box.id === connectorSourceId)
+        ) {
+          setConnectorSourceId(null);
+        }
+      } catch {
+        cancelConnectorPickMode();
+      }
+    }
     if (touched === "whole") {
       setSelectedShapeId(null);
       return true;
@@ -1045,6 +1077,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleCellDoubleClick(cell: { row: number; column: number }): void {
+    if (addConnectorMode) {
+      return;
+    }
     const session = getSession();
     if (session === null) {
       return;
@@ -1100,6 +1135,101 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
+  function performAddShape(session: DiagramSession, shape: ShapeInput): boolean {
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "add", shape });
+    } catch (error) {
+      showSessionActionError(error);
+      return false;
+    }
+    if (touched === null) {
+      return false;
+    }
+    settleRecordedStep(session, touched, "follow");
+    return true;
+  }
+
+  function cancelConnectorPickMode(): void {
+    setAddConnectorMode(false);
+    setConnectorSourceId(null);
+  }
+
+  function handleAddBox(): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    const window = lastOutcomeRef.current.window ?? { x: 0, y: 0, width: 0, height: 0 };
+    performAddShape(session, buildCenteredBox(window));
+  }
+
+  function handleToggleAddConnector(): void {
+    if (addConnectorMode) {
+      cancelConnectorPickMode();
+      return;
+    }
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    let boxes: number;
+    try {
+      boxes = session.describe().shapes.filter((shape) => shape.kind === "box").length;
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (boxes < 2) {
+      return;
+    }
+    setAddConnectorMode(true);
+    setConnectorSourceId(null);
+  }
+
+  function handleConnectorPick(cell: { row: number; column: number }): void {
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    const current = lastOutcomeRef.current;
+    const shapeId = shapeIdAtCell(current.owners, current.window, cell);
+    if (shapeId === null) {
+      return;
+    }
+    const shape = findShape(session, shapeId);
+    if (shape === null || shape.kind !== "box") {
+      return;
+    }
+    if (connectorSourceId === null) {
+      setConnectorSourceId(shapeId);
+      return;
+    }
+    if (shapeId === connectorSourceId) {
+      return;
+    }
+    const source = findShape(session, connectorSourceId);
+    if (source === null || source.kind !== "box") {
+      setConnectorSourceId(null);
+      return;
+    }
+    if (performAddShape(session, buildAttachedConnector(source, shape))) {
+      cancelConnectorPickMode();
+    }
+  }
+
+  function handleDuplicate(): void {
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    const shape = findShape(session, selectedShapeId);
+    if (shape === null || !canDuplicateShape(shape)) {
+      return;
+    }
+    performAddShape(session, buildDuplicateShape(shape));
+  }
+
   function handleGlobalKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
       return;
@@ -1108,6 +1238,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (editingShapeId !== null) {
         event.preventDefault();
         handleCancelTextEdit();
+        return;
+      }
+      if (addConnectorMode) {
+        event.preventDefault();
+        cancelConnectorPickMode();
         return;
       }
       if (roadmapOpen) {
@@ -1129,7 +1264,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     const roadmapBlocksCanvas =
       (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
     if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
-      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas || addConnectorMode) {
         return;
       }
       event.preventDefault();
@@ -1140,7 +1275,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (key === "Delete" || key === "Backspace") {
-      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas) {
+      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas || addConnectorMode) {
         return;
       }
       event.preventDefault();
@@ -1153,6 +1288,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         event.shiftKey ||
         editTextDisabled ||
         roadmapBlocksCanvas ||
+        addConnectorMode ||
         isInteractiveControlTarget(event.target)
       ) {
         return;
@@ -1223,6 +1359,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     resetTextEditor();
     settleRecordedStep(session, touched, "follow");
+    cancelConnectorPickMode();
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.
     generation.clearGenerationState();
@@ -1247,8 +1384,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   // Undo/redo availability is read from the active session on every render, so
   // the buttons are disabled exactly when the session reports no history step.
-  // Clear availability and selected-shape metadata are derived from `shapesById`
-  // (cached on session-sourced renders) instead of calling `describe()` in render.
+  // Clear availability, `boxCount`, and selected-shape metadata are derived from
+  // `shapesById` (cached on session-sourced renders) instead of calling
+  // `describe()` in render.
   const activeSession = getSession();
   const hasShapes = activeSession !== null && shapesById.size > 0;
   const clearDisabled = !hasShapes;
@@ -1258,7 +1396,19 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     activeSession !== null && selectedShapeId !== null
       ? (shapesById.get(selectedShapeId) ?? null)
       : null;
+  let boxCount = 0;
+  if (activeSession !== null) {
+    for (const shape of shapesById.values()) {
+      if (shape.kind === "box") {
+        boxCount += 1;
+      }
+    }
+  }
   const editTextDisabled = selectedShape?.kind !== "box";
+  const addBoxDisabled = activeSession === null;
+  const addConnectorDisabled = activeSession === null || boxCount < 2;
+  const duplicateDisabled =
+    activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
   const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
   let canUndo = false;
   let canRedo = false;
@@ -1311,12 +1461,19 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           selectedShapeId={selectedShapeId}
           deleteDisabled={deleteDisabled}
           editTextDisabled={editTextDisabled}
+          addBoxDisabled={addBoxDisabled}
+          addConnectorDisabled={addConnectorDisabled}
+          addConnectorActive={addConnectorMode}
+          duplicateDisabled={duplicateDisabled}
           canUndo={canUndo}
           canRedo={canRedo}
           clearDisabled={clearDisabled}
           onMove={handleMoveShape}
           onDelete={handleDeleteShape}
           onEditText={handleEditText}
+          onAddBox={handleAddBox}
+          onAddConnector={handleToggleAddConnector}
+          onDuplicate={handleDuplicate}
           onUndo={() => handleHistoryStep("undo")}
           onRedo={() => handleHistoryStep("redo")}
           onClear={handleClear}
@@ -1339,6 +1496,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onPromptChange={generation.setPrompt}
             onModeChange={setGenerationMode}
             onSubmit={(event) => {
+              cancelConnectorPickMode();
               const mode = effectiveGenerationMode;
               let occupied: OccupiedRect | null = null;
               let currentDiagram: string | null = null;
@@ -1362,6 +1520,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               void generation.submit(event, { mode, occupied, currentDiagram });
             }}
           />
+
+          {addConnectorMode ? (
+            <p className="connector-status" role="status">
+              {connectorSourceId === null
+                ? "Click source box (Esc to cancel)"
+                : "Click target box (Esc to cancel)"}
+            </p>
+          ) : null}
 
           <CanvasViewport
             viewportRef={viewportRef}
