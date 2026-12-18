@@ -5,6 +5,7 @@ import type { Description, OpenSession } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -84,7 +85,7 @@ describe("App keep current drawing (spec 0014)", () => {
   it("0014-A1: the generation mode defaults to Modify and changing it starts no generation", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const modify = screen.getByRole("radio", { name: "Modify" }) as unknown as HTMLInputElement;
     const add = addModeRadio();
@@ -105,7 +106,7 @@ describe("App keep current drawing (spec 0014)", () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const keepBox = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 20, "Right")] });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(keepBox)));
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     const leftFile = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Left")] });
     openJsonFile(leftFile);
@@ -147,7 +148,7 @@ describe("App keep current drawing (spec 0014)", () => {
       "fetch",
       vi.fn().mockResolvedValue(successResponse(JSON.stringify({ next_id: 1, shapes: [] }))),
     );
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
     const leftFile = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Left")] });
     openJsonFile(leftFile);
     await waitFor(() => {
@@ -215,7 +216,7 @@ describe("App keep current drawing (spec 0014)", () => {
       )
       .mockResolvedValueOnce(jsonResponse({ error: "Rate limit exceeded" }, 429));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     submitPrompt(container, "a seed box");
     expect((await screen.findByTestId("generation-telemetry")).textContent).toContain("seed-model");
@@ -277,7 +278,7 @@ describe("App keep current drawing (spec 0014)", () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const keepBox = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 20, "Right")] });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(keepBox)));
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     openJsonFile(JSON.stringify({ next_id: 2, shapes: [boxJson(1, 0, "Left")] }));
     await waitFor(() => {

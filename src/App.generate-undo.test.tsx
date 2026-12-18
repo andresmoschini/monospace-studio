@@ -4,6 +4,7 @@ import type { Description, OpenSession, WindowRect } from "./session/diagram-ses
 import { FakeSession } from "./test/support/fake-session.ts";
 import { duplicateCandidate, validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -157,7 +158,7 @@ describe("App undoable generation (spec 0013)", () => {
   it("0013-A2: one Undo empties the canvas and a second restores the previous picture; Redo walks forward", async () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(boxCandidate("Login")));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
     const original = pictureText();
     expect(original).toContain("Hello");
 
@@ -184,7 +185,7 @@ describe("App undoable generation (spec 0013)", () => {
 
   it("0013-A3: a generation on an already-empty canvas records one step", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(boxCandidate("Login"))));
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     openJsonFile(JSON.stringify({ next_id: 1, shapes: [] }));
     await waitFor(() => {
@@ -233,7 +234,7 @@ describe("App undoable generation (spec 0013)", () => {
 
   it("0013-A5: Undo and Redo availability follows canUndo/canRedo through a generation", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(boxCandidate("Login"))));
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
     expect(disabled("Undo")).toBe(true);
     expect(disabled("Redo")).toBe(true);
 
@@ -266,7 +267,7 @@ describe("App undoable generation (spec 0013)", () => {
       .mockResolvedValueOnce(jsonResponse({ error: "Rate limit exceeded" }, 429))
       .mockResolvedValueOnce(successResponse(boxCandidate("Second"), "model-b"));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     submitPrompt(container, "first diagram");
     expect((await screen.findByTestId("generation-telemetry")).textContent).toContain("model-a");
@@ -294,7 +295,7 @@ describe("App undoable generation (spec 0013)", () => {
       .mockResolvedValueOnce(successResponse(boxCandidate("Login"), "model-a"))
       .mockResolvedValueOnce(jsonResponse({ error: "Rate limit exceeded" }, 429));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     submitPrompt(container, "first diagram");
     const badge = await screen.findByTestId("generation-telemetry");

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { windowSizeFor } from "./canvas/geometry.ts";
 import { rulerYWidthFor } from "./canvas/rulers.ts";
 
@@ -54,7 +55,7 @@ function expectStagesInOrder(text: string): void {
 
 describe("App roadmap", () => {
   it("0004-A1: renders an English roadmap with Now, Next and Later horizons", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const roadmap = screen.getByTestId("roadmap");
     expect(screen.getByRole("heading", { name: "Roadmap" })).toBeTruthy();
@@ -73,7 +74,7 @@ describe("App roadmap", () => {
   });
 
   it("0004-A2: names the monospace stages in order and links to its repository", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const roadmap = screen.getByTestId("roadmap");
     expectStagesInOrder(roadmap.textContent ?? "");
@@ -84,7 +85,7 @@ describe("App roadmap", () => {
   });
 
   it("0004-A3: names the planned milestones under Next without claiming they work now", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const now = screen.getByTestId("roadmap-now");
     const next = screen.getByTestId("roadmap-next");
@@ -132,7 +133,7 @@ describe("App roadmap", () => {
   });
 
   it("0004-A4: keeps the initial rendered diagram first with the same rendered text", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const output = screen.getByTestId("diagram-output");
     const text = output.textContent ?? "";

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -60,7 +61,7 @@ describe("App prompt generation", () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(boxCandidate("Login")));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -83,7 +84,7 @@ describe("App prompt generation", () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(boxCandidate("Login"), null));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
     const badge = await screen.findByTestId("generation-telemetry");
@@ -102,7 +103,7 @@ describe("App prompt generation", () => {
     );
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
     expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
@@ -146,7 +147,7 @@ describe("App prompt generation", () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(staleNextId));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a submit button");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -161,7 +162,7 @@ describe("App prompt generation", () => {
       .mockResolvedValueOnce(successResponse(boxCandidate("Login")));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -193,7 +194,7 @@ describe("App prompt generation", () => {
       .mockResolvedValueOnce(successResponse(duplicate));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
 
@@ -210,7 +211,7 @@ describe("App prompt generation", () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ error: "Rate limit exceeded" }, 429));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
     const alert = await screen.findByRole("alert");
@@ -225,7 +226,7 @@ describe("App prompt generation", () => {
       .mockResolvedValue(jsonResponse({ error: "AI provider timed out" }, 504));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
     const alert = await screen.findByRole("alert");
@@ -237,7 +238,7 @@ describe("App prompt generation", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("must not be called")));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("   ");
 
     const alert = await screen.findByRole("alert");
@@ -263,7 +264,7 @@ describe("App prompt generation", () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(outside));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("a far away login box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -277,7 +278,7 @@ describe("App prompt generation", () => {
       .mockResolvedValue(successResponse(JSON.stringify({ next_id: 1, shapes: [] })));
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     submitPrompt("an empty diagram");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();

@@ -4,6 +4,7 @@ import type { Description, OpenSession } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { duplicateCandidate, validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -92,7 +93,7 @@ describe("App occupied area hint (spec 0015)", () => {
   it("0015-A2: replace mode sends no occupied field", async () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(validCandidate()));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     fireEvent.click(replaceModeRadio());
     submitPrompt(container, "draw a login box");

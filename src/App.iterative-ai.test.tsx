@@ -4,6 +4,7 @@ import type { Description, OpenSession, WindowRect } from "./session/diagram-ses
 import { FakeSession } from "./test/support/fake-session.ts";
 import { validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -107,7 +108,7 @@ describe("App iterative AI editing (spec 0023)", () => {
   it("0023-A1: renders Modify/Add/Replace, defaults to Modify, and selects Replace on an empty canvas", async () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.queryByLabelText("Keep current drawing")).toBeNull();
     expect(radio("Modify").checked).toBe(true);
