@@ -817,7 +817,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         ...lastOutcomeRef.current,
         error: `Invalid shared diagram link: ${String(error)}`,
       });
-      return;
+      void (async () => {
+        await Promise.resolve();
+        if (!cancelled) {
+          restoreSavedDraft(false);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
     if (payload === null) {
       void (async () => {
@@ -840,6 +848,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             ...lastOutcomeRef.current,
             error: `Invalid shared diagram link: ${String(error)}`,
           });
+          restoreSavedDraft(false);
         }
         return;
       }
@@ -855,6 +864,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             ...lastOutcomeRef.current,
             error: `Invalid shared diagram link: ${String(error)}`,
           });
+          restoreSavedDraft(false);
         }
         return;
       }
@@ -870,6 +880,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         })
       ) {
         generation.clearGenerationState();
+      } else {
+        restoreSavedDraft(false);
       }
     })();
     return () => {

@@ -252,6 +252,39 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(storedDescription()?.shapes[0]).toMatchObject({ text: "Shared", at: { x: 1, y: 0 } });
   });
 
+  it("0027-A4: an invalid hash keeps its alert and falls back to a valid saved draft", async () => {
+    const draft = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 9, height: 3 },
+          stroke: "light",
+          text: "Draft",
+        },
+      ],
+    });
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, draft);
+    window.history.replaceState(null, "", "#d=v1.not-base64!");
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).toContain("Draft");
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+  });
+
+  it("0027-A4: an invalid hash without a draft falls back to empty and shows the alert", () => {
+    window.history.replaceState(null, "", "#d=invalid");
+    render(<App />);
+    expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
+    expect(screen.getByTestId("diagram-output").textContent?.trim()).toBe("");
+  });
+
   it("0027-A3: startup opens a valid saved draft with empty history, no selection and origin (0,0)", async () => {
     const draft = JSON.stringify({
       next_id: 2,
