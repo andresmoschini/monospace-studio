@@ -86,7 +86,10 @@ describe("App prompt generation", () => {
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/generate");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({ prompt: "a login box" });
+    expect(JSON.parse(init.body as string)).toEqual({
+      prompt: "a login box",
+      profile: "luna-medium",
+    });
   });
 
   it("0006-A6: shows an n/a fallback when tokensPerSec is null", async () => {

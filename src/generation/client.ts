@@ -2,6 +2,7 @@ import type { DiagramSession, OpenSession, RenderedPicture } from "../session/di
 import { isGenerationProfile } from "../../shared/generate-contract.ts";
 import type {
   GenerateRequestBody,
+  GenerationProfile,
   GenerationTelemetry,
   OccupiedRect,
 } from "../../shared/generate-contract.ts";
@@ -13,6 +14,8 @@ export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 export interface GenerationClientDeps {
   fetchFn: FetchFn;
   openSession: OpenSession;
+  /** Selected profile key; defaults to luna-medium when the caller omits it. */
+  profile?: GenerationProfile;
   occupied?: OccupiedRect | null;
   currentDiagram?: string | null;
 }
@@ -59,11 +62,13 @@ function parseTelemetry(value: unknown): GenerationTelemetry | null {
 async function requestCandidate(
   prompt: string,
   repair: RepairRequest | undefined,
+  profile: GenerationProfile,
   occupied: OccupiedRect | null,
   currentDiagram: string | null,
   fetchFn: FetchFn,
 ): Promise<CandidateResponse> {
-  const requestBody: GenerateRequestBody = repair === undefined ? { prompt } : { prompt, repair };
+  const requestBody: GenerateRequestBody =
+    repair === undefined ? { prompt, profile } : { prompt, profile, repair };
   if (occupied !== null) {
     requestBody.occupied = occupied;
   }
@@ -122,9 +127,17 @@ export async function generateFromPrompt(
   deps: GenerationClientDeps,
 ): Promise<GenerationOutcome> {
   const { fetchFn, openSession } = deps;
+  const profile = deps.profile ?? "luna-medium";
   const occupied = deps.occupied ?? null;
   const currentDiagram = deps.currentDiagram ?? null;
-  const first = await requestCandidate(prompt, undefined, occupied, currentDiagram, fetchFn);
+  const first = await requestCandidate(
+    prompt,
+    undefined,
+    profile,
+    occupied,
+    currentDiagram,
+    fetchFn,
+  );
   if (!first.ok) {
     return { status: "error", error: first.error };
   }
@@ -142,6 +155,7 @@ export async function generateFromPrompt(
   const repaired = await requestCandidate(
     prompt,
     { candidate: validated.refusedCandidate, error: validated.error },
+    profile,
     occupied,
     currentDiagram,
     fetchFn,

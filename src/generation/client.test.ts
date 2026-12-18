@@ -361,4 +361,77 @@ describe("generation client", () => {
       }
     }
   });
+
+  it("0032-A1: sends the selected profile on initial and repair requests and never sends model or effort", async () => {
+    const defaultFetch = vi.fn().mockResolvedValue(
+      jsonResponse({
+        candidate: validCandidate(),
+        telemetry: {
+          model: "m",
+          latencyMs: 10,
+          tokensPerSec: null,
+          profile: "luna-medium",
+          effort: "medium",
+        },
+      }),
+    );
+    const { openSession } = fakeClientHarness();
+    const defaultResult = await generateFromPrompt("draw a login box", {
+      fetchFn: defaultFetch,
+      openSession,
+    });
+    expect(defaultResult.status).toBe("success");
+    if (defaultResult.status === "success") {
+      defaultResult.session.free();
+    }
+    const [, defaultInit] = defaultFetch.mock.calls[0] as unknown as [string, RequestInit];
+    const defaultBody = JSON.parse(defaultInit.body as string) as Record<string, unknown>;
+    expect(defaultBody.profile).toBe("luna-medium");
+    expect("model" in defaultBody).toBe(false);
+    expect("effort" in defaultBody).toBe(false);
+
+    const explicitFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: duplicateCandidate(),
+          telemetry: {
+            model: "m",
+            latencyMs: 10,
+            tokensPerSec: null,
+            profile: "mini-low",
+            effort: "low",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: validCandidate(),
+          telemetry: {
+            model: "m",
+            latencyMs: 10,
+            tokensPerSec: null,
+            profile: "mini-low",
+            effort: "low",
+          },
+        }),
+      );
+    const explicitResult = await generateFromPrompt("draw a login box", {
+      fetchFn: explicitFetch,
+      openSession,
+      profile: "mini-low",
+    });
+    expect(explicitResult.status).toBe("success");
+    if (explicitResult.status === "success") {
+      explicitResult.session.free();
+    }
+    expect(explicitFetch).toHaveBeenCalledTimes(2);
+    for (const call of explicitFetch.mock.calls) {
+      const [, init] = call as unknown as [string, RequestInit];
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      expect(body.profile).toBe("mini-low");
+      expect("model" in body).toBe(false);
+      expect("effort" in body).toBe(false);
+    }
+  });
 });
