@@ -93,12 +93,26 @@ export function RoadmapDrawer({
               </div>
               <ul>
                 <li>Rendering the initial typed diagram in the browser through monospace-wasm.</li>
-                <li>Generating a diagram from a written prompt through the Worker.</li>
-                <li>Undo and redo a generation.</li>
+                <li>
+                  Generating and iteratively editing diagrams from a written prompt through the
+                  Worker with Modify, Add, and Replace modes, starter prompt chips, and
+                  Enter-to-submit.
+                </li>
+                <li>Undo and redo a generation or edit.</li>
                 <li>Clear the canvas (undo restores it).</li>
-                <li>Keep the current drawing when generating a diagram.</li>
-                <li>Selecting and moving shapes directly on the canvas, with undo and redo.</li>
+                <li>
+                  Selecting, moving, adding boxes and connectors, duplicating, editing box text, and
+                  deleting shapes directly on the canvas, with undo and redo.
+                </li>
+                <li>
+                  Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace,
+                  Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape).
+                </li>
                 <li>Highlight the selection on the canvas.</li>
+                <li>
+                  Copy diagrams as Markdown fenced code blocks and share diagram links via
+                  compressed URL hashes.
+                </li>
                 <li>Opening and saving JSON and plain-text files.</li>
               </ul>
             </section>
@@ -114,9 +128,7 @@ export function RoadmapDrawer({
               <p className="horizon-note">Planned next, not yet available:</p>
               <ul>
                 <li>Start a new empty diagram.</li>
-                <li>Delete the selected shape.</li>
-                <li>Edit the selected shape's text.</li>
-                <li>Change the selected shape's stroke.</li>
+                <li>Change the selected shape&apos;s stroke.</li>
               </ul>
             </section>
 
