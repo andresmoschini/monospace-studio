@@ -1,10 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { isolateDiagramStorage, DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
-import type { Description, WindowRect } from "./session/diagram-session.ts";
+import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
+import { encodeDiagramHash } from "./share/url-codec.ts";
 
 isolateDiagramStorage();
 
@@ -16,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 function stored(): string | null {
@@ -133,6 +136,120 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(storedDescription()?.shapes).toHaveLength(1);
     expect(storedDescription()?.shapes[0]).toMatchObject({ kind: "box", text: "Login" });
+  });
+
+  it("0027-A2: New diagram and Open JSON persist the active diagram and failed attempts keep the draft", async () => {
+    render(<App openSession={openSampleSession} />);
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
+
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const badFile = new File(["not json"], "bad.json", { type: "application/json" });
+    fireEvent.change(input, { target: { files: [badFile] } });
+    await screen.findByRole("alert");
+    expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
+
+    const opened = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 6, height: 3 },
+          stroke: "light",
+          text: "Opened",
+        },
+      ],
+    });
+    const goodFile = new File([opened], "good.json", { type: "application/json" });
+    fireEvent.change(input, { target: { files: [goodFile] } });
+    await waitFor(() => {
+      expect(storedDescription()?.shapes[0]).toMatchObject({ text: "Opened" });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    expect(storedDescription()?.shapes).toEqual([]);
+  });
+
+  it("0027-A2: a refused New diagram replacement does not overwrite the saved draft", () => {
+    let calls = 0;
+    const openSession: OpenSession = (desc) => {
+      calls += 1;
+      if (calls === 1) {
+        return openSampleSession(desc);
+      }
+      throw new Error("new open refused for test");
+    };
+    render(<App openSession={openSession} />);
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
+
+    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+
+    expect(screen.getByRole("alert").textContent).toContain("new open refused for test");
+    expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
+  });
+
+  it("0027-A2: a generated candidate adopted with no live session is saved", async () => {
+    let calls = 0;
+    const openSession: OpenSession = (desc) => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error("startup refused for test");
+      }
+      return openWasmSession(desc);
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          candidate: validCandidate(),
+          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        }),
+      ),
+    );
+    render(<App openSession={openSession} />);
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "draw a login box" } },
+    );
+    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(storedDescription()?.shapes[0]).toMatchObject({ kind: "box", text: "Login" });
+  });
+
+  it("0027-A4: adopting a valid shared hash does not overwrite the draft until a later edit", async () => {
+    const draft = JSON.stringify(oneBox());
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, draft);
+    const shared = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 10, height: 3 },
+          stroke: "light",
+          text: "Shared",
+        },
+      ],
+    });
+    const hash = await encodeDiagramHash(shared);
+    window.history.replaceState(null, "", hash);
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).toContain("Shared");
+    });
+    expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(draft);
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    expect(storedDescription()?.shapes[0]).toMatchObject({ text: "Shared", at: { x: 1, y: 0 } });
   });
 
   it("0027-A1 0027-A5: null or throwing mutations do not write and throwing storage never alerts", () => {

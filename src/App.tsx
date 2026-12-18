@@ -95,6 +95,12 @@ interface PendingRender {
   scrollObserved: boolean;
 }
 
+interface ReplacementOptions {
+  clearHash: boolean;
+  clearAlert: boolean;
+  persist: boolean;
+}
+
 interface ScrollSync {
   left: number;
   top: number;
@@ -498,20 +504,27 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // adoption clears the selection and closes any open editor, beside the
   // generation funnel's badge clearing.
   const replaceSessionAndClearSelection = useCallback(
-    (next: DiagramSession, options: { clearHash?: boolean } = {}): boolean => {
+    (next: DiagramSession, options: ReplacementOptions): boolean => {
+      const previousError = lastOutcomeRef.current.error;
       const adopted = replaceDiagramSession(next);
       if (adopted) {
         setSelectedShapeId(null);
         resetTextEditor();
         setAddConnectorMode(false);
         setConnectorSourceId(null);
-        if (options.clearHash !== false) {
+        if (options.clearHash) {
           clearDiagramHash();
+        }
+        if (options.persist) {
+          persistSessionDraft(next);
+        }
+        if (!options.clearAlert && previousError !== null) {
+          applyOutcome({ ...lastOutcomeRef.current, error: previousError });
         }
       }
       return adopted;
     },
-    [replaceDiagramSession, resetTextEditor],
+    [applyOutcome, replaceDiagramSession, resetTextEditor],
   );
 
   // Spec 0013: a validated candidate mutates the live session as undoable steps
@@ -521,7 +534,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     (candidate: DiagramSession, options: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
-        return replaceSessionAndClearSelection(candidate);
+        return replaceSessionAndClearSelection(candidate, {
+          clearHash: true,
+          clearAlert: true,
+          persist: true,
+        });
       }
       try {
         if (options.mode === "add") {
@@ -802,7 +819,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         freeDiagramSession(session);
         return;
       }
-      if (replaceSessionAndClearSelection(session, { clearHash: false })) {
+      if (
+        replaceSessionAndClearSelection(session, {
+          clearHash: false,
+          clearAlert: true,
+          persist: false,
+        })
+      ) {
         generation.clearGenerationState();
       }
     })();
@@ -827,7 +850,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     let adopted = false;
     try {
       const next = openSession({ next_id: 1, shapes: [] });
-      adopted = replaceSessionAndClearSelection(next, { clearHash: true });
+      adopted = replaceSessionAndClearSelection(next, {
+        clearHash: true,
+        clearAlert: true,
+        persist: true,
+      });
     } catch (error) {
       applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
     }
@@ -978,7 +1005,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       showSessionActionError(error);
       return;
     }
-    if (replaceSessionAndClearSelection(session)) {
+    if (
+      replaceSessionAndClearSelection(session, {
+        clearHash: true,
+        clearAlert: true,
+        persist: true,
+      })
+    ) {
       generation.clearGenerationState();
     }
   }
