@@ -581,7 +581,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
       "Clear",
       "Zoom (100%)",
       "Grid & Rulers",
-      "Copy diagram as text",
+      "Copy as Markdown",
       "Save diagram as JSON",
       "Save diagram as text",
     ]) {
