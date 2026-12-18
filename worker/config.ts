@@ -1,3 +1,17 @@
+import type { GenerationProfile, GenerationProfileSettings } from "../shared/generate-contract.ts";
+
+export const GENERATION_PROFILE_TABLE: Readonly<
+  Record<GenerationProfile, GenerationProfileSettings>
+> = {
+  "luna-medium": { modelId: "gpt-6-luna", effort: "medium" },
+  "luna-low": { modelId: "gpt-6-luna", effort: "low" },
+  "mini-low": { modelId: "gpt-5.4-mini", effort: "low" },
+};
+
+export function resolveProfileSettings(profile: GenerationProfile): GenerationProfileSettings {
+  return GENERATION_PROFILE_TABLE[profile];
+}
+
 export interface Env {
   ASSETS: Fetcher;
   AI_API_KEY?: string;
