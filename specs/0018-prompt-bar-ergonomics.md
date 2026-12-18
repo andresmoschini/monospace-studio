@@ -1,7 +1,7 @@
 ---
 id: 0018
 title: Prompt bar ergonomics and starter prompt examples
-status: draft
+status: implemented
 ---
 
 # 0018 — Prompt bar ergonomics and starter prompt examples

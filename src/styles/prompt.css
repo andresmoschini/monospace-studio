@@ -98,6 +98,11 @@
   cursor: not-allowed;
 }
 
+.prompt-telemetry-row {
+  display: flex;
+  align-items: center;
+}
+
 .generation-telemetry {
   font-family: var(--font-mono);
   font-size: 0.68rem;
@@ -107,12 +112,73 @@
   padding: 0.3rem 0.55rem;
   border-radius: 999px;
   white-space: nowrap;
-  margin-top: 0.22rem;
+}
+
+.prompt-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.prompt-example-chip {
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.prompt-example-chip:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.prompt-example-chip:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 2px;
+}
+
+.prompt-example-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .prompt-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.74rem;
   color: var(--text-secondary);
+}
+
+.prompt-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.25);
+  border-top-color: var(--accent-sky);
+  animation: prompt-spin 0.8s linear infinite;
+}
+
+@keyframes prompt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-spinner {
+    animation: none;
+  }
 }
 
 .prompt-error {
