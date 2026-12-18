@@ -429,5 +429,62 @@ describe("App generation mutation guard (spec 0029)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
     });
+
+    // Once unlocked, the same file can be selected again and the input resets its value.
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(input.value).toBe("");
+  });
+
+  it("0029-A4: keyboard mutation shortcuts are ignored while locked with focus outside a control", async () => {
+    const pending = stubDeferredFetch();
+    const { container } = render(<App openSession={openSampleSession} />);
+    await flushStartup();
+    clickCell(0, 0);
+    fireEvent.click(button("Move right"));
+    fireEvent.click(button("Move right"));
+    fireEvent.click(button("Undo"));
+    expect(button("Undo").disabled).toBe(false);
+    expect(button("Redo").disabled).toBe(false);
+    const pictureBefore = typeText();
+    const storedBefore = window.localStorage.getItem(DIAGRAM_STORAGE_KEY);
+
+    submitPrompt(container, "draw a login box");
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    if (document.activeElement !== document.body) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+
+    const shortcuts: KeyboardEventInit[] = [
+      { key: "ArrowUp" },
+      { key: "ArrowDown" },
+      { key: "ArrowLeft" },
+      { key: "ArrowRight" },
+      { key: "Delete" },
+      { key: "Backspace" },
+      { key: "Enter" },
+      { key: "z", ctrlKey: true },
+      { key: "z", metaKey: true },
+      { key: "z", ctrlKey: true, shiftKey: true },
+      { key: "y", ctrlKey: true },
+    ];
+    for (const init of shortcuts) {
+      fireEvent.keyDown(window, init);
+    }
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(typeText()).toBe(pictureBefore);
+    expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(storedBefore);
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(button("Undo").disabled).toBe(true);
+    expect(button("Redo").disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    pending.reject(new TypeError("Failed to fetch"));
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
+    });
+    // After release the same shortcuts work again from the settled history.
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(typeText()).not.toBe(pictureBefore);
   });
 });
