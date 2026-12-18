@@ -6,6 +6,7 @@ import { MonospaceSession } from "monospace-wasm";
 import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { drawing } from "./drawing.ts";
 import { windowSizeFor } from "./canvas/geometry.ts";
 import { rulerYWidthFor } from "./canvas/rulers.ts";
@@ -89,7 +90,7 @@ function submitPrompt(container: HTMLElement, prompt: string): void {
 describe("App", () => {
   it("0003-A2: renders the complete initial drawing without trimming", () => {
     stubViewport();
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     expect(screen.getByRole("heading", { name: "Monospace Studio" })).toBeTruthy();
 
@@ -119,7 +120,7 @@ describe("App", () => {
 
   it("0003-A3: stores owners in state sized to the visible window", () => {
     stubViewport();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.getByTestId("owners-summary").textContent).toContain(
       `${EXPECTED_WINDOW.height} rows x ${EXPECTED_WINDOW.width} columns`,
@@ -230,7 +231,7 @@ describe("App", () => {
 
     const { container, unmount } = render(
       <StrictMode>
-        <App />
+        <App openSession={openSampleSession} />
       </StrictMode>,
     );
 
@@ -275,7 +276,7 @@ describe("App", () => {
     vi.stubGlobal("fetch", fetchFn);
     stubViewport();
 
-    const { container, unmount } = render(<App />);
+    const { container, unmount } = render(<App openSession={openSampleSession} />);
     submitPrompt(container, "draw a login box");
     expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
 
