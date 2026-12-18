@@ -9,16 +9,7 @@ export interface GhostTool {
 
 // Ghost previews of the roadmap's Next items; each entry leaves this list
 // when its feature lands (issues #33–#36).
-export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
-  {
-    id: "change-stroke",
-    icon: "◐",
-    label: "Change stroke",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: change the selected shape's stroke.",
-  },
-];
+export const COMING_NEXT_TOOLS: readonly GhostTool[] = [];
 
 export const LATER_TOOLS: readonly GhostTool[] = [
   {

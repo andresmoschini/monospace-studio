@@ -102,6 +102,22 @@
     display: none;
   }
 
+  .stroke-control {
+    flex-shrink: 0;
+    padding: 0 0.1rem;
+    gap: 0.3rem;
+  }
+
+  .stroke-label {
+    font-size: 0.62rem;
+  }
+
+  .stroke-select {
+    flex: 0 0 auto;
+    padding: 0.28rem 0.4rem;
+    font-size: 0.68rem;
+  }
+
   .canvas-column {
     padding-bottom: 4.5rem;
   }

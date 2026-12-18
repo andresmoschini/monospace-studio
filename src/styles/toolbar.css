@@ -88,6 +88,44 @@
   color: var(--text-muted);
 }
 
+.stroke-control {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.1rem 0.45rem 0.25rem;
+}
+
+.stroke-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.stroke-select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.24rem 0.34rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.7rem;
+}
+
+.stroke-select:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.stroke-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .tool-btn-ghost {
   color: var(--text-secondary);
   opacity: 0.68;

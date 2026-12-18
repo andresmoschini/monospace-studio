@@ -1,7 +1,9 @@
 import type { ChangeEvent, ReactElement } from "react";
+import type { DescriptionShape } from "../session/diagram-session.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
+import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
 
 export interface MoveBy {
   dx: number;
@@ -18,6 +20,9 @@ export interface ToolbarProps {
   showGrid: boolean;
   onToggleGrid: () => void;
   selectedShapeId: number | null;
+  selectedShape: DescriptionShape | null;
+  strokeDisabled: boolean;
+  onStrokeChange: (stroke: string) => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
@@ -54,6 +59,9 @@ export function Toolbar({
   showGrid,
   onToggleGrid,
   selectedShapeId,
+  selectedShape,
+  strokeDisabled,
+  onStrokeChange,
   deleteDisabled,
   editTextDisabled,
   addBoxDisabled,
@@ -196,6 +204,24 @@ export function Toolbar({
         <p className="selected-shape" data-testid="selected-shape">
           {selectedShapeId === null ? "No shape selected" : `Selected shape: ${selectedShapeId}`}
         </p>
+        <div className="stroke-control">
+          <label className="stroke-label" htmlFor="stroke-select">
+            Stroke
+          </label>
+          <select
+            id="stroke-select"
+            className="stroke-select"
+            value={selectedShape?.stroke ?? STROKE_OPTIONS[0]?.value ?? "light"}
+            disabled={strokeDisabled}
+            onChange={(event) => onStrokeChange(event.target.value)}
+          >
+            {strokeSelectOptions(selectedShape?.stroke).map((option) => (
+              <option key={option.value} value={option.value} disabled={option.disabled}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
         <button
           type="button"
           className="tool-btn"

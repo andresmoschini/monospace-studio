@@ -1204,6 +1204,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
+  function handleStrokeChange(stroke: string): void {
+    void stroke;
+  }
+
   function handleDeleteShape(): void {
     const session = getSession();
     if (session === null || selectedShapeId === null) {
@@ -1683,6 +1687,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             showGrid={showGrid}
             onToggleGrid={() => setShowGrid((visible) => !visible)}
             selectedShapeId={selectedShapeId}
+            selectedShape={selectedShape}
+            strokeDisabled={activeSession === null || selectedShape === null}
+            onStrokeChange={handleStrokeChange}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}
             addBoxDisabled={addBoxDisabled}
