@@ -790,6 +790,25 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
+  // Spec 0026: New diagram opens a fresh empty session through the factory and adopts it
+  // through the single replacement path. A failed open or refused render keeps the previous
+  // session, picture, selection and telemetry, and shows the error in role="alert".
+  function startNewDiagram(): void {
+    let adopted = false;
+    try {
+      const next = openSession({ next_id: 1, shapes: [] });
+      adopted = replaceSessionAndClearSelection(next, { clearHash: true });
+    } catch (error) {
+      applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+    }
+    if (adopted) {
+      generation.clearGenerationState();
+    }
+    if (newDiagramModalOpen) {
+      closeNewDiagramModal(false);
+    }
+  }
+
   function handleNewDiagramClick(): void {
     if (shapesById.size > 0) {
       previousFocusRef.current =
@@ -797,6 +816,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       setNewDiagramModalOpen(true);
       return;
     }
+    startNewDiagram();
   }
 
   function handleCancelNewDiagram(): void {
@@ -804,7 +824,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleConfirmNewDiagram(): void {
-    closeNewDiagramModal(false);
+    startNewDiagram();
   }
 
   function handleCycleZoom(): void {
