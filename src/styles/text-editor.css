@@ -1,0 +1,68 @@
+/* Text editor modal */
+.text-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 8, 14, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 45;
+}
+
+.text-editor-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-chrome);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.text-editor-dialog h2 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.text-editor-input {
+  width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 0.45rem;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  padding: 0.45rem 0.6rem;
+}
+
+.text-editor-error {
+  margin: 0;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.text-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.text-editor-actions button {
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}

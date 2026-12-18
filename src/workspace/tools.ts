@@ -19,14 +19,6 @@ export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
     hint: "Planned next: start a new empty diagram, with confirmation.",
   },
   {
-    id: "edit-text",
-    icon: "✎",
-    label: "Edit text",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: edit the selected shape's text.",
-  },
-  {
     id: "change-stroke",
     icon: "◐",
     label: "Change stroke",
