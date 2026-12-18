@@ -4,7 +4,7 @@ import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
-import type { OpenSession } from "./session/diagram-session.ts";
+import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -221,6 +221,53 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
     expect(typeText().trim()).toBe("");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("0026-A3: the modal owns Escape and blocks canvas shortcuts behind it", () => {
+    const twoBoxes: Description = {
+      next_id: 3,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+        { kind: "box", id: 2, at: { x: 8, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    const owners = (window: WindowRect): (number | null)[][] =>
+      Array.from({ length: window.height }, (_, row) =>
+        Array.from({ length: window.width }, (_, column) => (row === 0 && column === 0 ? 1 : null)),
+      );
+    const fake = new FakeSession({
+      description: twoBoxes,
+      owners,
+      canUndo: true,
+      canRedo: true,
+      onPerform: (command) => (command.kind === "remove" ? command.id : null),
+      onUndo: () => 1,
+      onRedo: () => 1,
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    expect(selectedText()).toContain("Selected shape: 1");
+
+    fireEvent.click(newDiagramButton());
+    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    fireEvent.keyDown(window, { key: "Delete" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true, shiftKey: true });
+
+    expect(fake.commands).toEqual([]);
+    expect(fake.undoCalls).toBe(0);
+    expect(fake.redoCalls).toBe(0);
+    expect(screen.queryByRole("dialog", { name: "Edit box text" })).toBeNull();
+    expect(selectedText()).toContain("Selected shape: 1");
+    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
+    expect(selectedText()).toContain("Selected shape: 1");
   });
 
   it("0026-A4: a throwing open keeps the previous session, picture and selection and shows the alert", () => {
