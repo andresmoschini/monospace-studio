@@ -1,7 +1,7 @@
 ---
 id: 0027
 title: Auto-save the active diagram to localStorage with draft recovery
-status: draft
+status: implemented
 ---
 
 # 0027 — Auto-save the active diagram to localStorage with draft recovery
@@ -80,6 +80,9 @@ shared diagram becomes the saved draft).
 Session history is not restored: a recovered or shared session starts with `canUndo()` and
 `canRedo()` both `false`. A recovered draft is rendered through the same session/render entry point,
 with origin `(0, 0)` and no selection.
+
+Note: the empty start from spec 0026 plus the New diagram action replaces the older sample-reset
+wording of issue #59; no sample reset action exists.
 
 ## Acceptance criteria
 
