@@ -542,6 +542,15 @@ describe("App basic manual creation (spec 0025)", () => {
         expect(pictureText()).toContain("One");
       });
 
+      // Spec 0029 cancels connector pick mode when a generation flight starts and disables
+      // Add connector while it is in flight, so enter pick mode before submitting.
+      fireEvent.click(button("Add connector"));
+      expect(button("Add connector").getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByText("Click source box (Esc to cancel)")).toBeTruthy();
+
+      clickCell(0, 0);
+      expect(screen.getByText("Click target box (Esc to cancel)")).toBeTruthy();
+
       fireEvent.change(
         screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
         { target: { value: `generate ${testCase.name}` } },
@@ -554,12 +563,8 @@ describe("App basic manual creation (spec 0025)", () => {
       fireEvent.submit(form);
       expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
-      fireEvent.click(button("Add connector"));
-      expect(button("Add connector").getAttribute("aria-pressed")).toBe("true");
-      expect(screen.getByText("Click source box (Esc to cancel)")).toBeTruthy();
-
-      clickCell(0, 0);
-      expect(screen.getByText("Click target box (Esc to cancel)")).toBeTruthy();
+      expect(screen.queryByText(/Click (source|target) box/i)).toBeNull();
+      expect(button("Add connector").disabled).toBe(true);
 
       if (pending.resolve === null) {
         throw new Error("fetch was not called");

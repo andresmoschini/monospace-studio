@@ -204,6 +204,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
   const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
+  const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
@@ -267,6 +268,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     action?.();
     return true;
+  }, []);
+
+  const handleGenerationFlightChange = useCallback((locked: boolean): void => {
+    mutationsLockedRef.current = locked;
+    setMutationsLocked(locked);
+    if (locked) {
+      setAddConnectorMode(false);
+      setConnectorSourceId(null);
+    }
   }, []);
 
   const applyOutcome = useCallback((next: RenderOutcome): void => {
@@ -613,6 +623,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     isMounted,
     openSession,
     fetchFn: browserFetch,
+    onFlightChange: handleGenerationFlightChange,
   });
 
   const cancelScheduledRender = useCallback((): void => {
@@ -1083,6 +1094,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       text = await file.text();
     } catch (error) {
       showSessionActionError(error);
+      return;
+    }
+    if (!runUserMutation()) {
       return;
     }
     let session: DiagramSession;
@@ -1800,7 +1814,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onUndo={() => handleHistoryStep("undo")}
             onRedo={() => handleHistoryStep("redo")}
             onClear={handleClear}
-            newDiagramDisabled={false}
+            mutationsLocked={mutationsLocked}
             onNewDiagram={handleNewDiagramClick}
             onOpenFile={(file) => {
               void handleOpenFile(file);
@@ -1910,7 +1924,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
                 </p>
               ) : null}
               <div className="text-editor-actions">
-                <button type="button" onClick={handleSaveTextEdit}>
+                <button type="button" disabled={mutationsLocked} onClick={handleSaveTextEdit}>
                   Save
                 </button>
                 <button type="button" onClick={handleCancelTextEdit}>
@@ -1949,7 +1963,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               <button ref={newDiagramCancelRef} type="button" onClick={handleCancelNewDiagram}>
                 Cancel
               </button>
-              <button type="button" onClick={handleConfirmNewDiagram}>
+              <button type="button" disabled={mutationsLocked} onClick={handleConfirmNewDiagram}>
                 Start empty diagram
               </button>
             </div>
