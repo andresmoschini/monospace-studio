@@ -453,6 +453,40 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
     capView.unmount();
 
+    const encodeWriteText = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: encodeWriteText },
+      configurable: true,
+    });
+    const NativeCompressionStream = globalThis.CompressionStream;
+    let compressCalls = 0;
+    vi.stubGlobal(
+      "CompressionStream",
+      class FailingSecondCompressionStream {
+        readonly writable: WritableStream<BufferSource>;
+        readonly readable: ReadableStream<Uint8Array<ArrayBuffer>>;
+
+        constructor(format: CompressionFormat) {
+          compressCalls += 1;
+          if (compressCalls === 2) {
+            throw new Error("compression failed");
+          }
+          const inner = new NativeCompressionStream(format);
+          this.writable = inner.writable;
+          this.readable = inner.readable;
+        }
+      },
+    );
+    const encodeView = render(<App />);
+    fireEvent.click(shareButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
+    const encodeAlert = await screen.findByRole("alert");
+    expect(encodeAlert.textContent).toContain("compression failed");
+    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(encodeWriteText).toHaveBeenCalledTimes(1);
+    encodeView.unmount();
+    vi.unstubAllGlobals();
+
     // 3. Unmounting while encodeDiagramHash or clipboard writeText is pending skips post-unmount work.
     const unmountWriteText = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
