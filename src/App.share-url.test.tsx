@@ -76,6 +76,12 @@ function randomText(length: number): string {
   return result;
 }
 
+async function flushAsync(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    window.setTimeout(resolve, 0);
+  });
+}
+
 function createDeferred<T = void>(): {
   promise: Promise<T>;
   resolve: (value: T) => void;
@@ -312,7 +318,7 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(window.location.hash).toBe("");
     clearDefer.release();
     await clearDefer.finished;
-    await Promise.resolve();
+    await flushAsync();
     expect(clearOpenSpy).toHaveBeenCalledTimes(1);
     expect(typeText()).not.toContain("Shared text");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -347,7 +353,7 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(window.location.hash).toBe("");
     openDefer.release();
     await openDefer.finished;
-    await Promise.resolve();
+    await flushAsync();
     expect(openJsonSpy).toHaveBeenCalledTimes(2);
     expect(typeText()).toContain("Opened file");
     expect(typeText()).not.toContain("Shared text");
@@ -460,9 +466,27 @@ describe("App share diagram URL (spec 0024)", () => {
     unmountCompressView.unmount();
     compressDefer.release();
     await compressDefer.finished;
-    await Promise.resolve();
+    await flushAsync();
     expect(unmountWriteText).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+
+    const resolveDefer = createDeferred();
+    const resolveClipboardWrite = vi.fn(() => resolveDefer.promise);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: resolveClipboardWrite },
+      configurable: true,
+    });
+    const resolveClipboardView = render(<App />);
+    fireEvent.click(shareButton());
+    await waitFor(() => {
+      expect(resolveClipboardWrite).toHaveBeenCalledTimes(1);
+    });
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout");
+    resolveClipboardView.unmount();
+    resolveDefer.resolve();
+    await flushAsync();
+    expect(setTimeoutSpy.mock.calls.some(([, ms]) => ms === 2000)).toBe(false);
+    setTimeoutSpy.mockRestore();
 
     const clipboardDefer = createDeferred();
     const pendingClipboardWrite = vi.fn(() => clipboardDefer.promise);
@@ -477,6 +501,6 @@ describe("App share diagram URL (spec 0024)", () => {
     });
     unmountClipboardView.unmount();
     clipboardDefer.reject(new Error("late clipboard error"));
-    await Promise.resolve();
+    await flushAsync();
   });
 });
