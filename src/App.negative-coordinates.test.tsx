@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Footprint, OpenSession } from "./session/diagram-session.ts";
+import type { Description, Footprint, OpenSession } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 
 interface ObserverHandle {
@@ -12,6 +12,7 @@ interface MockState {
   records: FakeSession[];
   observers: ObserverHandle[];
   onPerform: ((command: { kind: string }) => number | "whole" | null) | null;
+  canUndo: boolean;
 }
 
 const mock = vi.hoisted(() => {
@@ -21,6 +22,7 @@ const mock = vi.hoisted(() => {
     records: [],
     observers: [],
     onPerform: null,
+    canUndo: false,
   };
   return { state, viewport };
 });
@@ -80,6 +82,10 @@ const openSimpleSession: OpenSession = () => {
     footprint: () => mock.state.footprint,
     renderText: (rect) => textFor(rect),
     onPerform: performHandler,
+    onUndo: () => "whole",
+    onRedo: () => "whole",
+    canUndo: () => mock.state.canUndo,
+    canRedo: () => false,
   });
   mock.state.records.push(session);
   return session;
@@ -113,6 +119,10 @@ const openOwnedSession: OpenSession = () => {
         ),
       ),
     onPerform: performHandler,
+    onUndo: () => "whole",
+    onRedo: () => "whole",
+    canUndo: () => mock.state.canUndo,
+    canRedo: () => false,
   });
   mock.state.records.push(session);
   return session;
@@ -169,6 +179,47 @@ function triggerResize(): void {
   });
 }
 
+function submitPrompt(container: HTMLElement, prompt: string): void {
+  fireEvent.change(
+    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+    { target: { value: prompt } },
+  );
+  const form = container.querySelector("form.prompt-bar");
+  if (form === null) {
+    throw new Error("prompt form not found");
+  }
+  fireEvent.submit(form);
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function candidateJson(shapes: unknown[]): string {
+  return JSON.stringify({ next_id: shapes.length + 1, shapes });
+}
+
+function boxShape(id: number, x: number, y: number, width: number, height: number): unknown {
+  return {
+    kind: "box",
+    id,
+    at: { x, y },
+    size: { width, height },
+    stroke: "light",
+    text: "G",
+  };
+}
+
+function successResponse(candidate: string): Response {
+  return jsonResponse({
+    candidate,
+    telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+  });
+}
+
 function stubPreRect(pre: HTMLElement): void {
   const rect = {
     x: 100,
@@ -191,6 +242,7 @@ beforeEach(() => {
   mock.state.records = [];
   mock.state.observers = [];
   mock.state.onPerform = null;
+  mock.state.canUndo = false;
   installAnimationFrame();
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
     this: HTMLElement,
@@ -467,5 +519,258 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     expect(viewport.scrollLeft).toBe(0);
     expect(viewport.scrollTop).toBe(0);
     expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+  });
+
+  it("0031-A1 0031-A2 0031-A4: Modify generation auto-scrolls once to the minimal target and reveals a far candidate", async () => {
+    mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 50, y: 20 } };
+    const candidateFootprint: Footprint = { min: { x: 500, y: 500 }, max: { x: 519, y: 502 } };
+    mock.state.onPerform = (command) => {
+      if (command.kind === "clear") {
+        mock.state.footprint = null;
+        return "whole";
+      }
+      if (command.kind === "import") {
+        mock.state.footprint = candidateFootprint;
+        return "whole";
+      }
+      return null;
+    };
+    mock.state.canUndo = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(successResponse(candidateJson([boxShape(1, 500, 500, 20, 3)]))),
+    );
+    const { container } = render(<App openSession={openSimpleSession} />);
+    const session = mock.state.records[0];
+    if (session === undefined) {
+      throw new Error("session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    expect(session.renderRects).toHaveLength(1);
+
+    submitPrompt(container, "a far away login box");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // One initial render plus one candidate render at the target; no extra settle render.
+    expect(session.renderRects).toHaveLength(2);
+    expect(session.renderRects[1]).toEqual({ x: 428, y: 475, width: 92, height: 28 });
+    expect(viewport.scrollLeft).toBe(4280);
+    expect(viewport.scrollTop).toBe(9500);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (428, 475)");
+    expect(screen.getByTestId("diagram-output").textContent).toContain("@428,475 92x28");
+
+    // Undo after auto-scroll keeps the normal preserved-origin behavior.
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(session.renderRects[session.renderRects.length - 1]).toEqual({
+      x: 428,
+      y: 475,
+      width: 92,
+      height: 28,
+    });
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (428, 475)");
+
+    // A resize after auto-scroll keeps the new origin cell.
+    mock.viewport.width = 800;
+    triggerResize();
+    flushFrames();
+    expect(session.renderRects[session.renderRects.length - 1]).toEqual({
+      x: 428,
+      y: 475,
+      width: 72,
+      height: 28,
+    });
+  });
+
+  it("0031-A1: a footprint with at least one visible column and two rows does not scroll; one visible row does", async () => {
+    mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
+    mock.state.onPerform = (command) => {
+      if (command.kind === "clear") {
+        mock.state.footprint = null;
+        return "whole";
+      }
+      if (command.kind === "import") {
+        mock.state.footprint = { min: { x: 4, y: 3 }, max: { x: 8, y: 60 } };
+        return "whole";
+      }
+      return null;
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(successResponse(candidateJson([boxShape(1, 4, 3, 5, 58)]))),
+    );
+    const first = render(<App openSession={openSimpleSession} />);
+    const firstSession = mock.state.records[0];
+    if (firstSession === undefined) {
+      throw new Error("session was not opened");
+    }
+    submitPrompt(first.container, "many visible rows");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    // 25 rows visible (3..27) and 5 columns visible: no scroll.
+    expect(firstSession.renderRects[firstSession.renderRects.length - 1]).toEqual({
+      x: 0,
+      y: 0,
+      width: 93,
+      height: 28,
+    });
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    first.unmount();
+    window.localStorage.clear();
+    mock.state.records = [];
+
+    mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
+    mock.state.onPerform = (command) => {
+      if (command.kind === "clear") {
+        mock.state.footprint = null;
+        return "whole";
+      }
+      if (command.kind === "import") {
+        mock.state.footprint = { min: { x: 4, y: 27 }, max: { x: 8, y: 35 } };
+        return "whole";
+      }
+      return null;
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(successResponse(candidateJson([boxShape(1, 4, 27, 5, 9)]))),
+    );
+    const second = render(<App openSession={openSimpleSession} />);
+    const viewport = canvasViewport(second.container);
+    submitPrompt(second.container, "only one visible row");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    const secondSession = mock.state.records[0];
+    if (secondSession === undefined) {
+      throw new Error("second session was not opened");
+    }
+    expect(secondSession.renderRects[secondSession.renderRects.length - 1]).toEqual({
+      x: 0,
+      y: 8,
+      width: 93,
+      height: 28,
+    });
+    expect(viewport.scrollTop).toBe(160);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 8)");
+  });
+
+  it("0031-A4: a mixed-sign result in Add mode auto-scrolls through signed bounds and keeps the origin on resize", async () => {
+    // Existing drawing has negative X and rows 100..102; the Add candidate is positive.
+    mock.state.footprint = { min: { x: -20, y: 100 }, max: { x: -15, y: 102 } };
+    mock.state.onPerform = (command) => {
+      if (command.kind === "import") {
+        mock.state.footprint = { min: { x: -20, y: 100 }, max: { x: 505, y: 102 } };
+        return "whole";
+      }
+      return null;
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(successResponse(candidateJson([boxShape(1, 500, 100, 6, 3)]))),
+    );
+    const { container } = render(<App openSession={openSimpleSession} />);
+    const session = mock.state.records[0];
+    if (session === undefined) {
+      throw new Error("session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    expect(viewport.scrollLeft).toBe(200);
+    fireEvent.click(screen.getByRole("radio", { name: "Add" }));
+    submitPrompt(container, "add a box far down");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(session.renderRects[session.renderRects.length - 1]).toEqual({
+      x: 0,
+      y: 75,
+      width: 92,
+      height: 28,
+    });
+    expect(viewport.scrollLeft).toBe(200);
+    expect(viewport.scrollTop).toBe(1500);
+    expect(container.querySelector(".ruler-corner")?.textContent).toBe("-20,0");
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 75)");
+
+    mock.viewport.width = 1200;
+    triggerResize();
+    flushFrames();
+    expect(session.renderRects[session.renderRects.length - 1]).toEqual({
+      x: 0,
+      y: 75,
+      width: 112,
+      height: 28,
+    });
+    expect(viewport.scrollLeft).toBe(200);
+    expect(viewport.scrollTop).toBe(1500);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 75)");
+  });
+
+  it("0031-A3: failed generation never moves the viewport", async () => {
+    mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ error: "provider down" }, 502)),
+    );
+    const { container } = render(<App openSession={openSimpleSession} />);
+    const session = mock.state.records[0];
+    if (session === undefined) {
+      throw new Error("session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    scrollTo(viewport, 30, 20);
+    flushFrames();
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (3, 1)");
+    const rendersBefore = session.renderRects.length;
+
+    submitPrompt(container, "fails");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(session.renderRects).toHaveLength(rendersBefore);
+    expect(viewport.scrollLeft).toBe(30);
+    expect(viewport.scrollTop).toBe(20);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (3, 1)");
+  });
+
+  it("0031-A4: adopting a candidate with no live session renders once at the target origin", async () => {
+    const validationSessions: FakeSession[] = [];
+    const openAdoptionSession: OpenSession = (input) => {
+      if (typeof input !== "string" && input.shapes.length === 0) {
+        throw new Error("no initial session");
+      }
+      const description = (typeof input === "string" ? JSON.parse(input) : input) as Description;
+      const box = description.shapes.find((shape) => shape.kind === "box");
+      const footprintOption =
+        box === undefined
+          ? null
+          : {
+              min: { x: box.at.x, y: box.at.y },
+              max: { x: box.at.x + box.size.width - 1, y: box.at.y + box.size.height - 1 },
+            };
+      const session = new FakeSession({
+        description,
+        footprint: footprintOption,
+        renderText: (rect) => textFor(rect),
+        onPerform: () => "whole",
+      });
+      validationSessions.push(session);
+      return session;
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(successResponse(candidateJson([boxShape(1, 500, 500, 20, 3)]))),
+    );
+    const { container } = render(<App openSession={openAdoptionSession} />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    const viewport = canvasViewport(container);
+
+    submitPrompt(container, "a far away login box");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const adopted = validationSessions[validationSessions.length - 1];
+    if (adopted === undefined) {
+      throw new Error("candidate session was not opened");
+    }
+    // Proof render at the candidate's tight box, then adoption directly at the target origin.
+    expect(adopted.renderRects).toEqual([
+      { x: 500, y: 500, width: 20, height: 3 },
+      { x: 428, y: 475, width: 92, height: 28 },
+    ]);
+    expect(viewport.scrollLeft).toBe(4280);
+    expect(viewport.scrollTop).toBe(9500);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (428, 475)");
   });
 });

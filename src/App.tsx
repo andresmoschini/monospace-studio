@@ -27,6 +27,7 @@ import {
   canDuplicateShape,
 } from "./editing/create-shape.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
+import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
   clampOrigin,
   contentMinFor,
@@ -37,7 +38,13 @@ import {
   scrollableSizePxFor,
   windowSizeFor,
 } from "./canvas/geometry.ts";
-import type { CellExtent, CellMetrics, CellOrigin, ScrollableSizePx } from "./canvas/geometry.ts";
+import type {
+  CellExtent,
+  CellMetrics,
+  CellOrigin,
+  ScrollableSizePx,
+  WindowSize,
+} from "./canvas/geometry.ts";
 import {
   buildColumnRuler,
   buildRowRulerForRange,
@@ -254,6 +261,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const rulerXRef = useRef<HTMLDivElement | null>(null);
   const rulerYRef = useRef<HTMLDivElement | null>(null);
   const originRef = useRef<CellOrigin>({ x: 0, y: 0 });
+  const pendingAdoptionOriginRef = useRef<CellOrigin | null>(null);
   const lastRenderRef = useRef<LastRender | null>(null);
   const lastMeasurementRef = useRef<ViewportMeasurement | null>(null);
   const pendingScrollSyncRef = useRef<ScrollSync | null>(null);
@@ -340,7 +348,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const renderCurrentWindow = useCallback(
     (
       session: DiagramSession,
-      options: { source: RenderSource; resetOrigin: boolean; scrollObserved?: boolean },
+      options: {
+        source: RenderSource;
+        resetOrigin: boolean;
+        scrollObserved?: boolean;
+        targetOrigin?: CellOrigin;
+      },
     ): boolean => {
       const { source, resetOrigin, scrollObserved = false } = options;
       const measurement = measureCurrentViewport();
@@ -421,6 +434,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           windowSize,
           contentMin,
         });
+      } else if (options.targetOrigin !== undefined) {
+        origin = clampOrigin(options.targetOrigin, extentCells, windowSize, contentMin);
       } else if (source === "session" && resetOrigin) {
         origin = { x: 0, y: 0 };
       } else {
@@ -532,8 +547,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     initial: startupDraft ?? EMPTY_DESCRIPTION,
     initialFallback: startupDraft !== null ? EMPTY_DESCRIPTION : undefined,
     openSession,
-    renderSession: (session) =>
-      renderCurrentWindow(session, { source: "session", resetOrigin: true }),
+    renderSession: (session) => {
+      const targetOrigin = pendingAdoptionOriginRef.current;
+      pendingAdoptionOriginRef.current = null;
+      return renderCurrentWindow(session, {
+        source: "session",
+        resetOrigin: true,
+        ...(targetOrigin !== null ? { targetOrigin } : {}),
+      });
+    },
     onOpenError: (message) => {
       setShapesById(EMPTY_SHAPES_BY_ID);
       applyOutcome({ ...emptyOutcome(), error: message });
@@ -545,6 +567,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       lastRenderRef.current = null;
       pendingScrollSyncRef.current = null;
       programmaticScrollRef.current = null;
+      pendingAdoptionOriginRef.current = null;
     },
   });
 
@@ -590,18 +613,85 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     [applyOutcome, replaceDiagramSession, resetTextEditor],
   );
 
+  // 0031: derive the visible window size for a footprint the same way renderCurrentWindow does,
+  // including the ruler width implied by that footprint's signed row range.
+  const windowSizeForFootprint = useCallback(
+    (footprint: Footprint): WindowSize => {
+      const measurement = measureCurrentViewport();
+      const contentMin = contentMinFor(footprint);
+      const provisionalWindowSize = windowSizeFor({
+        viewportWidth: measurement.viewportWidth,
+        viewportHeight: measurement.viewportHeight,
+        charWidth: measurement.charWidth,
+        lineHeight: measurement.lineHeight,
+        paddingX: measurement.paddingX,
+        paddingY: measurement.paddingY,
+        rulerWidth: 0,
+        rulerHeight: measurement.rulerHeight,
+      });
+      const provisionalFar = farFor(footprint, provisionalWindowSize);
+      const digits = rowRulerDigitsForRange(contentMin.y, provisionalFar.height);
+      const rulerWidth = showGridRef.current
+        ? rulerYWidthForDigits(digits, measurement.charWidth, measurement.rootFontSize)
+        : 0;
+      return windowSizeFor({
+        viewportWidth: measurement.viewportWidth,
+        viewportHeight: measurement.viewportHeight,
+        charWidth: measurement.charWidth,
+        lineHeight: measurement.lineHeight,
+        paddingX: measurement.paddingX,
+        paddingY: measurement.paddingY,
+        rulerWidth,
+        rulerHeight: measurement.rulerHeight,
+      });
+    },
+    [measureCurrentViewport],
+  );
+
+  // 0031-A4: when there is no live session, compute the auto-scroll target from the
+  // candidate's footprint and the current viewport/window before replacing the session, so the
+  // first render already uses the target origin (no intermediate origin-zero render).
+  const autoScrollTargetForAdoption = useCallback(
+    (session: DiagramSession): CellOrigin | null => {
+      let footprint: Footprint | null;
+      try {
+        footprint = session.footprint();
+      } catch {
+        return null;
+      }
+      if (footprint === null) {
+        return null;
+      }
+      const currentWindow = lastOutcomeRef.current.window;
+      const origin: CellOrigin =
+        currentWindow !== null ? { x: currentWindow.x, y: currentWindow.y } : originRef.current;
+      return autoScrollOriginFor({
+        footprint,
+        window: windowSizeForFootprint(footprint),
+        origin,
+      });
+    },
+    [windowSizeForFootprint],
+  );
+
   // Spec 0013: a validated candidate mutates the live session as undoable steps
   // (clear then import), keeping the render window origin and scroll position;
-  // with no active session it is adopted through the replacement path instead.
+  // spec 0031 auto-scrolls to the minimal target when triggered.
+  // With no active session it is adopted through the replacement path instead.
   const applyCandidate = useCallback(
     (candidate: DiagramSession, options: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
-        return replaceSessionAndClearSelection(candidate, {
-          clearHash: true,
-          clearAlert: true,
-          persist: true,
-        });
+        pendingAdoptionOriginRef.current = autoScrollTargetForAdoption(candidate);
+        try {
+          return replaceSessionAndClearSelection(candidate, {
+            clearHash: true,
+            clearAlert: true,
+            persist: true,
+          });
+        } finally {
+          pendingAdoptionOriginRef.current = null;
+        }
       }
       try {
         if (options.mode === "add") {
@@ -617,7 +707,27 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
         return false;
       }
-      if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+      let targetOrigin: CellOrigin | undefined;
+      try {
+        const footprint = session.footprint();
+        const currentWindow = lastOutcomeRef.current.window;
+        if (footprint !== null && currentWindow !== null) {
+          targetOrigin = autoScrollOriginFor({
+            footprint,
+            window: windowSizeForFootprint(footprint),
+            origin: { x: currentWindow.x, y: currentWindow.y },
+          });
+        }
+      } catch {
+        targetOrigin = undefined;
+      }
+      if (
+        !renderCurrentWindow(session, {
+          source: "session",
+          resetOrigin: false,
+          ...(targetOrigin !== undefined ? { targetOrigin } : {}),
+        })
+      ) {
         return false;
       }
       persistSessionDraft(session);
@@ -630,10 +740,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
     [
       applyOutcome,
+      autoScrollTargetForAdoption,
       getSession,
       renderCurrentWindow,
       replaceSessionAndClearSelection,
       resetTextEditor,
+      windowSizeForFootprint,
     ],
   );
 
