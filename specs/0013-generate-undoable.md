@@ -92,5 +92,5 @@ All user-facing copy is in English.
 - Changing the Worker, its prompt or the request contract.
 - Scrolling to the generated shapes; the scroll position is kept.
 - Disabling or gating concurrent canvas or file edits (`Open`, `Clear`, `Move`, `Undo`, `Redo`)
-  while a generation request is in flight.
+  while a generation request is in flight; spec 0029 now provides this guard.
 - Interactive editing, files and Clear (specs 0007, 0008 and 0012).
