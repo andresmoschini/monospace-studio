@@ -270,6 +270,29 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(selectedText()).toContain("Selected shape: 1");
   });
 
+  it("0026-A3: Cancel restores focus to the trigger only after the shell is no longer inert", () => {
+    render(<App openSession={openSampleSession} />);
+    const trigger = newDiagramButton();
+    const shell = document.querySelector(".studio-shell");
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(shell?.hasAttribute("inert")).toBe(true);
+
+    const originalFocus = HTMLElement.prototype.focus.bind(trigger);
+    let inertWhenFocused: boolean | null = null;
+    const focusSpy = vi.spyOn(trigger, "focus").mockImplementation(() => {
+      inertWhenFocused = shell?.hasAttribute("inert") ?? null;
+      originalFocus();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(inertWhenFocused).toBe(false);
+    expect(shell?.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("0026-A3: the modal traps Tab focus and makes the app shell inert behind it", () => {
     render(<App openSession={openSampleSession} />);
     fireEvent.click(newDiagramButton());

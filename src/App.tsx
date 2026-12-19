@@ -196,6 +196,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const newDiagramDialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef<boolean>(false);
+  const shouldRestoreNewDiagramFocusRef = useRef<boolean>(false);
   const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
@@ -615,6 +616,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   useEffect(() => {
     if (newDiagramModalOpen) {
       newDiagramCancelRef.current?.focus();
+      return;
+    }
+    // The shell is inert while the modal is open; restore focus only after the commit that
+    // removes inert, or the browser ignores the focus call.
+    if (shouldRestoreNewDiagramFocusRef.current) {
+      shouldRestoreNewDiagramFocusRef.current = false;
+      const previousFocus = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previousFocus !== null && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
     }
   }, [newDiagramModalOpen]);
 
@@ -787,16 +799,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }, []);
 
   function closeNewDiagramModal(restoreFocus: boolean): void {
-    setNewDiagramModalOpen(false);
-    if (restoreFocus) {
-      const previousFocus = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (previousFocus !== null && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    } else {
+    shouldRestoreNewDiagramFocusRef.current = restoreFocus;
+    if (!restoreFocus) {
       previousFocusRef.current = null;
     }
+    setNewDiagramModalOpen(false);
   }
 
   // Spec 0026: New diagram opens a fresh empty session through the factory and adopts it
