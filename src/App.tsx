@@ -1953,6 +1953,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     if (key.toLowerCase() === "r") {
       if (
+        event.repeat ||
         !canMutate ||
         plainModifier ||
         event.shiftKey ||

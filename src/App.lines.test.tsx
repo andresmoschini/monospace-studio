@@ -483,6 +483,9 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(false);
     // Uppercase R without Shift (e.g. CapsLock) also works and prevents default
     expect(fireEvent.keyDown(window, { key: "R" })).toBe(false);
+    // Holding R emits repeat keydown events; repeats are ignored so orientation does not flip again
+    expect(fireEvent.keyDown(window, { key: "r", repeat: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "R", repeat: true })).toBe(true);
 
     // Mobile RoadmapDrawer overlay guard
     vi.stubGlobal(
