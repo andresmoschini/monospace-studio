@@ -25,7 +25,7 @@ command (`{ kind: "resize", id, by: { dx, dy } }`), without pointer drag handles
       `Len+` (`Increase length`, `+1` along its active orientation).
   - Hide the resize group when nothing or a `connector` is selected.
   - Disable all visible resize buttons while `mutationsLocked` is active (spec 0029).
-- **Keyboard shortcuts (`src/App.tsx`, `src/shortcuts.ts`, amending spec 0021)**:
+- **Keyboard shortcuts (`src/App.tsx`, amending spec 0021)**:
   - `Shift+ArrowLeft`, `Shift+ArrowRight`, `Shift+ArrowUp`, and `Shift+ArrowDown` (with no `Ctrl`,
     `Meta`, or `Alt` modifiers) resize the selected box in all four directions or the selected line
     along its active axis, calling `event.preventDefault()` when handled.
