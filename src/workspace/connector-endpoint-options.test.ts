@@ -271,6 +271,12 @@ describe("connector endpoint position and offset helpers (spec 0039)", () => {
         terminal: { kind: "arm" },
       }),
     ).toBe(true);
+    expect(
+      canResetEndpoint({
+        at: { kind: "reference", shape: 1, anchor: "right", out: -1 },
+        terminal: { kind: "arm" },
+      }),
+    ).toBe(true);
   });
 
   it("0039-A1 0039-A2 0039-A3: builds exact moveEndpoint and resetEndpoint commands", () => {

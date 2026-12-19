@@ -148,7 +148,9 @@ export function canResetEndpoint(endpoint: ConnectorEndpoint): boolean {
     return false;
   }
   const offset = endpointOffset(endpoint);
-  return offset.dx !== 0 || offset.dy !== 0 || endpointOut(endpoint) !== 0;
+  return (
+    offset.dx !== 0 || offset.dy !== 0 || (endpoint.at.out !== undefined && endpoint.at.out !== 0)
+  );
 }
 
 export function tipValueForTerminal(terminal: ConnectorTerminal): string {
