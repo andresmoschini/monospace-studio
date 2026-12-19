@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -113,7 +114,7 @@ async function generateDiagram(container: HTMLElement): Promise<void> {
 
 describe("App selection and editing (spec 0008)", () => {
   it("0008-A1: clicking an owned cell selects its shape and displays its id; an unowned cell clears it", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(selectedText()).toBe("No shape selected");
 
@@ -127,7 +128,7 @@ describe("App selection and editing (spec 0008)", () => {
   });
 
   it("0008-A2: the four direction controls are disabled with no selection and enabled with one", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     for (const button of moveButtons()) {
       expect(button.hasAttribute("disabled")).toBe(true);
@@ -144,7 +145,7 @@ describe("App selection and editing (spec 0008)", () => {
 
   it("0008-A3: moving updates the rendered picture through session.perform", () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     const original = pictureText();
 
     clickCell(0, 0);
@@ -241,7 +242,7 @@ describe("App selection and editing (spec 0008)", () => {
         ),
       ),
     );
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     await generateDiagram(container);
     clickCell(0, 0);
@@ -254,7 +255,7 @@ describe("App selection and editing (spec 0008)", () => {
   });
 
   it("0008-A5: undo restores the picture and redo reapplies it, with availability from the session", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(namedButton("Undo").disabled).toBe(true);
     expect(namedButton("Redo").disabled).toBe(true);
     const original = pictureText();
@@ -412,7 +413,7 @@ describe("App selection and editing (spec 0008)", () => {
         ),
       ),
     );
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");

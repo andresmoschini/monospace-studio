@@ -27,6 +27,21 @@
   font-size: 0.9rem;
 }
 
+.new-diagram-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+}
+
+.new-diagram-dialog p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.new-diagram-dialog .text-editor-actions {
+  padding-top: 0.15rem;
+}
+
 .text-editor-input {
   width: 100%;
   min-height: 7rem;

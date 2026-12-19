@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { drawing } from "./drawing.ts";
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
@@ -18,7 +19,7 @@ afterEach(() => {
 
 describe("App editor workspace", () => {
   it("toggles the roadmap drawer from the top bar and close button", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.getByTestId("roadmap")).toBeTruthy();
 
@@ -35,7 +36,7 @@ describe("App editor workspace", () => {
   });
 
   it("supports zoom and grid controls while keeping ghost tools planned", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.queryByRole("button", { name: /Hand \/ Pan/i })).toBeNull();
 
@@ -60,7 +61,7 @@ describe("App editor workspace", () => {
       configurable: true,
     });
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const copyButton = screen.getByRole("button", { name: /Copy as Markdown/i });
     fireEvent.click(copyButton);
@@ -81,7 +82,7 @@ describe("App editor workspace", () => {
   });
 
   it("makes the scrollable canvas viewport keyboard focusable", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const viewport = screen.getByRole("main", { name: "Diagram canvas" });
     expect(viewport.tabIndex).toBe(0);
@@ -90,7 +91,7 @@ describe("App editor workspace", () => {
   });
 
   it("links the Merry Shipmas badge and the monospace project reference", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const shipmasLink = screen.getByRole("link", { name: "Merry Shipmas '26" });
     expect(shipmasLink.getAttribute("href")).toBe("https://merryshipmas.com/");

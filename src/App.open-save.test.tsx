@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { drawing } from "./drawing.ts";
 import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
@@ -86,7 +87,7 @@ const LOGIN_FILE = JSON.stringify({
 describe("App open and save files (spec 0007)", () => {
   it("0007-A5: saving as JSON downloads exactly session.serialize() for the current session", async () => {
     const { blobs, downloads } = stubDownloads();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const session = MonospaceSession.open(drawing);
     let expected: string;
@@ -106,7 +107,7 @@ describe("App open and save files (spec 0007)", () => {
 
   it("0007-A6: saving as text downloads the complete diagram rendered over its footprint", async () => {
     const { blobs, downloads } = stubDownloads();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const session = MonospaceSession.open(drawing);
     let expected: string;
@@ -127,7 +128,7 @@ describe("App open and save files (spec 0007)", () => {
 
   it("0007-A1 0007-A2: choosing a valid .json file opens it through the session factory, replaces the picture and selection, and starts with empty history", async () => {
     const openSpy = vi.spyOn(MonospaceSession, "open");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
     expect(input.getAttribute("accept")).toBe(".json");
@@ -153,7 +154,7 @@ describe("App open and save files (spec 0007)", () => {
 
   it("0007-A4 0007-A6: opening an empty-diagram file succeeds and renders an empty canvas; saving it as text downloads an empty file", async () => {
     const { blobs } = stubDownloads();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     chooseJsonFile(JSON.stringify({ next_id: 1, shapes: [] }));
     await waitFor(() => {
@@ -181,7 +182,7 @@ describe("App open and save files (spec 0007)", () => {
         ),
       ),
     );
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
@@ -203,7 +204,7 @@ describe("App open and save files (spec 0007)", () => {
 
   it("0007-A3: an invalid file shows the refusal as a visible alert and leaves the previous session and picture unchanged", async () => {
     const { blobs } = stubDownloads();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(pictureText()).toContain("Hello");
 
     const session = MonospaceSession.open(drawing);
@@ -231,7 +232,7 @@ describe("App open and save files (spec 0007)", () => {
   });
 
   it("0007-A3: a file whose text cannot be read shows the error as an alert and keeps the picture", async () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(pictureText()).toContain("Hello");
 
     const file = new File(["unused"], "diagram.json", { type: "application/json" });

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { STARTER_PROMPTS } from "./workspace/starter-prompts.ts";
 
 beforeEach(() => {
@@ -99,7 +100,7 @@ function extractReducedMotionBlock(css: string): string {
 describe("App prompt bar ergonomics (spec 0018)", () => {
   it("0018-A1: telemetry renders in its own row outside .prompt-bar-main", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse()));
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
     fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
@@ -121,7 +122,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
   it("0018-A2: Enter submits through the form path, Shift+Enter does not submit, and blank prompts still validate", async () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse());
     vi.stubGlobal("fetch", fetchFn);
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
     expect(fireEvent.keyDown(promptInput(), { key: "Enter", shiftKey: true })).toBe(true);
@@ -157,7 +158,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
         }),
     );
     vi.stubGlobal("fetch", fetchFn);
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
     fireEvent.keyDown(promptInput(), { key: "Enter" });
@@ -183,7 +184,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
           }),
       ),
     );
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.queryByTestId("prompt-spinner")).toBeNull();
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
@@ -210,7 +211,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
 
   it("0018-A3: spinner appears while generating and disappears after an error", async () => {
     const pending = stubDeferredFetch();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.queryByTestId("prompt-spinner")).toBeNull();
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
@@ -227,7 +228,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
   it("0018-A4: starter chips render, fill and focus the textarea, and do not auto-submit", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     expect(STARTER_PROMPTS.length).toBeGreaterThanOrEqual(3);
     const main = container.querySelector(".prompt-bar-main");
@@ -261,7 +262,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
 
   it("0018-A5: starter chips are disabled while generating and re-enabled after it settles", async () => {
     const pending = stubDeferredFetch();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expectAllStarterChipsDisabled(false);
 
@@ -279,7 +280,7 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
 
   it("0018-A5: starter chips re-enable after an error settles", async () => {
     const pending = stubDeferredFetch();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.change(promptInput(), { target: { value: "a login box" } });
     fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));

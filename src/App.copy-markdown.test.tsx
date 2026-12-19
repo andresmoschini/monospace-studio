@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { drawing } from "./drawing.ts";
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
@@ -54,7 +55,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     expect(copyButton().disabled).toBe(true);
     cleanup();
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(screen.queryByRole("button", { name: /Copy diagram as text/i })).toBeNull();
     expect(copyButton().disabled).toBe(false);
 
@@ -68,7 +69,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const session = MonospaceSession.open(drawing);
     let completeText: string;
@@ -109,7 +110,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     ) {
       downloads.push(this.download);
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const session = MonospaceSession.open(drawing);
     let completeText: string;
@@ -134,7 +135,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.click(copyButton());
 
@@ -149,7 +150,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       value: undefined,
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.click(copyButton());
 
@@ -169,7 +170,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.click(copyButton());
     await waitFor(() => {
@@ -199,7 +200,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       value: { writeText: writeTextResolve },
       configurable: true,
     });
-    const first = render(<App />);
+    const first = render(<App openSession={openSampleSession} />);
 
     fireEvent.click(copyButton());
     first.unmount();
@@ -218,7 +219,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       value: { writeText: writeTextReject },
       configurable: true,
     });
-    const second = render(<App />);
+    const second = render(<App openSession={openSampleSession} />);
 
     fireEvent.click(copyButton());
     await waitFor(() => {

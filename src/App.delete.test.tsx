@@ -4,6 +4,7 @@ import type { Description, OpenSession, WindowRect } from "./session/diagram-ses
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -131,7 +132,7 @@ describe("App delete selected shape (spec 0019)", () => {
     expect(deleteButton().disabled).toBe(true);
     first.unmount();
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(deleteButton().disabled).toBe(true);
     const original = pictureText();
     clickCell(0, 0);
@@ -146,7 +147,7 @@ describe("App delete selected shape (spec 0019)", () => {
   });
 
   it("0019-A2: Undo restores the deleted shape with selection and Redo removes it again", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     clickCell(0, 0);
     const original = pictureText();
 
@@ -247,7 +248,7 @@ describe("App delete selected shape (spec 0019)", () => {
 
   it("0019-A4: a recorded deletion clears the telemetry badge", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse()));
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
@@ -306,7 +307,7 @@ describe("App delete selected shape (spec 0019)", () => {
   });
 
   it("0019-A1: the delete-shape ghost tool is retired", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(screen.queryByRole("button", { name: /Delete shape/i })).toBeNull();
   });
 });

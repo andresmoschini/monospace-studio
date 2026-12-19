@@ -11,14 +11,6 @@ export interface GhostTool {
 // when its feature lands (issues #33–#36).
 export const COMING_NEXT_TOOLS: readonly GhostTool[] = [
   {
-    id: "new-diagram",
-    icon: "✦",
-    label: "New diagram",
-    badge: "NEXT",
-    horizon: "next",
-    hint: "Planned next: start a new empty diagram, with confirmation.",
-  },
-  {
     id: "change-stroke",
     icon: "◐",
     label: "Change stroke",

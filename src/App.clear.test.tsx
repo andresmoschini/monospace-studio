@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -102,7 +103,7 @@ describe("App clear canvas (spec 0012)", () => {
   it("0012-A1 0012-A2 0012-A3: Clear dispatches one clear, empties, and Undo/Redo restore and empty again", () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const confirmSpy = vi.spyOn(window, "confirm");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const original = pictureText();
     clickCell(0, 0);
@@ -168,7 +169,7 @@ describe("App clear canvas (spec 0012)", () => {
         }),
       );
     vi.stubGlobal("fetch", fetchFn);
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     const prompt = screen.getByPlaceholderText(
       "A login box with a field above a button, both inside a frame",

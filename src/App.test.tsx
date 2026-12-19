@@ -6,6 +6,9 @@ import { MonospaceSession } from "monospace-wasm";
 import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
+import type { OpenSession } from "./session/diagram-session.ts";
 import { drawing } from "./drawing.ts";
 import { windowSizeFor } from "./canvas/geometry.ts";
 import { rulerYWidthFor } from "./canvas/rulers.ts";
@@ -89,7 +92,7 @@ function submitPrompt(container: HTMLElement, prompt: string): void {
 describe("App", () => {
   it("0003-A2: renders the complete initial drawing without trimming", () => {
     stubViewport();
-    const { container } = render(<App />);
+    const { container } = render(<App openSession={openSampleSession} />);
 
     expect(screen.getByRole("heading", { name: "Monospace Studio" })).toBeTruthy();
 
@@ -103,6 +106,24 @@ describe("App", () => {
     expect(text).toContain("Hello");
     expect(text).toContain("World!");
     expect(container.querySelector("pre")).toBe(output);
+  });
+
+  it("0026-A5: a fresh render opens an empty diagram without importing drawing.ts", () => {
+    stubViewport();
+    const root = process.cwd();
+    const appSource = readFileSync(join(root, "src", "App.tsx"), "utf8");
+    expect(appSource).not.toContain("drawing.ts");
+
+    const openSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
+    render(<App openSession={openSpy} />);
+
+    expect(openSpy.mock.calls[0]?.[0]).toEqual({ next_id: 1, shapes: [] });
+    const text = screen.getByTestId("diagram-output").textContent ?? "";
+    expect(text).not.toContain("Hello");
+    expect(text).not.toContain("World!");
+    expect(text.trim()).toBe("");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("0003-A2: keeps the drawing as a typed literal, never as JSON text", () => {
@@ -119,7 +140,7 @@ describe("App", () => {
 
   it("0003-A3: stores owners in state sized to the visible window", () => {
     stubViewport();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(screen.getByTestId("owners-summary").textContent).toContain(
       `${EXPECTED_WINDOW.height} rows x ${EXPECTED_WINDOW.width} columns`,
@@ -230,7 +251,7 @@ describe("App", () => {
 
     const { container, unmount } = render(
       <StrictMode>
-        <App />
+        <App openSession={openSampleSession} />
       </StrictMode>,
     );
 
@@ -275,7 +296,7 @@ describe("App", () => {
     vi.stubGlobal("fetch", fetchFn);
     stubViewport();
 
-    const { container, unmount } = render(<App />);
+    const { container, unmount } = render(<App openSession={openSampleSession} />);
     submitPrompt(container, "draw a login box");
     expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
 

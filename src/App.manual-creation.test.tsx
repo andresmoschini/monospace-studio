@@ -9,6 +9,7 @@ import type {
 } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -136,7 +137,7 @@ describe("App basic manual creation (spec 0025)", () => {
       ),
     );
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
@@ -289,7 +290,7 @@ describe("App basic manual creation (spec 0025)", () => {
 
   it("0025-A2: Add connector is disabled with fewer than two boxes and enables once two boxes exist", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     openJsonFile(JSON.stringify({ next_id: 2, shapes: [BOX_ONE] }));
     await waitFor(() => {
       expect(pictureText()).toContain("One");
@@ -532,7 +533,7 @@ describe("App basic manual creation (spec 0025)", () => {
             }),
         ),
       );
-      const rendered = render(<App />);
+      const rendered = render(<App openSession={openSampleSession} />);
       openJsonFile(JSON.stringify({ next_id: 3, shapes: [BOX_ONE, BOX_TWO] }));
       await waitFor(() => {
         expect(pictureText()).toContain("One");
@@ -658,7 +659,7 @@ describe("App basic manual creation (spec 0025)", () => {
 
   it("0025-A4: Duplicate clones a selected box shifted by (+2, +1), selects the clone, and is undoable/redoable", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     openJsonFile(
       JSON.stringify({
         next_id: 2,
@@ -711,7 +712,7 @@ describe("App basic manual creation (spec 0025)", () => {
 
   it("0025-A4: Duplicate clones a selected line and an unattached point connector shifted by (+2, +1)", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     openJsonFile(
       JSON.stringify({
         next_id: 3,
@@ -914,7 +915,7 @@ describe("App basic manual creation (spec 0025)", () => {
   });
 
   it("0025-A1: the draw-shape ghost tool is retired", () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     expect(screen.queryByRole("button", { name: /Draw Shape/i })).toBeNull();
   });
 });

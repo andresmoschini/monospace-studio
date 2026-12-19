@@ -36,6 +36,8 @@ export interface ToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
+  newDiagramDisabled: boolean;
+  onNewDiagram: () => void;
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
   onSaveText: () => void;
@@ -70,6 +72,8 @@ export function Toolbar({
   onUndo,
   onRedo,
   onClear,
+  newDiagramDisabled,
+  onNewDiagram,
   onOpenFile,
   onSaveJson,
   onSaveText,
@@ -133,6 +137,18 @@ export function Toolbar({
 
       <div className="toolbar-section">
         <p className="toolbar-heading">File</p>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={newDiagramDisabled}
+          onClick={onNewDiagram}
+          title="Start a new empty diagram"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ✦
+          </span>
+          <span className="tool-label">New diagram</span>
+        </button>
         <label
           className="tool-btn tool-btn-file"
           title="Open a saved diagram description (.json) from your device"

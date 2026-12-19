@@ -4,6 +4,7 @@ import type { Description, OpenSession, WindowRect } from "./session/diagram-ses
 import { FakeSession } from "./test/support/fake-session.ts";
 import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -294,7 +295,7 @@ describe("App edit selected shape text (spec 0020)", () => {
     );
     vi.stubGlobal("fetch", fetchFn);
     cleanup();
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
       { target: { value: "a login box" } },
@@ -335,7 +336,7 @@ describe("App edit selected shape text (spec 0020)", () => {
   });
 
   it("0020-A4: Undo restores the previous text and Redo reapplies it", async () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
     const file = new File(
       [
@@ -487,7 +488,7 @@ describe("App edit selected shape text (spec 0020)", () => {
     );
     vi.stubGlobal("fetch", fetchFn);
 
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
       { target: { value: "a login box" } },
@@ -536,7 +537,7 @@ describe("App edit selected shape text (spec 0020)", () => {
   });
 
   it("0020-A2: closes the text editor on session replacement, Delete, Clear, and Undo", async () => {
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     // Delete while modal is open
     doubleClickCell(0, 0);

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { drawing } from "./drawing.ts";
 import { MAX_SHARE_URL_LENGTH, decodeDiagramHash, encodeDiagramHash } from "./share/url-codec.ts";
 import type { OpenSession } from "./session/diagram-session.ts";
@@ -152,7 +153,7 @@ describe("App share diagram URL (spec 0024)", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
 
     expect(shareButton().disabled).toBe(false);
     fireEvent.click(shareButton());
@@ -224,7 +225,7 @@ describe("App share diagram URL (spec 0024)", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
 
     const alert = await screen.findByRole("alert");
@@ -237,7 +238,7 @@ describe("App share diagram URL (spec 0024)", () => {
     window.history.replaceState(null, "", hash);
     render(
       <StrictMode>
-        <App />
+        <App openSession={openSampleSession} />
       </StrictMode>,
     );
 
@@ -259,7 +260,7 @@ describe("App share diagram URL (spec 0024)", () => {
       await encodeDiagramHash("not json"),
     ]) {
       window.history.replaceState(null, "", hash);
-      const view = render(<App />);
+      const view = render(<App openSession={openSampleSession} />);
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain("Invalid shared diagram link");
       expect(typeText()).toContain("Hello");
@@ -272,7 +273,7 @@ describe("App share diagram URL (spec 0024)", () => {
     const hash = await encodeDiagramHash(SHARED_DIAGRAM);
     const urlWithHash = `${window.location.pathname}?ref=test${hash}`;
     window.history.replaceState(null, "", urlWithHash);
-    render(<App />);
+    render(<App openSession={openSampleSession} />);
     await waitFor(() => {
       expect(typeText()).toContain("Shared text");
     });
@@ -311,7 +312,7 @@ describe("App share diagram URL (spec 0024)", () => {
     // 1. Clear during pending decode prevents stale hash adoption and skips openSession.
     window.history.replaceState(null, "", hash);
     const clearDefer = stubDeferredStream("DecompressionStream");
-    const clearOpenSpy = vi.fn<OpenSession>((desc) => openWasmSession(desc));
+    const clearOpenSpy = vi.fn<OpenSession>((desc) => openSampleSession(desc));
     const clearView = render(<App openSession={clearOpenSpy} />);
     await clearDefer.started;
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
@@ -373,7 +374,7 @@ describe("App share diagram URL (spec 0024)", () => {
         abortedSessions.push(session);
         return session;
       }
-      return openWasmSession(desc);
+      return openSampleSession(desc);
     });
     render(<App openSession={postOpenSpy} />);
     await waitFor(() => {
@@ -395,7 +396,7 @@ describe("App share diagram URL (spec 0024)", () => {
       value: { writeText },
       configurable: true,
     });
-    const clipboardView = render(<App />);
+    const clipboardView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
     const copiedButton = await screen.findByRole("button", { name: "Copied link" });
     fireEvent.click(copiedButton);
@@ -477,7 +478,7 @@ describe("App share diagram URL (spec 0024)", () => {
         }
       },
     );
-    const encodeView = render(<App />);
+    const encodeView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
     fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
     const encodeAlert = await screen.findByRole("alert");
@@ -494,7 +495,7 @@ describe("App share diagram URL (spec 0024)", () => {
       configurable: true,
     });
     const compressDefer = stubDeferredStream("CompressionStream");
-    const unmountCompressView = render(<App />);
+    const unmountCompressView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
     await compressDefer.started;
     unmountCompressView.unmount();
@@ -510,7 +511,7 @@ describe("App share diagram URL (spec 0024)", () => {
       value: { writeText: resolveClipboardWrite },
       configurable: true,
     });
-    const resolveClipboardView = render(<App />);
+    const resolveClipboardView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
     await waitFor(() => {
       expect(resolveClipboardWrite).toHaveBeenCalledTimes(1);
@@ -528,7 +529,7 @@ describe("App share diagram URL (spec 0024)", () => {
       value: { writeText: pendingClipboardWrite },
       configurable: true,
     });
-    const unmountClipboardView = render(<App />);
+    const unmountClipboardView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
     await waitFor(() => {
       expect(pendingClipboardWrite).toHaveBeenCalledTimes(1);

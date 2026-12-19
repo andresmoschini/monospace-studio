@@ -37,6 +37,9 @@ export interface DiagramSession {
 
 export type OpenSession = (description: Description | string) => DiagramSession;
 
+// Spec 0026: the fresh-start diagram, opened through the session factory like any other.
+export const EMPTY_DESCRIPTION: Description = { next_id: 1, shapes: [] };
+
 // Prompt-safe free: calling it on null, or on a session that was already
 // freed, is a no-op instead of masking the caller's flow with a throw.
 export function freeDiagramSession(session: DiagramSession | null): void {
