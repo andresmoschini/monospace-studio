@@ -154,6 +154,14 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
 
 const browserFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
 
+function dialogFocusableElements(dialog: HTMLElement): HTMLElement[] {
+  return Array.from(
+    dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  );
+}
+
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
   // instead of mocking the monospace-wasm package module.
@@ -185,6 +193,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const viewportRef = useRef<HTMLElement | null>(null);
   const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
   const newDiagramCancelRef = useRef<HTMLButtonElement | null>(null);
+  const newDiagramDialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef<boolean>(false);
   const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
@@ -1295,6 +1304,34 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (event.key === "Escape") {
         event.preventDefault();
         handleCancelNewDiagram();
+        return;
+      }
+      const dialog = newDiagramDialogRef.current;
+      if (event.key === "Tab") {
+        event.preventDefault();
+        if (dialog === null) {
+          return;
+        }
+        const focusable = dialogFocusableElements(dialog);
+        if (focusable.length === 0) {
+          return;
+        }
+        const active = document.activeElement;
+        const currentIndex = active instanceof HTMLElement ? focusable.indexOf(active) : -1;
+        const nextIndex = event.shiftKey
+          ? currentIndex <= 0
+            ? focusable.length - 1
+            : currentIndex - 1
+          : currentIndex === -1 || currentIndex === focusable.length - 1
+            ? 0
+            : currentIndex + 1;
+        focusable[nextIndex]?.focus();
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        if (dialog === null || !(event.target instanceof Node) || !dialog.contains(event.target)) {
+          event.preventDefault();
+        }
       }
       return;
     }
@@ -1500,136 +1537,183 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       : null;
 
   return (
-    <div className="studio-shell">
-      <TopBar
-        hasError={outcome.error !== null}
-        roadmapOpen={roadmapOpen}
-        shareCopied={shareFeedback.value}
-        shareDisabled={activeSession === null}
-        onToggleRoadmap={() => setRoadmapOpen((open) => !open)}
-        onShare={() => {
-          void handleShare();
-        }}
-      />
-
-      <div className="studio-body">
-        <Toolbar
-          diagramCopied={diagramFeedback.value}
-          diagramDisabled={outcome.picture === null}
-          copyDisabled={copyDisabled}
-          onCopyDiagram={handleCopyDiagram}
-          zoomPercent={zoomPercent}
-          onCycleZoom={handleCycleZoom}
-          showGrid={showGrid}
-          onToggleGrid={() => setShowGrid((visible) => !visible)}
-          selectedShapeId={selectedShapeId}
-          deleteDisabled={deleteDisabled}
-          editTextDisabled={editTextDisabled}
-          addBoxDisabled={addBoxDisabled}
-          addConnectorDisabled={addConnectorDisabled}
-          addConnectorActive={addConnectorMode}
-          duplicateDisabled={duplicateDisabled}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          clearDisabled={clearDisabled}
-          onMove={handleMoveShape}
-          onDelete={handleDeleteShape}
-          onEditText={handleEditText}
-          onAddBox={handleAddBox}
-          onAddConnector={handleToggleAddConnector}
-          onDuplicate={handleDuplicate}
-          onUndo={() => handleHistoryStep("undo")}
-          onRedo={() => handleHistoryStep("redo")}
-          onClear={handleClear}
-          newDiagramDisabled={false}
-          onNewDiagram={handleNewDiagramClick}
-          onOpenFile={(file) => {
-            void handleOpenFile(file);
+    <>
+      <div className="studio-shell" inert={newDiagramModalOpen ? true : undefined}>
+        <TopBar
+          hasError={outcome.error !== null}
+          roadmapOpen={roadmapOpen}
+          shareCopied={shareFeedback.value}
+          shareDisabled={activeSession === null}
+          onToggleRoadmap={() => setRoadmapOpen((open) => !open)}
+          onShare={() => {
+            void handleShare();
           }}
-          onSaveJson={handleSaveJson}
-          onSaveText={handleSaveText}
-          onGhostToolClick={handleGhostToolClick}
         />
 
-        <div className="canvas-column">
-          <PromptBar
-            prompt={generation.prompt}
-            isGenerating={generation.isGenerating}
-            generationError={generation.generationError}
-            telemetry={generation.telemetry}
-            mode={effectiveGenerationMode}
-            hasShapes={hasShapes}
-            onPromptChange={generation.setPrompt}
-            onModeChange={setGenerationMode}
-            onSubmit={(event) => {
-              cancelConnectorPickMode();
-              const mode = effectiveGenerationMode;
-              let occupied: OccupiedRect | null = null;
-              let currentDiagram: string | null = null;
-              const session = getSession();
-              if (mode === "add" && session !== null) {
-                try {
-                  occupied = session.footprint();
-                } catch {
-                  occupied = null;
-                }
-              }
-              if (mode === "modify" && session !== null) {
-                try {
-                  currentDiagram = session.serialize();
-                } catch (error) {
-                  event.preventDefault();
-                  showSessionActionError(error);
-                  return;
-                }
-              }
-              void generation.submit(event, { mode, occupied, currentDiagram });
+        <div className="studio-body">
+          <Toolbar
+            diagramCopied={diagramFeedback.value}
+            diagramDisabled={outcome.picture === null}
+            copyDisabled={copyDisabled}
+            onCopyDiagram={handleCopyDiagram}
+            zoomPercent={zoomPercent}
+            onCycleZoom={handleCycleZoom}
+            showGrid={showGrid}
+            onToggleGrid={() => setShowGrid((visible) => !visible)}
+            selectedShapeId={selectedShapeId}
+            deleteDisabled={deleteDisabled}
+            editTextDisabled={editTextDisabled}
+            addBoxDisabled={addBoxDisabled}
+            addConnectorDisabled={addConnectorDisabled}
+            addConnectorActive={addConnectorMode}
+            duplicateDisabled={duplicateDisabled}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            clearDisabled={clearDisabled}
+            onMove={handleMoveShape}
+            onDelete={handleDeleteShape}
+            onEditText={handleEditText}
+            onAddBox={handleAddBox}
+            onAddConnector={handleToggleAddConnector}
+            onDuplicate={handleDuplicate}
+            onUndo={() => handleHistoryStep("undo")}
+            onRedo={() => handleHistoryStep("redo")}
+            onClear={handleClear}
+            newDiagramDisabled={false}
+            onNewDiagram={handleNewDiagramClick}
+            onOpenFile={(file) => {
+              void handleOpenFile(file);
             }}
+            onSaveJson={handleSaveJson}
+            onSaveText={handleSaveText}
+            onGhostToolClick={handleGhostToolClick}
           />
 
-          {addConnectorMode ? (
-            <p className="connector-status" role="status">
-              {connectorSourceId === null
-                ? "Click source box (Esc to cancel)"
-                : "Click target box (Esc to cancel)"}
-            </p>
-          ) : null}
+          <div className="canvas-column">
+            <PromptBar
+              prompt={generation.prompt}
+              isGenerating={generation.isGenerating}
+              generationError={generation.generationError}
+              telemetry={generation.telemetry}
+              mode={effectiveGenerationMode}
+              hasShapes={hasShapes}
+              onPromptChange={generation.setPrompt}
+              onModeChange={setGenerationMode}
+              onSubmit={(event) => {
+                cancelConnectorPickMode();
+                const mode = effectiveGenerationMode;
+                let occupied: OccupiedRect | null = null;
+                let currentDiagram: string | null = null;
+                const session = getSession();
+                if (mode === "add" && session !== null) {
+                  try {
+                    occupied = session.footprint();
+                  } catch {
+                    occupied = null;
+                  }
+                }
+                if (mode === "modify" && session !== null) {
+                  try {
+                    currentDiagram = session.serialize();
+                  } catch (error) {
+                    event.preventDefault();
+                    showSessionActionError(error);
+                    return;
+                  }
+                }
+                void generation.submit(event, { mode, occupied, currentDiagram });
+              }}
+            />
 
-          <CanvasViewport
-            viewportRef={viewportRef}
-            probeRef={probeRef}
-            rulerXRef={rulerXRef}
-            rulerYRef={rulerYRef}
-            showGrid={showGrid}
-            canvasStyle={canvasStyle}
-            error={outcome.error}
-            pictureText={outcome.picture?.text ?? null}
-            owners={outcome.owners}
-            selectedShapeId={selectedShapeId}
-            renderedWindow={renderedWindow}
-            originX={originX}
-            originY={originY}
-            scrollableSizePx={outcome.scrollableSizePx}
-            rulerWidth={outcome.rulerWidth}
-            charWidth={charWidth}
-            lineHeight={lineHeight}
-            columnRuler={columnRuler}
-            rowRuler={rowRuler}
-            onCellPress={handleCellPress}
-            onCellDoubleClick={handleCellDoubleClick}
+            {addConnectorMode ? (
+              <p className="connector-status" role="status">
+                {connectorSourceId === null
+                  ? "Click source box (Esc to cancel)"
+                  : "Click target box (Esc to cancel)"}
+              </p>
+            ) : null}
+
+            <CanvasViewport
+              viewportRef={viewportRef}
+              probeRef={probeRef}
+              rulerXRef={rulerXRef}
+              rulerYRef={rulerYRef}
+              showGrid={showGrid}
+              canvasStyle={canvasStyle}
+              error={outcome.error}
+              pictureText={outcome.picture?.text ?? null}
+              owners={outcome.owners}
+              selectedShapeId={selectedShapeId}
+              renderedWindow={renderedWindow}
+              originX={originX}
+              originY={originY}
+              scrollableSizePx={outcome.scrollableSizePx}
+              rulerWidth={outcome.rulerWidth}
+              charWidth={charWidth}
+              lineHeight={lineHeight}
+              columnRuler={columnRuler}
+              rowRuler={rowRuler}
+              onCellPress={handleCellPress}
+              onCellDoubleClick={handleCellDoubleClick}
+            />
+          </div>
+
+          <RoadmapDrawer
+            open={roadmapOpen}
+            highlightedHorizon={highlightFeedback.value}
+            onClose={() => setRoadmapOpen(false)}
           />
         </div>
 
-        <RoadmapDrawer
-          open={roadmapOpen}
-          highlightedHorizon={highlightFeedback.value}
-          onClose={() => setRoadmapOpen(false)}
+        {editingShapeId !== null ? (
+          <div className="text-editor-backdrop">
+            <div
+              className="text-editor-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="text-editor-title"
+              onKeyDown={handleTextEditorKeyDown}
+            >
+              <h2 id="text-editor-title">Edit box text</h2>
+              <textarea
+                ref={textEditorRef}
+                className="text-editor-input"
+                aria-label="Box text"
+                rows={5}
+                value={editingText}
+                onChange={(event) => setEditingText(event.target.value)}
+              />
+              {editingError !== null ? (
+                <p className="text-editor-error" role="alert">
+                  {editingError}
+                </p>
+              ) : null}
+              <div className="text-editor-actions">
+                <button type="button" onClick={handleSaveTextEdit}>
+                  Save
+                </button>
+                <button type="button" onClick={handleCancelTextEdit}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        <StatusBar
+          ownersSummary={ownersSummary}
+          rowCount={rowCount}
+          colCount={colCount}
+          originX={originX}
+          originY={originY}
+          hasError={outcome.error !== null}
         />
       </div>
 
       {newDiagramModalOpen ? (
         <div className="text-editor-backdrop">
           <div
+            ref={newDiagramDialogRef}
             className="text-editor-dialog new-diagram-dialog"
             role="dialog"
             aria-modal="true"
@@ -1651,50 +1735,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           </div>
         </div>
       ) : null}
-
-      {editingShapeId !== null ? (
-        <div className="text-editor-backdrop">
-          <div
-            className="text-editor-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="text-editor-title"
-            onKeyDown={handleTextEditorKeyDown}
-          >
-            <h2 id="text-editor-title">Edit box text</h2>
-            <textarea
-              ref={textEditorRef}
-              className="text-editor-input"
-              aria-label="Box text"
-              rows={5}
-              value={editingText}
-              onChange={(event) => setEditingText(event.target.value)}
-            />
-            {editingError !== null ? (
-              <p className="text-editor-error" role="alert">
-                {editingError}
-              </p>
-            ) : null}
-            <div className="text-editor-actions">
-              <button type="button" onClick={handleSaveTextEdit}>
-                Save
-              </button>
-              <button type="button" onClick={handleCancelTextEdit}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <StatusBar
-        ownersSummary={ownersSummary}
-        rowCount={rowCount}
-        colCount={colCount}
-        originX={originX}
-        originY={originY}
-        hasError={outcome.error !== null}
-      />
-    </div>
+    </>
   );
 }

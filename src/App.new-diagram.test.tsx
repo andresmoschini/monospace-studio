@@ -270,6 +270,33 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(selectedText()).toContain("Selected shape: 1");
   });
 
+  it("0026-A3: the modal traps Tab focus and makes the app shell inert behind it", () => {
+    render(<App openSession={openSampleSession} />);
+    fireEvent.click(newDiagramButton());
+    const dialog = screen.getByRole("dialog", { name: "New empty diagram" });
+    const shell = document.querySelector(".studio-shell");
+    expect(shell?.hasAttribute("inert")).toBe(true);
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const start = screen.getByRole("button", { name: "Start empty diagram" });
+    expect(document.activeElement).toBe(cancel);
+
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(start);
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(start);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const clearButton = screen.getByRole("button", { name: "Clear" });
+    expect(clearButton.closest("[inert]")).toBe(shell);
+    expect(fireEvent.keyDown(clearButton, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(clearButton, { key: " " })).toBe(false);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(shell?.hasAttribute("inert")).toBe(false);
+  });
+
   it("0026-A4: a throwing open keeps the previous session, picture and selection and shows the alert", () => {
     let calls = 0;
     const openSession: OpenSession = (desc) => {
