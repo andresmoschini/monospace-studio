@@ -42,6 +42,10 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
     opens the spec 0020 text editor modal without inserting a newline. No-op without calling
     `preventDefault()` when nothing or a non-box (`line`/`connector`) is selected, modifiers are
     held, or focus is on an interactive control.
+  - `R` (without `Ctrl`, `Meta`, `Alt`, or `Shift`): amended by spec 0037 to rotate the selected
+    `line` between vertical and horizontal (calling `event.preventDefault()` when handled), under
+    the same guards and the spec 0029 mutation lock. No-op without calling `preventDefault()` when
+    nothing or a non-line (`box`/`connector`) is selected, or when modifiers are held.
   - `Ctrl+Z` / `Cmd+Z` (without `Shift`, `Alt`): invokes Undo when `canUndo` is true (prevents
     default browser undo when handled).
   - `Ctrl+Shift+Z` / `Cmd+Shift+Z` / `Ctrl+Y` (without `Alt`; `Cmd+Y` is ignored): invokes Redo when

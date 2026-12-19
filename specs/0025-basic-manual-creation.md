@@ -85,7 +85,8 @@ Issue: #65 (tracker #70).
 
 ## Out of scope
 
-- `Add line` button, freeform dragging to create shapes, or resizing new boxes on creation.
+- Freeform dragging to create shapes or resizing new boxes on creation (`Add line` was added by spec
+  0037).
 - Re-attaching, detaching, or manually editing connector endpoints (issue #41).
 - Duplicating attached connectors.
 - Standalone text-only tool (`monospace#492`).
