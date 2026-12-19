@@ -1,7 +1,7 @@
 ---
 id: 0039
 title: Connector endpoint position, offset, standoff, and reset
-status: draft
+status: implemented
 ---
 
 # 0039 — Connector endpoint position, offset, standoff, and reset
