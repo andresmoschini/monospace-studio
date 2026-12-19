@@ -1,24 +1,32 @@
 import type {
+  Anchor,
   Command,
   Description,
   DescriptionBoxShape,
   DescriptionConnectorShape,
   DescriptionShape,
+  Direction,
+  End,
   Footprint,
   RenderedPicture,
   ShapeInput,
+  Terminal,
   WindowRect,
 } from "monospace-wasm";
 
 export type {
+  Anchor,
   Command,
   Description,
   DescriptionBoxShape,
   DescriptionConnectorShape,
   DescriptionShape,
+  Direction,
+  End,
   Footprint,
   RenderedPicture,
   ShapeInput,
+  Terminal,
   WindowRect,
 };
 

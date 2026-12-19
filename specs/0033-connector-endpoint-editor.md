@@ -1,7 +1,7 @@
 ---
 id: 0033
 title: Edit a selected connector's endpoint anchors and terminal tips
-status: draft
+status: implemented
 ---
 
 # 0033 — Edit a selected connector's endpoint anchors and terminal tips
