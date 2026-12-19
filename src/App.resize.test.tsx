@@ -471,9 +471,11 @@ describe("App resize controls (spec 0036)", () => {
 
     // RoadmapDrawer target guard
     const roadmapDrawer = document.querySelector("#roadmap-drawer");
-    if (roadmapDrawer !== null) {
-      expect(fireEvent.keyDown(roadmapDrawer, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    expect(roadmapDrawer).not.toBeNull();
+    if (roadmapDrawer === null) {
+      throw new Error("#roadmap-drawer not found");
     }
+    expect(fireEvent.keyDown(roadmapDrawer, { key: "ArrowRight", shiftKey: true })).toBe(true);
 
     // Mobile RoadmapDrawer overlay guard (roadmap starts open)
     vi.stubGlobal(
