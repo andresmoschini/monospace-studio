@@ -10,30 +10,31 @@ status: draft
 
 After a generation candidate is accepted, the user should see the result even when it landed outside
 the current viewport or nearly outside it. The rule is deliberately narrow: scroll only when the
-resulting diagram footprint is effectively not visible, defined as **0 visible columns or 0 or 1
-visible rows of the footprint**, and then move by the **minimum** cells needed to reveal the
-footprint block, never by jumping to its top-left unconditionally. Builds on spec 0030 for negative
-coordinates and on the existing generation application path.
+accepted candidate's footprint block is effectively not visible, defined as **0 visible columns or 0
+or 1 visible rows of that block**, and then move by the **minimum** cells needed to reveal the
+block, never by jumping to its top-left unconditionally. The candidate block drives the trigger and
+the target even when the existing diagram is visible; the full resulting footprint only bounds the
+clamp. Builds on spec 0030 for negative coordinates and on the existing generation application path.
 
 ### Trigger
 
-Use the resulting session's `footprint()` after the accepted candidate has been applied and the
-candidate render succeeded. The footprint bounding box is inclusive:
-`[fminX..fmaxX] × [fminY..fmaxY]`. The currently visible window is
+Use the accepted candidate's footprint block, captured before the candidate is consumed by the
+import/replace path, for the trigger and the minimal target. The candidate bounding box is
+inclusive: `[fminX..fmaxX] × [fminY..fmaxY]`. The currently visible window is
 `[originX..originX + width - 1] × [originY..originY + height - 1]`.
 
 - `visibleCols = max(0, min(fmaxX, originX + width - 1) - max(fminX, originX) + 1)`
 - `visibleRows = max(0, min(fmaxY, originY + height - 1) - max(fminY, originY) + 1)`
-- If the footprint is `null` (empty diagram), do nothing.
+- If the candidate block is `null` (empty diagram), do nothing.
 - Scroll **only** when `visibleCols === 0 || visibleRows <= 1`.
-- If at least 1 column and at least 2 rows of the footprint are already visible, do not move at all,
-  even when other parts of the footprint are off-screen.
+- If at least 1 column and at least 2 rows of the candidate block are already visible, do not move
+  at all, even when existing shapes or other parts of the result are off-screen.
 
 ### Minimal target per axis
 
 Compute each axis independently in one pure helper (`n` = visible window cells on the axis,
-`[fmin, fmax]` = footprint cells on that axis, `o` = current origin, inclusive last visible cell
-`end = o + n - 1`):
+`[fmin, fmax]` = candidate block cells on that axis, `o` = current origin, inclusive last visible
+cell `end = o + n - 1`):
 
 1. If the block is larger than the window (`fmax - fmin + 1 > n`):
    - if `fmin <= o && fmax >= end`: `target = o` (the block already spans the window);
@@ -53,10 +54,10 @@ Compute each axis independently in one pure helper (`n` = visible window cells o
      into view);
    - else: `target = o` (already fully visible).
 
-This is the minimum whole-cell shift that reveals the block, never a blind jump to `(fminX, fminY)`.
-Clamp the resulting origin to spec 0030's content origin range, and set the pixel scroll to the
-relative origin offset after the new scrollable size commits (the existing layout-effect scroll
-synchronization pattern).
+This is the minimum whole-cell shift that reveals the candidate block, never a blind jump to
+`(fminX, fminY)`. Clamp the resulting origin to the content origin range of the full resulting
+session footprint (spec 0030), and set the pixel scroll to the relative origin offset after the new
+scrollable size commits (the existing layout-effect scroll synchronization pattern).
 
 Examples (nonnegative content, 10-column × 5-row window at origin `(0, 0)` showing columns `0..9`,
 rows `0..4`):
@@ -76,6 +77,9 @@ rows `0..4`):
   3 tall (< 5) and entirely before the window, so Y target is `fmin = -6`, showing rows `-6..-2`
   with the block's start edge at the window start; X stays `0` because columns 2–5 are already
   covered.
+- Existing diagram at rows `0..3` and an Add candidate at columns `2..6`, rows `8..10` (origin `0`):
+  rows `0..3` of the old diagram are visible, but the candidate block has 0 visible rows, so Y
+  target is `10 - 5 + 1 = 6`, showing rows `6..10`; X stays `0` because columns 2–6 are covered.
 
 ### When it runs
 
@@ -90,7 +94,7 @@ rows `0..4`):
   `(0, 0)` followed by a second auto-scroll render; session replacement's normal
   history/selection/hash cleanup still applies.
 - Do not run when generation fails validation, throws, is refused by rendering, has an empty
-  footprint, or when no candidate was accepted.
+  candidate footprint, or when no candidate was accepted.
 - Do not auto-scroll on opening a file, restoring a draft, opening a shared link, New, manual edits
   (move/add/delete/text/stroke/connector edits), Undo/Redo, selection, zoom, resize, ruler toggle,
   or plain user scrolling. Undo/Redo after a generation keep the normal "preserve current
@@ -106,18 +110,20 @@ Issue: #62.
 
 ## Acceptance criteria
 
-- A1: After a successful generation, auto-scroll runs exactly when the accepted diagram's resulting
-  footprint has 0 visible columns or 0 or 1 visible rows (including the 0-rows case). A footprint
-  with at least 1 visible column and at least 2 visible rows leaves origin and pixel scroll
-  untouched, even when other parts extend off-screen. An empty footprint or absent session render
-  moves nothing.
-- A2: The target origin is the minimal whole-cell reveal on each axis: a fitting, partly visible
-  block moves only the clipped side into view; a narrow block wholly before/after the window aligns
-  its nearest edge (not an arbitrary top-left jump); a block larger than the window leaves the
-  origin unchanged when it spans the viewport, otherwise aligns its start edge when it starts after
-  the origin or its end edge when it ends before the window's end. The origin is clamped to the
-  content bounds, and the pixel scroll lands on the relative offset after the new content size
-  commits.
+- A1: After a successful generation, auto-scroll runs exactly when the accepted candidate block has
+  0 visible columns or 0 or 1 visible rows (including the 0-rows case) against the current window. A
+  candidate block with at least 1 visible column and at least 2 visible rows leaves origin and pixel
+  scroll untouched, even when existing shapes or other parts of the result extend off-screen (for
+  example an Add candidate below a visible existing diagram triggers because the candidate block
+  itself has no visible rows). A null/empty candidate footprint or absent session render moves
+  nothing.
+- A2: The target origin is the minimal whole-cell reveal on each axis of the accepted candidate
+  block: a fitting, partly visible block moves only the clipped side into view; a narrow block
+  wholly before/after the window aligns its nearest edge (not an arbitrary top-left jump); a block
+  larger than the window leaves the origin unchanged when it spans the viewport, otherwise aligns
+  its start edge when it starts after the origin or its end edge when it ends before the window's
+  end. The origin is clamped to the content bounds of the full resulting session footprint, and the
+  pixel scroll lands on the relative offset after the new content size commits.
 - A3: Auto-scroll runs only after an accepted generation candidate is applied/adopted. Failed,
   refused or empty generations do not move the viewport, and opening, drafts, links, New, manual
   edits, Undo/Redo, selection, zoom, resize, ruler toggle and user scrolling never auto-scroll.
@@ -134,6 +140,7 @@ Issue: #62.
 - Auto-scrolling on manual edits, file open, draft restore, or shared-link decode.
 - Centering a generated diagram, zooming to fit, animating the scroll, or adding a "follow
   selection" mode.
-- Changing candidate generation, validation, placement, or the footprint source.
+- Changing candidate generation, validation, placement, or how the candidate or session footprint is
+  computed.
 - Re-scrolling on Undo/Redo or scrolling a single row into view when two or more rows are already
   visible.
