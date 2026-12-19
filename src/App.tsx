@@ -41,11 +41,13 @@ import {
   buildInvertTerminalsCommand,
   buildSetEndpointLeavingCommand,
   buildSetEndpointTerminalCommand,
+  isAttachableTargetShape,
   type ConnectorAnchor,
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
 } from "./workspace/connector-endpoint-options.ts";
+import type { ActiveEndpointPick, EndpointPickMode } from "./workspace/ConnectorEndpointEditor.tsx";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
@@ -230,6 +232,12 @@ export interface AppProps {
   openSession?: OpenSession;
 }
 
+interface EndpointPickState {
+  connectorId: number;
+  end: ConnectorEnd;
+  mode: EndpointPickMode;
+}
+
 export default function App({ openSession = openWasmSession }: AppProps = {}): ReactElement {
   // The session lifecycle itself is owned by useDiagramSession below (see its module
   // comment); App only renders through the session it exposes.
@@ -242,6 +250,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
+  const [endpointPick, setEndpointPick] = useState<EndpointPickState | null>(null);
   const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
@@ -1546,6 +1555,55 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     runConnectorCommand(connectorCommandRuntime(), buildInvertTerminalsCommand(selectedShapeId));
   }
 
+  function handleToggleEndpointPick(end: ConnectorEnd, mode: EndpointPickMode): void {
+    if (!runUserMutation()) {
+      return;
+    }
+    if (selectedShapeId === null) {
+      return;
+    }
+    if (
+      endpointPick !== null &&
+      endpointPick.connectorId === selectedShapeId &&
+      endpointPick.end === end &&
+      endpointPick.mode === mode
+    ) {
+      setEndpointPick(null);
+      return;
+    }
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    let shapes: DescriptionShape[];
+    try {
+      shapes = session.describe().shapes;
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    const shape = shapes.find((candidate) => candidate.id === selectedShapeId) ?? null;
+    if (shape === null || shape.kind !== "connector") {
+      return;
+    }
+    const endpoint = shape[end];
+    const targetIds = shapes.filter(isAttachableTargetShape).map((candidate) => candidate.id);
+    if (mode === "attach") {
+      if (endpoint.at.kind !== "point" || targetIds.length === 0) {
+        return;
+      }
+    } else {
+      if (endpoint.at.kind !== "reference") {
+        return;
+      }
+      const currentTarget = endpoint.at.shape;
+      if (!targetIds.some((id) => id !== currentTarget)) {
+        return;
+      }
+    }
+    setEndpointPick({ connectorId: selectedShapeId, end, mode });
+  }
+
   function handleDeleteShape(): void {
     if (!runUserMutation()) {
       return;
@@ -2081,13 +2139,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       ? (shapesById.get(selectedShapeId) ?? null)
       : null;
   let boxCount = 0;
+  const attachableTargetIds: number[] = [];
   if (activeSession !== null) {
     for (const shape of shapesById.values()) {
       if (shape.kind === "box") {
         boxCount += 1;
       }
+      if (isAttachableTargetShape(shape)) {
+        attachableTargetIds.push(shape.id);
+      }
     }
   }
+  const activeEndpointPick: ActiveEndpointPick | null =
+    endpointPick !== null && endpointPick.connectorId === selectedShapeId
+      ? { end: endpointPick.end, mode: endpointPick.mode }
+      : null;
   const editTextDisabled = selectedShape?.kind !== "box";
   const rotateLineDisabled = selectedShape?.kind !== "line";
   const addBoxDisabled = activeSession === null;
@@ -2151,6 +2217,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               activeSession === null || selectedShape === null || generation.isGenerating
             }
             onStrokeChange={handleStrokeChange}
+            attachableTargetIds={attachableTargetIds}
+            endpointPick={activeEndpointPick}
+            onToggleEndpointPick={handleToggleEndpointPick}
             onConnectorAnchorChange={handleConnectorAnchorChange}
             onConnectorMakeFreePoint={handleConnectorMakeFreePoint}
             onConnectorExitChange={handleConnectorExitChange}
@@ -2234,6 +2303,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
                 {connectorSourceId === null
                   ? "Click source box (Esc to cancel)"
                   : "Click target box (Esc to cancel)"}
+              </p>
+            ) : activeEndpointPick !== null ? (
+              <p className="connector-status" role="status">
+                {activeEndpointPick.mode === "attach"
+                  ? `Click a box or line to attach ${activeEndpointPick.end === "from" ? "From" : "To"} (Esc to cancel)`
+                  : `Click a different box or line for ${activeEndpointPick.end === "from" ? "From" : "To"} target (Esc to cancel)`}
               </p>
             ) : null}
 

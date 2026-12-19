@@ -15,9 +15,19 @@ import {
   type ConnectorTerminal,
 } from "./connector-endpoint-options.ts";
 
+export type EndpointPickMode = "attach" | "retarget";
+
+export interface ActiveEndpointPick {
+  end: ConnectorEnd;
+  mode: EndpointPickMode;
+}
+
 export interface ConnectorEndpointEditorProps {
   shape: DescriptionConnectorShape;
   disabled: boolean;
+  attachableTargetIds: readonly number[];
+  activePick: ActiveEndpointPick | null;
+  onToggleEndpointPick: (end: ConnectorEnd, mode: EndpointPickMode) => void;
   onAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onMakeFreePoint: (end: ConnectorEnd) => void;
   onExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
@@ -54,6 +64,9 @@ interface GlyphEditingState {
 export function ConnectorEndpointEditor({
   shape,
   disabled,
+  attachableTargetIds,
+  activePick,
+  onToggleEndpointPick,
   onAnchorChange,
   onMakeFreePoint,
   onExitChange,
@@ -104,6 +117,12 @@ export function ConnectorEndpointEditor({
               : "";
         const glyphValid = isSingleGrapheme(glyphValue);
         const tipValue = editing !== null ? "glyph" : tipValueForTerminal(endpoint.terminal);
+        const attachActive = activePick?.end === end && activePick.mode === "attach";
+        const retargetActive = activePick?.end === end && activePick.mode === "retarget";
+        const canAttach = attachableTargetIds.length > 0;
+        const currentTarget = endpoint.at.kind === "reference" ? endpoint.at.shape : null;
+        const canChangeTarget =
+          currentTarget !== null && attachableTargetIds.some((id) => id !== currentTarget);
         const applyGlyphValue = (): void => {
           applyGlyph(end, glyphValue);
         };
@@ -148,26 +167,48 @@ export function ConnectorEndpointEditor({
                 >
                   Make free point
                 </button>
+                <button
+                  type="button"
+                  className={`connector-button${retargetActive ? " is-active" : ""}`}
+                  aria-pressed={retargetActive}
+                  disabled={disabled || !canChangeTarget}
+                  aria-label={`Change ${label} target`}
+                  onClick={() => onToggleEndpointPick(end, "retarget")}
+                >
+                  Change target
+                </button>
               </>
             ) : (
-              <div className="connector-field">
-                <label htmlFor={`${end}-exit`}>{`${label} exit`}</label>
-                <select
-                  id={`${end}-exit`}
-                  className="connector-select"
-                  value={endpoint.at.kind === "point" ? endpoint.leaving : "down"}
-                  disabled={disabled}
-                  onChange={(event) => {
-                    onExitChange(end, event.target.value as ConnectorDirection);
-                  }}
+              <>
+                <div className="connector-field">
+                  <label htmlFor={`${end}-exit`}>{`${label} exit`}</label>
+                  <select
+                    id={`${end}-exit`}
+                    className="connector-select"
+                    value={endpoint.at.kind === "point" ? endpoint.leaving : "down"}
+                    disabled={disabled}
+                    onChange={(event) => {
+                      onExitChange(end, event.target.value as ConnectorDirection);
+                    }}
+                  >
+                    {EXIT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className={`connector-button${attachActive ? " is-active" : ""}`}
+                  aria-pressed={attachActive}
+                  disabled={disabled || !canAttach}
+                  aria-label={`Attach ${label} endpoint`}
+                  onClick={() => onToggleEndpointPick(end, "attach")}
                 >
-                  {EXIT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  Attach
+                </button>
+              </>
             )}
             <div className="connector-field">
               <label htmlFor={`${end}-tip`}>{`${label} tip`}</label>
