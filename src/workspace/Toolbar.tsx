@@ -39,7 +39,9 @@ export interface ToolbarProps {
   onConnectorSwapEnds: () => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
+  rotateLineDisabled: boolean;
   addBoxDisabled: boolean;
+  addLineDisabled: boolean;
   addConnectorDisabled: boolean;
   addConnectorActive: boolean;
   duplicateDisabled: boolean;
@@ -51,6 +53,8 @@ export interface ToolbarProps {
   onDelete: () => void;
   onEditText: () => void;
   onAddBox: () => void;
+  onAddLine: () => void;
+  onRotateLine: () => void;
   onAddConnector: () => void;
   onDuplicate: () => void;
   onUndo: () => void;
@@ -84,7 +88,9 @@ export function Toolbar({
   onConnectorSwapEnds,
   deleteDisabled,
   editTextDisabled,
+  rotateLineDisabled,
   addBoxDisabled,
+  addLineDisabled,
   addConnectorDisabled,
   addConnectorActive,
   duplicateDisabled,
@@ -96,6 +102,8 @@ export function Toolbar({
   onDelete,
   onEditText,
   onAddBox,
+  onAddLine,
+  onRotateLine,
   onAddConnector,
   onDuplicate,
   onUndo,
@@ -439,6 +447,34 @@ export function Toolbar({
             ＋
           </span>
           <span className="tool-label">Add box</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={addLineDisabled || mutationsLocked}
+          onClick={onAddLine}
+          title="Add a vertical line centered in the visible canvas"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            │
+          </span>
+          <span className="tool-label">Add line</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={rotateLineDisabled || mutationsLocked}
+          onClick={onRotateLine}
+          aria-keyshortcuts="r"
+          title="Rotate the selected line between vertical and horizontal (R)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ↻
+          </span>
+          <span className="tool-label">Rotate line</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.rotateLine}
+          </kbd>
         </button>
         <button
           type="button"

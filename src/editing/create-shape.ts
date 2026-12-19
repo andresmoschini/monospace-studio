@@ -8,6 +8,7 @@ import type {
 
 export const BOX_WIDTH = 11;
 export const BOX_HEIGHT = 3;
+export const LINE_LEN = 5;
 export const MAX_COORDINATE = 32_767;
 export const MIN_COORDINATE = -32_768;
 export const DUPLICATE_DX = 2;
@@ -51,6 +52,26 @@ export function buildCenteredBox(window: WindowRect): ShapeInput {
     size: { width: BOX_WIDTH, height: BOX_HEIGHT },
     stroke: "light",
     text: "Box",
+  };
+}
+
+/**
+ * Builds a vertical light-stroke line of length 5 centered inside `window`,
+ * clamped to signed 16-bit diagram coordinates (including negative origins).
+ */
+export function buildCenteredLine(window: WindowRect): ShapeInput {
+  const x = clamp(window.x + Math.floor((window.width - 1) / 2), MIN_COORDINATE, MAX_COORDINATE);
+  const y = clamp(
+    window.y + Math.floor((window.height - LINE_LEN) / 2),
+    MIN_COORDINATE,
+    MAX_COORDINATE - LINE_LEN,
+  );
+  return {
+    kind: "line",
+    at: { x, y },
+    len: LINE_LEN,
+    orientation: "vertical",
+    stroke: "light",
   };
 }
 
