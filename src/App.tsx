@@ -253,6 +253,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
   const [endpointPick, setEndpointPick] = useState<EndpointPickState | null>(null);
+  const activeEndpointPick: ActiveEndpointPick | null =
+    endpointPick !== null && endpointPick.connectorId === selectedShapeId
+      ? { end: endpointPick.end, mode: endpointPick.mode }
+      : null;
   const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
@@ -1366,7 +1370,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       handleConnectorPick(cell);
       return;
     }
-    if (endpointPick !== null) {
+    if (activeEndpointPick !== null) {
       handleEndpointPick(cell);
       return;
     }
@@ -1600,10 +1604,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (
-      endpointPick !== null &&
-      endpointPick.connectorId === selectedShapeId &&
-      endpointPick.end === end &&
-      endpointPick.mode === mode
+      activeEndpointPick !== null &&
+      activeEndpointPick.end === end &&
+      activeEndpointPick.mode === mode
     ) {
       setEndpointPick(null);
       return;
@@ -1646,10 +1649,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (!runUserMutation()) {
       return;
     }
-    const pick = endpointPick;
-    if (pick === null) {
+    if (activeEndpointPick === null || endpointPick === null) {
       return;
     }
+    const pick = endpointPick;
     const session = getSession();
     if (session === null) {
       return;
@@ -1774,7 +1777,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (!runUserMutation()) {
       return;
     }
-    if (addConnectorMode || endpointPick !== null) {
+    if (addConnectorMode || activeEndpointPick !== null) {
       return;
     }
     const session = getSession();
@@ -2038,7 +2041,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         cancelConnectorPickMode();
         return;
       }
-      if (endpointPick !== null) {
+      if (activeEndpointPick !== null) {
         event.preventDefault();
         cancelEndpointPickMode();
         return;
@@ -2060,7 +2063,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     const canMutate = runUserMutation();
     const key = event.key;
     const plainModifier = event.ctrlKey || event.metaKey || event.altKey;
-    const pickModeActive = addConnectorMode || endpointPick !== null;
+    const pickModeActive = addConnectorMode || activeEndpointPick !== null;
     const roadmapBlocksCanvas =
       (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
     if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
@@ -2264,10 +2267,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
     }
   }
-  const activeEndpointPick: ActiveEndpointPick | null =
-    endpointPick !== null && endpointPick.connectorId === selectedShapeId
-      ? { end: endpointPick.end, mode: endpointPick.mode }
-      : null;
   const editTextDisabled = selectedShape?.kind !== "box";
   const rotateLineDisabled = selectedShape?.kind !== "line";
   const addBoxDisabled = activeSession === null;
