@@ -62,8 +62,9 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
 - **Toolbar shortcut hints**: the Edit section of the left Toolbar (`src/workspace/Toolbar.tsx`)
   renders right-aligned `<kbd className="tool-shortcut" aria-hidden="true">` hints (hidden below
   `768px`), `aria-keyshortcuts`, and updated `title` tooltips on `Move up`, `Move down`,
-  `Move left`, `Move right`, `Delete`, `Edit text`, `Undo`, and `Redo` (adapting Mac `⌫`/`⌘Z`/`⌘⇧Z`
-  vs non-Mac `Del`/`Ctrl+Z`/`Ctrl+Y` labels) while keeping each button's exact accessible name.
+  `Move left`, `Move right`, `Delete`, `Edit text`, `Rotate line` (added by spec 0037 with `R`),
+  `Undo`, and `Redo` (adapting Mac `⌫`/`⌘Z`/`⌘⇧Z` vs non-Mac `Del`/`Ctrl+Z`/`Ctrl+Y` labels) while
+  keeping each button's exact accessible name.
 
 Issue: #58 (tracker #70).
 
@@ -92,9 +93,9 @@ Issue: #58 (tracker #70).
   is an editable element or interactive control
   (`button, a[href], summary, [role="button"], [role="link"]`).
 - A7: Edit toolbar buttons (`Move up`, `Move down`, `Move left`, `Move right`, `Delete`,
-  `Edit text`, `Undo`, `Redo`) display `aria-hidden="true"` `.tool-shortcut` `<kbd>` hints
-  (platform-aware on Mac vs non-Mac) and `aria-keyshortcuts` without changing their accessible
-  names.
+  `Edit text`, `Rotate line`, `Undo`, `Redo`) display `aria-hidden="true"` `.tool-shortcut` `<kbd>`
+  hints (platform-aware on Mac vs non-Mac; `R` on `Rotate line` per spec 0037) and
+  `aria-keyshortcuts` without changing their accessible names.
 
 ## Out of scope
 
