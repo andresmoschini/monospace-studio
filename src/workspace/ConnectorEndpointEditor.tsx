@@ -10,6 +10,7 @@ import {
   tipSelectOptions,
   tipValueForTerminal,
   type ConnectorAnchor,
+  type ConnectorDelta,
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
@@ -31,11 +32,23 @@ export interface ConnectorEndpointEditorProps {
   onAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onMakeFreePoint: (end: ConnectorEnd) => void;
   onExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
+  onMoveEndpoint: (end: ConnectorEnd, by: ConnectorDelta, out: number) => void;
   onTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
   onSwapEnds: () => void;
 }
 
 const ENDS: readonly ConnectorEnd[] = ["from", "to"];
+
+const ENDPOINT_MOVE_STEPS: readonly {
+  direction: "left" | "up" | "right" | "down";
+  symbol: string;
+  by: ConnectorDelta;
+}[] = [
+  { direction: "left", symbol: "←", by: { dx: -1, dy: 0 } },
+  { direction: "up", symbol: "↑", by: { dx: 0, dy: -1 } },
+  { direction: "right", symbol: "→", by: { dx: 1, dy: 0 } },
+  { direction: "down", symbol: "↓", by: { dx: 0, dy: 1 } },
+];
 
 function endLabel(end: ConnectorEnd): "From" | "To" {
   return end === "from" ? "From" : "To";
@@ -70,6 +83,7 @@ export function ConnectorEndpointEditor({
   onAnchorChange,
   onMakeFreePoint,
   onExitChange,
+  onMoveEndpoint,
   onTerminalChange,
   onSwapEnds,
 }: ConnectorEndpointEditorProps): ReactElement {
@@ -197,6 +211,28 @@ export function ConnectorEndpointEditor({
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="connector-field">
+                  <span>{`${label} move`}</span>
+                  <div
+                    className="connector-step-row"
+                    role="group"
+                    aria-label={`Move ${label} endpoint`}
+                  >
+                    {ENDPOINT_MOVE_STEPS.map((step) => (
+                      <button
+                        key={step.direction}
+                        type="button"
+                        className="connector-step-button"
+                        disabled={disabled}
+                        aria-label={`Move ${label} endpoint ${step.direction}`}
+                        title={`Move ${label} endpoint ${step.direction}`}
+                        onClick={() => onMoveEndpoint(end, step.by, 0)}
+                      >
+                        {step.symbol}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"

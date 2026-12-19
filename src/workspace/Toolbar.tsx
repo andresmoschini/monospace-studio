@@ -13,6 +13,7 @@ import {
 } from "./ConnectorEndpointEditor.tsx";
 import type {
   ConnectorAnchor,
+  ConnectorDelta,
   ConnectorDirection,
   ConnectorEnd,
   ConnectorTerminal,
@@ -42,6 +43,7 @@ export interface ToolbarProps {
   onConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
   onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
+  onConnectorMoveEndpoint: (end: ConnectorEnd, by: ConnectorDelta, out: number) => void;
   onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
   onConnectorSwapEnds: () => void;
   deleteDisabled: boolean;
@@ -94,6 +96,7 @@ export function Toolbar({
   onConnectorAnchorChange,
   onConnectorMakeFreePoint,
   onConnectorExitChange,
+  onConnectorMoveEndpoint,
   onConnectorTerminalChange,
   onConnectorSwapEnds,
   deleteDisabled,
@@ -257,6 +260,7 @@ export function Toolbar({
             onAnchorChange={onConnectorAnchorChange}
             onMakeFreePoint={onConnectorMakeFreePoint}
             onExitChange={onConnectorExitChange}
+            onMoveEndpoint={onConnectorMoveEndpoint}
             onTerminalChange={onConnectorTerminalChange}
             onSwapEnds={onConnectorSwapEnds}
           />

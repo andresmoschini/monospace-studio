@@ -244,6 +244,41 @@
   color: #e0f2fe;
 }
 
+.connector-step-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.connector-step-button {
+  min-width: 0;
+  padding: 0.22rem 0.2rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.connector-step-button:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.connector-step-button:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.connector-step-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .stroke-control {
   display: flex;
   align-items: center;
