@@ -605,6 +605,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }
 
+  const clearStarterReplacePending = useCallback((): void => {
+    if (starterReplacePendingRef.current) {
+      starterReplacePendingRef.current = false;
+      setGenerationMode("modify");
+    }
+  }, []);
+
   // Session replacement resets session-scoped UI state (spec 0003): a successful
   // adoption clears the selection and closes any open editor, beside the
   // generation funnel's badge clearing.
@@ -617,7 +624,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         resetTextEditor();
         setAddConnectorMode(false);
         setConnectorSourceId(null);
-        starterReplacePendingRef.current = false;
+        clearStarterReplacePending();
         if (options.clearHash) {
           clearDiagramHash();
         }
@@ -630,7 +637,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
       return adopted;
     },
-    [applyOutcome, replaceDiagramSession, resetTextEditor],
+    [applyOutcome, clearStarterReplacePending, replaceDiagramSession, resetTextEditor],
   );
 
   // 0031: derive the visible window size for a footprint the same way renderCurrentWindow does,
@@ -1936,7 +1943,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     resetTextEditor();
     settleRecordedStep(session, touched, "follow");
     cancelConnectorPickMode();
-    starterReplacePendingRef.current = false;
+    clearStarterReplacePending();
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.
     generation.clearGenerationState();
