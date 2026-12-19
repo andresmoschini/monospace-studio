@@ -104,6 +104,67 @@ describe("App stroke select (spec 0028)", () => {
     expect(select.options[1]?.disabled).toBe(false);
   });
 
+  it("0028-A1 0028-A2: line and connector shapes are eligible for stroke changes", () => {
+    const cases: { description: Description; stroke: string }[] = [
+      {
+        description: {
+          next_id: 2,
+          shapes: [
+            {
+              kind: "line",
+              id: 1,
+              at: { x: 0, y: 0 },
+              len: 6,
+              orientation: "horizontal",
+              stroke: "light",
+            },
+          ],
+        },
+        stroke: "double",
+      },
+      {
+        description: {
+          next_id: 2,
+          shapes: [
+            {
+              kind: "connector",
+              id: 1,
+              from: {
+                at: { kind: "point", x: 0, y: 0 },
+                leaving: "right",
+                terminal: { kind: "arm" },
+              },
+              to: {
+                at: { kind: "point", x: 6, y: 0 },
+                leaving: "left",
+                terminal: { kind: "arm" },
+              },
+              stroke: "light",
+            },
+          ],
+        },
+        stroke: "ascii",
+      },
+    ];
+    for (const testCase of cases) {
+      const fake = new FakeSession({
+        description: testCase.description,
+        owners: ownersAtOrigin(),
+        onPerform: (command) => (command.kind === "setStroke" ? command.id : null),
+      });
+      const rendered = render(<App openSession={() => fake} />);
+      clickCell(0, 0);
+      const select = strokeSelect();
+      expect(select.disabled).toBe(false);
+      expect(select.value).toBe("light");
+
+      fireEvent.change(select, { target: { value: testCase.stroke } });
+
+      expect(fake.commands).toEqual([{ kind: "setStroke", id: 1, stroke: testCase.stroke }]);
+      rendered.unmount();
+    }
+  });
+
   it("0028-A2: choosing a stroke dispatches setStroke, preserves origin and selection, and round-trips Undo/Redo", () => {
     render(<App openSession={openSampleSession} />);
     clickCell(0, 0);
