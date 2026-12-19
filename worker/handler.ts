@@ -1,7 +1,12 @@
 import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../shared/generate-contract.ts";
-import type { GenerationTelemetry, OccupiedRect } from "../shared/generate-contract.ts";
+import { isGenerationProfile } from "../shared/generate-contract.ts";
+import type {
+  GenerationProfile,
+  GenerationTelemetry,
+  OccupiedRect,
+} from "../shared/generate-contract.ts";
 import { fetchGenerationCandidate } from "./ai-client.ts";
-import { resolveAiConfig } from "./config.ts";
+import { resolveAiConfig, resolveProfileSettings } from "./config.ts";
 import type { Env } from "./config.ts";
 
 const MAX_REPAIR_CANDIDATE_LENGTH = 20_000;
@@ -30,6 +35,7 @@ export function jsonResponse(
 
 interface GenerateRequestBody {
   prompt?: unknown;
+  profile?: unknown;
   repair?: { candidate?: unknown; error?: unknown };
   occupied?: unknown;
   currentDiagram?: unknown;
@@ -143,6 +149,14 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     currentDiagram = body.currentDiagram;
   }
 
+  let requestedProfile: GenerationProfile | undefined;
+  if (body.profile !== undefined) {
+    if (!isGenerationProfile(body.profile)) {
+      return jsonResponse({ error: "Unknown generation profile" }, 400);
+    }
+    requestedProfile = body.profile;
+  }
+
   if (env.AI_RATE_LIMIT) {
     const key = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
     const { success } = await env.AI_RATE_LIMIT.limit({ key });
@@ -153,10 +167,11 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
 
   const config = resolveAiConfig(env);
   const apiKey = env.AI_API_KEY?.trim() ?? "";
-  const modelId = config.modelId;
-  if (!modelId || !config.hasApiKey) {
+  if (config.defaultProfile === null || !config.hasApiKey) {
     return jsonResponse({ error: "AI provider is not configured" }, 502);
   }
+  const profile = requestedProfile ?? config.defaultProfile;
+  const settings = resolveProfileSettings(profile);
 
   const validRepair =
     repair && typeof repair.candidate === "string" && typeof repair.error === "string"
@@ -165,7 +180,9 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
 
   const result = await fetchGenerationCandidate({
     baseUrl: config.baseUrl,
-    modelId,
+    modelId: settings.modelId,
+    profile,
+    effort: settings.effort,
     apiKey,
     prompt,
     repair: validRepair,

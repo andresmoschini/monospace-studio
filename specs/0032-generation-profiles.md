@@ -1,7 +1,7 @@
 ---
 id: 0032
 title: Choose a server-enforced generation profile (model and effort)
-status: draft
+status: implemented
 ---
 
 # 0032 — Choose a server-enforced generation profile (model and effort)

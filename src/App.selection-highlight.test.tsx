@@ -347,7 +347,13 @@ describe("App selection highlight (spec 0016)", () => {
         new Response(
           JSON.stringify({
             candidate: validCandidate(),
-            telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+            telemetry: {
+              model: "test-model",
+              latencyMs: 123,
+              tokensPerSec: 45,
+              profile: "luna-medium",
+              effort: "medium",
+            },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),

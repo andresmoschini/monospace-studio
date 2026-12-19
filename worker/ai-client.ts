@@ -1,5 +1,10 @@
 import { GENERATE_DESCRIPTION_SCHEMA } from "./description-schema.ts";
-import type { GenerationTelemetry, OccupiedRect } from "../shared/generate-contract.ts";
+import type {
+  GenerationEffort,
+  GenerationProfile,
+  GenerationTelemetry,
+  OccupiedRect,
+} from "../shared/generate-contract.ts";
 import { GENERATE_MAX_COMPLETION_TOKENS, GENERATE_TIMEOUT_MS } from "./config.ts";
 import { buildMessages, normalizeCandidate } from "./prompt.ts";
 
@@ -9,12 +14,9 @@ interface AiCompletion {
   usage?: { completion_tokens?: unknown };
 }
 
-function isOpenAiReasoningModel(baseUrl: string, modelId: string): boolean {
+function isOpenAiHost(baseUrl: string): boolean {
   try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    // Both `gpt-6` and `gpt-5` match on purpose: rollback from Luna is then a pure `AI_MODEL_ID`
-    // change, and the effort below keeps its meaning.
-    return host === "api.openai.com" && /^(?:gpt-[56]|o[134])(?:$|[-.])/iu.test(modelId);
+    return new URL(baseUrl).hostname.toLowerCase() === "api.openai.com";
   } catch {
     return false;
   }
@@ -29,6 +31,8 @@ function isAbortError(error: unknown): boolean {
 export interface AiClientRequest {
   baseUrl: string;
   modelId: string;
+  profile: GenerationProfile;
+  effort: GenerationEffort;
   apiKey: string;
   prompt: string;
   repair: { candidate: string; error: string } | undefined;
@@ -43,6 +47,8 @@ export type AiClientResult =
 export async function fetchGenerationCandidate({
   baseUrl,
   modelId,
+  profile,
+  effort,
   apiKey,
   prompt,
   repair: validRepair,
@@ -62,9 +68,9 @@ export async function fetchGenerationCandidate({
     },
     max_completion_tokens: GENERATE_MAX_COMPLETION_TOKENS,
   };
-  if (isOpenAiReasoningModel(baseUrl, modelId)) {
-    // GPT-6 runs at this branch's compared effort; a GPT-5 or o-series rollback keeps today's low.
-    upstreamPayload.reasoning_effort = /^gpt-6(?:$|[-.])/iu.test(modelId) ? "medium" : "low";
+  if (isOpenAiHost(baseUrl)) {
+    // Effort is supplied explicitly by the caller; this client never derives it from the model id.
+    upstreamPayload.reasoning_effort = effort;
   }
 
   const controller = new AbortController();
@@ -122,5 +128,5 @@ export async function fetchGenerationCandidate({
       : null;
   const model = typeof completion.model === "string" ? completion.model : modelId;
 
-  return { ok: true, candidate, telemetry: { model, latencyMs, tokensPerSec } };
+  return { ok: true, candidate, telemetry: { model, latencyMs, tokensPerSec, profile, effort } };
 }

@@ -170,7 +170,13 @@ describe("App new empty diagram (spec 0026)", () => {
       vi.fn().mockResolvedValue(
         jsonResponse({
           candidate: validCandidate(),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );

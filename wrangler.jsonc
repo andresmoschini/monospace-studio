@@ -9,7 +9,7 @@
   },
   "previews": {
     "vars": {
-      "AI_MODEL_ID": "gpt-6-luna",
+      "AI_DEFAULT_PROFILE": "luna-medium",
       "AI_BASE_URL": "https://api.openai.com/v1",
     },
     "ratelimits": [
@@ -24,7 +24,7 @@
     ],
   },
   "vars": {
-    "AI_MODEL_ID": "gpt-6-luna",
+    "AI_DEFAULT_PROFILE": "luna-medium",
     "AI_BASE_URL": "https://api.openai.com/v1",
   },
   "ratelimits": [

@@ -27,7 +27,15 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function successResponse(): Response {
+function successResponse(
+  telemetry: Partial<{
+    model: string;
+    latencyMs: number;
+    tokensPerSec: number | null;
+    profile: string;
+    effort: string;
+  }> = {},
+): Response {
   return jsonResponse({
     candidate: JSON.stringify({
       next_id: 2,
@@ -42,7 +50,14 @@ function successResponse(): Response {
         },
       ],
     }),
-    telemetry: { model: "sample-model", latencyMs: 1234, tokensPerSec: 56.7 },
+    telemetry: {
+      model: "sample-model",
+      latencyMs: 1234,
+      tokensPerSec: 56.7,
+      profile: "luna-medium",
+      effort: "medium",
+      ...telemetry,
+    },
   });
 }
 
@@ -295,5 +310,105 @@ describe("App prompt bar ergonomics (spec 0018)", () => {
     await waitFor(() => {
       expectAllStarterChipsDisabled(false);
     });
+  });
+
+  it("0032-A1: shows the labelled Profile select with exact options, defaults to luna-medium and disables it while generating", async () => {
+    const pending = stubDeferredFetch();
+    render(<App openSession={openSampleSession} />);
+
+    const select = screen.getByLabelText("Profile") as unknown as HTMLSelectElement;
+    expect(select.tagName).toBe("SELECT");
+    expect(select.id).toBe("generation-profile");
+    expect(select.value).toBe("luna-medium");
+    expect(Array.from(select.options).map((option) => [option.value, option.textContent])).toEqual([
+      ["luna-medium", "Luna · medium"],
+      ["luna-low", "Luna · low"],
+      ["mini-low", "Mini · low"],
+    ]);
+
+    fireEvent.change(select, { target: { value: "luna-low" } });
+    expect(select.value).toBe("luna-low");
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expect(select.disabled).toBe(true);
+
+    pending.resolve(successResponse());
+    await screen.findByTestId("generation-telemetry");
+    await waitFor(() => {
+      expect(select.disabled).toBe(false);
+    });
+  });
+
+  it("0032-A1 0032-A4: sends the selected profile key on initial and repair requests and shows profile and effort in the badge", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: "not json",
+          telemetry: {
+            model: "gpt-6-luna",
+            latencyMs: 1200,
+            tokensPerSec: 42,
+            profile: "luna-low",
+            effort: "low",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        successResponse({
+          model: "gpt-6-luna",
+          latencyMs: 1200,
+          tokensPerSec: 42,
+          profile: "luna-low",
+          effort: "low",
+        }),
+      );
+    vi.stubGlobal("fetch", fetchFn);
+    render(<App openSession={openSampleSession} />);
+
+    fireEvent.change(screen.getByLabelText("Profile"), { target: { value: "luna-low" } });
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+
+    const badge = await screen.findByTestId("generation-telemetry");
+    expect(badge.textContent).toBe("✨ gpt-6-luna · 1200 ms · 42 tokens/s · luna-low · effort low");
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    for (const call of fetchFn.mock.calls) {
+      const [, init] = call as unknown as [string, RequestInit];
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      expect(body.profile).toBe("luna-low");
+      expect("model" in body).toBe(false);
+      expect("effort" in body).toBe(false);
+    }
+  });
+
+  it("0032-A4: a malformed telemetry error keeps the previous picture and badge and shows an alert", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(successResponse())
+      .mockResolvedValueOnce(
+        jsonResponse({
+          candidate: JSON.stringify({ next_id: 1, shapes: [] }),
+          telemetry: {
+            model: "sample-model",
+            latencyMs: 10,
+            tokensPerSec: 1,
+            profile: "bogus",
+            effort: "low",
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchFn);
+    render(<App openSession={openSampleSession} />);
+
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    const firstBadge = (await screen.findByTestId("generation-telemetry")).textContent;
+
+    fireEvent.change(promptInput(), { target: { value: "another login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByTestId("generation-telemetry").textContent).toBe(firstBadge);
   });
 });

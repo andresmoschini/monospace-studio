@@ -9,8 +9,20 @@ import type { FetchFn, GenerationOutcome } from "./client.ts";
 import { useGeneration } from "./use-generation.ts";
 import type { SubmitGenerationOptions, UseGenerationOptions } from "./use-generation.ts";
 
-const TELEMETRY_A: GenerationTelemetry = { model: "model-a", latencyMs: 111, tokensPerSec: 10 };
-const TELEMETRY_B: GenerationTelemetry = { model: "model-b", latencyMs: 222, tokensPerSec: 20 };
+const TELEMETRY_A: GenerationTelemetry = {
+  model: "model-a",
+  latencyMs: 111,
+  tokensPerSec: 10,
+  profile: "luna-medium",
+  effort: "medium",
+};
+const TELEMETRY_B: GenerationTelemetry = {
+  model: "model-b",
+  latencyMs: 222,
+  tokensPerSec: 20,
+  profile: "luna-medium",
+  effort: "medium",
+};
 
 interface Deferred<T> {
   promise: Promise<T>;

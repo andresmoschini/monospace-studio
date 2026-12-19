@@ -1,7 +1,11 @@
 import { useRef } from "react";
 import type { FormEvent, KeyboardEvent, ReactElement } from "react";
-import type { GenerationMode, GenerationTelemetry } from "../../shared/generate-contract.ts";
-import { MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
+import type {
+  GenerationMode,
+  GenerationProfile,
+  GenerationTelemetry,
+} from "../../shared/generate-contract.ts";
+import { GENERATION_PROFILE_KEYS, MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
 import { STARTER_PROMPTS } from "./starter-prompts.ts";
 import type { StarterPrompt } from "./starter-prompts.ts";
 
@@ -11,11 +15,19 @@ export interface PromptBarProps {
   generationError: string | null;
   telemetry: GenerationTelemetry | null;
   mode: GenerationMode;
+  profile: GenerationProfile;
   hasShapes: boolean;
   onPromptChange: (value: string) => void;
   onModeChange: (value: GenerationMode) => void;
+  onProfileChange: (value: GenerationProfile) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
+
+const PROFILE_LABELS: Readonly<Record<GenerationProfile, string>> = {
+  "luna-medium": "Luna · medium",
+  "luna-low": "Luna · low",
+  "mini-low": "Mini · low",
+};
 
 export function PromptBar({
   prompt,
@@ -23,9 +35,11 @@ export function PromptBar({
   generationError,
   telemetry,
   mode,
+  profile,
   hasShapes,
   onPromptChange,
   onModeChange,
+  onProfileChange,
   onSubmit,
 }: PromptBarProps): ReactElement {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -95,6 +109,24 @@ export function PromptBar({
             </label>
           ))}
         </fieldset>
+        <div className="prompt-profile">
+          <label className="prompt-profile-label" htmlFor="generation-profile">
+            Profile
+          </label>
+          <select
+            id="generation-profile"
+            className="prompt-profile-select"
+            value={profile}
+            disabled={isGenerating}
+            onChange={(event) => onProfileChange(event.target.value as GenerationProfile)}
+          >
+            {GENERATION_PROFILE_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {PROFILE_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </div>
         <button type="submit" className="prompt-submit" disabled={isGenerating}>
           {isGenerating ? "Generating…" : "Generate diagram"}
         </button>
@@ -116,10 +148,11 @@ export function PromptBar({
       {telemetry !== null ? (
         <div className="prompt-telemetry-row">
           <span className="generation-telemetry" data-testid="generation-telemetry">
-            ✨ {telemetry.model} · {telemetry.latencyMs} ms ·{" "}
-            {telemetry.tokensPerSec === null
-              ? "tokens/s n/a"
-              : `${String(telemetry.tokensPerSec)} tokens/s`}
+            {`✨ ${telemetry.model} · ${telemetry.latencyMs} ms · ${
+              telemetry.tokensPerSec === null
+                ? "tokens/s n/a"
+                : `${String(telemetry.tokensPerSec)} tokens/s`
+            } · ${telemetry.profile} · effort ${telemetry.effort}`}
           </span>
         </div>
       ) : null}

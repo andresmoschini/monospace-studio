@@ -237,7 +237,13 @@ function boxShape(id: number, x: number, y: number, width: number, height: numbe
 function successResponse(candidate: string): Response {
   return jsonResponse({
     candidate,
-    telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 40 },
+    telemetry: {
+      model: "test-model",
+      latencyMs: 50,
+      tokensPerSec: 40,
+      profile: "luna-medium",
+      effort: "medium",
+    },
   });
 }
 

@@ -243,7 +243,13 @@ describe("App", () => {
       .mockResolvedValueOnce(
         jsonResponse({
           candidate: validCandidate(),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       );
     vi.stubGlobal("fetch", fetchFn);
@@ -307,7 +313,13 @@ describe("App", () => {
     pending.resolve(
       jsonResponse({
         candidate: validCandidate(),
-        telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+        telemetry: {
+          model: "test-model",
+          latencyMs: 123,
+          tokensPerSec: 45,
+          profile: "luna-medium",
+          effort: "medium",
+        },
       }),
     );
 

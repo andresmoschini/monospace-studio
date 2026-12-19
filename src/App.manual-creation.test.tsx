@@ -135,7 +135,13 @@ describe("App basic manual creation (spec 0025)", () => {
               },
             ],
           }),
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );
@@ -450,7 +456,13 @@ describe("App basic manual creation (spec 0025)", () => {
     pending.resolve(
       jsonResponse({
         candidate: JSON.stringify({ next_id: 3, shapes: [BOX_ONE, BOX_TWO] }),
-        telemetry: { model: "test-model", latencyMs: 10, tokensPerSec: 10 },
+        telemetry: {
+          model: "test-model",
+          latencyMs: 10,
+          tokensPerSec: 10,
+          profile: "luna-medium",
+          effort: "medium",
+        },
       }),
     );
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
@@ -575,7 +587,13 @@ describe("App basic manual creation (spec 0025)", () => {
             next_id: testCase.candidateShapes.length + 1,
             shapes: testCase.candidateShapes,
           }),
-          telemetry: { model: "test-model", latencyMs: 50, tokensPerSec: 20 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 50,
+            tokensPerSec: 20,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       );
       expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();

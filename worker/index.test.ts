@@ -36,22 +36,22 @@ function envWithAsset(assetBody: string): { env: Env; assetFetch: ReturnType<typ
 }
 
 describe("Worker", () => {
-  it("0006-A3: resolves AI config from sample env without exposing the key", () => {
+  it("0006-A3 0032-A2: resolves AI config from sample env without exposing the key", () => {
     const sample = resolveAiConfig({
       AI_API_KEY: "sample-not-a-real-key",
-      AI_MODEL_ID: " sample-model-id ",
+      AI_DEFAULT_PROFILE: " mini-low ",
       AI_BASE_URL: " https://api.openai.com/v1/ ",
     });
 
     expect(sample).toEqual({
       baseUrl: "https://api.openai.com/v1",
-      modelId: "sample-model-id",
+      defaultProfile: "mini-low",
       hasApiKey: true,
     });
     expect(JSON.stringify(sample)).not.toContain("sample-not-a-real-key");
     expect(resolveAiConfig({})).toEqual({
       baseUrl: AI_DEFAULT_BASE_URL,
-      modelId: null,
+      defaultProfile: "luna-medium",
       hasApiKey: false,
     });
     expect(normalizeCandidate('  ```json\n{"a":1}\n```  ')).toBe('{"a":1}');
@@ -194,7 +194,7 @@ describe("Worker", () => {
       const sampleEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "sample-model-id",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
       const response = await handleRequest(
         new Request("http://localhost/api/generate", {
@@ -210,12 +210,20 @@ describe("Worker", () => {
       expect(text).not.toContain("sample-not-a-real-key");
       const body = parseJson(text) as {
         candidate: string;
-        telemetry: { model: string; latencyMs: number; tokensPerSec: number | null };
+        telemetry: {
+          model: string;
+          latencyMs: number;
+          tokensPerSec: number | null;
+          profile: string;
+          effort: string;
+        };
       };
       expect(body.candidate).toBe('{"kind":"description"}');
       expect(body.telemetry.model).toBe("sample-model-live");
       expect(body.telemetry.latencyMs).toBeGreaterThanOrEqual(0);
       expect(body.telemetry.tokensPerSec === null || body.telemetry.tokensPerSec > 0).toBe(true);
+      expect(body.telemetry.profile).toBe("luna-medium");
+      expect(body.telemetry.effort).toBe("medium");
 
       expect(upstreamFetch).toHaveBeenCalledTimes(1);
       const [url, init] = upstreamFetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -233,7 +241,7 @@ describe("Worker", () => {
         max_completion_tokens: number;
         reasoning_effort?: string;
       };
-      expect(upstreamBody.model).toBe("sample-model-id");
+      expect(upstreamBody.model).toBe("gpt-6-luna");
       expect(upstreamBody.messages[0]?.content).toBe(GENERATE_SYSTEM_PROMPT);
       expect(GENERATE_SYSTEM_PROMPT).toContain("light-round");
       expect(GENERATE_SYSTEM_PROMPT).toContain("Never assign mixing table names");
@@ -247,8 +255,8 @@ describe("Worker", () => {
       expect(upstreamBody.response_format.json_schema.strict).toBe(true);
       expect(upstreamBody.response_format.json_schema.schema).toEqual(GENERATE_DESCRIPTION_SCHEMA);
       expect(upstreamBody.max_completion_tokens).toBe(4_096);
-      // A non-reasoning model on the OpenAI host gets no `reasoning_effort` at all.
-      expect(upstreamBody.reasoning_effort).toBeUndefined();
+      // luna-medium sends the table's medium effort on the OpenAI host.
+      expect(upstreamBody.reasoning_effort).toBe("medium");
       expect(upstreamBody.messages[1]?.content).toContain("draw a login box");
     } finally {
       vi.stubGlobal("fetch", originalFetch);
@@ -264,7 +272,7 @@ describe("Worker", () => {
       const sampleEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "sample-model-id",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
       const post = (body: string, targetEnv: Env) =>
         handleRequest(
@@ -332,7 +340,7 @@ describe("Worker", () => {
       const sampleEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "sample-model-id",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
       const occupied = { min: { x: 1, y: 2 }, max: { x: 10, y: 5 } };
       const response = await handleRequest(
@@ -425,7 +433,7 @@ describe("Worker", () => {
       const sampleEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "sample-model-id",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
       const malformed: unknown[] = [
         null,
@@ -488,7 +496,7 @@ describe("Worker", () => {
             repair: { candidate: "not json", error: "missing field `terminal`" },
           }),
         }),
-        { ...env, AI_API_KEY: "sample-not-a-real-key", AI_MODEL_ID: "sample-model-id" },
+        { ...env, AI_API_KEY: "sample-not-a-real-key", AI_DEFAULT_PROFILE: "luna-medium" },
       );
 
       expect(response.status).toBe(200);
@@ -547,7 +555,7 @@ describe("Worker", () => {
       const openAiEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "gpt-6-luna",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
 
       const okResponse = await handleRequest(
@@ -576,14 +584,14 @@ describe("Worker", () => {
         error: "AI provider response exceeded token limit",
       });
 
-      // Rollback stays a pure `AI_MODEL_ID` change: `gpt-5` keeps matching.
+      // Rollback is a pure AI_DEFAULT_PROFILE change to mini-low.
       const rollbackResponse = await handleRequest(
         new Request("http://localhost/api/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt: "draw a box" }),
         }),
-        { ...openAiEnv, AI_MODEL_ID: "gpt-5.4-mini" },
+        { ...openAiEnv, AI_DEFAULT_PROFILE: "mini-low" },
       );
       expect(rollbackResponse.status).toBe(200);
       const [, rollbackInit] = upstreamFetch.mock.calls[2] as unknown as [string, RequestInit];
@@ -605,8 +613,9 @@ describe("Worker", () => {
     // Previews do not inherit production settings: the AI vars and the rate limit binding must
     // be mirrored inside the previews block, or a preview deploy sees neither.
     const previewsSection = config.slice(config.indexOf('"previews"'));
-    expect(previewsSection).toContain('"AI_MODEL_ID": "gpt-6-luna"');
-    expect(config).toContain('"AI_MODEL_ID": "gpt-6-luna"');
+    expect(previewsSection).toContain('"AI_DEFAULT_PROFILE": "luna-medium"');
+    expect(config).toContain('"AI_DEFAULT_PROFILE": "luna-medium"');
+    expect(config).not.toContain("AI_MODEL_ID");
     expect(previewsSection).toContain('"AI_BASE_URL": "https://api.openai.com/v1"');
     expect(previewsSection).toContain('"name": "AI_RATE_LIMIT"');
     expect(previewsSection).toContain('"limit": 10');
@@ -626,7 +635,35 @@ describe("Worker", () => {
         {
           ...env,
           AI_API_KEY: "sample-not-a-real-key",
-          AI_MODEL_ID: "sample-model-id",
+          AI_DEFAULT_PROFILE: "luna-medium",
+          AI_RATE_LIMIT: { limit },
+        },
+      );
+
+      expect(response.status).toBe(429);
+      expect(parseJson(await response.text())).toEqual({ error: "Rate limit exceeded" });
+      expect(limit).toHaveBeenCalledWith({ key: "203.0.113.7" });
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0032-A2: rejects with 429 for an exceeded rate limit even when AI is not configured", async () => {
+    const limit = vi.fn(() => Promise.resolve({ success: false }));
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const response = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.7" },
+          body: JSON.stringify({ prompt: "draw a box" }),
+        }),
+        {
+          ...env,
           AI_RATE_LIMIT: { limit },
         },
       );
@@ -662,7 +699,7 @@ describe("Worker", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt: "draw a box" }),
         }),
-        { ...env, AI_API_KEY: "sample-not-a-real-key", AI_MODEL_ID: "sample-model-id" },
+        { ...env, AI_API_KEY: "sample-not-a-real-key", AI_DEFAULT_PROFILE: "luna-medium" },
       );
       await vi.advanceTimersByTimeAsync(30_000);
       const response = await pending;
@@ -756,7 +793,7 @@ describe("Worker iterative AI editing (spec 0023)", () => {
       const sampleEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "sample-model-id",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
       const malformed: unknown[] = [
         null,
@@ -850,7 +887,7 @@ describe("Worker iterative AI editing (spec 0023)", () => {
       const sampleEnv: Env = {
         ...env,
         AI_API_KEY: "sample-not-a-real-key",
-        AI_MODEL_ID: "sample-model-id",
+        AI_DEFAULT_PROFILE: "luna-medium",
       };
       const response = await handleRequest(
         new Request("http://localhost/api/generate", {
@@ -899,5 +936,182 @@ describe("Worker iterative AI editing (spec 0023)", () => {
     } finally {
       vi.stubGlobal("fetch", originalFetch);
     }
+  });
+});
+
+describe("Worker generation profiles (spec 0032)", () => {
+  function okUpstream() {
+    return vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            model: "upstream-model",
+            choices: [{ message: { content: '{"next_id":1,"shapes":[]}' } }],
+            usage: { completion_tokens: 10 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+  }
+
+  async function postGenerate(body: unknown, targetEnv: Env): Promise<Response> {
+    return handleRequest(
+      new Request("http://localhost/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      targetEnv,
+    );
+  }
+
+  it("0032-A2: resolves each profile key and configured default to model and effort, omitting effort for non-OpenAI hosts", async () => {
+    const upstreamFetch = okUpstream();
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_DEFAULT_PROFILE: "luna-medium",
+      };
+      const cases = [
+        { profile: "luna-medium", model: "gpt-6-luna", effort: "medium" },
+        { profile: "luna-low", model: "gpt-6-luna", effort: "low" },
+        { profile: "mini-low", model: "gpt-5.4-mini", effort: "low" },
+      ] as const;
+      for (const entry of cases) {
+        const response = await postGenerate(
+          { prompt: "draw a box", profile: entry.profile },
+          sampleEnv,
+        );
+        expect(response.status).toBe(200);
+        const [, init] = upstreamFetch.mock.calls[
+          upstreamFetch.mock.calls.length - 1
+        ] as unknown as [string, RequestInit];
+        const payload = JSON.parse(init.body as string) as {
+          model: string;
+          reasoning_effort?: string;
+        };
+        expect(payload.model).toBe(entry.model);
+        expect(payload.reasoning_effort).toBe(entry.effort);
+      }
+
+      // Absent profile resolves the configured default (and repair requests can carry their own key).
+      const absentResponse = await postGenerate(
+        { prompt: "draw a box" },
+        { ...sampleEnv, AI_DEFAULT_PROFILE: "mini-low" },
+      );
+      expect(absentResponse.status).toBe(200);
+      const [, absentInit] = upstreamFetch.mock.calls[
+        upstreamFetch.mock.calls.length - 1
+      ] as unknown as [string, RequestInit];
+      const absentPayload = JSON.parse(absentInit.body as string) as {
+        model: string;
+        reasoning_effort?: string;
+      };
+      expect(absentPayload.model).toBe("gpt-5.4-mini");
+      expect(absentPayload.reasoning_effort).toBe("low");
+
+      const repairResponse = await postGenerate(
+        { prompt: "draw a box", profile: "luna-low", repair: { candidate: "bad", error: "bad" } },
+        sampleEnv,
+      );
+      expect(repairResponse.status).toBe(200);
+      const [, repairInit] = upstreamFetch.mock.calls[
+        upstreamFetch.mock.calls.length - 1
+      ] as unknown as [string, RequestInit];
+      const repairPayload = JSON.parse(repairInit.body as string) as {
+        model: string;
+        reasoning_effort?: string;
+      };
+      expect(repairPayload.model).toBe("gpt-6-luna");
+      expect(repairPayload.reasoning_effort).toBe("low");
+
+      // Non-OpenAI-compatible hosts receive the profile model id but no reasoning_effort.
+      const otherHostResponse = await postGenerate(
+        { prompt: "draw a box", profile: "luna-medium" },
+        { ...sampleEnv, AI_BASE_URL: "https://compatible.example.test/v1" },
+      );
+      expect(otherHostResponse.status).toBe(200);
+      const [, otherInit] = upstreamFetch.mock.calls[
+        upstreamFetch.mock.calls.length - 1
+      ] as unknown as [string, RequestInit];
+      const otherPayload = JSON.parse(otherInit.body as string) as {
+        model: string;
+        reasoning_effort?: string;
+      };
+      expect(otherPayload.model).toBe("gpt-6-luna");
+      expect(otherPayload.reasoning_effort).toBeUndefined();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0032-A2: unknown or non-string profiles return 400 before rate limit and upstream", async () => {
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const limit = vi.fn(() => Promise.resolve({ success: true }));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const sampleEnv: Env = {
+        ...env,
+        AI_API_KEY: "sample-not-a-real-key",
+        AI_RATE_LIMIT: { limit },
+      };
+      for (const profile of ["gpt-6-luna", "bogus", 42, null, {}, []]) {
+        const response = await postGenerate({ prompt: "draw a box", profile }, sampleEnv);
+        expect(response.status, JSON.stringify(profile)).toBe(400);
+        expect(parseJson(await response.text())).toEqual({ error: "Unknown generation profile" });
+      }
+      expect(limit).not.toHaveBeenCalled();
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("0032-A2 0032-A3: invalid configured default fails 502 before upstream and AI_MODEL_ID is retired", async () => {
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const response = await postGenerate(
+        { prompt: "draw a box" },
+        {
+          ...env,
+          AI_API_KEY: "sample-not-a-real-key",
+          AI_DEFAULT_PROFILE: "bogus-profile",
+        },
+      );
+      expect(response.status).toBe(502);
+      expect(parseJson(await response.text())).toEqual({
+        error: "AI provider is not configured",
+      });
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+
+    const wrangler = readProjectFile("wrangler.jsonc");
+    const previewsSection = wrangler.slice(wrangler.indexOf('"previews"'));
+    expect(previewsSection).toContain('"AI_DEFAULT_PROFILE": "luna-medium"');
+    expect(wrangler.match(/"AI_DEFAULT_PROFILE": "luna-medium"/g) ?? []).toHaveLength(2);
+    expect(wrangler).not.toContain("AI_MODEL_ID");
+    const envExample = readProjectFile(".env.example");
+    expect(envExample).toContain("AI_DEFAULT_PROFILE=luna-medium");
+    expect(envExample).not.toContain("AI_MODEL_ID");
+  });
+
+  it("0032-A5: spec 0006 is amended for profiles and documents the AI_DEFAULT_PROFILE=mini-low rollback", () => {
+    const spec = readProjectFile("specs/0006-generate-from-a-prompt.md");
+    expect(spec).toContain("Amended by spec 0032");
+    expect(spec).toContain("AI_DEFAULT_PROFILE=mini-low");
+    expect(spec).toContain("· {profile} · effort {effort}");
+    expect(spec).not.toContain("AI_MODEL_ID");
   });
 });

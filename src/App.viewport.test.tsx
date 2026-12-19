@@ -680,7 +680,13 @@ describe("App viewport window", () => {
       vi.fn().mockResolvedValue(
         jsonResponse({
           candidate,
-          telemetry: { model: "test-model", latencyMs: 123, tokensPerSec: 45 },
+          telemetry: {
+            model: "test-model",
+            latencyMs: 123,
+            tokensPerSec: 45,
+            profile: "luna-medium",
+            effort: "medium",
+          },
         }),
       ),
     );
