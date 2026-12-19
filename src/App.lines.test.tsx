@@ -328,6 +328,7 @@ describe("App line creation and rotation (spec 0037)", () => {
       clickCell(0, 0);
       expect(selectedText()).toBe("Selected shape: 1");
       const before = pictureText();
+      const renderCallsBefore = fake.renderCalls.length;
       const undoDisabledBefore = namedButton("Undo").disabled;
       const redoDisabledBefore = namedButton("Redo").disabled;
 
@@ -338,6 +339,7 @@ describe("App line creation and rotation (spec 0037)", () => {
       } else {
         expect(screen.getByRole("alert").textContent).toContain("add line refused");
       }
+      expect(fake.renderCalls).toHaveLength(renderCallsBefore);
       expect(pictureText()).toBe(before);
       expect(selectedText()).toBe("Selected shape: 1");
       expect(namedButton("Undo").disabled).toBe(undoDisabledBefore);
@@ -606,6 +608,7 @@ describe("App line creation and rotation (spec 0037)", () => {
       clickCell(0, 0);
       expect(selectedText()).toBe("Selected shape: 2");
       const before = pictureText();
+      const renderCallsBefore = fake.renderCalls.length;
       const undoDisabledBefore = namedButton("Undo").disabled;
       const redoDisabledBefore = namedButton("Redo").disabled;
 
@@ -616,6 +619,7 @@ describe("App line creation and rotation (spec 0037)", () => {
       } else {
         expect(screen.getByRole("alert").textContent).toContain("rotate line refused");
       }
+      expect(fake.renderCalls).toHaveLength(renderCallsBefore);
       expect(pictureText()).toBe(before);
       expect(selectedText()).toBe("Selected shape: 2");
       expect(namedButton("Undo").disabled).toBe(undoDisabledBefore);
