@@ -385,4 +385,212 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(namedButton("Undo").disabled).toBe(false);
     expect(namedButton("Redo").disabled).toBe(true);
   });
+
+  it("0040-A3: plain PageUp/PageDown/Home/End reorder the selected shape and call preventDefault only when handled", () => {
+    const MIXED_SHAPES: Description = {
+      next_id: 5,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 2, y: 2 }, size: { width: 8, height: 4 }, stroke: "light" },
+        {
+          kind: "line",
+          id: 2,
+          at: { x: 14, y: 2 },
+          len: 4,
+          orientation: "vertical",
+          stroke: "light",
+        },
+        {
+          kind: "connector",
+          id: 3,
+          from: { at: { kind: "point", x: 20, y: 2 }, leaving: "right", terminal: { kind: "arm" } },
+          to: {
+            at: { kind: "point", x: 26, y: 2 },
+            leaving: "left",
+            terminal: { kind: "symbol", style: "solid" },
+          },
+          stroke: "light",
+        },
+        { kind: "box", id: 4, at: { x: 30, y: 2 }, size: { width: 8, height: 4 }, stroke: "light" },
+      ],
+    };
+    const fake = new FakeSession({
+      description: MIXED_SHAPES,
+      owners: ownersWith([
+        [0, 0, 1],
+        [0, 1, 2],
+        [0, 2, 3],
+      ]),
+      renderText: (window) => `${"keys".padEnd(window.width, " ")}\n`,
+      onPerform: (command) =>
+        command.kind === "forward" ||
+        command.kind === "backward" ||
+        command.kind === "toFront" ||
+        command.kind === "toBack"
+          ? command.id
+          : null,
+    });
+    const { container } = render(<App openSession={() => fake} />);
+
+    // Empty selection -> no-op without preventDefault()
+    for (const key of ["PageUp", "PageDown", "Home", "End"]) {
+      expect(fireEvent.keyDown(window, { key })).toBe(true);
+    }
+    expect(fake.commands).toEqual([]);
+
+    // Selected box -> all four plain keys dispatch and call preventDefault()
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "PageDown" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "Home" })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "End" })).toBe(false);
+    expect(fake.commands).toEqual([
+      { kind: "forward", id: 1 },
+      { kind: "backward", id: 1 },
+      { kind: "toFront", id: 1 },
+      { kind: "toBack", id: 1 },
+    ]);
+
+    // Line and connector selections also work
+    fake.commands.length = 0;
+    clickCell(0, 1);
+    expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(false);
+    clickCell(0, 2);
+    expect(fireEvent.keyDown(window, { key: "End" })).toBe(false);
+    expect(fake.commands).toEqual([
+      { kind: "forward", id: 2 },
+      { kind: "toBack", id: 3 },
+    ]);
+
+    // Modifiers are ignored without calling preventDefault()
+    fake.commands.length = 0;
+    for (const key of ["PageUp", "PageDown", "Home", "End"]) {
+      expect(fireEvent.keyDown(window, { key, ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(window, { key, metaKey: true })).toBe(true);
+      expect(fireEvent.keyDown(window, { key, altKey: true })).toBe(true);
+      expect(fireEvent.keyDown(window, { key, shiftKey: true })).toBe(true);
+    }
+
+    // IME composition guard
+    expect(fireEvent.keyDown(window, { key: "PageUp", isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "PageDown", keyCode: 229 })).toBe(true);
+
+    // Editable target guard (#diagram-prompt)
+    const promptInput = screen.getByPlaceholderText(
+      "A login box with a field above a button, both inside a frame",
+    );
+    expect(fireEvent.keyDown(promptInput, { key: "Home" })).toBe(true);
+
+    // RoadmapDrawer target guard (desktop docked open works outside, blocks inside)
+    const roadmapDrawer = container.querySelector("#roadmap-drawer");
+    expect(roadmapDrawer).not.toBeNull();
+    if (roadmapDrawer !== null) {
+      expect(fireEvent.keyDown(roadmapDrawer, { key: "PageUp" })).toBe(true);
+    }
+
+    // Pick mode guards (Add connector + Endpoint attach pick)
+    fireEvent.click(namedButton("Add connector"));
+    expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // Select connector 3 and enter endpoint pick mode
+    clickCell(0, 2);
+    fireEvent.click(namedButton("Attach From endpoint"));
+    expect(fireEvent.keyDown(window, { key: "PageDown" })).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // Text editor modal guard
+    clickCell(0, 0);
+    fireEvent.click(namedButton("Edit text"));
+    expect(screen.getByRole("dialog", { name: /Edit box/i })).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "Home" })).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // New diagram modal guard
+    fireEvent.click(namedButton("New diagram"));
+    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "End" })).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(fake.commands).toEqual([]);
+
+    // Mobile RoadmapDrawer overlay guard
+    cleanup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+      })),
+    );
+    const mobileFake = new FakeSession({
+      description: MIXED_SHAPES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"mobile".padEnd(window.width, " ")}\n`,
+    });
+    render(<App openSession={() => mobileFake} />);
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "PageDown" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Home" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "End" })).toBe(true);
+    expect(mobileFake.commands).toEqual([]);
+  });
+
+  it("0040-A4: Z-order buttons and shortcuts obey the generation mutation lock without calling session.perform", async () => {
+    const spy = wrapWithSpy(() => openWasmSession(OVERLAPPING_BOXES));
+    const { container } = render(<App openSession={spy.openSession} />);
+    selectShape(1, OVERLAPPING_BOXES);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    let resolveFetch!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "in flight" } },
+    );
+    const form = container.querySelector("form.prompt-bar");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      for (const buttonSpec of Z_ORDER_BUTTONS) {
+        expect(namedButton(buttonSpec.name).disabled).toBe(true);
+      }
+    });
+
+    for (const key of ["PageUp", "PageDown", "Home", "End"]) {
+      expect(fireEvent.keyDown(window, { key })).toBe(true);
+    }
+    for (const buttonSpec of Z_ORDER_BUTTONS) {
+      fireEvent.click(namedButton(buttonSpec.name));
+    }
+    expect(spy.commands).toEqual([]);
+
+    await act(async () => {
+      resolveFetch(
+        new Response(JSON.stringify({ error: "stopped" }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(namedButton("Bring forward").disabled).toBe(false);
+    });
+  });
 });

@@ -35,7 +35,7 @@ import {
 import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connector-commands.ts";
 import { buildResizeCommand, resizeDeltaForKey } from "./editing/resize-shape.ts";
 import type { ResizeDelta } from "./editing/resize-shape.ts";
-import { buildZOrderCommand } from "./editing/z-order.ts";
+import { buildZOrderCommand, zOrderActionForKey } from "./editing/z-order.ts";
 import type { ZOrderAction } from "./editing/z-order.ts";
 import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
 import {
@@ -2184,6 +2184,22 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
       event.preventDefault();
       handleRotateLine();
+      return;
+    }
+    const zOrderAction = zOrderActionForKey(key);
+    if (zOrderAction !== null) {
+      if (
+        !canMutate ||
+        plainModifier ||
+        event.shiftKey ||
+        selectedShapeId === null ||
+        roadmapBlocksCanvas ||
+        pickModeActive
+      ) {
+        return;
+      }
+      event.preventDefault();
+      handleZOrder(zOrderAction);
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
