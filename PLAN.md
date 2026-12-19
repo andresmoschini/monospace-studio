@@ -114,8 +114,7 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
   - [x] Move free connector endpoints and edit attached endpoint offsets, `Out` standoff, and
         **Reset** (Spec 0039)
   - [x] Reorder shape Z-layers via toolbar buttons (`Bring forward`, `Send backward`,
-        `Bring to     front`, `Send to back`) and `PageUp`/`PageDown`/`Home`/`End` shortcuts
-        (Spec 0040)
+        `Bring to front`, `Send to back`) and `PageUp`/`PageDown`/`Home`/`End` shortcuts (Spec 0040)
 
 ## Unified Journey Progress
 
