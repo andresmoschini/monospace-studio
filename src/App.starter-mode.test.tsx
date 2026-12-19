@@ -5,7 +5,7 @@ import { STARTER_PROMPTS } from "./workspace/starter-prompts.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
-import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 
@@ -138,6 +138,5 @@ describe("starter prompt mode selection (spec 0035)", () => {
     fireEvent.submit(form);
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(radio("Modify").checked).toBe(true);
-    window.localStorage.removeItem(DIAGRAM_STORAGE_KEY);
   });
 });
