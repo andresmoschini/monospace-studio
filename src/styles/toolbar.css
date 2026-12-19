@@ -165,6 +165,55 @@
   cursor: not-allowed;
 }
 
+.connector-glyph-row {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.connector-glyph-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.22rem 0.3rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.68rem;
+}
+
+.connector-glyph-input:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.connector-glyph-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.connector-glyph-apply {
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.64rem;
+  cursor: pointer;
+}
+
+.connector-glyph-apply:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.connector-inline-error {
+  margin: 0;
+  color: #fecaca;
+  font-size: 0.64rem;
+}
+
 .connector-button {
   display: inline-flex;
   justify-content: center;

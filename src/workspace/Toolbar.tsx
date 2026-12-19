@@ -33,7 +33,7 @@ export interface ToolbarProps {
   onConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
   onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
-  onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => void;
+  onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
@@ -223,6 +223,7 @@ export function Toolbar({
         </p>
         {selectedShape?.kind === "connector" ? (
           <ConnectorEndpointEditor
+            key={selectedShape.id}
             shape={selectedShape}
             disabled={mutationsLocked}
             onAnchorChange={onConnectorAnchorChange}

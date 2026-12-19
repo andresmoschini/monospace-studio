@@ -1471,11 +1471,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     );
   }
 
-  function handleConnectorTerminalChange(end: ConnectorEnd, terminal: ConnectorTerminal): void {
+  function handleConnectorTerminalChange(end: ConnectorEnd, terminal: ConnectorTerminal): boolean {
     if (selectedShapeId === null) {
-      return;
+      return false;
     }
-    runConnectorCommand(
+    return runConnectorCommand(
       connectorCommandRuntime(),
       buildSetEndpointTerminalCommand(selectedShapeId, end, terminal),
     );

@@ -408,6 +408,134 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(tipSelect("From tip").value).toBe("symbol:arrow");
   });
 
+  it("0033-A3: Custom glyph validates one grapheme, applies with Apply and Enter, and round-trips Undo/Redo", async () => {
+    const performSpy = vi.spyOn(
+      (await import("monospace-wasm")).MonospaceSession.prototype,
+      "perform",
+    );
+    render(<App openSession={openConnectorDescription()} />);
+    await flushStartup();
+    selectShape(3);
+
+    fireEvent.change(tipSelect("From tip"), { target: { value: "glyph" } });
+    expect(tipSelect("From tip").value).toBe("glyph");
+    const fromFieldset = within(connectorEditor()).getByRole("group", { name: "From" });
+    const fromInput = within(fromFieldset).getByLabelText(
+      "From custom glyph",
+    ) as unknown as HTMLInputElement;
+    expect(fromInput.value).toBe("");
+    expect(within(connectorEditor()).getByRole("alert").textContent).toBe(
+      "Enter exactly one glyph.",
+    );
+    const apply = within(fromFieldset).getByRole("button", {
+      name: "Apply glyph",
+    }) as unknown as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+
+    fireEvent.change(fromInput, { target: { value: "ab" } });
+    expect(apply.disabled).toBe(true);
+    expect(within(connectorEditor()).getByRole("alert").textContent).toBe(
+      "Enter exactly one glyph.",
+    );
+
+    fireEvent.change(fromInput, { target: { value: "@" } });
+    expect(within(connectorEditor()).queryByRole("alert")).toBeNull();
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "setEndpointTerminal",
+      id: 3,
+      end: "from",
+      terminal: { kind: "glyph", glyph: "@" },
+    });
+    expect(tipSelect("From tip").value).toBe("glyph");
+    expect(
+      (within(connectorEditor()).getByLabelText("From custom glyph") as unknown as HTMLInputElement)
+        .value,
+    ).toBe("@");
+
+    fireEvent.click(namedButton("Undo"));
+    expect(tipSelect("From tip").value).toBe("arm");
+    expect(within(connectorEditor()).queryByLabelText("From custom glyph")).toBeNull();
+    fireEvent.click(namedButton("Redo"));
+    expect(tipSelect("From tip").value).toBe("glyph");
+    expect(
+      (within(connectorEditor()).getByLabelText("From custom glyph") as unknown as HTMLInputElement)
+        .value,
+    ).toBe("@");
+
+    fireEvent.change(tipSelect("To tip"), { target: { value: "glyph" } });
+    const toFieldset = within(connectorEditor()).getByRole("group", { name: "To" });
+    const toInput = within(toFieldset).getByLabelText(
+      "To custom glyph",
+    ) as unknown as HTMLInputElement;
+    expect(toInput.value).toBe("");
+    fireEvent.change(toInput, { target: { value: "#" } });
+    fireEvent.keyDown(toInput, { key: "Enter" });
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "setEndpointTerminal",
+      id: 3,
+      end: "to",
+      terminal: { kind: "glyph", glyph: "#" },
+    });
+    expect(tipSelect("To tip").value).toBe("glyph");
+  });
+
+  it("0033-A3: a failed glyph command leaves the prior terminal selected", async () => {
+    const owners = (window: { width: number; height: number }): (number | null)[][] =>
+      Array.from({ length: window.height }, (_, row) =>
+        Array.from({ length: window.width }, (_, column) => (row === 0 && column === 0 ? 3 : null)),
+      );
+    const nullFake = new FakeSession({
+      description: CONNECTOR_DESCRIPTION,
+      owners,
+      onPerform: () => null,
+    });
+    const first = render(<App openSession={() => nullFake} />);
+    await flushStartup();
+    clickCell(0, 0);
+    fireEvent.change(tipSelect("From tip"), { target: { value: "glyph" } });
+    const fromFieldset = within(connectorEditor()).getByRole("group", { name: "From" });
+    const fromInput = within(fromFieldset).getByLabelText(
+      "From custom glyph",
+    ) as unknown as HTMLInputElement;
+    fireEvent.change(fromInput, { target: { value: "@" } });
+    fireEvent.click(within(fromFieldset).getByRole("button", { name: "Apply glyph" }));
+    expect(nullFake.commands).toEqual([
+      {
+        kind: "setEndpointTerminal",
+        id: 3,
+        end: "from",
+        terminal: { kind: "glyph", glyph: "@" },
+      },
+    ]);
+    expect(tipSelect("From tip").value).toBe("arm");
+    expect(within(connectorEditor()).queryByLabelText("From custom glyph")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    first.unmount();
+
+    const throwFake = new FakeSession({
+      description: CONNECTOR_DESCRIPTION,
+      owners,
+      onPerform: () => {
+        throw new Error("glyph refused");
+      },
+    });
+    render(<App openSession={() => throwFake} />);
+    await flushStartup();
+    clickCell(0, 0);
+    fireEvent.change(tipSelect("From tip"), { target: { value: "glyph" } });
+    const secondFieldset = within(connectorEditor()).getByRole("group", { name: "From" });
+    const secondInput = within(secondFieldset).getByLabelText(
+      "From custom glyph",
+    ) as unknown as HTMLInputElement;
+    fireEvent.change(secondInput, { target: { value: "@" } });
+    fireEvent.click(within(secondFieldset).getByRole("button", { name: "Apply glyph" }));
+    expect(screen.getByRole("alert").textContent).toContain("glyph refused");
+    expect(tipSelect("From tip").value).toBe("arm");
+    expect(within(connectorEditor()).queryByLabelText("From custom glyph")).toBeNull();
+  });
+
   it("0033-A5: null command is silent and snaps the select back; thrown command shows an alert and keeps state", async () => {
     const owners = (window: { width: number; height: number }): (number | null)[][] =>
       Array.from({ length: window.height }, (_, row) =>
