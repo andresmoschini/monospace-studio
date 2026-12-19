@@ -178,7 +178,8 @@ Startup begins from `EMPTY_DESCRIPTION`. A `#d=` hash in the URL opens the share
 silently and the session stays empty; an invalid shared link reports an alert and falls back to the
 draft. There is no built-in startup drawing: `src/drawing.ts` remains only a test sample. Every
 accepted recorded edit, generation adoption or New diagram updates the draft through
-`writeDiagramDraft` (or clears it on New), so a reload restores the latest picture.
+`writeDiagramDraft` (including New, which saves the new empty description so a reload does not
+resurrect an older draft), so a reload restores the latest picture.
 
 During generation, `App` owns the spec 0029 mutation lock: `useGeneration` calls a synchronous
 `onFlightChange` callback, `mutationsLockedRef` rejects same-tick events before React renders, and
