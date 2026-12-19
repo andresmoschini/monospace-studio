@@ -35,9 +35,11 @@ import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
 import {
   buildDetachEndpointCommand,
   buildSetEndpointLeavingCommand,
+  buildSetEndpointTerminalCommand,
   type ConnectorAnchor,
   type ConnectorDirection,
   type ConnectorEnd,
+  type ConnectorTerminal,
 } from "./workspace/connector-endpoint-options.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
@@ -1469,6 +1471,16 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     );
   }
 
+  function handleConnectorTerminalChange(end: ConnectorEnd, terminal: ConnectorTerminal): void {
+    if (selectedShapeId === null) {
+      return;
+    }
+    runConnectorCommand(
+      connectorCommandRuntime(),
+      buildSetEndpointTerminalCommand(selectedShapeId, end, terminal),
+    );
+  }
+
   function handleDeleteShape(): void {
     if (!runUserMutation()) {
       return;
@@ -2007,6 +2019,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onConnectorAnchorChange={handleConnectorAnchorChange}
             onConnectorMakeFreePoint={handleConnectorMakeFreePoint}
             onConnectorExitChange={handleConnectorExitChange}
+            onConnectorTerminalChange={handleConnectorTerminalChange}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}
             addBoxDisabled={addBoxDisabled}

@@ -110,6 +110,10 @@ function exitSelect(label: "From exit" | "To exit"): HTMLSelectElement {
   return screen.getByLabelText(label) as unknown as HTMLSelectElement;
 }
 
+function tipSelect(label: "From tip" | "To tip"): HTMLSelectElement {
+  return screen.getByLabelText(label) as unknown as HTMLSelectElement;
+}
+
 function namedButton(name: string): HTMLButtonElement {
   return screen.getByRole("button", { name }) as unknown as HTMLButtonElement;
 }
@@ -273,6 +277,137 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(anchorSelect("From anchor").value).toBe("right");
   });
 
+  it("0033-A3: arm and symbol tip selects list exact options, dispatch setEndpointTerminal and round-trip Undo/Redo", async () => {
+    const performSpy = vi.spyOn(
+      (await import("monospace-wasm")).MonospaceSession.prototype,
+      "perform",
+    );
+    render(<App openSession={openConnectorDescription()} />);
+    await flushStartup();
+    selectShape(3);
+
+    const fromTip = tipSelect("From tip");
+    expect(fromTip.value).toBe("arm");
+    expect(Array.from(fromTip.options).map((option) => [option.value, option.textContent])).toEqual(
+      [
+        ["arm", "None / Arm"],
+        ["symbol:solid", "Solid"],
+        ["symbol:outline", "Outline"],
+        ["symbol:arrow", "Arrow"],
+        ["symbol:ascii", "ASCII"],
+        ["symbol:solid-pointer", "Solid pointer"],
+        ["symbol:small-solid", "Small solid"],
+        ["symbol:small-outline", "Small outline"],
+        ["glyph", "Custom glyph"],
+      ],
+    );
+    expect(tipSelect("To tip").value).toBe("symbol:solid");
+
+    fireEvent.change(fromTip, { target: { value: "symbol:arrow" } });
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "setEndpointTerminal",
+      id: 3,
+      end: "from",
+      terminal: { kind: "symbol", style: "arrow" },
+    });
+    expect(tipSelect("From tip").value).toBe("symbol:arrow");
+
+    fireEvent.change(tipSelect("To tip"), { target: { value: "symbol:small-outline" } });
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "setEndpointTerminal",
+      id: 3,
+      end: "to",
+      terminal: { kind: "symbol", style: "small-outline" },
+    });
+    expect(tipSelect("To tip").value).toBe("symbol:small-outline");
+
+    fireEvent.change(tipSelect("From tip"), { target: { value: "arm" } });
+    expect(performSpy).toHaveBeenCalledWith({
+      kind: "setEndpointTerminal",
+      id: 3,
+      end: "from",
+      terminal: { kind: "arm" },
+    });
+    expect(tipSelect("From tip").value).toBe("arm");
+
+    fireEvent.click(namedButton("Undo"));
+    expect(tipSelect("From tip").value).toBe("symbol:arrow");
+    fireEvent.click(namedButton("Undo"));
+    expect(tipSelect("To tip").value).toBe("symbol:solid");
+    expect(tipSelect("From tip").value).toBe("symbol:arrow");
+    fireEvent.click(namedButton("Undo"));
+    expect(tipSelect("From tip").value).toBe("arm");
+    fireEvent.click(namedButton("Redo"));
+    expect(tipSelect("From tip").value).toBe("symbol:arrow");
+  });
+
+  it("0033-A1 0033-A3: shows an unknown symbol style as a selected disabled fallback and still applies a known style", async () => {
+    const unknownDescription: Description = {
+      next_id: 4,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+        { kind: "box", id: 2, at: { x: 10, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+        {
+          kind: "connector",
+          id: 3,
+          from: {
+            at: { kind: "reference", shape: 1, anchor: "right" },
+            terminal: { kind: "symbol", style: "weird" },
+          },
+          to: {
+            at: { kind: "reference", shape: 2, anchor: "left" },
+            terminal: { kind: "symbol", style: "solid" },
+          },
+          stroke: "light",
+        },
+      ],
+    };
+    const current: Description = structuredClone(unknownDescription);
+    const owners = (window: { width: number; height: number }): (number | null)[][] =>
+      Array.from({ length: window.height }, (_, row) =>
+        Array.from({ length: window.width }, (_, column) => (row === 0 && column === 0 ? 3 : null)),
+      );
+    const fake = new FakeSession({
+      description: unknownDescription,
+      owners,
+      onDescribe: () => structuredClone(current),
+      onPerform: (command) => {
+        if (command.kind === "setEndpointTerminal" && command.id === 3) {
+          const connector = current.shapes.find(
+            (shape): shape is DescriptionConnectorShape =>
+              shape.kind === "connector" && shape.id === 3,
+          );
+          if (connector !== undefined) {
+            connector[command.end].terminal = command.terminal;
+            return 3;
+          }
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => fake} />);
+    await flushStartup();
+    clickCell(0, 0);
+
+    const fromTip = tipSelect("From tip");
+    expect(fromTip.value).toBe("symbol:weird");
+    expect(fromTip.options[0]?.value).toBe("symbol:weird");
+    expect(fromTip.options[0]?.textContent).toBe("Unknown: weird");
+    expect(fromTip.options[0]?.disabled).toBe(true);
+    expect(fromTip.options[0]?.selected).toBe(true);
+
+    fireEvent.change(fromTip, { target: { value: "symbol:arrow" } });
+    expect(fake.commands).toEqual([
+      {
+        kind: "setEndpointTerminal",
+        id: 3,
+        end: "from",
+        terminal: { kind: "symbol", style: "arrow" },
+      },
+    ]);
+    expect(tipSelect("From tip").value).toBe("symbol:arrow");
+  });
+
   it("0033-A5: null command is silent and snaps the select back; thrown command shows an alert and keeps state", async () => {
     const owners = (window: { width: number; height: number }): (number | null)[][] =>
       Array.from({ length: window.height }, (_, row) =>
@@ -406,7 +541,10 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(anchorSelect("To anchor").disabled).toBe(true);
     expect(namedButton("Make From endpoint a free point").disabled).toBe(true);
     expect(namedButton("Make To endpoint a free point").disabled).toBe(true);
+    expect(tipSelect("From tip").disabled).toBe(true);
+    expect(tipSelect("To tip").disabled).toBe(true);
     fireEvent.change(anchorSelect("From anchor"), { target: { value: "bottom" } });
+    fireEvent.change(tipSelect("From tip"), { target: { value: "symbol:arrow" } });
     expect(performSpy).not.toHaveBeenCalled();
 
     if (resolvePending !== null) {

@@ -9,6 +9,7 @@ import type {
   ConnectorAnchor,
   ConnectorDirection,
   ConnectorEnd,
+  ConnectorTerminal,
 } from "./connector-endpoint-options.ts";
 
 export interface MoveBy {
@@ -32,6 +33,7 @@ export interface ToolbarProps {
   onConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
   onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
+  onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
@@ -74,6 +76,7 @@ export function Toolbar({
   onConnectorAnchorChange,
   onConnectorMakeFreePoint,
   onConnectorExitChange,
+  onConnectorTerminalChange,
   deleteDisabled,
   editTextDisabled,
   addBoxDisabled,
@@ -225,6 +228,7 @@ export function Toolbar({
             onAnchorChange={onConnectorAnchorChange}
             onMakeFreePoint={onConnectorMakeFreePoint}
             onExitChange={onConnectorExitChange}
+            onTerminalChange={onConnectorTerminalChange}
           />
         ) : null}
         <div className="stroke-control">

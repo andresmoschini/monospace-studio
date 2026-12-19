@@ -5,9 +5,12 @@ import {
   EXIT_OPTIONS,
   endpointKind,
   endpointSummary,
+  tipSelectOptions,
+  tipValueForTerminal,
   type ConnectorAnchor,
   type ConnectorDirection,
   type ConnectorEnd,
+  type ConnectorTerminal,
 } from "./connector-endpoint-options.ts";
 
 export interface ConnectorEndpointEditorProps {
@@ -16,6 +19,7 @@ export interface ConnectorEndpointEditorProps {
   onAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onMakeFreePoint: (end: ConnectorEnd) => void;
   onExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
+  onTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => void;
 }
 
 const ENDS: readonly ConnectorEnd[] = ["from", "to"];
@@ -30,6 +34,7 @@ export function ConnectorEndpointEditor({
   onAnchorChange,
   onMakeFreePoint,
   onExitChange,
+  onTerminalChange,
 }: ConnectorEndpointEditorProps): ReactElement {
   return (
     <div className="connector-editor" data-testid="connector-editor">
@@ -100,6 +105,35 @@ export function ConnectorEndpointEditor({
                 </select>
               </div>
             )}
+            <div className="connector-field">
+              <label htmlFor={`${end}-tip`}>{`${label} tip`}</label>
+              <select
+                id={`${end}-tip`}
+                className="connector-select"
+                value={tipValueForTerminal(endpoint.terminal)}
+                disabled={disabled}
+                onChange={(event) => {
+                  const option = tipSelectOptions(endpoint.terminal).find(
+                    (candidate) => candidate.value === event.target.value,
+                  );
+                  if (
+                    option === undefined ||
+                    option.disabled ||
+                    option.terminal === null ||
+                    option.terminal === "custom"
+                  ) {
+                    return;
+                  }
+                  onTerminalChange(end, option.terminal);
+                }}
+              >
+                {tipSelectOptions(endpoint.terminal).map((option) => (
+                  <option key={option.value} value={option.value} disabled={option.disabled}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </fieldset>
         );
       })}
