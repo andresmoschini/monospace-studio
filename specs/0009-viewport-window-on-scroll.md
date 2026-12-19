@@ -1,7 +1,7 @@
 ---
 id: 0009
 title: Size the render window to the screen and re-render on scroll
-status: draft
+status: implemented
 ---
 
 # 0009 — Size the render window to the screen and re-render on scroll
