@@ -32,7 +32,7 @@ import {
   canDuplicateShape,
 } from "./editing/create-shape.ts";
 import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connector-commands.ts";
-import { buildResizeCommand } from "./editing/resize-shape.ts";
+import { buildResizeCommand, resizeDeltaForKey } from "./editing/resize-shape.ts";
 import type { ResizeDelta } from "./editing/resize-shape.ts";
 import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
 import {
@@ -1862,6 +1862,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         roadmapBlocksCanvas ||
         addConnectorMode
       ) {
+        return;
+      }
+      if (event.shiftKey) {
+        const session = getSession();
+        const shape = session === null ? null : findShape(session, selectedShapeId);
+        const delta = shape === null ? null : resizeDeltaForKey(shape, key);
+        if (delta === null) {
+          return;
+        }
+        event.preventDefault();
+        handleResizeShape(delta);
         return;
       }
       event.preventDefault();

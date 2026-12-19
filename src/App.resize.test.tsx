@@ -372,4 +372,195 @@ describe("App resize controls (spec 0036)", () => {
       shapes: [{ id: 1, size: { width: 13, height: 3 } }],
     });
   });
+
+  it("0036-A3: Shift+Arrow resizes boxes and lines along active axis and respects all shortcut guards", () => {
+    const fake = new FakeSession({
+      description: BOX_AND_LINES,
+      owners: ownersWith([
+        [0, 0, 1],
+        [0, 1, 2],
+        [0, 2, 3],
+        [0, 3, 4],
+      ]),
+      renderText: (window) => `${"keys".padEnd(window.width, " ")}\n`,
+      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+    });
+    render(<App openSession={() => fake} />);
+
+    // Empty selection
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    expect(fake.commands).toEqual([]);
+
+    // Box: all 4 directions, ignoring Ctrl/Meta/Alt
+    clickCell(0, 0);
+    expect(fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true, ctrlKey: true })).toBe(
+      true,
+    );
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true, metaKey: true })).toBe(
+      true,
+    );
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true, altKey: true })).toBe(
+      true,
+    );
+
+    // Horizontal line: horizontal only
+    clickCell(0, 1);
+    expect(fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true })).toBe(true);
+
+    // Vertical line: vertical only
+    clickCell(0, 2);
+    expect(fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+
+    // Connector: ignored
+    clickCell(0, 3);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true })).toBe(true);
+
+    // Guards while a box is selected
+    clickCell(0, 0);
+    const prompt = screen.getByPlaceholderText(
+      "A login box with a field above a button, both inside a frame",
+    );
+    expect(fireEvent.keyDown(prompt, { key: "ArrowRight", shiftKey: true })).toBe(true);
+
+    // Text editor modal
+    fireEvent.click(namedButton("Edit text"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    fireEvent.click(namedButton("Cancel"));
+
+    // New diagram confirmation modal
+    fireEvent.click(namedButton("New diagram"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    fireEvent.click(namedButton("Cancel"));
+
+    // RoadmapDrawer target guard
+    const roadmapDrawer = document.querySelector("#roadmap-drawer");
+    if (roadmapDrawer !== null) {
+      expect(fireEvent.keyDown(roadmapDrawer, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    }
+
+    // Mobile RoadmapDrawer overlay guard (roadmap starts open)
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width"),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    expect(screen.getByRole("button", { name: "Close roadmap" })).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    fireEvent.click(namedButton("Close roadmap"));
+    vi.unstubAllGlobals();
+
+    // Add connector pick mode guard (requires two boxes)
+    cleanup();
+    const twoBoxesFake = new FakeSession({
+      description: {
+        next_id: 3,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 4, height: 3 },
+            stroke: "light",
+          },
+          {
+            kind: "box",
+            id: 2,
+            at: { x: 8, y: 0 },
+            size: { width: 4, height: 3 },
+            stroke: "light",
+          },
+        ],
+      },
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"pick".padEnd(window.width, " ")}\n`,
+      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+    });
+    render(<App openSession={() => twoBoxesFake} />);
+    clickCell(0, 0);
+    fireEvent.click(namedButton("Add connector"));
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    expect(twoBoxesFake.commands).toEqual([]);
+
+    expect(fake.commands).toEqual([
+      { kind: "resize", id: 1, by: { dx: -1, dy: 0 } },
+      { kind: "resize", id: 1, by: { dx: 1, dy: 0 } },
+      { kind: "resize", id: 1, by: { dx: 0, dy: -1 } },
+      { kind: "resize", id: 1, by: { dx: 0, dy: 1 } },
+      { kind: "resize", id: 2, by: { dx: -1, dy: 0 } },
+      { kind: "resize", id: 2, by: { dx: 1, dy: 0 } },
+      { kind: "resize", id: 3, by: { dx: 0, dy: -1 } },
+      { kind: "resize", id: 3, by: { dx: 0, dy: 1 } },
+    ]);
+  });
+
+  it("0036-A4: resize buttons and Shift+Arrow obey the generation mutation lock", async () => {
+    const deferred: { resolve: ((response: Response) => void) | null } = { resolve: null };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            deferred.resolve = resolve;
+          }),
+      ),
+    );
+    const fake = new FakeSession({
+      description: BOX_AND_LINES,
+      owners: ownersWith([
+        [0, 0, 1],
+        [0, 1, 2],
+      ]),
+      renderText: (window) => `${"lock".padEnd(window.width, " ")}\n`,
+      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+    });
+    const { container } = render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "add another box" } },
+    );
+    const form = container.querySelector("form.prompt-bar");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(namedButton("Decrease width").disabled).toBe(true);
+    });
+    expect(namedButton("Increase width").disabled).toBe(true);
+    expect(namedButton("Decrease height").disabled).toBe(true);
+    expect(namedButton("Increase height").disabled).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+
+    clickCell(0, 1);
+    expect(namedButton("Decrease length").disabled).toBe(true);
+    expect(namedButton("Increase length").disabled).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
+
+    expect(fake.commands).toEqual([]);
+
+    deferred.resolve?.(new Response("error", { status: 500 }));
+    await waitFor(() => {
+      expect(namedButton("Decrease length").disabled).toBe(false);
+    });
+  });
 });
