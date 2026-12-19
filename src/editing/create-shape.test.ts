@@ -124,6 +124,10 @@ describe("manual shape creation helpers (spec 0025)", () => {
     expect(buildAnchoredBox(box(1, 5, 32_765))).toMatchObject({
       at: { x: 5, y: 32_761 },
     });
+    // When a box spans so tall that neither below nor above fits in signed 16-bit bounds, clamp to the lower bound.
+    expect(buildAnchoredBox(box(1, 5, -32_768, 11, 65_535))).toMatchObject({
+      at: { x: 5, y: 32_764 },
+    });
   });
 
   it("0025-A2: buildAttachedConnector picks opposite anchors from center deltas and is accepted by MonospaceSession", () => {
