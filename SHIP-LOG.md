@@ -9,6 +9,31 @@ Correction (2026-12-15): the render-window dimensions quoted in the v1 entry bel
 ship. The render window is not a fixed cell size: it covers the canvas space available on screen
 (specs 0003, 0007, 0008 and 0009).
 
+## v7 (2026-12-19) — Add box near selection and fresh starter prompts
+
+- **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
+- **What shipped:** Feedback-driven release on top of Wave 2 (Specs 0034, 0035; PR #94, merge
+  `10b071c`):
+  - **Add box** places the new `11×3` box one empty row below the selected box, aligned to its left
+    edge, and flips above it near the lower coordinate bound; with no box selected it stays centered
+    in the viewport (Spec 0034).
+  - Clicking a starter prompt chip on a non-empty canvas selects **Replace** mode, so an example
+    starts a fresh drawing instead of merging into the current one; on an empty canvas the next
+    prompt returns to **Modify** (Spec 0035). The new empty start and **New diagram** action from
+    Wave 2 remain available alongside it.
+- **User or peer signal:** Feedback-driven release after Wave 2. A builder reported that Add box
+  landed far below the drawing and suggested placing it near the selected shape. Another reported
+  that a starter example merged into an existing canvas in Modify mode with tangled overlapping
+  output and suggested starting clean.
+- **Verification:** PR #94 checks green in CI (gate, conventional commits, Workers preview build);
+  `npm run fix` and `npm run check` pass all 11 gate steps (437 tests, 19 gate tests, production
+  build). After merge `10b071c`, production `GET /` returns HTTP 200 with the deployed bundle
+  `/assets/index-CZ-_KkJA.js` and the `/u.js` tracking tag in `<head>`.
+- **Telemetry check:** `/u.js` tracking tag verified in production `<head>` on 2026-12-19; 28 real
+  users recorded by Merry Shipmas at ship time.
+- **Journey note (optional, for Wrapped):** Both changes answer real builder notes: examples now
+  start clean instead of merging into old work, and manual boxes appear next to the shape in focus.
+
 ## v6 (2026-12-19, pending merge and deploy) — Wave 2 confidence and connectors
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/` (unchanged; v6 is
