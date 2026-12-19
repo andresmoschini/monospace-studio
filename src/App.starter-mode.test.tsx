@@ -70,6 +70,35 @@ const ACTIVE_DESCRIPTION: Description = {
 
 const CANDIDATE_DESCRIPTION = JSON.parse(validCandidate()) as Description;
 
+function createGenerationSession(initialDescription: Description): OpenSession {
+  let currentDescription = initialDescription;
+  const active = new FakeSession({
+    onDescribe: () => currentDescription,
+    onPerform: (command) => {
+      if (command.kind === "clear") {
+        currentDescription = { next_id: 1, shapes: [] };
+        return "whole";
+      }
+      if (command.kind === "import") {
+        currentDescription = command.diagram;
+        return "whole";
+      }
+      return null;
+    },
+  });
+  const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
+  const queue: FakeSession[] = [active, candidate];
+  return () => queue.shift() ?? new FakeSession();
+}
+
+function submitPromptForm(container: HTMLElement): void {
+  const form = container.querySelector("form.prompt-bar");
+  if (form === null) {
+    throw new Error("prompt form not found");
+  }
+  fireEvent.submit(form);
+}
+
 describe("starter prompt mode selection (spec 0035)", () => {
   it("0035-A1: on a non-empty canvas a starter chip fills the prompt, focuses it, and selects Replace without a request", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
@@ -102,24 +131,7 @@ describe("starter prompt mode selection (spec 0035)", () => {
       .fn()
       .mockImplementation(() => Promise.resolve(successResponse(validCandidate())));
     vi.stubGlobal("fetch", fetchFn);
-    let currentDescription: Description = { next_id: 1, shapes: [] };
-    const active = new FakeSession({
-      onDescribe: () => currentDescription,
-      onPerform: (command) => {
-        if (command.kind === "clear") {
-          currentDescription = { next_id: 1, shapes: [] };
-          return "whole";
-        }
-        if (command.kind === "import") {
-          currentDescription = command.diagram;
-          return "whole";
-        }
-        return null;
-      },
-    });
-    const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
-    const queue: FakeSession[] = [active, candidate];
-    const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
+    const openSession = createGenerationSession({ next_id: 1, shapes: [] });
     const { container } = render(<App openSession={openSession} />);
 
     expect(radio("Replace").checked).toBe(true);
@@ -131,12 +143,69 @@ describe("starter prompt mode selection (spec 0035)", () => {
     expect(promptInput().value).toBe(first.prompt);
     expect(radio("Replace").checked).toBe(true);
 
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitPromptForm(container);
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(radio("Modify").checked).toBe(true);
+  });
+
+  it("0035-A3: on a non-empty canvas a starter-initiated Replace resets to Modify after generation succeeds", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
+    );
+    const { container } = render(<App openSession={createGenerationSession(ACTIVE_DESCRIPTION)} />);
+
+    const first = STARTER_PROMPTS[0];
+    if (first === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    expect(radio("Modify").checked).toBe(true);
+    fireEvent.click(starter(first.label));
+    expect(radio("Replace").checked).toBe(true);
+
+    submitPromptForm(container);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Modify").checked).toBe(true);
+  });
+
+  it("0035-A3: manually selecting Replace on a non-empty canvas stays Replace after generation succeeds", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
+    );
+    const { container } = render(<App openSession={createGenerationSession(ACTIVE_DESCRIPTION)} />);
+
+    fireEvent.click(radio("Replace"));
+    expect(radio("Replace").checked).toBe(true);
+    fireEvent.change(promptInput(), { target: { value: "a fresh login box" } });
+
+    submitPromptForm(container);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Replace").checked).toBe(true);
+  });
+
+  it("0035-A3: manually changing mode after a starter click clears the one-shot reset flag", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
+    );
+    const { container } = render(<App openSession={createGenerationSession(ACTIVE_DESCRIPTION)} />);
+
+    const first = STARTER_PROMPTS[0];
+    if (first === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    fireEvent.click(starter(first.label));
+    expect(radio("Replace").checked).toBe(true);
+
+    fireEvent.click(radio("Modify"));
+    expect(radio("Modify").checked).toBe(true);
+
+    fireEvent.click(radio("Replace"));
+    expect(radio("Replace").checked).toBe(true);
+
+    submitPromptForm(container);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Replace").checked).toBe(true);
   });
 });

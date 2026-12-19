@@ -19,6 +19,7 @@ export interface PromptBarProps {
   hasShapes: boolean;
   onPromptChange: (value: string) => void;
   onModeChange: (value: GenerationMode) => void;
+  onStarterReplace?: () => void;
   onProfileChange: (value: GenerationProfile) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
@@ -39,6 +40,7 @@ export function PromptBar({
   hasShapes,
   onPromptChange,
   onModeChange,
+  onStarterReplace,
   onProfileChange,
   onSubmit,
 }: PromptBarProps): ReactElement {
@@ -67,7 +69,11 @@ export function PromptBar({
   function handleExampleClick(example: StarterPrompt): void {
     onPromptChange(example.prompt);
     if (hasShapes) {
-      onModeChange("replace");
+      if (onStarterReplace !== undefined) {
+        onStarterReplace();
+      } else {
+        onModeChange("replace");
+      }
     }
     textareaRef.current?.focus();
   }

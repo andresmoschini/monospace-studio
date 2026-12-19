@@ -244,6 +244,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const mutationsLockedRef = useRef<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
+  const starterReplacePendingRef = useRef<boolean>(false);
   const [generationProfile, setGenerationProfile] = useState<GenerationProfile>("luna-medium");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
@@ -616,6 +617,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         resetTextEditor();
         setAddConnectorMode(false);
         setConnectorSourceId(null);
+        starterReplacePendingRef.current = false;
         if (options.clearHash) {
           clearDiagramHash();
         }
@@ -700,13 +702,18 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     (candidate: DiagramSession, options: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
+        const shouldResetStarterMode = starterReplacePendingRef.current;
         pendingAdoptionOriginRef.current = autoScrollTargetForAdoption(candidate);
         try {
-          return replaceSessionAndClearSelection(candidate, {
+          const adopted = replaceSessionAndClearSelection(candidate, {
             clearHash: true,
             clearAlert: true,
             persist: true,
           });
+          if (adopted && shouldResetStarterMode) {
+            setGenerationMode("modify");
+          }
+          return adopted;
         } finally {
           pendingAdoptionOriginRef.current = null;
         }
@@ -764,6 +771,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       resetTextEditor();
       setAddConnectorMode(false);
       setConnectorSourceId(null);
+      if (starterReplacePendingRef.current) {
+        starterReplacePendingRef.current = false;
+        setGenerationMode("modify");
+      }
       return true;
     },
     [
@@ -1140,6 +1151,16 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
+  }
+
+  function handleGenerationModeChange(mode: GenerationMode): void {
+    starterReplacePendingRef.current = false;
+    setGenerationMode(mode);
+  }
+
+  function handleStarterReplace(): void {
+    starterReplacePendingRef.current = true;
+    setGenerationMode("replace");
   }
 
   function handleGhostToolClick(horizon: "next" | "later"): void {
@@ -1915,6 +1936,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     resetTextEditor();
     settleRecordedStep(session, touched, "follow");
     cancelConnectorPickMode();
+    starterReplacePendingRef.current = false;
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.
     generation.clearGenerationState();
@@ -2070,7 +2092,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               profile={generationProfile}
               hasShapes={hasShapes}
               onPromptChange={generation.setPrompt}
-              onModeChange={setGenerationMode}
+              onModeChange={handleGenerationModeChange}
+              onStarterReplace={handleStarterReplace}
               onProfileChange={setGenerationProfile}
               onSubmit={(event) => {
                 cancelConnectorPickMode();

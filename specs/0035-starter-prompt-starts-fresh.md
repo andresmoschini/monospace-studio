@@ -14,11 +14,15 @@ Starter chips describe complete example diagrams, so choosing one should prepare
 
 - **Starter chip click (`src/workspace/PromptBar.tsx`, `src/App.tsx`)**: clicking a starter prompt
   chip continues to fill the prompt, focus the textarea, and never submit a request.
-- When the canvas has shapes, clicking a starter prompt chip also selects **Replace** mode, so the
-  next **Generate diagram** starts from a clean drawing. On an empty canvas the effective mode is
-  already **Replace** (spec 0023 A1), and the component keeps its default mode state so the next
-  prompt after a first generation returns to **Modify**.
-- Users can still switch back to **Modify** or **Add** after choosing a chip.
+- When the canvas has shapes, clicking a starter prompt chip also selects **Replace** mode for that
+  starter generation, so the next **Generate diagram** starts from a clean drawing and returns the
+  prompt mode to **Modify** once the starter generation succeeds. On an empty canvas the effective
+  mode is already **Replace** (spec 0023 A1), and the component keeps its default mode state so the
+  next prompt after a first generation returns to **Modify**.
+- Users can still switch back to **Modify** or **Add** after choosing a chip (clearing the one-shot
+  starter reset), and manually choosing **Replace** keeps **Replace** after generation succeeds.
+  Clearing the canvas, opening a new diagram, or replacing the session also clears the pending
+  starter reset.
 
 ## Acceptance criteria
 
@@ -28,6 +32,9 @@ Starter chips describe complete example diagrams, so choosing one should prepare
 - A2: On an empty canvas, clicking a starter prompt chip fills the prompt and keeps the effective
   **Replace** mode without changing the stored default; after generating a diagram the prompt mode
   is **Modify** again.
+- A3: On a canvas with shapes, once a starter-initiated **Replace** generation succeeds the prompt
+  mode resets to **Modify**, whereas manually choosing **Replace** keeps **Replace** after
+  generation succeeds and manually changing the mode after a starter click clears the pending reset.
 
 ## Out of scope
 
