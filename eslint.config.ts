@@ -14,6 +14,7 @@ const PURE_MODULES = [
   "src/canvas/selection.ts",
   "src/editing/create-shape.ts",
   "src/editing/resize-shape.ts",
+  "src/editing/z-order.ts",
   "src/generation/candidate.ts",
   "src/generation/diagnostics.ts",
 ];
