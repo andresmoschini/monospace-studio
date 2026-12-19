@@ -1,7 +1,7 @@
 ---
 id: 0036
 title: Resize the selected shape
-status: draft
+status: implemented
 ---
 
 # 0036 — Resize the selected shape
