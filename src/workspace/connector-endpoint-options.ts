@@ -106,22 +106,18 @@ export function isAttachableTargetShape(shape: DescriptionShape): boolean {
   return shape.kind === "box" || shape.kind === "line";
 }
 
+const OPPOSITE_ANCHOR: Record<ConnectorDirection, ConnectorAnchor> = {
+  right: "left",
+  left: "right",
+  down: "top",
+  up: "bottom",
+};
+
 export function defaultAttachAnchor(endpoint: ConnectorEndpoint): ConnectorAnchor {
   if (endpoint.at.kind === "reference") {
     return endpoint.at.anchor;
   }
-  switch (endpoint.leaving) {
-    case "right":
-      return "left";
-    case "left":
-      return "right";
-    case "down":
-      return "top";
-    case "up":
-      return "bottom";
-    default:
-      return "left";
-  }
+  return endpoint.leaving === undefined ? "left" : OPPOSITE_ANCHOR[endpoint.leaving];
 }
 
 export function endpointSummary(endpoint: ConnectorEndpoint): string {
