@@ -173,16 +173,23 @@ describe("App line creation and rotation (spec 0037)", () => {
   it("0037-A2: Add line cancels pick mode, adds a centered vertical line, selects it, preserves scroll, clears badge and hash, persists draft, and supports Undo/Redo", async () => {
     const sharedHash = await encodeDiagramHash(validBoxCandidate());
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
-    const { container } = render(
-      <App openSession={() => openWasmSession(TWO_BOXES_DESCRIPTION)} />,
-    );
+    const renderSpy = vi.spyOn(MonospaceSession.prototype, "render");
+    const { container } = render(<App openSession={openWasmSession} />);
 
-    await generateDiagram(
-      container,
-      JSON.stringify({
-        ...TWO_BOXES_DESCRIPTION,
-      }),
-    );
+    const scrollableTwoBoxes: Description = {
+      next_id: 3,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 2, y: 2 }, size: { width: 8, height: 3 }, stroke: "light" },
+        {
+          kind: "box",
+          id: 2,
+          at: { x: 180, y: 60 },
+          size: { width: 8, height: 3 },
+          stroke: "light",
+        },
+      ],
+    };
+    await generateDiagram(container, JSON.stringify(scrollableTwoBoxes));
     window.history.replaceState(null, "", `/${sharedHash}`);
     expect(window.location.hash.startsWith("#d=")).toBe(true);
 
@@ -190,6 +197,19 @@ describe("App line creation and rotation (spec 0037)", () => {
     viewport.scrollLeft = 40;
     viewport.scrollTop = 44;
     fireEvent.scroll(viewport);
+    await waitFor(
+      () => {
+        const latest = renderSpy.mock.calls.at(-1)?.[0];
+        expect(latest).toBeDefined();
+        expect(latest?.x).toBeGreaterThan(0);
+        expect(latest?.y).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+    const renderedWindow = renderSpy.mock.calls.at(-1)?.[0];
+    if (renderedWindow === undefined) {
+      throw new Error("expected rendered window");
+    }
 
     expect(namedButton("Add connector").disabled).toBe(false);
     fireEvent.click(namedButton("Add connector"));
@@ -211,8 +231,12 @@ describe("App line creation and rotation (spec 0037)", () => {
     );
     expect(addCall).toBeDefined();
     const addedShape = (addCall?.[0] as { kind: "add"; shape: ShapeInput }).shape;
-    expect(addedShape).toMatchObject({
+    expect(addedShape).toEqual({
       kind: "line",
+      at: {
+        x: renderedWindow.x + Math.floor((renderedWindow.width - 1) / 2),
+        y: renderedWindow.y + Math.floor((renderedWindow.height - 5) / 2),
+      },
       len: 5,
       orientation: "vertical",
       stroke: "light",
