@@ -40,6 +40,7 @@ export interface ToolbarProps {
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
+  addLineDisabled: boolean;
   addConnectorDisabled: boolean;
   addConnectorActive: boolean;
   duplicateDisabled: boolean;
@@ -51,6 +52,7 @@ export interface ToolbarProps {
   onDelete: () => void;
   onEditText: () => void;
   onAddBox: () => void;
+  onAddLine: () => void;
   onAddConnector: () => void;
   onDuplicate: () => void;
   onUndo: () => void;
@@ -85,6 +87,7 @@ export function Toolbar({
   deleteDisabled,
   editTextDisabled,
   addBoxDisabled,
+  addLineDisabled,
   addConnectorDisabled,
   addConnectorActive,
   duplicateDisabled,
@@ -96,6 +99,7 @@ export function Toolbar({
   onDelete,
   onEditText,
   onAddBox,
+  onAddLine,
   onAddConnector,
   onDuplicate,
   onUndo,
@@ -453,6 +457,18 @@ export function Toolbar({
             ＋
           </span>
           <span className="tool-label">Add box</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={addLineDisabled || mutationsLocked}
+          onClick={onAddLine}
+          title="Add a vertical line centered in the visible canvas"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            │
+          </span>
+          <span className="tool-label">Add line</span>
         </button>
         <button
           type="button"
