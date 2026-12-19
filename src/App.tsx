@@ -1717,6 +1717,31 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     performAddShape(session, buildCenteredLine(window));
   }
 
+  function handleRotateLine(): void {
+    if (!runUserMutation()) {
+      return;
+    }
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    const shape = findShape(session, selectedShapeId);
+    if (shape === null || shape.kind !== "line") {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "rotateLine", id: selectedShapeId });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    settleRecordedStep(session, touched, "keep");
+  }
+
   function handleToggleAddConnector(): void {
     if (!runUserMutation()) {
       return;
@@ -1919,6 +1944,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       handleEditText();
       return;
     }
+    if (key.toLowerCase() === "r") {
+      if (
+        !canMutate ||
+        plainModifier ||
+        event.shiftKey ||
+        rotateLineDisabled ||
+        roadmapBlocksCanvas ||
+        addConnectorMode
+      ) {
+        return;
+      }
+      event.preventDefault();
+      handleRotateLine();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
       const lower = key.toLowerCase();
       if (lower === "z" && !event.shiftKey) {
@@ -2041,6 +2081,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
   const editTextDisabled = selectedShape?.kind !== "box";
+  const rotateLineDisabled = selectedShape?.kind !== "line";
   const addBoxDisabled = activeSession === null;
   const addLineDisabled = activeSession === null;
   const addConnectorDisabled = activeSession === null || boxCount < 2;
@@ -2109,6 +2150,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onConnectorSwapEnds={handleConnectorSwapEnds}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}
+            rotateLineDisabled={rotateLineDisabled}
             addBoxDisabled={addBoxDisabled}
             addLineDisabled={addLineDisabled}
             addConnectorDisabled={addConnectorDisabled}
@@ -2123,6 +2165,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onEditText={handleEditText}
             onAddBox={handleAddBox}
             onAddLine={handleAddLine}
+            onRotateLine={handleRotateLine}
             onAddConnector={handleToggleAddConnector}
             onDuplicate={handleDuplicate}
             onUndo={() => handleHistoryStep("undo")}
