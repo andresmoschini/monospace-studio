@@ -43,8 +43,8 @@ Compute each axis independently in one pure helper (`n` = visible window cells o
      its end edge with the window end);
    - else: `target = o` (no change).
 2. If the block fits in the window:
-   - if `fmax < o` (entirely before the window): `target = fmin` (nearest edge, the block's end,
-     touches the window's start; the whole block is shown);
+   - if `fmax < o` (entirely before the window): `target = fmin` (align the block's start edge with
+     the window start; the whole block is shown);
    - else if `fmin > end` (entirely after the window): `target = fmax - n + 1` (the block's end
      touches the window's end; the whole block is shown);
    - else if `fmin < o`: `target = fmin` (clipped at the start, move only the missing start into
@@ -70,7 +70,12 @@ rows `0..4`):
   Y target is `10 - 5 + 1 = 6`, showing the block with its end edge at the viewport's end.
 - Box at columns `-8..-2`, rows `1..3` (negative content, origin `0`): 0 visible columns. The block
   is 7 wide (< 10) and entirely before the window, so X target is `fmin = -8`, showing columns
-  `-8..1`; the block is fully visible on X while Y stays `0` because rows 1–3 are already covered.
+  `-8..1` with the block's start edge at the window start; the block is fully visible on X while Y
+  stays `0` because rows 1–3 are already covered.
+- Box at columns `2..5`, rows `-6..-4` (negative content, origin `0`): 0 visible rows. The block is
+  3 tall (< 5) and entirely before the window, so Y target is `fmin = -6`, showing rows `-6..-2`
+  with the block's start edge at the window start; X stays `0` because columns 2–5 are already
+  covered.
 
 ### When it runs
 
