@@ -76,8 +76,9 @@ mode, reusing `src/editing/connector-commands.ts` without touching **Add connect
   `role="alert"` on throw, and leaves the telemetry badge and `#d=` hash untouched.
 - A5: Endpoint pick mode is mutually exclusive with **Add connector** pick mode, blocks canvas
   keyboard mutation shortcuts while active, cancels on `Escape` ahead of `RoadmapDrawer` and
-  deselect (behind modals), and cancels on generation start (spec 0029), clear, or session
-  replacement.
+  deselect (behind modals), and cancels on generation start (spec 0029), prompt submission,
+  candidate application, clear, session replacement (`New`/`Open`), or selection change away from
+  the connector.
 - A6: **Add connector** (spec 0025) remains box-only and existing `0033-A1`–`0033-A5` endpoint
   editing behaviors remain intact with `specs/0033-connector-endpoint-editor.md` amended.
 
