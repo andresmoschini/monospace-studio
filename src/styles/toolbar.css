@@ -218,6 +218,7 @@
   display: inline-flex;
   justify-content: center;
   gap: 0.3rem;
+  width: 100%;
   padding: 0.28rem 0.4rem;
   border-radius: 0.38rem;
   border: 1px solid var(--border-strong);
@@ -225,10 +226,6 @@
   color: var(--text-primary);
   font-size: 0.68rem;
   cursor: pointer;
-}
-
-.connector-swap {
-  width: 100%;
 }
 
 .connector-button:hover:not(:disabled) {

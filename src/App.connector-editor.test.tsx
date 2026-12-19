@@ -782,6 +782,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(desktop).toContain(".connector-editor {");
     expect(desktop).toContain("grid-template-columns: 4.25rem minmax(0, 1fr);");
     expect(desktop).toContain(".connector-inline-error {");
+    expect(desktop).toMatch(/\.connector-button\s*\{[^}]*width:\s*100%;/);
     expect(mobile).toContain("flex-direction: row;");
     expect(mobile).toContain("min-width: 7.5rem;");
     expect(mobile).toContain("white-space: nowrap;");
