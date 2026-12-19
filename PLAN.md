@@ -40,7 +40,7 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    Markdown, share a `#d=v1.<payload>` link, scroll negative coordinates, and adjust zoom or
    grid/rulers. Edits autosave to browser storage and recover after reload; **New diagram** starts a
    fresh empty document. Upcoming next: drag move (`#39`), drag resize (`#40`), drag connector
-   endpoints, and canvas UX polish.
+   endpoints, keyboard ergonomics/terminal parity, and canvas UX polish.
 
 ## Completed Editor Shell
 
