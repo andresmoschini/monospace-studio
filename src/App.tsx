@@ -34,6 +34,7 @@ import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connect
 import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
 import {
   buildDetachEndpointCommand,
+  buildInvertTerminalsCommand,
   buildSetEndpointLeavingCommand,
   buildSetEndpointTerminalCommand,
   type ConnectorAnchor,
@@ -1481,6 +1482,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     );
   }
 
+  function handleConnectorSwapEnds(): void {
+    if (selectedShapeId === null) {
+      return;
+    }
+    runConnectorCommand(connectorCommandRuntime(), buildInvertTerminalsCommand(selectedShapeId));
+  }
+
   function handleDeleteShape(): void {
     if (!runUserMutation()) {
       return;
@@ -2020,6 +2028,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onConnectorMakeFreePoint={handleConnectorMakeFreePoint}
             onConnectorExitChange={handleConnectorExitChange}
             onConnectorTerminalChange={handleConnectorTerminalChange}
+            onConnectorSwapEnds={handleConnectorSwapEnds}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}
             addBoxDisabled={addBoxDisabled}

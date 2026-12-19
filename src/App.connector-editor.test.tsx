@@ -9,6 +9,7 @@ import type {
 } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import { openSampleSession } from "./test/support/sample-session.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -536,6 +537,88 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(within(connectorEditor()).queryByLabelText("From custom glyph")).toBeNull();
   });
 
+  it("0033-A4: Swap ends dispatches invertTerminals, swaps only the tips and updates both selects", async () => {
+    const performSpy = vi.spyOn(
+      (await import("monospace-wasm")).MonospaceSession.prototype,
+      "perform",
+    );
+    render(<App openSession={openConnectorDescription()} />);
+    await flushStartup();
+    selectShape(3);
+    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const swap = namedButton("Swap ends");
+    expect(swap.title).toBe("Swap the tips of both ends");
+
+    fireEvent.click(swap);
+
+    expect(performSpy).toHaveBeenCalledWith({ kind: "invertTerminals", id: 3 });
+    expect(tipSelect("From tip").value).toBe("symbol:solid");
+    expect(tipSelect("To tip").value).toBe("arm");
+    expect(anchorSelect("From anchor").value).toBe("right");
+    expect(anchorSelect("To anchor").value).toBe("left");
+    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+
+    fireEvent.click(namedButton("Undo"));
+    expect(tipSelect("From tip").value).toBe("arm");
+    expect(tipSelect("To tip").value).toBe("symbol:solid");
+
+    fireEvent.click(namedButton("Redo"));
+    expect(tipSelect("From tip").value).toBe("symbol:solid");
+    expect(tipSelect("To tip").value).toBe("arm");
+  });
+
+  it("0033-A4: an accepted connector edit clears badge and hash, preserves origin, and edits after Undo/Redo clear the hash again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidate: JSON.stringify(CONNECTOR_DESCRIPTION),
+            telemetry: {
+              model: "test-model",
+              latencyMs: 50,
+              tokensPerSec: 40,
+              profile: "luna-medium",
+              effort: "medium",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    render(<App openSession={openSampleSession} />);
+    await flushStartup();
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "draw a connector" } },
+    );
+    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    selectShape(3);
+    window.history.replaceState(null, "", "#d=fake");
+    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+
+    fireEvent.click(namedButton("Swap ends"));
+
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(tipSelect("From tip").value).toBe("symbol:solid");
+
+    fireEvent.click(namedButton("Undo"));
+    expect(tipSelect("From tip").value).toBe("arm");
+    fireEvent.click(namedButton("Redo"));
+    expect(tipSelect("From tip").value).toBe("symbol:solid");
+
+    window.history.replaceState(null, "", "#d=fake-again");
+    fireEvent.change(tipSelect("From tip"), { target: { value: "symbol:arrow" } });
+    expect(window.location.hash).toBe("");
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(tipSelect("From tip").value).toBe("symbol:arrow");
+  });
+
   it("0033-A5: null command is silent and snaps the select back; thrown command shows an alert and keeps state", async () => {
     const owners = (window: { width: number; height: number }): (number | null)[][] =>
       Array.from({ length: window.height }, (_, row) =>
@@ -671,8 +754,10 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(namedButton("Make To endpoint a free point").disabled).toBe(true);
     expect(tipSelect("From tip").disabled).toBe(true);
     expect(tipSelect("To tip").disabled).toBe(true);
+    expect(namedButton("Swap ends").disabled).toBe(true);
     fireEvent.change(anchorSelect("From anchor"), { target: { value: "bottom" } });
     fireEvent.change(tipSelect("From tip"), { target: { value: "symbol:arrow" } });
+    fireEvent.click(namedButton("Swap ends"));
     expect(performSpy).not.toHaveBeenCalled();
 
     if (resolvePending !== null) {

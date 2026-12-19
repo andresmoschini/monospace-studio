@@ -34,6 +34,7 @@ export interface ToolbarProps {
   onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
   onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
   onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
+  onConnectorSwapEnds: () => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
@@ -77,6 +78,7 @@ export function Toolbar({
   onConnectorMakeFreePoint,
   onConnectorExitChange,
   onConnectorTerminalChange,
+  onConnectorSwapEnds,
   deleteDisabled,
   editTextDisabled,
   addBoxDisabled,
@@ -230,6 +232,7 @@ export function Toolbar({
             onMakeFreePoint={onConnectorMakeFreePoint}
             onExitChange={onConnectorExitChange}
             onTerminalChange={onConnectorTerminalChange}
+            onSwapEnds={onConnectorSwapEnds}
           />
         ) : null}
         <div className="stroke-control">

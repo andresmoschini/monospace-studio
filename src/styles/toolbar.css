@@ -227,6 +227,14 @@
   cursor: pointer;
 }
 
+.connector-editor fieldset .connector-button {
+  width: 100%;
+}
+
+.connector-swap {
+  width: 100%;
+}
+
 .connector-button:hover:not(:disabled) {
   background: var(--bg-surface-hover);
   border-color: rgba(56, 189, 248, 0.45);

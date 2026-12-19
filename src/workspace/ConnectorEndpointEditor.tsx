@@ -22,6 +22,7 @@ export interface ConnectorEndpointEditorProps {
   onMakeFreePoint: (end: ConnectorEnd) => void;
   onExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
   onTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
+  onSwapEnds: () => void;
 }
 
 const ENDS: readonly ConnectorEnd[] = ["from", "to"];
@@ -57,6 +58,7 @@ export function ConnectorEndpointEditor({
   onMakeFreePoint,
   onExitChange,
   onTerminalChange,
+  onSwapEnds,
 }: ConnectorEndpointEditorProps): ReactElement {
   const scope = `${String(shape.id)}:${terminalKey(shape.from.terminal)}:${terminalKey(shape.to.terminal)}`;
   const [glyphEditing, setGlyphEditing] = useState<GlyphEditingState>({
@@ -241,6 +243,16 @@ export function ConnectorEndpointEditor({
           </fieldset>
         );
       })}
+      <button
+        type="button"
+        className="connector-button connector-swap"
+        title="Swap the tips of both ends"
+        disabled={disabled}
+        onClick={onSwapEnds}
+      >
+        <span aria-hidden="true">⇄</span>
+        <span>Swap ends</span>
+      </button>
     </div>
   );
 }
