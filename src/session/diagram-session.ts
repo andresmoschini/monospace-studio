@@ -1,6 +1,7 @@
 import type {
   Anchor,
   Command,
+  Delta,
   Description,
   DescriptionBoxShape,
   DescriptionConnectorShape,
@@ -18,6 +19,7 @@ import type {
 export type {
   Anchor,
   Command,
+  Delta,
   Description,
   DescriptionBoxShape,
   DescriptionConnectorShape,

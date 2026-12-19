@@ -1,6 +1,7 @@
 import type {
   Anchor,
   Command,
+  Delta,
   DescriptionConnectorShape,
   DescriptionShape,
   Direction,
@@ -10,6 +11,7 @@ import type {
 
 export type ConnectorEndpoint = DescriptionConnectorShape["from"];
 export type ConnectorAnchor = Anchor;
+export type ConnectorDelta = Delta;
 export type ConnectorDirection = Direction;
 export type ConnectorEnd = End;
 export type ConnectorTerminal = Terminal;
@@ -127,6 +129,28 @@ export function endpointSummary(endpoint: ConnectorEndpoint): string {
   return `Free point (${String(endpoint.at.x)}, ${String(endpoint.at.y)})`;
 }
 
+export function endpointOffset(endpoint: ConnectorEndpoint): ConnectorDelta {
+  if (endpoint.at.kind !== "reference" || endpoint.at.offset === undefined) {
+    return { dx: 0, dy: 0 };
+  }
+  return { dx: endpoint.at.offset.dx, dy: endpoint.at.offset.dy };
+}
+
+export function endpointOut(endpoint: ConnectorEndpoint): number {
+  if (endpoint.at.kind !== "reference" || endpoint.at.out === undefined) {
+    return 0;
+  }
+  return Math.max(0, endpoint.at.out);
+}
+
+export function canResetEndpoint(endpoint: ConnectorEndpoint): boolean {
+  if (endpoint.at.kind !== "reference") {
+    return false;
+  }
+  const offset = endpointOffset(endpoint);
+  return offset.dx !== 0 || offset.dy !== 0 || endpointOut(endpoint) !== 0;
+}
+
 export function tipValueForTerminal(terminal: ConnectorTerminal): string {
   if (terminal.kind === "arm") {
     return "arm";
@@ -206,4 +230,17 @@ export function buildSetEndpointTerminalCommand(
 
 export function buildInvertTerminalsCommand(id: number): Command {
   return { kind: "invertTerminals", id };
+}
+
+export function buildMoveEndpointCommand(
+  id: number,
+  end: ConnectorEnd,
+  by: ConnectorDelta,
+  out: number,
+): Command {
+  return { kind: "moveEndpoint", id, end, by, out };
+}
+
+export function buildResetEndpointCommand(id: number, end: ConnectorEnd): Command {
+  return { kind: "resetEndpoint", id, end };
 }
