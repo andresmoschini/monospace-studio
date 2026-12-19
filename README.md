@@ -17,8 +17,12 @@ close recovers the last draft; `New diagram` starts a new empty document.
 
 The canvas renders the visible window of the diagram, including negative coordinates with signed
 rulers and scrolling. Accepted generations auto-scroll minimally to reveal the new drawing. Use the
-toolbar to move, duplicate, edit or delete shapes, change a shape's stroke, and edit a selected
-connector's endpoint anchors, exit directions, terminal tips, custom glyph and swapped ends.
+toolbar and keyboard shortcuts (`Arrow`, `Shift+Arrow`, `R`, `PageUp`/`PageDown`/`Home`/`End`,
+`Enter`, `Delete`/`Backspace`, `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` / `Ctrl+Y`, `Escape`) to add boxes,
+lines, and connectors; select, move, resize, rotate lines, reorder Z-layers, duplicate, edit box
+text, change stroke, clear, and delete shapes; and edit connector endpoints (attach or retarget on
+the canvas, pick anchors and exit directions, move free points, adjust offsets and standoffs, reset
+endpoints, customize terminal tips/glyphs, and swap ends).
 
 Prompt generation sends the written prompt and the selected **Profile** key (`luna-medium`,
 `luna-low` or `mini-low`) to `POST /api/generate`. The Worker enforces the profile table and never

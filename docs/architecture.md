@@ -5,11 +5,14 @@ WebAssembly session from the `monospace-wasm` package, plus a Cloudflare Worker 
 built assets and a same-origin generation API (`/api/*`). The client and the Worker share one
 generation contract from `shared/`. This document describes the internal layout produced by the
 refactors in specs `0010` (source layout) and `0011` (generation modules and hook), updated for Wave
-2 (specs `0026`–`0033`). Behavior is specified by specs `0006` (generation, amended by `0032`),
-`0009` (viewport window, extended by `0030` and `0031`), `0027` (draft autosave), `0029` (generation
-mutation guard), `0030` (negative-coordinate bounds), `0031` (auto-scroll after generation), and
-`0033` (connector endpoint editor). The quality gate in `CONTRIBUTING.md` is the only definition of
-green.
+2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), and Wave 3 (`0036`–`0040`).
+Behavior is specified by specs `0006` (generation, amended by `0032`), `0009` (viewport window,
+extended by `0030` and `0031`), `0021` (keyboard shortcuts, amended by `0036`, `0037`, and `0040`),
+`0025` (manual creation, amended by `0037` and `0038`), `0027` (draft autosave), `0029` (generation
+mutation guard), `0030` (negative-coordinate bounds), `0031` (auto-scroll after generation), `0033`
+(connector endpoint editor, amended by `0038`), `0036` (resize), `0037` (add/rotate line), `0038`
+(attach/retarget connector endpoints), `0039` (endpoint position/offset/standoff/reset), and `0040`
+(Z-order controls). The quality gate in `CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
 
@@ -29,8 +32,8 @@ flowchart LR
   App --> Workspace["workspace/<br/>TopBar · Toolbar · PromptBar<br/>ConnectorEndpointEditor · RoadmapDrawer · StatusBar"]
   App --> Canvas["canvas/CanvasViewport<br/>probe · rulers · diagram pre"]
   App --> Storage["session/diagram-storage<br/>localStorage draft"]
-  App --> Commands["editing/connector-commands<br/>connector dispatcher"]
-  Commands -.-> Session["DiagramSession port"]
+  App --> Editing["editing/<br/>create-shape · resize-shape<br/>z-order · connector-commands"]
+  Editing -.-> Session["DiagramSession port"]
   App --> SessionHook["session/use-diagram-session<br/>session lifecycle"]
   App --> GenHook["generation/use-generation<br/>generation UI state"]
   SessionHook --> WasmAdapter["session/wasm-session"]
@@ -52,12 +55,15 @@ flowchart LR
 
 Arrows point from a module to what it imports. Dashed arrows are type-only edges. Two boundaries are
 enforced by lint and tests: only `session/wasm-session.ts` may import the `MonospaceSession` value
-(package types flow through the port re-exports in `session/diagram-session.ts`), and the pure
-modules (`canvas/geometry.ts`, `canvas/rulers.ts`, `generation/candidate.ts`,
-`generation/diagnostics.ts`, `generation/auto-scroll.ts`, `workspace/connector-endpoint-options.ts`)
-use no DOM, network, React or session runtime — `candidate.ts` imports nothing and `diagnostics.ts`
-imports only `candidate.ts`. No module under `src/generation/` imports the WASM adapter or the
-package; concrete defaults exist only in `App.tsx`.
+(package types flow through the port re-exports in `session/diagram-session.ts`, including
+`DescriptionLineShape` and `Delta`), and the pure modules listed in `PURE_MODULES`
+(`eslint.config.ts` — `canvas/geometry.ts`, `canvas/rulers.ts`, `canvas/render-plan.ts`,
+`canvas/selection.ts`, `editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
+`generation/candidate.ts`, `generation/diagnostics.ts`) plus `generation/auto-scroll.ts` and
+`workspace/connector-endpoint-options.ts` use no DOM, network, React or session runtime —
+`candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under
+`src/generation/` imports the WASM adapter or the package; concrete defaults exist only in
+`App.tsx`.
 
 ```mermaid
 flowchart TD
@@ -70,7 +76,13 @@ flowchart TD
     App --> Ui["src/ui/*<br/>media · clipboard<br/>use-timed-feedback"]
     App --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
     App --> Storage["src/session/diagram-storage.ts<br/>localStorage draft"]
+    App --> CreateShape["src/editing/create-shape.ts<br/>box · centered line · connector · duplicate"]
+    App --> ResizeShape["src/editing/resize-shape.ts<br/>eligibility · Shift+Arrow · resize cmd"]
+    App --> ZOrder["src/editing/z-order.ts<br/>PageUp/PageDown/Home/End · Z-order cmd"]
     App --> ConnectorCommands["src/editing/connector-commands.ts<br/>single + detach/hang dispatcher"]
+    CreateShape -.-> Port
+    ResizeShape -.-> Port
+    ZOrder -.-> Port
     ConnectorCommands --> ConnectorOptions["src/workspace/connector-endpoint-options.ts<br/>endpoint helpers · command builders"]
     ConnectorEditor["workspace/ConnectorEndpointEditor"] --> ConnectorOptions
     Workspace -.-> Config
@@ -122,7 +134,7 @@ flowchart TD
   end
 
   subgraph Session["Session port + adapter"]
-    Port["session/diagram-session.ts<br/>DiagramSession · OpenSession"]
+    Port["session/diagram-session.ts<br/>DiagramSession · OpenSession · DescriptionLineShape · Delta"]
     Adapter["session/wasm-session.ts<br/>single value import"]
     SessionHook["session/use-diagram-session.ts<br/>latest-ref lifecycle"]
     Port -.-> WasmPkg["monospace-wasm package"]
@@ -156,21 +168,23 @@ flowchart TD
 
 ## State ownership
 
-| State                                           | Owner                                      | Notes                                                                                    |
-| ----------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Document, history, footprint                    | `DiagramSession` (WASM)                    | Single source of truth; React keeps only view mirrors derived from session results.      |
-| Visible window and picture                      | `App` outcome state                        | Derived by the render pipeline through the session hook's render callback.               |
-| Session lifecycle                               | `useDiagramSession`                        | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.            |
-| Startup source (empty, draft, `#d=` link)       | `App` + `session/diagram-storage`          | `#d=` link first; otherwise restore autosaved draft; otherwise start empty (0026/0027).  |
-| Autosaved draft                                 | `session/diagram-storage` (`localStorage`) | Written after recorded session changes; invalid drafts are removed silently.             |
-| Generation mutation lock                        | `App` ref + state                          | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props. |
-| Generation profile                              | `App` (`generationProfile`)                | Prompt-bar selection captured at submit and reused for its repair round; not persisted.  |
-| Generation UI (spinner, error, telemetry badge) | `useGeneration` reducer                    | Prompt text is ordinary form state beside the reducer.                                   |
-| Prompt text                                     | `useGeneration` (`useState`)               | Beside the reducer, not part of it.                                                      |
-| Connector editor drafts                         | `ConnectorEndpointEditor` local state      | Glyph draft resets per connector/terminal scope; no persistence across selections.       |
-| Zoom, grid, roadmap drawer                      | `App`                                      | View state only.                                                                         |
-| Share/copy feedback ("copied" for 2 s)          | `ui/use-timed-feedback`                    | One timer-plus-reset pattern for all timed feedback.                                     |
-| Styles                                          | `src/styles/*.css` via `src/index.css`     | Import order is the cascade order; future feature styles import before `responsive.css`. |
+| State                                           | Owner                                                 | Notes                                                                                            |
+| ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Document, history, footprint                    | `DiagramSession` (WASM)                               | Single source of truth; React keeps only view mirrors derived from session results.              |
+| Visible window and picture                      | `App` outcome state                                   | Derived by the render pipeline through the session hook's render callback.                       |
+| Session lifecycle                               | `useDiagramSession`                                   | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                    |
+| Startup source (empty, draft, `#d=` link)       | `App` + `session/diagram-storage`                     | `#d=` link first; otherwise restore autosaved draft; otherwise start empty (0026/0027).          |
+| Autosaved draft                                 | `session/diagram-storage` (`localStorage`)            | Written after recorded session changes; invalid drafts are removed silently.                     |
+| Generation mutation lock                        | `App` ref + state                                     | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.         |
+| Generation profile                              | `App` (`generationProfile`)                           | Prompt-bar selection captured at submit and reused for its repair round; not persisted.          |
+| Generation UI (spinner, error, telemetry badge) | `useGeneration` reducer                               | Prompt text is ordinary form state beside the reducer.                                           |
+| Prompt text                                     | `useGeneration` (`useState`)                          | Beside the reducer, not part of it.                                                              |
+| Connector editor drafts                         | `ConnectorEndpointEditor` local state                 | Glyph draft resets per connector/terminal scope; no persistence across selections.               |
+| Generation mode and starter reset               | `App` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success. |
+| Active canvas pick modes                        | `App` (`addConnectorMode`, `endpointPick`)            | Mutually exclusive; cleared on Escape, selection/shape change, generation, or session replace.   |
+| Zoom, grid, roadmap drawer                      | `App`                                                 | View state only.                                                                                 |
+| Share/copy feedback ("copied" for 2 s)          | `ui/use-timed-feedback`                               | One timer-plus-reset pattern for all timed feedback.                                             |
+| Styles                                          | `src/styles/*.css` via `src/index.css`                | Import order is the cascade order; future feature styles import before `responsive.css`.         |
 
 ## Startup, autosave and session lifecycle
 
@@ -228,8 +242,9 @@ hook records no telemetry, keeps the previous badge and sets no generation error
 already surfaced through the render outcome). Unmounting during a flight frees a late successful
 candidate exactly once and dispatches nothing afterwards, using only the injected `isMounted` guard
 from the session hook. After a successful adoption, `App` picks the minimal auto-scroll target from
-`generation/auto-scroll.ts` (spec 0031) and persists the draft; recorded edits clear the telemetry
-badge and `#d=` hash.
+`generation/auto-scroll.ts` (spec 0031), resets `generationMode` back to `"modify"` when
+`starterReplacePendingRef` marks a one-shot starter chip `Replace` (preserving manual `Replace`
+selections), and persists the draft; recorded edits clear the telemetry badge and `#d=` hash.
 
 ```mermaid
 sequenceDiagram
@@ -316,24 +331,59 @@ flowchart TD
 
 When the selected shape is a connector, `Toolbar` renders `ConnectorEndpointEditor` directly after
 the `.selected-shape` summary and before Stroke. The editor is absent for no selection, boxes and
-lines; it never offers a shape picker or a reattach-shape control. Pure helpers in
-`workspace/connector-endpoint-options.ts` describe endpoint kind/summary, anchor and exit options,
-tip options (including the selected disabled fallback for an unknown symbol style), single-grapheme
-validation (`Intl.Segmenter` with `Array.from` fallback) and exact command builders. Local state in
-the editor holds only the custom-glyph draft, scoped by connector id and current terminal keys so
-selection and Undo/Redo resynchronize it without an effect.
+lines. Pure helpers in `workspace/connector-endpoint-options.ts` describe endpoint kind/summary,
+attachable target eligibility (`isAttachableTargetShape` for `box` and `line`) and default attach
+anchors (`defaultAttachAnchor`), anchor and exit options, free-point position and attached
+offset/standoff/reset helpers (`endpointOffset`, `endpointOut`, `canResetEndpoint`,
+`buildMoveEndpointCommand`, `buildResetEndpointCommand`), tip options (including the selected
+disabled fallback for an unknown symbol style), single-grapheme validation (`Intl.Segmenter` with
+`Array.from` fallback) and exact command builders. Local state in the editor holds only the
+custom-glyph draft, scoped by connector id and current terminal keys so selection and Undo/Redo
+resynchronize it without an effect.
+
+For free endpoints, the editor exposes 4-way position buttons (`←`/`↑`/`→`/`↓`, `moveEndpoint`) and
+an **Attach** button that enters canvas endpoint pick mode (`endpointPick` in `App.tsx`, mutually
+exclusive with `addConnectorMode`). Clicking a `box` or `line` on the canvas dispatches a single
+`hang` command using `defaultAttachAnchor`. For attached endpoints, the editor exposes anchor and
+exit selects, a **Change target** button (entering `"retarget"` pick mode when at least one other
+attachable target exists; clicking another `box` or `line` runs the 2-step
+`runConnectorAnchorChange` with undo rollback on `hang` failure), 4-way offset controls,
+`Out −`/`Out +` standoff controls, and **Reset** (`resetEndpoint` when offset or `out` is non-zero).
 
 Every connector mutation goes through `editing/connector-commands.ts` and the spec 0029 gate.
 `runConnectorCommand` performs one command and settles through
 `settleRecordedStep(session, touched, "keep")`; a `null` return is a silent snap-back, and a throw
 shows the alert without changing state. `runConnectorAnchorChange` performs the compound
-`detachEndpoint` then `hang` to the same target shape id (two undo steps); if `hang` returns `null`
-or throws it attempts `session.undo()` and calls `App`'s resync render so React mirrors the restored
+`detachEndpoint` then `hang` to the target shape id (two undo steps); if `hang` returns `null` or
+throws it attempts `session.undo()` and calls `App`'s resync render so React mirrors the restored
 session, including `canUndo()` / `canRedo()`, without clearing the badge or hash as a successful
 edit would. Accepted edits preserve origin/scroll and selection, persist the draft, clear the
-generation badge and `#d=` hash, and repaint Undo/Redo availability. Anchor/exit changes, tip
-selects (arm, seven symbol styles, custom glyph) and Swap ends (`invertTerminals`) all follow this
-path; mobile styles move the editor into the horizontal tool rail.
+generation badge and `#d=` hash, and repaint Undo/Redo availability. Anchor/exit changes, free-point
+moves, attached offset/standoff/reset commands, tip selects (arm, seven symbol styles, custom glyph)
+and Swap ends (`invertTerminals`) all follow this path; mobile styles move the editor into the
+horizontal tool rail.
+
+## Editing helpers and keyboard shortcuts
+
+Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands:
+
+- `src/editing/create-shape.ts` adds `buildCenteredLine` (length-5 vertical light line centered in
+  the current window within signed 16-bit bounds) alongside `buildCenteredBox`, `buildAnchoredBox`
+  (reading the live selected shape via `findShape(session, selectedShapeId)` in `App.tsx`),
+  `buildConnector`, and `buildDuplicateShape`.
+- `src/editing/resize-shape.ts` provides `canResizeShape`, `lineResizeDelta`, `resizeDeltaForKey`,
+  and `buildResizeCommand` backing contextual `W−`/`W+`/`H−`/`H+` (box) and `Len−`/`Len+` (line)
+  controls in `Toolbar.tsx` plus `Shift+Arrow` shortcuts.
+- `src/editing/z-order.ts` provides `ZOrderAction`, `zOrderActionForKey`, and `buildZOrderCommand`
+  backing **Bring forward**, **Send backward**, **Bring to front**, and **Send to back** toolbar
+  buttons and `PageUp`/`PageDown`/`Home`/`End` shortcuts.
+- **Rotate line** (`Toolbar.tsx` + `R` shortcut in `src/shortcuts.ts` and `App.tsx`) dispatches
+  `rotateLine` for a selected `line`.
+- `handleGlobalKeyDown` in `App.tsx` enforces spec `0021`/`0029` guards (`isEditableTarget`,
+  `runUserMutation()`, `roadmapBlocksCanvas`, `pickModeActive`, and `isInteractiveControlTarget` for
+  `Enter`) and handles `Escape` in strict precedence: `newDiagramModalOpen` modal -> text edit
+  dialog (`editingShapeId`) -> `addConnectorMode` -> `endpointPick` -> `roadmapOpen` drawer ->
+  `selectedShapeId` deselection.
 
 ```mermaid
 flowchart TD
