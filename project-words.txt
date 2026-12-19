@@ -20,9 +20,12 @@ Nebius
 opencode
 ratelimits
 redoable
+retarget
 rocio
 safecrlf
 Shipmas
+submode
+submodes
 undoable
 unopenable
 unparseable
