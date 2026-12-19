@@ -41,7 +41,7 @@ export interface ToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
-  newDiagramDisabled: boolean;
+  mutationsLocked: boolean;
   onNewDiagram: () => void;
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
@@ -80,14 +80,14 @@ export function Toolbar({
   onUndo,
   onRedo,
   onClear,
-  newDiagramDisabled,
+  mutationsLocked,
   onNewDiagram,
   onOpenFile,
   onSaveJson,
   onSaveText,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
-  const moveDisabled = selectedShapeId === null;
+  const moveDisabled = selectedShapeId === null || mutationsLocked;
   const shortcuts = getToolbarShortcutLabels(isApplePlatform());
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
@@ -148,7 +148,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={newDiagramDisabled}
+          disabled={mutationsLocked}
           onClick={onNewDiagram}
           title="Start a new empty diagram"
         >
@@ -159,6 +159,7 @@ export function Toolbar({
         </button>
         <label
           className="tool-btn tool-btn-file"
+          aria-disabled={mutationsLocked}
           title="Open a saved diagram description (.json) from your device"
         >
           <span className="tool-icon" aria-hidden="true">
@@ -170,6 +171,7 @@ export function Toolbar({
             type="file"
             accept=".json"
             aria-label="Open JSON file"
+            disabled={mutationsLocked}
             onChange={handleFileChange}
           />
         </label>
@@ -212,7 +214,7 @@ export function Toolbar({
             id="stroke-select"
             className="stroke-select"
             value={selectedShape?.stroke ?? STROKE_OPTIONS[0]?.value ?? "light"}
-            disabled={strokeDisabled}
+            disabled={strokeDisabled || mutationsLocked}
             onChange={(event) => onStrokeChange(event.target.value)}
           >
             {strokeSelectOptions(selectedShape?.stroke).map((option) => (
@@ -289,7 +291,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={deleteDisabled}
+          disabled={deleteDisabled || mutationsLocked}
           onClick={onDelete}
           aria-keyshortcuts="Delete Backspace"
           title="Delete the selected shape (Del / Backspace; undo restores it)"
@@ -305,7 +307,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={editTextDisabled}
+          disabled={editTextDisabled || mutationsLocked}
           onClick={onEditText}
           aria-keyshortcuts="Enter"
           title="Edit the selected box's text (Enter or double-click)"
@@ -321,7 +323,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={addBoxDisabled}
+          disabled={addBoxDisabled || mutationsLocked}
           onClick={onAddBox}
           title="Add a box centered in the visible canvas"
         >
@@ -334,7 +336,7 @@ export function Toolbar({
           type="button"
           className={`tool-btn ${addConnectorActive ? "is-active" : ""}`}
           aria-pressed={addConnectorActive}
-          disabled={addConnectorDisabled}
+          disabled={addConnectorDisabled || mutationsLocked}
           onClick={onAddConnector}
           title="Connect two boxes: click the source box, then the target box"
         >
@@ -346,7 +348,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={duplicateDisabled}
+          disabled={duplicateDisabled || mutationsLocked}
           onClick={onDuplicate}
           title="Duplicate the selected shape"
         >
@@ -358,7 +360,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={!canUndo}
+          disabled={!canUndo || mutationsLocked}
           onClick={onUndo}
           aria-keyshortcuts="Control+Z Meta+Z"
           title="Undo the last edit (Ctrl+Z / Cmd+Z)"
@@ -374,7 +376,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={!canRedo}
+          disabled={!canRedo || mutationsLocked}
           onClick={onRedo}
           aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
           title="Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)"
@@ -390,7 +392,7 @@ export function Toolbar({
         <button
           type="button"
           className="tool-btn"
-          disabled={clearDisabled}
+          disabled={clearDisabled || mutationsLocked}
           onClick={onClear}
           title="Clear the canvas (undo restores it)"
         >

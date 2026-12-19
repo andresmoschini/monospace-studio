@@ -1,7 +1,7 @@
 ---
 id: 0029
 title: Guard all canvas and file mutations while generation is in flight
-status: draft
+status: implemented
 ---
 
 # 0029 — Guard all canvas and file mutations while generation is in flight

@@ -1,4 +1,4 @@
-import { useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { MAX_CURRENT_DIAGRAM_LENGTH, MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
 import type {
@@ -30,6 +30,8 @@ export interface UseGenerationOptions {
   isMounted: () => boolean;
   openSession: OpenSession;
   fetchFn: FetchFn;
+  /** Synchronous notification of the in-flight transition (spec 0029). */
+  onFlightChange?: (locked: boolean) => void;
   /** Hook test seam; in production the real client above is used. */
   generate?: (
     prompt: string,
@@ -90,12 +92,28 @@ export function useGeneration({
   isMounted,
   openSession,
   fetchFn,
+  onFlightChange,
   generate,
 }: UseGenerationOptions): UseGeneration {
   const [state, dispatch] = useReducer(generationReducer, INITIAL_STATE);
   // The prompt text is ordinary form state beside the reducer, not part of it.
   const [prompt, setPrompt] = useState<string>("");
   const inFlightRef = useRef<boolean>(false);
+  const onFlightChangeRef = useRef(onFlightChange);
+
+  useEffect(() => {
+    onFlightChangeRef.current = onFlightChange;
+  });
+
+  useEffect(
+    () => () => {
+      if (inFlightRef.current) {
+        inFlightRef.current = false;
+        onFlightChangeRef.current?.(false);
+      }
+    },
+    [],
+  );
 
   // Internal adoption funnel (not exported): cleared runs only here, after a
   // successful candidate application, mirroring the session-scoped resets it implies.
@@ -137,6 +155,7 @@ export function useGeneration({
     }
 
     inFlightRef.current = true;
+    onFlightChangeRef.current?.(true);
     dispatch({ type: "started" });
     try {
       const runGenerate =
@@ -177,6 +196,7 @@ export function useGeneration({
       }
     } finally {
       inFlightRef.current = false;
+      onFlightChangeRef.current?.(false);
     }
   }
 

@@ -58,4 +58,4 @@ All user-facing copy is in English.
 - Choosing which existing shapes to keep, or merging by selection.
 - Scrolling to the generated shapes.
 - Disabling or gating concurrent canvas or file edits while a generation request is in flight (same
-  as spec 0013).
+  as spec 0013); spec 0029 now provides this guard.

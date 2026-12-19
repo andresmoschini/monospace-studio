@@ -204,6 +204,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
   const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
+  const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
+  const mutationsLockedRef = useRef<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
@@ -257,6 +259,25 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     showGrid,
     roadmapOpen,
   });
+
+  // Spec 0029: one central gate for every user-initiated mutation. The synchronous ref blocks
+  // same-tick events before React re-renders; the state drives native disabled props.
+  const runUserMutation = useCallback((action?: () => void): boolean => {
+    if (mutationsLockedRef.current) {
+      return false;
+    }
+    action?.();
+    return true;
+  }, []);
+
+  const handleGenerationFlightChange = useCallback((locked: boolean): void => {
+    mutationsLockedRef.current = locked;
+    setMutationsLocked(locked);
+    if (locked) {
+      setAddConnectorMode(false);
+      setConnectorSourceId(null);
+    }
+  }, []);
 
   const applyOutcome = useCallback((next: RenderOutcome): void => {
     lastOutcomeRef.current = next;
@@ -602,6 +623,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     isMounted,
     openSession,
     fetchFn: browserFetch,
+    onFlightChange: handleGenerationFlightChange,
   });
 
   const cancelScheduledRender = useCallback((): void => {
@@ -934,6 +956,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleNewDiagramClick(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     if (shapesById.size > 0) {
       previousFocusRef.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -948,6 +973,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleConfirmNewDiagram(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     startNewDiagram();
   }
 
@@ -1058,6 +1086,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // clears the selection); a refusal at any step alerts and leaves the previous
   // session and picture untouched.
   async function handleOpenFile(file: File): Promise<void> {
+    if (!runUserMutation()) {
+      return;
+    }
     let text: string;
     try {
       text = await file.text();
@@ -1065,11 +1096,18 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       showSessionActionError(error);
       return;
     }
+    if (!runUserMutation()) {
+      return;
+    }
     let session: DiagramSession;
     try {
       session = openSession(text);
     } catch (error) {
       showSessionActionError(error);
+      return;
+    }
+    if (!runUserMutation()) {
+      freeDiagramSession(session);
       return;
     }
     if (
@@ -1187,6 +1225,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // origin and scroll preserved) and clears the generation badge. A `null`
   // return changed nothing: no re-render, no alert, nothing cleared.
   function handleMoveShape(by: MoveBy): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null || selectedShapeId === null) {
       return;
@@ -1205,7 +1246,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleStrokeChange(stroke: string): void {
-    if (generation.isGenerating) {
+    if (!runUserMutation()) {
       return;
     }
     const session = getSession();
@@ -1228,6 +1269,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleDeleteShape(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null || selectedShapeId === null) {
       return;
@@ -1277,6 +1321,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleEditText(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null || selectedShapeId === null) {
       return;
@@ -1288,6 +1335,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleCellDoubleClick(cell: { row: number; column: number }): void {
+    if (!runUserMutation()) {
+      return;
+    }
     if (addConnectorMode) {
       return;
     }
@@ -1313,6 +1363,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleSaveTextEdit(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null || editingShapeId === null) {
       return;
@@ -1367,6 +1420,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleAddBox(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null) {
       return;
@@ -1376,6 +1432,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleToggleAddConnector(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     if (addConnectorMode) {
       cancelConnectorPickMode();
       return;
@@ -1399,6 +1458,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleConnectorPick(cell: { row: number; column: number }): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null) {
       return;
@@ -1430,6 +1492,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleDuplicate(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null || selectedShapeId === null) {
       return;
@@ -1505,12 +1570,19 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (isEditableTarget(event.target) || editingShapeId !== null) {
       return;
     }
+    const canMutate = runUserMutation();
     const key = event.key;
     const plainModifier = event.ctrlKey || event.metaKey || event.altKey;
     const roadmapBlocksCanvas =
       (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
     if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
-      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas || addConnectorMode) {
+      if (
+        !canMutate ||
+        plainModifier ||
+        selectedShapeId === null ||
+        roadmapBlocksCanvas ||
+        addConnectorMode
+      ) {
         return;
       }
       event.preventDefault();
@@ -1521,7 +1593,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     if (key === "Delete" || key === "Backspace") {
-      if (plainModifier || selectedShapeId === null || roadmapBlocksCanvas || addConnectorMode) {
+      if (
+        !canMutate ||
+        plainModifier ||
+        selectedShapeId === null ||
+        roadmapBlocksCanvas ||
+        addConnectorMode
+      ) {
         return;
       }
       event.preventDefault();
@@ -1530,6 +1608,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     if (key === "Enter") {
       if (
+        !canMutate ||
         plainModifier ||
         event.shiftKey ||
         editTextDisabled ||
@@ -1546,7 +1625,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
       const lower = key.toLowerCase();
       if (lower === "z" && !event.shiftKey) {
-        if (canUndo) {
+        if (canMutate && canUndo) {
           event.preventDefault();
           handleHistoryStep("undo");
         }
@@ -1556,7 +1635,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         (lower === "z" && event.shiftKey) ||
         (event.ctrlKey && !event.metaKey && lower === "y" && !event.shiftKey)
       ) {
-        if (canRedo) {
+        if (canMutate && canRedo) {
           event.preventDefault();
           handleHistoryStep("redo");
         }
@@ -1565,6 +1644,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleHistoryStep(kind: "undo" | "redo"): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null) {
       return;
@@ -1589,6 +1671,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // the emptied session in the current window, clears the selection, badge and
   // alert; `null` (empty diagram) and a throw change nothing.
   function handleClear(): void {
+    if (!runUserMutation()) {
+      return;
+    }
     const session = getSession();
     if (session === null) {
       return;
@@ -1729,7 +1814,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onUndo={() => handleHistoryStep("undo")}
             onRedo={() => handleHistoryStep("redo")}
             onClear={handleClear}
-            newDiagramDisabled={false}
+            mutationsLocked={mutationsLocked}
             onNewDiagram={handleNewDiagramClick}
             onOpenFile={(file) => {
               void handleOpenFile(file);
@@ -1839,7 +1924,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
                 </p>
               ) : null}
               <div className="text-editor-actions">
-                <button type="button" onClick={handleSaveTextEdit}>
+                <button type="button" disabled={mutationsLocked} onClick={handleSaveTextEdit}>
                   Save
                 </button>
                 <button type="button" onClick={handleCancelTextEdit}>
@@ -1878,7 +1963,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               <button ref={newDiagramCancelRef} type="button" onClick={handleCancelNewDiagram}>
                 Cancel
               </button>
-              <button type="button" onClick={handleConfirmNewDiagram}>
+              <button type="button" disabled={mutationsLocked} onClick={handleConfirmNewDiagram}>
                 Start empty diagram
               </button>
             </div>

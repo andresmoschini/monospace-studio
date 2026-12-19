@@ -62,6 +62,7 @@ function submitEvent(): FormEvent<HTMLFormElement> {
 interface SetupOptions {
   generate?: UseGenerationOptions["generate"];
   applyCandidateImpl?: (session: DiagramSession) => boolean;
+  onFlightChange?: UseGenerationOptions["onFlightChange"];
 }
 
 function setup(options: SetupOptions = {}) {
@@ -82,6 +83,7 @@ function setup(options: SetupOptions = {}) {
       isMounted,
       openSession,
       fetchFn,
+      onFlightChange: options.onFlightChange,
       generate: options.generate,
     }),
   );
@@ -115,6 +117,58 @@ afterEach(() => {
 });
 
 describe("useGeneration", () => {
+  it("0029-A2: toggles the flight callback once per request and duplicate submits never re-toggle", async () => {
+    const pending = deferred<GenerationOutcome>();
+    const gate = vi.fn<(locked: boolean) => void>();
+    const { result } = setup({ generate: () => pending.promise, onFlightChange: gate });
+    act(() => {
+      result.current.setPrompt("draw a login box");
+    });
+    let first: Promise<void>;
+    act(() => {
+      first = result.current.submit(submitEvent());
+    });
+    expect(gate.mock.calls).toEqual([[true]]);
+    await act(async () => {
+      await result.current.submit(submitEvent());
+    });
+    expect(gate.mock.calls).toEqual([[true]]);
+    await act(async () => {
+      pending.resolve(successOutcome(new FakeSession(), TELEMETRY_A));
+      await first;
+    });
+    expect(gate.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("0029-A2: pre-flight validation failures never toggle the flight callback", async () => {
+    const gate = vi.fn<(locked: boolean) => void>();
+    const generate = vi.fn();
+    const { result } = setup({ generate, onFlightChange: gate });
+    act(() => {
+      result.current.setPrompt("   ");
+    });
+    await act(async () => {
+      await result.current.submit(submitEvent());
+    });
+    expect(generate).not.toHaveBeenCalled();
+    expect(gate).not.toHaveBeenCalled();
+  });
+
+  it("0029-A2: unmount while in flight releases the flight callback", () => {
+    const pending = deferred<GenerationOutcome>();
+    const gate = vi.fn<(locked: boolean) => void>();
+    const { result, unmount } = setup({ generate: () => pending.promise, onFlightChange: gate });
+    act(() => {
+      result.current.setPrompt("draw a login box");
+    });
+    act(() => {
+      void result.current.submit(submitEvent());
+    });
+    expect(gate.mock.calls).toEqual([[true]]);
+    unmount();
+    expect(gate.mock.calls).toEqual([[true], [false]]);
+  });
+
   it("0011-A5 0006-A6: success adopts once, records the outcome telemetry and stops the spinner", async () => {
     const candidate = new FakeSession();
     const generate = vi.fn((): Promise<GenerationOutcome> =>

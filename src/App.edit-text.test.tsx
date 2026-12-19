@@ -492,6 +492,13 @@ describe("App edit selected shape text (spec 0020)", () => {
     vi.stubGlobal("fetch", fetchFn);
 
     render(<App openSession={openSampleSession} />);
+
+    // Open the editor on the existing drawing before generation starts; spec 0029 locks new
+    // edits while a request is in flight, so the open editor can still be read but not saved.
+    doubleClickCell(0, 0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.change(dialogTextarea(), { target: { value: "Stale draft" } });
+
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
       { target: { value: "a login box" } },
@@ -501,11 +508,6 @@ describe("App edit selected shape text (spec 0020)", () => {
       throw new Error("prompt form not found");
     }
     fireEvent.submit(form);
-
-    // Open the editor on the existing drawing while generation is still in flight.
-    doubleClickCell(0, 0);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    fireEvent.change(dialogTextarea(), { target: { value: "Stale draft" } });
 
     if (pending.resolve === null) {
       throw new Error("fetch was not called");
