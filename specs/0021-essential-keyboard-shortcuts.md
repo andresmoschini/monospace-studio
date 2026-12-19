@@ -27,6 +27,11 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
     shape is selected (and not blocked by a mobile or focused `RoadmapDrawer`), calls
     `event.preventDefault()` and invokes the same 1-cell move path as spec 0008. When nothing is
     selected, does nothing and does not prevent default scrolling.
+  - `Shift+ArrowUp`, `Shift+ArrowDown`, `Shift+ArrowLeft`, `Shift+ArrowRight` (without `Ctrl`,
+    `Meta`, or `Alt`): amended by spec 0036 to resize the selected `box` in all four directions or
+    the selected `line` along its active orientation (calling `event.preventDefault()` when
+    handled), under the same guards and the spec 0029 mutation lock. Orthogonal `Shift+Arrow` on a
+    line and any `Shift+Arrow` on a connector or empty selection are silent no-ops.
   - `Delete` / `Backspace` (without `Ctrl`, `Meta`, or `Alt`): when a shape is selected (and not
     blocked by a mobile or focused `RoadmapDrawer`), calls `event.preventDefault()` and invokes the
     same delete path as spec 0019. When nothing is selected, no-op.

@@ -1,5 +1,7 @@
 import type { ChangeEvent, ReactElement } from "react";
 import type { DescriptionShape } from "../session/diagram-session.ts";
+import { canResizeShape, lineResizeDelta } from "../editing/resize-shape.ts";
+import type { ResizeDelta } from "../editing/resize-shape.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
@@ -45,6 +47,7 @@ export interface ToolbarProps {
   canRedo: boolean;
   clearDisabled: boolean;
   onMove: (by: MoveBy) => void;
+  onResize: (by: ResizeDelta) => void;
   onDelete: () => void;
   onEditText: () => void;
   onAddBox: () => void;
@@ -89,6 +92,7 @@ export function Toolbar({
   canRedo,
   clearDisabled,
   onMove,
+  onResize,
   onDelete,
   onEditText,
   onAddBox,
@@ -105,6 +109,7 @@ export function Toolbar({
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null || mutationsLocked;
+  const resizeDisabled = selectedShapeId === null || mutationsLocked;
   const shortcuts = getToolbarShortcutLabels(isApplePlatform());
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
@@ -234,6 +239,80 @@ export function Toolbar({
             onTerminalChange={onConnectorTerminalChange}
             onSwapEnds={onConnectorSwapEnds}
           />
+        ) : null}
+        {selectedShape !== null && canResizeShape(selectedShape) ? (
+          <div className="resize-controls" role="group" aria-label="Resize shape">
+            <span className="resize-label">Resize</span>
+            <div className="resize-grid">
+              {selectedShape.kind === "box" ? (
+                <>
+                  <button
+                    type="button"
+                    className="resize-btn"
+                    disabled={resizeDisabled}
+                    aria-label="Decrease width"
+                    title="Decrease width"
+                    onClick={() => onResize({ dx: -1, dy: 0 })}
+                  >
+                    W−
+                  </button>
+                  <button
+                    type="button"
+                    className="resize-btn"
+                    disabled={resizeDisabled}
+                    aria-label="Increase width"
+                    title="Increase width"
+                    onClick={() => onResize({ dx: 1, dy: 0 })}
+                  >
+                    W+
+                  </button>
+                  <button
+                    type="button"
+                    className="resize-btn"
+                    disabled={resizeDisabled}
+                    aria-label="Decrease height"
+                    title="Decrease height"
+                    onClick={() => onResize({ dx: 0, dy: -1 })}
+                  >
+                    H−
+                  </button>
+                  <button
+                    type="button"
+                    className="resize-btn"
+                    disabled={resizeDisabled}
+                    aria-label="Increase height"
+                    title="Increase height"
+                    onClick={() => onResize({ dx: 0, dy: 1 })}
+                  >
+                    H+
+                  </button>
+                </>
+              ) : selectedShape.kind === "line" ? (
+                <>
+                  <button
+                    type="button"
+                    className="resize-btn"
+                    disabled={resizeDisabled}
+                    aria-label="Decrease length"
+                    title="Decrease length"
+                    onClick={() => onResize(lineResizeDelta(selectedShape.orientation, -1))}
+                  >
+                    Len−
+                  </button>
+                  <button
+                    type="button"
+                    className="resize-btn"
+                    disabled={resizeDisabled}
+                    aria-label="Increase length"
+                    title="Increase length"
+                    onClick={() => onResize(lineResizeDelta(selectedShape.orientation, 1))}
+                  >
+                    Len+
+                  </button>
+                </>
+              ) : null}
+            </div>
+          </div>
         ) : null}
         <div className="stroke-control">
           <label className="stroke-label" htmlFor="stroke-select">
