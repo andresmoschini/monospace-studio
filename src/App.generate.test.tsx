@@ -272,7 +272,9 @@ describe("App prompt generation", () => {
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("diagram-output").textContent).not.toContain("Login");
+    // Spec 0031: a footprint with no visible columns/rows auto-scrolls to reveal it.
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
+    expect(screen.getByTestId("owners-summary").textContent).not.toContain("origin (0, 0)");
   });
 
   it("0009-A10: accepts an empty diagram and renders the current window blank", async () => {
