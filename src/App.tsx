@@ -209,6 +209,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
+  // Spec 0027: with no shared link, resolve the saved draft before the initial session opens so
+  // the first paint already shows the recovered diagram, never an empty frame.
+  const [startupDraft] = useState<string | null>(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    try {
+      if (extractDiagramHashParam(window.location.hash) !== null) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    return readDiagramDraft();
+  });
   const shareFeedback = useTimedFeedback<boolean>(false, false, 2000);
   const diagramFeedback = useTimedFeedback<boolean>(false, false, 2000);
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
@@ -474,13 +489,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     replaceSession: replaceDiagramSession,
     isMounted,
   } = useDiagramSession({
-    initial: EMPTY_DESCRIPTION,
+    initial: startupDraft ?? EMPTY_DESCRIPTION,
+    initialFallback: startupDraft !== null ? EMPTY_DESCRIPTION : undefined,
     openSession,
     renderSession: (session) =>
       renderCurrentWindow(session, { source: "session", resetOrigin: true }),
     onOpenError: (message) => {
       setShapesById(EMPTY_SHAPES_BY_ID);
       applyOutcome({ ...emptyOutcome(), error: message });
+    },
+    onInitialRejected: () => {
+      removeDiagramDraft();
     },
     onCleanup: () => {
       lastRenderRef.current = null;
@@ -828,15 +847,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       };
     }
     if (payload === null) {
-      void (async () => {
-        await Promise.resolve();
-        if (!cancelled) {
-          restoreSavedDraft(true);
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
+      // Spec 0027: the saved draft already resolved as the initial session above.
+      return;
     }
     void (async () => {
       let json: string;

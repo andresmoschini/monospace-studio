@@ -311,6 +311,29 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(draft);
   });
 
+  it("0027-A3: a valid saved draft is rendered on the first paint without an empty frame", () => {
+    const draft = JSON.stringify({
+      next_id: 2,
+      shapes: [
+        {
+          kind: "box",
+          id: 1,
+          at: { x: 0, y: 0 },
+          size: { width: 9, height: 3 },
+          stroke: "light",
+          text: "Draft",
+        },
+      ],
+    });
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, draft);
+    render(<App />);
+
+    expect(screen.getByTestId("diagram-output").textContent).toContain("Draft");
+    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+  });
+
   it("0027-A3 0027-A5: malformed or unopenable drafts fall back to empty without alert and are removed", async () => {
     window.localStorage.setItem(DIAGRAM_STORAGE_KEY, "not json");
     const first = render(<App />);
