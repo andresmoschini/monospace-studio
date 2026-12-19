@@ -29,13 +29,21 @@ import {
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import {
   clampOrigin,
+  contentMinFor,
   extentCellsFor,
+  farFor,
   originForScroll,
+  scrollForOrigin,
   scrollableSizePxFor,
   windowSizeFor,
 } from "./canvas/geometry.ts";
 import type { CellExtent, CellMetrics, CellOrigin, ScrollableSizePx } from "./canvas/geometry.ts";
-import { buildColumnRuler, buildRowRuler, rulerYWidthFor } from "./canvas/rulers.ts";
+import {
+  buildColumnRuler,
+  buildRowRulerForRange,
+  rowRulerDigitsForRange,
+  rulerYWidthForDigits,
+} from "./canvas/rulers.ts";
 import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
@@ -70,6 +78,7 @@ interface RenderOutcome {
   // kept as delivered for the increments that interact with the drawing. Empty cells are `null`.
   owners: RenderedPicture["owners"];
   window: WindowRect | null;
+  contentMin: CellOrigin;
   extentCells: CellExtent;
   scrollableSizePx: ScrollableSizePx;
   metrics: CellMetrics;
@@ -116,6 +125,7 @@ function emptyOutcome(): RenderOutcome {
     error: null,
     owners: [],
     window: null,
+    contentMin: { x: 0, y: 0 },
     extentCells: { width: 0, height: 0 },
     scrollableSizePx: { width: 0, height: 0 },
     metrics: { charWidth: 0, lineHeight: 0 },
@@ -153,6 +163,8 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
     a.error !== b.error ||
     a.owners !== b.owners ||
     !sameWindow(a.window, b.window) ||
+    a.contentMin.x !== b.contentMin.x ||
+    a.contentMin.y !== b.contentMin.y ||
     a.extentCells.width !== b.extentCells.width ||
     a.extentCells.height !== b.extentCells.height ||
     a.scrollableSizePx.width !== b.scrollableSizePx.width ||
@@ -352,9 +364,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         return false;
       }
 
-      // The row-ruler width only affects the available width; derive it from the height's
-      // extent digits and the current cell metrics so the measurement never reads the previous
-      // painted ruler width.
+      const contentMin = contentMinFor(footprint);
+      // The row-ruler width only affects the available width; derive it from the signed row
+      // range and the current cell metrics so the measurement never reads the previous painted
+      // ruler width.
       const provisionalWindowSize = windowSizeFor({
         viewportWidth,
         viewportHeight,
@@ -365,9 +378,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         rulerWidth: 0,
         rulerHeight,
       });
-      const provisionalExtent = extentCellsFor(footprint, provisionalWindowSize);
+      const provisionalFar = farFor(footprint, provisionalWindowSize);
+      const provisionalDigits = rowRulerDigitsForRange(contentMin.y, provisionalFar.height);
       const rulerWidth = showGridRef.current
-        ? rulerYWidthFor(provisionalExtent.height, charWidth, rootFontSize)
+        ? rulerYWidthForDigits(provisionalDigits, charWidth, rootFontSize)
         : 0;
       const windowSize = windowSizeFor({
         viewportWidth,
@@ -405,11 +419,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           lineHeight,
           extentCells,
           windowSize,
+          contentMin,
         });
       } else if (source === "session" && resetOrigin) {
         origin = { x: 0, y: 0 };
       } else {
-        origin = clampOrigin(originRef.current, extentCells, windowSize);
+        origin = clampOrigin(originRef.current, extentCells, windowSize, contentMin);
       }
 
       const windowRect: WindowRect = {
@@ -442,6 +457,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           owners: previous.owners,
           error: null,
           window: windowRect,
+          contentMin,
           extentCells,
           scrollableSizePx,
           metrics,
@@ -460,6 +476,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           owners: picture.owners,
           error: null,
           window: windowRect,
+          contentMin,
           extentCells,
           scrollableSizePx,
           metrics,
@@ -470,12 +487,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
       let scrollSync: ScrollSync | null = null;
       if (source === "session" && resetOrigin) {
-        scrollSync = { left: 0, top: 0 };
+        scrollSync = scrollForOrigin(origin, contentMin, metrics);
       } else if (source === "resize") {
-        scrollSync = { left: origin.x * charWidth, top: origin.y * lineHeight };
+        scrollSync = scrollForOrigin(origin, contentMin, metrics);
       } else if (source === "session") {
-        if (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y) {
-          scrollSync = { left: origin.x * charWidth, top: origin.y * lineHeight };
+        const contentMinChanged =
+          previous.contentMin.x !== contentMin.x || previous.contentMin.y !== contentMin.y;
+        if (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y || contentMinChanged) {
+          scrollSync = scrollForOrigin(origin, contentMin, metrics);
         }
       }
 
@@ -1702,6 +1721,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const renderedWindow = outcome.window;
   const originX = renderedWindow?.x ?? 0;
   const originY = renderedWindow?.y ?? 0;
+  const contentMinX = outcome.contentMin.x;
+  const contentMinY = outcome.contentMin.y;
   const rowCount = outcome.owners.length || renderedWindow?.height || 0;
   const colCount = outcome.owners[0]?.length ?? renderedWindow?.width ?? 0;
   const charWidth = outcome.metrics.charWidth;
@@ -1711,7 +1732,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const rowRuler =
     renderedWindow === null
       ? ""
-      : buildRowRuler(originY, renderedWindow.height, outcome.extentCells.height);
+      : buildRowRulerForRange(
+          originY,
+          renderedWindow.height,
+          contentMinY,
+          contentMinY + outcome.extentCells.height,
+        );
 
   // Undo/redo availability is read from the active session on every render, so
   // the buttons are disabled exactly when the session reports no history step.
@@ -1882,6 +1908,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               renderedWindow={renderedWindow}
               originX={originX}
               originY={originY}
+              contentMinX={contentMinX}
+              contentMinY={contentMinY}
               scrollableSizePx={outcome.scrollableSizePx}
               rulerWidth={outcome.rulerWidth}
               charWidth={charWidth}

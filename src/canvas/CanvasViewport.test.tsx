@@ -34,6 +34,8 @@ function viewportElement(
       renderedWindow={options.renderedWindow ?? { x: 10, y: 20, width: 5, height: 4 }}
       originX={10}
       originY={20}
+      contentMinX={0}
+      contentMinY={0}
       scrollableSizePx={{ width: 500, height: 400 }}
       rulerWidth={64}
       charWidth={10}

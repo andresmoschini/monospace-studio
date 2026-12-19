@@ -231,11 +231,11 @@ describe("App viewport window", () => {
     if (session === undefined) {
       throw new Error("session was not opened");
     }
-    // Row ruler is 5 * 10 + 0.84 * 16 + 1 = 64.44px wide, so
-    // floor((1000 - 64.44 - 20) / 10) would be 91 and ceil is 92 columns;
+    // Row ruler is 4 * 10 + 0.84 * 16 + 1 = 54.44px wide (two-digit rows 0..99), so
+    // floor((1000 - 54.44 - 20) / 10) would be 92 and ceil is 93 columns;
     // ceil((600 - 30 - 20) / 20) = 28 rows.
-    expect(session.renderRects).toEqual([{ x: 0, y: 0, width: 92, height: 28 }]);
-    expect(screen.getByTestId("diagram-output").textContent).toContain("@0,0 92x28");
+    expect(session.renderRects).toEqual([{ x: 0, y: 0, width: 93, height: 28 }]);
+    expect(screen.getByTestId("diagram-output").textContent).toContain("@0,0 93x28");
   });
 
   it("0009-A4: scrolling inside a cell renders nothing; crossing a cell or jumping renders once per frame", () => {
@@ -252,7 +252,7 @@ describe("App viewport window", () => {
     scrollTo(viewport, 9, 18);
     flushFrames();
     expect(session.renderRects).toHaveLength(1);
-    expect(session.renderRects[0]).toEqual({ x: 0, y: 0, width: 92, height: 28 });
+    expect(session.renderRects[0]).toEqual({ x: 0, y: 0, width: 93, height: 28 });
     expect(viewport.scrollLeft).toBe(9);
     expect(viewport.scrollTop).toBe(18);
 
@@ -262,14 +262,14 @@ describe("App viewport window", () => {
     scrollTo(viewport, 30, 20);
     flushFrames();
     expect(session.renderRects).toHaveLength(2);
-    expect(session.renderRects[1]).toEqual({ x: 3, y: 1, width: 92, height: 28 });
+    expect(session.renderRects[1]).toEqual({ x: 3, y: 1, width: 93, height: 28 });
 
     // A large jump with several events in the same frame renders only the final window.
     scrollTo(viewport, 200, 400);
     scrollTo(viewport, 1000, 1000);
     flushFrames();
     expect(session.renderRects).toHaveLength(3);
-    expect(session.renderRects[2]).toEqual({ x: 100, y: 50, width: 92, height: 28 });
+    expect(session.renderRects[2]).toEqual({ x: 100, y: 50, width: 93, height: 28 });
   });
 
   it("0009-A5: zoom re-renders with new metrics, keeps the origin cell and syncs the pixel scroll", () => {
@@ -283,19 +283,19 @@ describe("App viewport window", () => {
     expect(session.renderRects[1]).toEqual({
       x: 5,
       y: 3,
-      width: 92,
+      width: 93,
       height: 28,
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Zoom \(100%\)/i }));
     flushFrames();
 
-    // 125%: charWidth 12.5, lineHeight 25, row ruler 5 * 12.5 + 13.44 + 1 = 76.94px.
-    // ceil((1000 - 76.94 - 20) / 12.5) = 73 columns; ceil(550 / 25) = 22 rows.
+    // 125%: charWidth 12.5, lineHeight 25, row ruler 4 * 12.5 + 13.44 + 1 = 64.44px.
+    // ceil((1000 - 64.44 - 20) / 12.5) = 74 columns; ceil(550 / 25) = 22 rows.
     expect(session.renderRects[2]).toEqual({
       x: 5,
       y: 3,
-      width: 73,
+      width: 74,
       height: 22,
     });
     expect(viewport.scrollLeft).toBe(5 * 12.5);
@@ -321,10 +321,10 @@ describe("App viewport window", () => {
     flushFrames();
 
     expect(session.renderRects).toHaveLength(2);
-    expect(session.renderRects[1]).toEqual({ x: 0, y: 0, width: 73, height: 22 });
+    expect(session.renderRects[1]).toEqual({ x: 0, y: 0, width: 74, height: 22 });
     const rulerYAfter = (container.querySelector(".ruler-y") as HTMLElement).style.width;
     expect(rulerYAfter).not.toBe(rulerYBefore);
-    expect(rulerYAfter).toBe("76.94px");
+    expect(rulerYAfter).toBe("64.44px");
   });
 
   it("0009-A5: viewport resize re-renders with the new size and keeps the origin cell", () => {
@@ -341,11 +341,11 @@ describe("App viewport window", () => {
     triggerResize();
     flushFrames();
 
-    // ceil((800 - 64.44 - 20) / 10) = 72 columns; ceil((500 - 30 - 20) / 20) = 23 rows.
+    // ceil((800 - 54.44 - 20) / 10) = 73 columns; ceil((500 - 30 - 20) / 20) = 23 rows.
     expect(session.renderRects[session.renderRects.length - 1]).toEqual({
       x: 5,
       y: 3,
-      width: 72,
+      width: 73,
       height: 23,
     });
     expect(viewport.scrollLeft).toBe(50);
@@ -372,7 +372,7 @@ describe("App viewport window", () => {
     expect(session.renderRects[session.renderRects.length - 1]).toEqual({
       x: 5,
       y: 3,
-      width: 112,
+      width: 113,
       height: 28,
     });
     expect(viewport.scrollLeft).toBe(50);
@@ -389,7 +389,7 @@ describe("App viewport window", () => {
     const active = mock.state.records.find((record) => !record.freed);
     expect(active).toBeDefined();
     expect(active?.renderRects).toHaveLength(1);
-    expect(active?.renderRects[0]).toEqual({ x: 0, y: 0, width: 92, height: 28 });
+    expect(active?.renderRects[0]).toEqual({ x: 0, y: 0, width: 93, height: 28 });
   });
 
   it("0009-A5: scroll followed by resize in one frame preserves the scroll-derived origin cell", () => {
@@ -407,7 +407,7 @@ describe("App viewport window", () => {
     flushFrames();
 
     expect(session.renderRects).toHaveLength(2);
-    expect(session.renderRects[1]).toEqual({ x: 5, y: 3, width: 72, height: 23 });
+    expect(session.renderRects[1]).toEqual({ x: 5, y: 3, width: 73, height: 23 });
   });
 
   it("0009-A5: resize followed by scroll in one frame preserves the scroll-derived origin cell", () => {
@@ -425,7 +425,7 @@ describe("App viewport window", () => {
     flushFrames();
 
     expect(session.renderRects).toHaveLength(2);
-    expect(session.renderRects[1]).toEqual({ x: 5, y: 3, width: 72, height: 23 });
+    expect(session.renderRects[1]).toEqual({ x: 5, y: 3, width: 73, height: 23 });
   });
 
   it("0009-A5: grid and rulers toggle re-renders with the ruler space removed and keeps the origin cell", () => {
@@ -526,16 +526,16 @@ describe("App viewport window", () => {
     const viewport = canvasViewport(container);
 
     expect(screen.getByTestId("owners-summary").textContent).toContain(
-      "28 rows x 92 columns at origin (0, 0)",
+      "28 rows x 93 columns at origin (0, 0)",
     );
-    expect(screen.getByText("28 × 92 @ (0, 0)")).toBeTruthy();
+    expect(screen.getByText("28 × 93 @ (0, 0)")).toBeTruthy();
 
     scrollToOrigin(viewport, 5, 3);
 
     expect(screen.getByTestId("owners-summary").textContent).toContain(
-      "28 rows x 92 columns at origin (5, 3)",
+      "28 rows x 93 columns at origin (5, 3)",
     );
-    expect(screen.getByText("28 × 92 @ (5, 3)")).toBeTruthy();
+    expect(screen.getByText("28 × 93 @ (5, 3)")).toBeTruthy();
   });
 
   it("0009-A9: copy renders the footprint tight box regardless of scroll, viewport size and zoom", async () => {
@@ -632,7 +632,7 @@ describe("App viewport window", () => {
     expect(initialSession.renderRects[initialSession.renderRects.length - 1]).toEqual({
       x: 5,
       y: 3,
-      width: 92,
+      width: 93,
       height: 28,
     });
 
@@ -653,7 +653,7 @@ describe("App viewport window", () => {
     expect(replacement.renderRects[replacement.renderRects.length - 1]).toEqual({
       x: 0,
       y: 0,
-      width: 92,
+      width: 93,
       height: 28,
     });
     expect(viewport.scrollLeft).toBe(0);
@@ -694,7 +694,7 @@ describe("App viewport window", () => {
     expect(initialSession.renderRects[initialSession.renderRects.length - 1]).toEqual({
       x: 5,
       y: 3,
-      width: 92,
+      width: 93,
       height: 28,
     });
 
@@ -707,7 +707,7 @@ describe("App viewport window", () => {
     expect(initialSession.renderRects[initialSession.renderRects.length - 1]).toEqual({
       x: 5,
       y: 3,
-      width: 92,
+      width: 93,
       height: 28,
     });
     expect(viewport.scrollLeft).toBe(50);

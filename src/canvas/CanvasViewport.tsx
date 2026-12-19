@@ -20,6 +20,8 @@ export interface CanvasViewportProps {
   renderedWindow: WindowRect | null;
   originX: number;
   originY: number;
+  contentMinX: number;
+  contentMinY: number;
   scrollableSizePx: ScrollableSizePx;
   rulerWidth: number;
   charWidth: number;
@@ -44,6 +46,8 @@ export function CanvasViewport({
   renderedWindow,
   originX,
   originY,
+  contentMinX,
+  contentMinY,
   scrollableSizePx,
   rulerWidth,
   charWidth,
@@ -160,7 +164,7 @@ export function CanvasViewport({
             {showGrid ? (
               <>
                 <div className="ruler-corner" aria-hidden="true">
-                  0,0
+                  {contentMinX},{contentMinY}
                 </div>
                 <div
                   className="ruler-x"
@@ -168,7 +172,10 @@ export function CanvasViewport({
                   ref={rulerXRef}
                   style={{ width: scrollableSizePx.width }}
                 >
-                  <div className="ruler-x-slice" style={{ left: originX * charWidth }}>
+                  <div
+                    className="ruler-x-slice"
+                    style={{ left: (originX - contentMinX) * charWidth }}
+                  >
                     <div>{columnRuler?.labels ?? ""}</div>
                     <div className="ruler-x-ticks">{columnRuler?.ticks ?? ""}</div>
                   </div>
@@ -182,7 +189,10 @@ export function CanvasViewport({
                     height: scrollableSizePx.height,
                   }}
                 >
-                  <div className="ruler-y-slice" style={{ top: originY * lineHeight }}>
+                  <div
+                    className="ruler-y-slice"
+                    style={{ top: (originY - contentMinY) * lineHeight }}
+                  >
                     {rowRuler}
                   </div>
                 </div>
@@ -204,8 +214,8 @@ export function CanvasViewport({
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
                 style={{
-                  left: originX * charWidth,
-                  top: originY * lineHeight,
+                  left: (originX - contentMinX) * charWidth,
+                  top: (originY - contentMinY) * lineHeight,
                 }}
               >
                 {selection === null
