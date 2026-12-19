@@ -81,7 +81,8 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Shareable diagram URLs via compressed `#d=v1.<payload>` URL hashes (`Share` button and startup
       decoding) (Spec 0024)
 - [x] Basic manual shape creation: `Add box`, 2-click `Add connector`, and `Duplicate` (Spec 0025)
-- [x] Wave 2 confidence and connectors (Specs 0026–0033, branch stack and PRs pending merge/deploy):
+- [x] Wave 2 confidence and connectors (Specs 0026–0033, merged and live in production on
+      2026-12-19):
   - [x] Start a new empty diagram and autosave/recover drafts in browser storage (Specs 0026, 0027)
   - [x] Change the selected shape's stroke (Spec 0028)
   - [x] Lock every mutating control while a generation is in flight (Spec 0029)
@@ -90,6 +91,8 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
   - [x] Choose a server-enforced generation profile and report profile/effort telemetry (Spec 0032)
   - [x] Edit a selected connector's endpoint anchors, exits, terminal tips, custom glyph and swapped
         ends (Spec 0033)
+- [x] Feedback-driven v7 (PR #94, merge `10b071c`): **Add box** anchors near the selected box
+      (Spec 0034) and starter prompt chips select **Replace** on a non-empty canvas (Spec 0035)
 
 ## Unified Journey Progress
 
@@ -102,28 +105,27 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
       feedback
 - [ ] **Rung 5 (First Dollar, optional):** Live checkout or payment proof from a real paying user
       (gold badge on `/ms/leaderboard`)
-- [ ] **Rung 6 (Submit + Graduation):** Submitted before close (`Sat 19 Dec 23:59 PT` /
-      `Sun 20 Dec 07:59 UTC`) and filled in `NEXT-30-DAYS.md`
+- [ ] **Rung 6 (Submit + Graduation):** Submitted on the web before close (`Mon 21 Dec 04:59` local
+      / `2026-12-21T07:59:00Z`) with the `learned` answer filled in, then `NEXT-30-DAYS.md`
 
 ## Upcoming Merry Shipmas Milestones
 
-Specs 0018–0025 landed earlier, and Wave 2 (Specs 0026–0033: empty start and autosave, stroke,
-generation mutation lock, negative-coordinate scrolling, auto-scroll after generation,
-server-enforced profiles, and the connector endpoint editor) is implemented in the stacked branches
-and PRs. Its merge, production deploy and production verification remain pending for the maintainer.
-Next on the roadmap: drag move `#39`, drag resize `#40`, and remaining editing commands `#41`
-(z-order, rotate line, reset/move endpoint, and more); latency measurement `#21` stays in Later and
-is not prioritized.
+Specs 0018–0035 are merged and live in production: Wave 2 (Specs 0026–0033: empty start and
+autosave, stroke, generation mutation lock, negative-coordinate scrolling, auto-scroll after
+generation, server-enforced profiles, and the connector endpoint editor) landed on 2026-12-19, and
+v7 (Specs 0034–0035) ships the first feedback-driven follow-up. Next on the roadmap: drag move
+`#39`, drag resize `#40`, and remaining editing commands `#41` (z-order, rotate line, reset/move
+endpoint, and more); latency measurement `#21` stays in Later and is not prioritized.
 
 ## Next 1 Milestone
 
-- **Goal:** Merge and deploy the Wave 2 stack (Specs 0026–0033) to production, give the 2 required
-  peer feedback notes on the web, share the live link with real target users, and ship the next
-  feedback-driven version building on the Wave 2 experience.
-- **User signal behind it:** `v5` is live in production while the Wave 2 branch stack (Specs
-  0026–0033) awaits merge/deploy; the local `mini-low` Worker generation returned HTTP 200 with
-  `profile: "mini-low"`, `effort: "low"` telemetry, and peer feedback now gates the next rung.
-- **Done when:** Specs 0026–0033 are merged and deployed, 2 peer notes are given (>=45 seconds of
-  use each), the feedback inbox is answered, and a later version ships answering that feedback
-  before submissions close (`Sun 20 Dec 04:59` local). Follow-ups `#39`, `#40` and `#41` are planned
-  after that; `#21` is not prioritized.
+- **Goal:** Submit Monospace Studio on the Merry Shipmas web page before the deadline, filling in
+  the `learned` answer from testing feedback, then keep polishing roadmap follow-ups if time
+  remains.
+- **User signal behind it:** `v7` is live in production answering two fresh builder notes (Add box
+  placement and clean starter examples); the feedback loop is complete (2 given, 5 received, 1
+  change logged) and only the human-only final submission is left.
+- **Done when:** The `learned` submission answer is saved on the web, the final Submit button is
+  pressed by the builder before `Mon 21 Dec 04:59` local (`2026-12-21T07:59:00Z`), and
+  `NEXT-30-DAYS.md` is filled in. Follow-ups `#39`, `#40` and `#41` are planned after that; `#21` is
+  not prioritized.
