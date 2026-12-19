@@ -20,37 +20,43 @@ Keep this file short and current. Your coding agent reads it before every change
 Describe the exact path a first-time visitor or judge takes with zero login wall:
 
 1. Open `https://monospace-studio.andresmoschini.workers.dev/` with zero login wall — the
-   full-screen drafting studio opens immediately with the initial diagram rendered via
-   `monospace-wasm`.
-2. Inspect the monospace diagram with sticky top-left cell rulers, scroll to off-screen cells, copy
-   the diagram as a Markdown fenced code block (`Copy as Markdown`), share a `#d=v1.<payload>`
-   diagram link (`Share`), adjust zoom or grid/rulers, and toggle the interactive Roadmap drawer to
-   preview upcoming tools (`NEXT` and `LATER`).
-3. Click a starter prompt chip or type what to draw in the prompt bar (press `Enter` to submit,
-   `Shift+Enter` for a newline) using **Modify** (default when shapes exist), **Add**, or
-   **Replace** mode, and undo or redo any generation or edit. Click a shape on the canvas to select
-   and highlight it (pointer cursor over clickable cells), move it with toolbar buttons or Arrow
-   keys, double-click a box (or click **Edit text**) to edit its label, **Duplicate** or **Delete**
-   (`Delete`/`Backspace`), or use **Add box** and **Add connector** to build manually; use `Clear`
-   (undo restores it), open a saved `.json` diagram, or save as JSON or plain text. Upcoming next:
-   `New diagram` and `Change stroke`.
+   full-screen drafting studio opens immediately with an empty diagram (no built-in startup
+   drawing); sticky top-left rulers, grid and the Roadmap drawer are ready.
+2. Click a starter prompt chip or type what to draw in the prompt bar (press `Enter` to submit,
+   `Shift+Enter` for a newline), pick a **Profile** (`Luna · medium`, `Luna · low`, or
+   `Mini · low`), and generate with **Modify** (default when shapes exist), **Add**, or **Replace**
+   mode; the view auto-scrolls minimally to the accepted drawing and shows telemetry with model,
+   latency, tokens/s, profile and effort. Mutating controls lock while the request is in flight;
+   undo or redo any generation or edit.
+3. Click a shape to select and highlight it, move it with toolbar buttons or Arrow keys, change its
+   **Stroke**, or select a connector to edit its endpoint anchors, exit directions, terminal tips,
+   custom glyph and **Swap ends**. Use **Add box**, **Add connector**, **Duplicate**, **Edit text**,
+   **Delete**, or **Clear**; open/save JSON or plain text, copy as Markdown, share a
+   `#d=v1.<payload>` link, scroll negative coordinates, and adjust zoom or grid/rulers. Edits
+   autosave to browser storage and recover after reload; **New diagram** starts a fresh empty
+   document. Upcoming next: drag move `#39`, drag resize `#40`, and remaining editing commands
+   `#41`.
 
 ## Completed Editor Shell
 
 - [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers for the rendered
       window, drafting dot grid, `Copy as Markdown`, `Share`, `Zoom`, and `Grid & Rulers` controls
-- [x] Ghost toolbar framework previewing upcoming capabilities (`New diagram` and `Change stroke` in
-      `NEXT`; `Text Tool` in `LATER`) alongside live editing tools (`Add box`, `Add connector`,
-      `Duplicate`, `Edit text`, `Delete`, `Move`, `Undo / Redo`, `Clear`)
+- [x] Ghost toolbar framework previewing upcoming capabilities (`Text Tool` in `LATER`) alongside
+      live editing tools (`New diagram`, `Stroke`, `Add box`, `Add connector`, `Duplicate`,
+      `Edit text`, `Delete`, `Move`, `Undo / Redo`, `Clear`)
 - [x] Interactive expandable Roadmap drawer (desktop side drawer and mobile full-height sheet) with
       all five monospace stages and `Now` / `Next` / `Later` horizons
 - [x] Bottom status bar with tracked cell owners for the currently rendered window, `monospace-wasm`
       engine state, and repository links, plus mobile responsive layout (`< 768px`)
-- [x] Generate a diagram from a prompt (Spec 0006, PR #13): prompt bar, `POST /api/generate` Worker
-      endpoint with server-side provider key, client validation with one repair round, telemetry
-      badge; live in production since 2026-12-14
-- [x] Viewport-sized render window with scroll re-rendering, absolute cell rulers, and
-      complete-diagram text copy (Spec 0009; wrapped as Markdown in Spec 0022)
+- [x] Generate a diagram from a prompt (Spec 0006, PR #13; amended by Spec 0032): prompt bar,
+      `POST /api/generate` Worker endpoint with server-side provider key, client validation with one
+      repair round, telemetry badge with profile and effort, and a server-enforced **Profile**
+      selector (`luna-medium`, `luna-low`, `mini-low`); live in production since 2026-12-14 (profile
+      selector pending Wave 2 merge/deploy)
+- [x] Viewport-sized render window with scroll re-rendering, absolute cell rulers,
+      negative-coordinate bounds and signed rulers, minimal auto-scroll after accepted generation,
+      and complete-diagram text copy (Spec 0009, implemented after the 2026-12-18 manual checklist
+      confirmation; extended by Specs 0030 and 0031; wrapped as Markdown in Spec 0022)
 - [x] Interactive canvas selection with one-cell moves and session undo/redo (Spec 0008)
 - [x] Open saved `.json` diagrams and save the current diagram as JSON or complete plain text
       (Spec 0007)
@@ -75,6 +81,15 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Shareable diagram URLs via compressed `#d=v1.<payload>` URL hashes (`Share` button and startup
       decoding) (Spec 0024)
 - [x] Basic manual shape creation: `Add box`, 2-click `Add connector`, and `Duplicate` (Spec 0025)
+- [x] Wave 2 confidence and connectors (Specs 0026–0033, branch stack and PRs pending merge/deploy):
+  - [x] Start a new empty diagram and autosave/recover drafts in browser storage (Specs 0026, 0027)
+  - [x] Change the selected shape's stroke (Spec 0028)
+  - [x] Lock every mutating control while a generation is in flight (Spec 0029)
+  - [x] Render and scroll negative coordinates and auto-scroll to accepted generations (Specs
+        0030, 0031)
+  - [x] Choose a server-enforced generation profile and report profile/effort telemetry (Spec 0032)
+  - [x] Edit a selected connector's endpoint anchors, exits, terminal tips, custom glyph and swapped
+        ends (Spec 0033)
 
 ## Unified Journey Progress
 
@@ -92,20 +107,23 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 ## Upcoming Merry Shipmas Milestones
 
-Prompt ergonomics, shape deletion, box text editing, essential keyboard shortcuts, Copy as Markdown,
-iterative AI editing (`Modify` / `Add` / `Replace`), shareable diagram URLs, and basic manual
-creation (`Add box`, `Add connector`, `Duplicate`) (Specs 0018–0025) have landed. Remaining editing
-and workspace commands (`New diagram`, `Change stroke`, resize, connector endpoints, direct text
-tool, and full keyboard parity) await future specs.
+Specs 0018–0025 landed earlier, and Wave 2 (Specs 0026–0033: empty start and autosave, stroke,
+generation mutation lock, negative-coordinate scrolling, auto-scroll after generation,
+server-enforced profiles, and the connector endpoint editor) is implemented in the stacked branches
+and PRs. Its merge, production deploy and production verification remain pending for the maintainer.
+Next on the roadmap: drag move `#39`, drag resize `#40`, and remaining editing commands `#41`
+(z-order, rotate line, reset/move endpoint, and more); latency measurement `#21` stays in Later and
+is not prioritized.
 
 ## Next 1 Milestone
 
-- **Goal:** Merge and deploy the Wave 1 & core editing stack (Specs 0018–0025), give the 2 required
+- **Goal:** Merge and deploy the Wave 2 stack (Specs 0026–0033) to production, give the 2 required
   peer feedback notes on the web, share the live link with real target users, and ship the next
-  feedback-driven version building on `v5` (Specs 0007, 0008, and 0012–0017).
-- **User signal behind it:** `v5` (interactive selection with highlight and pointer cursor,
-  open/save files, clear, and keep-drawing undoable generation) is live in production while Specs
-  0018–0025 await merge/deploy; peer feedback now gates the next rung.
-- **Done when:** Specs 0018–0025 are merged and deployed, 2 peer notes are given (>=45 seconds of
+  feedback-driven version building on the Wave 2 experience.
+- **User signal behind it:** `v5` is live in production while the Wave 2 branch stack (Specs
+  0026–0033) awaits merge/deploy; the local `mini-low` Worker generation returned HTTP 200 with
+  `profile: "mini-low"`, `effort: "low"` telemetry, and peer feedback now gates the next rung.
+- **Done when:** Specs 0026–0033 are merged and deployed, 2 peer notes are given (>=45 seconds of
   use each), the feedback inbox is answered, and a later version ships answering that feedback
-  before submissions close (`Sun 20 Dec 04:59` local).
+  before submissions close (`Sun 20 Dec 04:59` local). Follow-ups `#39`, `#40` and `#41` are planned
+  after that; `#21` is not prioritized.
