@@ -10,12 +10,12 @@ status: implemented
 
 When a connector is selected on the canvas, the left toolbar gains a compact connector editor for
 its two endpoints: each endpoint's attachment anchor (or, for a free point, its exit direction) and
-its terminal tip, plus a **Swap ends** action. The editor edits only the selected connector's
-existing endpoints; it never selects a different From/To shape and never adds/removes endpoints. All
-commands are `monospace-wasm` commands already exposed by v0.1.11 (`hang`, `detachEndpoint`,
-`setEndpointLeaving`, `setEndpointTerminal`, `invertTerminals`); no new dependency or upstream
-change. When the connector is not selected the editor is not rendered, preserving the toolbar space
-for other selections.
+its terminal tip, plus a **Swap ends** action. Originally, the editor edited only the selected
+connector's existing endpoints without choosing different From/To shapes; spec 0038 extends it with
+canvas pick-mode **Attach** and **Change target** controls. All commands are `monospace-wasm`
+commands already exposed by v0.1.11 (`hang`, `detachEndpoint`, `setEndpointLeaving`,
+`setEndpointTerminal`, `invertTerminals`); no new dependency or upstream change. When the connector
+is not selected the editor is not rendered, preserving the toolbar space for other selections.
 
 ### Control layout
 
@@ -31,17 +31,16 @@ replaced). It contains:
 - For a **reference endpoint** (`at.kind === "reference"`):
   - Native `<select>` labelled `From anchor` / `To anchor` with exactly `Top`, `Right`, `Bottom`,
     `Left` (values `top`, `right`, `bottom`, `left`), reflecting `at.anchor`. Changing the anchor
-    re-anchors this same endpoint to its existing `at.shape`; the editor never lists or chooses
-    another shape id.
+    re-anchors this same endpoint to its existing `at.shape` (changing targets is handled by the
+    canvas pick-mode **Change target** button added in spec 0038, not the anchor select).
   - A small secondary button **Make free point** (`From`/`To` accessible name via
     `aria-label="Make From endpoint a free point"`) that dispatches `detachEndpoint` for that end.
 - For a **free point endpoint** (`at.kind === "point"`):
   - No anchor select and no shape picker. Native `<select>` labelled `From exit` / `To exit` with
     exactly `Up`, `Right`, `Down`, `Left` (values `up`, `right`, `down`, `left`), reflecting
     `leaving`; changing it dispatches `setEndpointLeaving`.
-  - No reattach-to-shape control: the target shape is not stored for a free point and choosing a new
-    shape is out of scope. The `Make free point` action is therefore one-way for the selected
-    connector until Undo/Redo or a later edit.
+  - No inline shape-picker dropdown (attaching a free point to a box or line via canvas pick mode is
+    provided by spec 0038's **Attach** button).
 - A native `<select>` labelled `From tip` / `To tip`, reflecting the endpoint's current terminal:
   - `None / Arm` → `{ kind: "arm" }` (the default `from` tip; no symbol)
   - `Solid` → `{ kind: "symbol", style: "solid" }`
@@ -157,15 +156,16 @@ Keep the editor compact within the desktop 214px toolbar and use existing CSS va
 ## Acceptance criteria
 
 - A1: With a connector selected, the toolbar renders the From/To editor with current endpoint kind,
-  anchor or exit direction, and terminal; it is absent for no selection/box/line and never offers a
-  control to pick a different From/To shape. It reflects current values after selection changes and
-  after Undo/Redo, and shows an unknown symbol style as a selected disabled fallback instead of
-  misrepresenting it.
+  anchor or exit direction, and terminal; it is absent for no selection/box/line and never renders a
+  shape-picker dropdown (spec 0038 adds canvas pick-mode **Attach** and **Change target** buttons).
+  It reflects current values after selection changes and after Undo/Redo, and shows an unknown
+  symbol style as a selected disabled fallback instead of misrepresenting it.
 - A2: Changing a reference endpoint's anchor re-anchors the same shape via `detachEndpoint` then
   `hang` with the existing target id and chosen anchor; **Make free point** dispatches
   `detachEndpoint`; changing a free point's exit dispatches `setEndpointLeaving`. The picture
   updates and the form shows the resulting point/reference state; a successful anchor change is
-  documented/tested as two undo steps. No command ever changes an endpoint to a different shape.
+  documented/tested as two undo steps. None of the anchor/exit/detach controls change an endpoint to
+  a different shape (retargeting via canvas pick mode is covered by spec 0038).
 - A3: Choosing a known arm/symbol tip dispatches `setEndpointTerminal` with the exact `{kind:"arm"}`
   or `{kind:"symbol",style}` object; the seven symbol styles plus `None / Arm` map as listed. Custom
   glyph accepts exactly one grapheme cluster, disables Apply and shows the inline alert for
@@ -187,8 +187,9 @@ Keep the editor compact within the desktop 214px toolbar and use existing CSS va
 
 ## Out of scope
 
-- Choosing different From/To shapes, reattaching a free point to a shape, adding/removing
-  connectors, or moving an endpoint freely along cells (drag endpoints/free-point geometry).
+- Adding/removing connectors, inline shape-picker dropdowns (canvas pick-mode **Attach** and
+  **Change target** are added by spec 0038), or moving an endpoint freely along cells (drag
+  endpoints/free-point geometry).
 - Changing connector stroke here (spec 0028 owns stroke), line routing style, label text, or
   connector z-order.
 - Editing boxes' or lines' endpoints; only connectors have the endpoint editor.
