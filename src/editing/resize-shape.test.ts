@@ -121,6 +121,21 @@ describe("resize-shape helpers (spec 0036)", () => {
         at: { x: 2, y: 3 },
         size: { width: 3, height: 2 },
       });
+      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: 1 }))).toBe(1);
+      expect(session.describe().shapes[0]).toMatchObject({
+        at: { x: 2, y: 3 },
+        size: { width: 3, height: 3 },
+      });
+      expect(session.perform(buildResizeCommand(1, { dx: -1, dy: 0 }))).toBe(1);
+      expect(session.describe().shapes[0]).toMatchObject({
+        at: { x: 2, y: 3 },
+        size: { width: 2, height: 3 },
+      });
+      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: -1 }))).toBe(1);
+      expect(session.describe().shapes[0]).toMatchObject({
+        at: { x: 2, y: 3 },
+        size: { width: 2, height: 2 },
+      });
 
       expect(session.perform(buildResizeCommand(2, lineResizeDelta("horizontal", -1)))).toBeNull();
       expect(session.perform(buildResizeCommand(2, lineResizeDelta("horizontal", 1)))).toBe(2);
