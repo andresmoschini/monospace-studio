@@ -250,7 +250,8 @@ export function Toolbar({
                     type="button"
                     className="resize-btn"
                     disabled={resizeDisabled}
-                    aria-label="Decrease width"
+                    aria-label="Decrease width (W−)"
+                    aria-keyshortcuts="Shift+ArrowLeft"
                     title="Decrease width"
                     onClick={() => onResize({ dx: -1, dy: 0 })}
                   >
@@ -260,7 +261,8 @@ export function Toolbar({
                     type="button"
                     className="resize-btn"
                     disabled={resizeDisabled}
-                    aria-label="Increase width"
+                    aria-label="Increase width (W+)"
+                    aria-keyshortcuts="Shift+ArrowRight"
                     title="Increase width"
                     onClick={() => onResize({ dx: 1, dy: 0 })}
                   >
@@ -270,7 +272,8 @@ export function Toolbar({
                     type="button"
                     className="resize-btn"
                     disabled={resizeDisabled}
-                    aria-label="Decrease height"
+                    aria-label="Decrease height (H−)"
+                    aria-keyshortcuts="Shift+ArrowUp"
                     title="Decrease height"
                     onClick={() => onResize({ dx: 0, dy: -1 })}
                   >
@@ -280,7 +283,8 @@ export function Toolbar({
                     type="button"
                     className="resize-btn"
                     disabled={resizeDisabled}
-                    aria-label="Increase height"
+                    aria-label="Increase height (H+)"
+                    aria-keyshortcuts="Shift+ArrowDown"
                     title="Increase height"
                     onClick={() => onResize({ dx: 0, dy: 1 })}
                   >
@@ -293,7 +297,12 @@ export function Toolbar({
                     type="button"
                     className="resize-btn"
                     disabled={resizeDisabled}
-                    aria-label="Decrease length"
+                    aria-label="Decrease length (Len−)"
+                    aria-keyshortcuts={
+                      selectedShape.orientation === "horizontal"
+                        ? "Shift+ArrowLeft"
+                        : "Shift+ArrowUp"
+                    }
                     title="Decrease length"
                     onClick={() => onResize(lineResizeDelta(selectedShape.orientation, -1))}
                   >
@@ -303,7 +312,12 @@ export function Toolbar({
                     type="button"
                     className="resize-btn"
                     disabled={resizeDisabled}
-                    aria-label="Increase length"
+                    aria-label="Increase length (Len+)"
+                    aria-keyshortcuts={
+                      selectedShape.orientation === "horizontal"
+                        ? "Shift+ArrowRight"
+                        : "Shift+ArrowDown"
+                    }
                     title="Increase length"
                     onClick={() => onResize(lineResizeDelta(selectedShape.orientation, 1))}
                   >

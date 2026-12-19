@@ -197,11 +197,23 @@ describe("App resize controls (spec 0036)", () => {
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(namedButton("Decrease width").textContent).toBe("W−");
-    expect(namedButton("Increase width").textContent).toBe("W+");
-    expect(namedButton("Decrease height").textContent).toBe("H−");
-    expect(namedButton("Increase height").textContent).toBe("H+");
-    expect(screen.queryByRole("button", { name: "Decrease length" })).toBeNull();
+    expect(namedButton("Decrease width (W−)").textContent).toBe("W−");
+    expect(namedButton("Decrease width (W−)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowLeft",
+    );
+    expect(namedButton("Increase width (W+)").textContent).toBe("W+");
+    expect(namedButton("Increase width (W+)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowRight",
+    );
+    expect(namedButton("Decrease height (H−)").textContent).toBe("H−");
+    expect(namedButton("Decrease height (H−)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowUp",
+    );
+    expect(namedButton("Increase height (H+)").textContent).toBe("H+");
+    expect(namedButton("Increase height (H+)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowDown",
+    );
+    expect(screen.queryByRole("button", { name: "Decrease length (Len−)" })).toBeNull();
 
     const viewport = container.querySelector(".canvas-viewport");
     expect(viewport).not.toBeNull();
@@ -210,10 +222,10 @@ describe("App resize controls (spec 0036)", () => {
       viewport.scrollTop = 20;
     }
 
-    fireEvent.click(namedButton("Decrease width"));
-    fireEvent.click(namedButton("Increase width"));
-    fireEvent.click(namedButton("Decrease height"));
-    fireEvent.click(namedButton("Increase height"));
+    fireEvent.click(namedButton("Decrease width (W−)"));
+    fireEvent.click(namedButton("Increase width (W+)"));
+    fireEvent.click(namedButton("Decrease height (H−)"));
+    fireEvent.click(namedButton("Increase height (H+)"));
 
     expect(fake.commands).toEqual([
       { kind: "resize", id: 1, by: { dx: -1, dy: 0 } },
@@ -240,8 +252,8 @@ describe("App resize controls (spec 0036)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     const initial = pictureText();
 
-    fireEvent.click(namedButton("Increase width"));
-    fireEvent.click(namedButton("Increase height"));
+    fireEvent.click(namedButton("Increase width (W+)"));
+    fireEvent.click(namedButton("Increase height (H+)"));
     const grown = pictureText();
     expect(grown).not.toBe(initial);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -277,16 +289,28 @@ describe("App resize controls (spec 0036)", () => {
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(namedButton("Decrease length").textContent).toBe("Len−");
-    expect(namedButton("Increase length").textContent).toBe("Len+");
-    expect(screen.queryByRole("button", { name: "Decrease width" })).toBeNull();
-    fireEvent.click(namedButton("Decrease length"));
-    fireEvent.click(namedButton("Increase length"));
+    expect(namedButton("Decrease length (Len−)").textContent).toBe("Len−");
+    expect(namedButton("Decrease length (Len−)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowLeft",
+    );
+    expect(namedButton("Increase length (Len+)").textContent).toBe("Len+");
+    expect(namedButton("Increase length (Len+)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowRight",
+    );
+    expect(screen.queryByRole("button", { name: "Decrease width (W−)" })).toBeNull();
+    fireEvent.click(namedButton("Decrease length (Len−)"));
+    fireEvent.click(namedButton("Increase length (Len+)"));
 
     clickCell(0, 1);
     expect(selectedText()).toBe("Selected shape: 3");
-    fireEvent.click(namedButton("Decrease length"));
-    fireEvent.click(namedButton("Increase length"));
+    expect(namedButton("Decrease length (Len−)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowUp",
+    );
+    expect(namedButton("Increase length (Len+)").getAttribute("aria-keyshortcuts")).toBe(
+      "Shift+ArrowDown",
+    );
+    fireEvent.click(namedButton("Decrease length (Len−)"));
+    fireEvent.click(namedButton("Increase length (Len+)"));
 
     expect(fake.commands).toEqual([
       { kind: "resize", id: 2, by: { dx: -1, dy: 0 } },
@@ -300,8 +324,8 @@ describe("App resize controls (spec 0036)", () => {
     render(<App openSession={() => openWasmSession(MIN_SHAPES)} />);
     clickCell(0, 0);
     const boxBefore = pictureText();
-    fireEvent.click(namedButton("Decrease width"));
-    fireEvent.click(namedButton("Decrease height"));
+    fireEvent.click(namedButton("Decrease width (W−)"));
+    fireEvent.click(namedButton("Decrease height (H−)"));
     expect(pictureText()).toBe(boxBefore);
     expect(namedButton("Undo").disabled).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -309,7 +333,7 @@ describe("App resize controls (spec 0036)", () => {
     clickCell(0, 6);
     expect(selectedText()).toBe("Selected shape: 2");
     const lineBefore = pictureText();
-    fireEvent.click(namedButton("Decrease length"));
+    fireEvent.click(namedButton("Decrease length (Len−)"));
     expect(pictureText()).toBe(lineBefore);
     expect(namedButton("Undo").disabled).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -321,7 +345,7 @@ describe("App resize controls (spec 0036)", () => {
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
     const minPicture = pictureText();
-    fireEvent.click(namedButton("Decrease width"));
+    fireEvent.click(namedButton("Decrease width (W−)"));
     expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(pictureText()).toBe(minPicture);
     // If the null resize had pushed an undo step, the first Undo would stay on MIN_SHAPES.
@@ -343,7 +367,7 @@ describe("App resize controls (spec 0036)", () => {
     render(<App openSession={() => throwing} />);
     clickCell(0, 0);
     const beforeThrow = pictureText();
-    fireEvent.click(namedButton("Increase width"));
+    fireEvent.click(namedButton("Increase width (W+)"));
     expect(screen.getByRole("alert").textContent).toContain("resize refused for test");
     expect(pictureText()).toBe(beforeThrow);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -362,7 +386,7 @@ describe("App resize controls (spec 0036)", () => {
 
     clickCell(0, 0);
     const beforeResize = pictureText();
-    fireEvent.click(namedButton("Increase width"));
+    fireEvent.click(namedButton("Increase width (W+)"));
     expect(pictureText()).not.toBe(beforeResize);
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
@@ -544,23 +568,23 @@ describe("App resize controls (spec 0036)", () => {
     fireEvent.submit(form);
 
     await waitFor(() => {
-      expect(namedButton("Decrease width").disabled).toBe(true);
+      expect(namedButton("Decrease width (W−)").disabled).toBe(true);
     });
-    expect(namedButton("Increase width").disabled).toBe(true);
-    expect(namedButton("Decrease height").disabled).toBe(true);
-    expect(namedButton("Increase height").disabled).toBe(true);
+    expect(namedButton("Increase width (W+)").disabled).toBe(true);
+    expect(namedButton("Decrease height (H−)").disabled).toBe(true);
+    expect(namedButton("Increase height (H+)").disabled).toBe(true);
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
 
     clickCell(0, 1);
-    expect(namedButton("Decrease length").disabled).toBe(true);
-    expect(namedButton("Increase length").disabled).toBe(true);
+    expect(namedButton("Decrease length (Len−)").disabled).toBe(true);
+    expect(namedButton("Increase length (Len+)").disabled).toBe(true);
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
 
     expect(fake.commands).toEqual([]);
 
     deferred.resolve?.(new Response("error", { status: 500 }));
     await waitFor(() => {
-      expect(namedButton("Decrease length").disabled).toBe(false);
+      expect(namedButton("Decrease length (Len−)").disabled).toBe(false);
     });
   });
 });
