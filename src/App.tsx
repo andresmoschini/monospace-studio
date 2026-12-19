@@ -1205,6 +1205,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function handleStrokeChange(stroke: string): void {
+    if (generation.isGenerating) {
+      return;
+    }
     const session = getSession();
     if (session === null || selectedShapeId === null) {
       return;
@@ -1704,7 +1707,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onToggleGrid={() => setShowGrid((visible) => !visible)}
             selectedShapeId={selectedShapeId}
             selectedShape={selectedShape}
-            strokeDisabled={activeSession === null || selectedShape === null}
+            strokeDisabled={
+              activeSession === null || selectedShape === null || generation.isGenerating
+            }
             onStrokeChange={handleStrokeChange}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}

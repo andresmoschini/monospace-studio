@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
@@ -163,6 +163,45 @@ describe("App stroke select (spec 0028)", () => {
       expect(fake.commands).toEqual([{ kind: "setStroke", id: 1, stroke: testCase.stroke }]);
       rendered.unmount();
     }
+  });
+
+  it("0028-A1: Stroke is disabled and ignores changes while a generation is in flight", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>(() => {
+            // Never resolves: keep the generation request in flight for this assertion.
+          }),
+      ),
+    );
+    const description: Description = {
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    const fake = new FakeSession({
+      description,
+      owners: ownersAtOrigin(),
+      onPerform: (command) => (command.kind === "setStroke" ? command.id : null),
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    expect(strokeSelect().disabled).toBe(false);
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "draw a login box" } },
+    );
+    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    await waitFor(() => {
+      expect(strokeSelect().disabled).toBe(true);
+    });
+
+    fireEvent.change(strokeSelect(), { target: { value: "heavy" } });
+
+    expect(fake.commands).toEqual([]);
+    expect(strokeSelect().value).toBe("light");
   });
 
   it("0028-A2: choosing a stroke dispatches setStroke, preserves origin and selection, and round-trips Undo/Redo", () => {
