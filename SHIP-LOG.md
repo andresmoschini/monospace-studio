@@ -9,6 +9,42 @@ Correction (2026-12-15): the render-window dimensions quoted in the v1 entry bel
 ship. The render window is not a fixed cell size: it covers the canvas space available on screen
 (specs 0003, 0007, 0008 and 0009).
 
+## v6 (2026-12-19, pending merge and deploy) — Wave 2 confidence and connectors
+
+- **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/` (unchanged; v6 is
+  not deployed yet).
+- **What shipped:** Wave 2 (Specs 0026–0033) is implemented on the stacked branches and pull
+  requests, pending merge and production deploy by the maintainer:
+  - Start a new empty diagram (Spec 0026) and autosave/recover drafts through browser storage (Spec
+    0027).
+  - Change the selected shape's stroke from the toolbar (Spec 0028).
+  - Lock every mutating control while a generation is in flight (Spec 0029).
+  - Render and scroll negative coordinates with signed rulers (Spec 0030), and auto-scroll minimally
+    to accepted generations (Spec 0031).
+  - Choose a server-enforced generation profile (`luna-medium`, `luna-low`, `mini-low`) with profile
+    and effort telemetry; `AI_MODEL_ID` is retired in favor of the profile table and
+    `AI_DEFAULT_PROFILE` (Spec 0032).
+  - Edit a selected connector's endpoint anchors, exit directions, terminal tips, custom glyph and
+    swapped ends (Spec 0033).
+  - Viewport-window spec 0009 was promoted to `implemented` after the builder confirmed its manual
+    checklist in the 2026-12-18 interview.
+- **User or peer signal:** Pending merge and deploy; no new production users or peer feedback are
+  claimed for v6.
+- **Verification:** `npm run check` passed all 11 gate steps at each branch commit boundary (full
+  Vitest suite, gate tests and production build). Real local `mini-low` verification observed on
+  2026-12-19: with the ignored `.dev.vars` temporarily replacing `AI_MODEL_ID` with
+  `AI_DEFAULT_PROFILE=luna-medium` (not committed), local `npm run dev:worker` answered
+  `POST /api/generate` with `profile: "mini-low"` as HTTP 200 with strict-schema JSON output (three
+  boxes, `next_id: 4`) and telemetry
+  `{ "model": "gpt-5.4-mini-2026-03-17", "latencyMs": 4683, "tokensPerSec": 83.92, "profile": "mini-low", "effort": "low" }`.
+  The local worker process was stopped after the check. No production deploy was performed.
+- **Telemetry check:** Pending production deploy; `/u.js` was not rechecked for v6.
+- **Merge, deploy and live verification remain pending for the maintainer:** the stacked pull
+  requests are not merged, no merge hashes or smoke results are claimed here, and production live
+  verification (including a deployed profile check) is still pending.
+- **Journey note (optional, for Wrapped):** Wave 2 closes the confidence gaps around empty starts,
+  drafts, mutation safety, large and negative diagrams, model choice, and connector endpoints.
+
 ## v5 (2026-12-17) — Interactive selection, file open/save, clear, and keep-drawing generation
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
