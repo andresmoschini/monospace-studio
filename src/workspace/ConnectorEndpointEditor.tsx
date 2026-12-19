@@ -216,7 +216,7 @@ export function ConnectorEndpointEditor({
                       type="button"
                       className="connector-step-button"
                       disabled={disabled || out === 0}
-                      aria-label={`Decrease ${label} standoff`}
+                      aria-label={`Out − (Decrease ${label} standoff)`}
                       title={`Decrease ${label} standoff`}
                       onClick={() => onMoveEndpoint(end, { dx: 0, dy: 0 }, -1)}
                     >
@@ -226,7 +226,7 @@ export function ConnectorEndpointEditor({
                       type="button"
                       className="connector-step-button"
                       disabled={disabled}
-                      aria-label={`Increase ${label} standoff`}
+                      aria-label={`Out + (Increase ${label} standoff)`}
                       title={`Increase ${label} standoff`}
                       onClick={() => onMoveEndpoint(end, { dx: 0, dy: 0 }, 1)}
                     >

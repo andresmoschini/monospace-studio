@@ -380,8 +380,8 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     selectShape(3, ATTACHED_CONNECTOR_DESCRIPTION);
 
     expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
-    expect(namedButton("Decrease From standoff").disabled).toBe(true);
-    expect(namedButton("Decrease To standoff").disabled).toBe(true);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
+    expect(namedButton("Out − (Decrease To standoff)").disabled).toBe(true);
     expect(namedButton("Reset From endpoint").disabled).toBe(true);
     expect(namedButton("Reset To endpoint").disabled).toBe(true);
 
@@ -407,29 +407,29 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     }
 
     spy.commands.length = 0;
-    fireEvent.click(namedButton("Increase From standoff"));
+    fireEvent.click(namedButton("Out + (Increase From standoff)"));
     expect(spy.commands).toEqual([
       { kind: "moveEndpoint", id: 3, end: "from", by: { dx: 0, dy: 0 }, out: 1 },
     ]);
     expect(screen.getByText("Offset (0, 0) · Out 1")).toBeTruthy();
-    expect(namedButton("Decrease From standoff").disabled).toBe(false);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
     expect(pre.textContent).not.toBe(initialPicture);
 
     spy.commands.length = 0;
-    fireEvent.click(namedButton("Decrease From standoff"));
+    fireEvent.click(namedButton("Out − (Decrease From standoff)"));
     expect(spy.commands).toEqual([
       { kind: "moveEndpoint", id: 3, end: "from", by: { dx: 0, dy: 0 }, out: -1 },
     ]);
     expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
-    expect(namedButton("Decrease From standoff").disabled).toBe(true);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
 
     fireEvent.click(namedButton("Undo"));
     expect(screen.getByText("Offset (0, 0) · Out 1")).toBeTruthy();
-    expect(namedButton("Decrease From standoff").disabled).toBe(false);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
 
     fireEvent.click(namedButton("Redo"));
     expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
-    expect(namedButton("Decrease From standoff").disabled).toBe(true);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
   });
 
   it("0039-A3: enables Reset only for non-zero offset or standoff and resets both with Undo/Redo", async () => {
@@ -447,7 +447,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(resetFrom.disabled).toBe(false);
 
     // Non-zero standoff also keeps Reset enabled.
-    fireEvent.click(namedButton("Increase From standoff"));
+    fireEvent.click(namedButton("Out + (Increase From standoff)"));
     expect(screen.getByText("Offset (0, 1) · Out 1")).toBeTruthy();
     expect(resetFrom.disabled).toBe(false);
 
@@ -466,7 +466,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(resetFrom.disabled).toBe(true);
 
     // Non-zero standoff alone also enables Reset.
-    fireEvent.click(namedButton("Increase To standoff"));
+    fireEvent.click(namedButton("Out + (Increase To standoff)"));
     expect(screen.getByText("Offset (0, 0) · Out 1")).toBeTruthy();
     expect(namedButton("Reset To endpoint").disabled).toBe(false);
     fireEvent.click(namedButton("Reset To endpoint"));
@@ -519,7 +519,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     // Select the adjusted connector so Reset and Decrease standoff would be enabled when unlocked.
     selectShape(3, adjusted);
     expect(namedButton("Reset From endpoint").disabled).toBe(false);
-    expect(namedButton("Decrease From standoff").disabled).toBe(false);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
 
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
@@ -532,8 +532,8 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       for (const direction of ["left", "up", "right", "down"]) {
         expect(namedButton(`Offset ${end} endpoint ${direction}`).disabled).toBe(true);
       }
-      expect(namedButton(`Decrease ${end} standoff`).disabled).toBe(true);
-      expect(namedButton(`Increase ${end} standoff`).disabled).toBe(true);
+      expect(namedButton(`Out − (Decrease ${end} standoff)`).disabled).toBe(true);
+      expect(namedButton(`Out + (Increase ${end} standoff)`).disabled).toBe(true);
       expect(namedButton(`Reset ${end} endpoint`).disabled).toBe(true);
     }
 
@@ -549,7 +549,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       expect(screen.getByRole("alert").textContent).toContain("Cancelled");
     });
     expect(namedButton("Reset From endpoint").disabled).toBe(false);
-    expect(namedButton("Decrease From standoff").disabled).toBe(false);
+    expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
   });
 
   it("0039-A5: handles null no-op, thrown error, badge/#d= clearing, and draft persistence for resetEndpoint", async () => {
