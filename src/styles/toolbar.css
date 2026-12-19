@@ -227,10 +227,6 @@
   cursor: pointer;
 }
 
-.connector-editor fieldset .connector-button {
-  width: 100%;
-}
-
 .connector-swap {
   width: 100%;
 }

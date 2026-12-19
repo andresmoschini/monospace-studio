@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
@@ -772,5 +774,16 @@ describe("App connector endpoint editor (spec 0033)", () => {
       expect(screen.getByRole("alert").textContent).toContain("Rate limit exceeded");
     });
     expect(anchorSelect("From anchor").disabled).toBe(false);
+  });
+
+  it("0033-A1: connector editor has the desktop styles and the mobile horizontal rail layout", () => {
+    const desktop = readFileSync(join(process.cwd(), "src/styles/toolbar.css"), "utf8");
+    const mobile = readFileSync(join(process.cwd(), "src/styles/responsive.css"), "utf8");
+    expect(desktop).toContain(".connector-editor {");
+    expect(desktop).toContain("grid-template-columns: 4.25rem minmax(0, 1fr);");
+    expect(desktop).toContain(".connector-inline-error {");
+    expect(mobile).toContain("flex-direction: row;");
+    expect(mobile).toContain("min-width: 7.5rem;");
+    expect(mobile).toContain("white-space: nowrap;");
   });
 });
