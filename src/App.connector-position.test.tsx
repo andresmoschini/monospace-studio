@@ -415,6 +415,18 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
     expect(pre.textContent).not.toBe(initialPicture);
 
+    // Offsetting while standoff is non-zero preserves the current standoff.
+    spy.commands.length = 0;
+    fireEvent.click(namedButton("Offset From endpoint right"));
+    expect(spy.commands).toEqual([
+      { kind: "moveEndpoint", id: 3, end: "from", by: { dx: 1, dy: 0 }, out: 0 },
+    ]);
+    expect(within(fromFieldset).getByText("Offset (1, 0) · Out 1")).toBeTruthy();
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+
+    fireEvent.click(namedButton("Undo"));
+    expect(within(fromFieldset).getByText("Offset (0, 0) · Out 1")).toBeTruthy();
+
     spy.commands.length = 0;
     fireEvent.click(namedButton("Out − (Decrease From standoff)"));
     expect(spy.commands).toEqual([
@@ -430,6 +442,17 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.click(namedButton("Redo"));
     expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
+
+    // To endpoint offset buttons dispatch end: "to" and update only the To readout.
+    const toFieldset = screen.getByRole("group", { name: "To" });
+    spy.commands.length = 0;
+    fireEvent.click(namedButton("Offset To endpoint left"));
+    expect(spy.commands).toEqual([
+      { kind: "moveEndpoint", id: 3, end: "to", by: { dx: -1, dy: 0 }, out: 0 },
+    ]);
+    expect(within(toFieldset).getByText("Offset (-1, 0) · Out 0")).toBeTruthy();
+    expect(within(fromFieldset).getByText("Offset (0, 0) · Out 0")).toBeTruthy();
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
   });
 
   it("0039-A3: enables Reset only for non-zero offset or standoff and resets both with Undo/Redo", async () => {
