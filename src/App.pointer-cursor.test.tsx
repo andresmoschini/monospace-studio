@@ -21,6 +21,9 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);

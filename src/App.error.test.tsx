@@ -36,6 +36,9 @@ const openFakeSession: OpenSession = () => {
 };
 
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 
 // Cleanup is manual because Vitest globals are off, as in App.test.tsx.
 beforeEach(() => {

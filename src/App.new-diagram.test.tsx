@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";

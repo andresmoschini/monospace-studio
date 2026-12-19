@@ -63,6 +63,9 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 import { formatDiagramAsMarkdown } from "./canvas/complete-text.ts";
 
 // Session seam (0010-A6): the fake is injected through the App prop instead

@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { windowSizeFor } from "./canvas/geometry.ts";
 import { rulerYWidthFor } from "./canvas/rulers.ts";

@@ -12,6 +12,11 @@ import type {
 import { EMPTY_DESCRIPTION, freeDiagramSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
+import {
+  readDiagramDraft,
+  removeDiagramDraft,
+  writeDiagramDraft,
+} from "./session/diagram-storage.ts";
 import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
@@ -94,6 +99,12 @@ interface PendingRender {
   scrollObserved: boolean;
 }
 
+interface ReplacementOptions {
+  clearHash: boolean;
+  clearAlert: boolean;
+  persist: boolean;
+}
+
 interface ScrollSync {
   left: number;
   top: number;
@@ -162,6 +173,18 @@ function dialogFocusableElements(dialog: HTMLElement): HTMLElement[] {
   );
 }
 
+// Spec 0027: write exactly `session.serialize()` after a successful visible change. The storage
+// helper swallows storage failures; a serialize throw also stays silent.
+function persistSessionDraft(session: DiagramSession): void {
+  let serialized: string;
+  try {
+    serialized = session.serialize();
+  } catch {
+    return;
+  }
+  writeDiagramDraft(serialized);
+}
+
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
   // instead of mocking the monospace-wasm package module.
@@ -186,6 +209,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
+  // Spec 0027: with no shared link, resolve the saved draft before the initial session opens so
+  // the first paint already shows the recovered diagram, never an empty frame.
+  const [startupDraft] = useState<string | null>(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    try {
+      if (extractDiagramHashParam(window.location.hash) !== null) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    return readDiagramDraft();
+  });
   const shareFeedback = useTimedFeedback<boolean>(false, false, 2000);
   const diagramFeedback = useTimedFeedback<boolean>(false, false, 2000);
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
@@ -451,13 +489,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     replaceSession: replaceDiagramSession,
     isMounted,
   } = useDiagramSession({
-    initial: EMPTY_DESCRIPTION,
+    initial: startupDraft ?? EMPTY_DESCRIPTION,
+    initialFallback: startupDraft !== null ? EMPTY_DESCRIPTION : undefined,
     openSession,
     renderSession: (session) =>
       renderCurrentWindow(session, { source: "session", resetOrigin: true }),
     onOpenError: (message) => {
       setShapesById(EMPTY_SHAPES_BY_ID);
       applyOutcome({ ...emptyOutcome(), error: message });
+    },
+    onInitialRejected: () => {
+      removeDiagramDraft();
     },
     onCleanup: () => {
       lastRenderRef.current = null;
@@ -485,20 +527,27 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // adoption clears the selection and closes any open editor, beside the
   // generation funnel's badge clearing.
   const replaceSessionAndClearSelection = useCallback(
-    (next: DiagramSession, options: { clearHash?: boolean } = {}): boolean => {
+    (next: DiagramSession, options: ReplacementOptions): boolean => {
+      const previousError = lastOutcomeRef.current.error;
       const adopted = replaceDiagramSession(next);
       if (adopted) {
         setSelectedShapeId(null);
         resetTextEditor();
         setAddConnectorMode(false);
         setConnectorSourceId(null);
-        if (options.clearHash !== false) {
+        if (options.clearHash) {
           clearDiagramHash();
+        }
+        if (options.persist) {
+          persistSessionDraft(next);
+        }
+        if (!options.clearAlert && previousError !== null) {
+          applyOutcome({ ...lastOutcomeRef.current, error: previousError });
         }
       }
       return adopted;
     },
-    [replaceDiagramSession, resetTextEditor],
+    [applyOutcome, replaceDiagramSession, resetTextEditor],
   );
 
   // Spec 0013: a validated candidate mutates the live session as undoable steps
@@ -508,7 +557,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     (candidate: DiagramSession, options: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
-        return replaceSessionAndClearSelection(candidate);
+        return replaceSessionAndClearSelection(candidate, {
+          clearHash: true,
+          clearAlert: true,
+          persist: true,
+        });
       }
       try {
         if (options.mode === "add") {
@@ -527,6 +580,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
         return false;
       }
+      persistSessionDraft(session);
       clearDiagramHash();
       setSelectedShapeId(null);
       resetTextEditor();
@@ -740,6 +794,37 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
+  // Spec 0027: a valid saved draft opens through the same session factory and replacement path
+  // with empty history, no selection and origin (0,0). An unopenable draft is removed silently.
+  function restoreSavedDraft(clearAlert: boolean): boolean {
+    const draft = readDiagramDraft();
+    if (draft === null) {
+      return false;
+    }
+    let session: DiagramSession;
+    try {
+      session = openSession(draft);
+    } catch {
+      removeDiagramDraft();
+      return false;
+    }
+    const previousError = lastOutcomeRef.current.error;
+    const adopted = replaceSessionAndClearSelection(session, {
+      clearHash: true,
+      clearAlert,
+      persist: false,
+    });
+    if (adopted) {
+      generation.clearGenerationState();
+      return true;
+    }
+    removeDiagramDraft();
+    if (lastOutcomeRef.current.error !== previousError) {
+      applyOutcome({ ...lastOutcomeRef.current, error: clearAlert ? null : previousError });
+    }
+    return false;
+  }
+
   useEffect(() => {
     let cancelled = false;
     const hash = window.location.hash;
@@ -751,9 +836,18 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         ...lastOutcomeRef.current,
         error: `Invalid shared diagram link: ${String(error)}`,
       });
-      return;
+      void (async () => {
+        await Promise.resolve();
+        if (!cancelled) {
+          restoreSavedDraft(false);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
     if (payload === null) {
+      // Spec 0027: the saved draft already resolved as the initial session above.
       return;
     }
     void (async () => {
@@ -766,6 +860,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             ...lastOutcomeRef.current,
             error: `Invalid shared diagram link: ${String(error)}`,
           });
+          restoreSavedDraft(false);
         }
         return;
       }
@@ -781,6 +876,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             ...lastOutcomeRef.current,
             error: `Invalid shared diagram link: ${String(error)}`,
           });
+          restoreSavedDraft(false);
         }
         return;
       }
@@ -788,8 +884,16 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         freeDiagramSession(session);
         return;
       }
-      if (replaceSessionAndClearSelection(session, { clearHash: false })) {
+      if (
+        replaceSessionAndClearSelection(session, {
+          clearHash: false,
+          clearAlert: true,
+          persist: false,
+        })
+      ) {
         generation.clearGenerationState();
+      } else {
+        restoreSavedDraft(false);
       }
     })();
     return () => {
@@ -813,7 +917,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     let adopted = false;
     try {
       const next = openSession({ next_id: 1, shapes: [] });
-      adopted = replaceSessionAndClearSelection(next, { clearHash: true });
+      adopted = replaceSessionAndClearSelection(next, {
+        clearHash: true,
+        clearAlert: true,
+        persist: true,
+      });
     } catch (error) {
       applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
     }
@@ -964,7 +1072,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       showSessionActionError(error);
       return;
     }
-    if (replaceSessionAndClearSelection(session)) {
+    if (
+      replaceSessionAndClearSelection(session, {
+        clearHash: true,
+        clearAlert: true,
+        persist: true,
+      })
+    ) {
       generation.clearGenerationState();
     }
   }
@@ -1031,6 +1145,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
       return false;
     }
+    persistSessionDraft(session);
     clearDiagramHash();
     generation.clearTelemetryBadge();
     if (addConnectorMode) {

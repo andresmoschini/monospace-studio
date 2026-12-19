@@ -92,6 +92,68 @@ describe("useDiagramSession", () => {
     expect(result.current.getSession()).toBeNull();
   });
 
+  it("0010-A2: opens the initial fallback silently when the initial open throws", () => {
+    const fallback = new FakeSession();
+    const openSession = vi.fn((input: Description | string): DiagramSession => {
+      if (input === "invalid draft") {
+        throw new Error("invalid draft for test");
+      }
+      return fallback;
+    });
+    const renderSession = vi.fn((): boolean => true);
+    const onInitialRejected = vi.fn((): void => {});
+    const onOpenError = vi.fn((): void => {});
+
+    const { result } = renderHook((props: UseDiagramSessionOptions) => useDiagramSession(props), {
+      initialProps: {
+        initial: "invalid draft",
+        initialFallback: INITIAL,
+        openSession,
+        renderSession,
+        onInitialRejected,
+        onOpenError,
+      },
+    });
+
+    expect(openSession).toHaveBeenNthCalledWith(1, "invalid draft");
+    expect(openSession).toHaveBeenNthCalledWith(2, INITIAL);
+    expect(renderSession).toHaveBeenCalledTimes(1);
+    expect(renderSession).toHaveBeenCalledWith(fallback);
+    expect(onInitialRejected).toHaveBeenCalledTimes(1);
+    expect(onOpenError).not.toHaveBeenCalled();
+    expect(result.current.getSession()).toBe(fallback);
+  });
+
+  it("0010-A2: falls back when the initial render is refused, freeing the refused session", () => {
+    const rejected = new FakeSession();
+    const fallback = new FakeSession();
+    let calls = 0;
+    const openSession = vi.fn((): DiagramSession => {
+      calls += 1;
+      return calls === 1 ? rejected : fallback;
+    });
+    const renderSession = vi.fn((session: DiagramSession): boolean => session === fallback);
+    const onInitialRejected = vi.fn((): void => {});
+    const onOpenError = vi.fn((): void => {});
+
+    const { result } = renderHook((props: UseDiagramSessionOptions) => useDiagramSession(props), {
+      initialProps: {
+        initial: "refused draft",
+        initialFallback: INITIAL,
+        openSession,
+        renderSession,
+        onInitialRejected,
+        onOpenError,
+      },
+    });
+
+    expect(rejected.freeCount).toBe(1);
+    expect(fallback.freeCount).toBe(0);
+    expect(result.current.getSession()).toBe(fallback);
+    expect(onInitialRejected).toHaveBeenCalledTimes(1);
+    expect(onOpenError).not.toHaveBeenCalled();
+  });
+
   it("0010-A2: replaces atomically on success, freeing the previous session exactly once", () => {
     const sessionA = new FakeSession();
     const sessionB = new FakeSession();

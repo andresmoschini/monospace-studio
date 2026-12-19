@@ -32,6 +32,9 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
 
 let rafCallbacks: Map<number, FrameRequestCallback>;
 let nextRafId: number;
