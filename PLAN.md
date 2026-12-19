@@ -137,10 +137,11 @@ Specs 0018–0035 are merged and live in production: Wave 2 (Specs 0026–0033: 
 autosave, stroke, generation mutation lock, negative-coordinate scrolling, auto-scroll after
 generation, server-enforced profiles, and the connector endpoint editor) landed on 2026-12-19, and
 v7 (Specs 0034–0035) ships the first feedback-driven follow-up. Wave 3 (`#41`, Specs 0036–0040, plus
-`#95` review follow-ups) completes all 20 `monospace-editing` commands on stacked branches pending
-merge and deploy. Post-hackathon next milestones focus on direct mouse editing and UX polish: drag
-move (`#39`), drag resize (`#40`), drag connector endpoints, keyboard ergonomics/terminal parity,
-and canvas UX polish; latency measurement (`#21`) stays in Later and is not prioritized.
+`#95` review follow-ups) completes manual UI coverage across the 19 interactive `monospace-editing`
+commands (alongside generation-only `import`, covering all 20) on stacked branches pending merge and
+deploy. Post-hackathon next milestones focus on direct mouse editing and UX polish: drag move
+(`#39`), drag resize (`#40`), drag connector endpoints, keyboard ergonomics/terminal parity, and
+canvas UX polish; latency measurement (`#21`) stays in Later and is not prioritized.
 
 ## Next 1 Milestone
 

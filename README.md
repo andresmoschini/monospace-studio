@@ -61,9 +61,9 @@ Follow the project in the
 - Prompt-based diagram generation and iterative editing (Modify, Add, and Replace modes) with
   starter prompt chips, server-enforced profiles (Luna · medium, Luna · low, Mini · low), and
   telemetry.
-- Full manual editing across all 20 monospace-editing commands: add boxes, lines, and connectors;
-  select, highlight, move, resize, rotate lines, duplicate, edit box text, change stroke, reorder
-  Z-layers, clear, and delete — all with Undo/Redo.
+- Full manual editing across the editing commands: add boxes, lines, and connectors; select,
+  highlight, move, resize, rotate lines, duplicate, edit box text, change stroke, reorder Z-layers,
+  clear, and delete — all with Undo/Redo.
 - Connector endpoint editing: attach free ends or retarget attached ends on boxes and lines, pick
   anchors and exit directions, adjust endpoint positions, offsets, and standoffs, reset endpoints,
   customize terminal tips/glyphs, and swap ends.

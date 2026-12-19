@@ -102,9 +102,9 @@ export function RoadmapDrawer({
                   low, Mini · low), and telemetry.
                 </li>
                 <li>
-                  Full manual editing across all 20 monospace-editing commands: add boxes, lines,
-                  and connectors; select, highlight, move, resize, rotate lines, duplicate, edit box
-                  text, change stroke, reorder Z-layers, clear, and delete — all with Undo/Redo.
+                  Full manual editing across the editing commands: add boxes, lines, and connectors;
+                  select, highlight, move, resize, rotate lines, duplicate, edit box text, change
+                  stroke, reorder Z-layers, clear, and delete — all with Undo/Redo.
                 </li>
                 <li>
                   Connector endpoint editing: attach free ends or retarget attached ends on boxes

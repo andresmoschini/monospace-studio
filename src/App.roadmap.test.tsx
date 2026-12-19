@@ -59,7 +59,7 @@ function expectStagesInOrder(text: string): void {
 const EXPECTED_NOW_ITEMS = [
   "Browser-native diagram rendering and editing via monospace-wasm, with empty-canvas startup, automatic local autosave, and draft recovery.",
   "Prompt-based diagram generation and iterative editing (Modify, Add, and Replace modes) with starter prompt chips, server-enforced profiles (Luna · medium, Luna · low, Mini · low), and telemetry.",
-  "Full manual editing across all 20 monospace-editing commands: add boxes, lines, and connectors; select, highlight, move, resize, rotate lines, duplicate, edit box text, change stroke, reorder Z-layers, clear, and delete — all with Undo/Redo.",
+  "Full manual editing across the editing commands: add boxes, lines, and connectors; select, highlight, move, resize, rotate lines, duplicate, edit box text, change stroke, reorder Z-layers, clear, and delete — all with Undo/Redo.",
   "Connector endpoint editing: attach free ends or retarget attached ends on boxes and lines, pick anchors and exit directions, adjust endpoint positions, offsets, and standoffs, reset endpoints, customize terminal tips/glyphs, and swap ends.",
   "Keyboard shortcuts for editing and history (Arrow move, Shift+Arrow resize, R rotate line, PageUp/PageDown/Home/End layers, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape).",
   "Negative-coordinate canvas rendering and scrolling with minimal auto-scroll after accepted generations.",
