@@ -649,6 +649,34 @@ describe("Worker", () => {
     }
   });
 
+  it("0032-A2: rejects with 429 for an exceeded rate limit even when AI is not configured", async () => {
+    const limit = vi.fn(() => Promise.resolve({ success: false }));
+    const upstreamFetch = vi.fn(() => Promise.reject(new Error("must not be called")));
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", upstreamFetch);
+    try {
+      const { env } = envWithAsset("asset");
+      const response = await handleRequest(
+        new Request("http://localhost/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.7" },
+          body: JSON.stringify({ prompt: "draw a box" }),
+        }),
+        {
+          ...env,
+          AI_RATE_LIMIT: { limit },
+        },
+      );
+
+      expect(response.status).toBe(429);
+      expect(parseJson(await response.text())).toEqual({ error: "Rate limit exceeded" });
+      expect(limit).toHaveBeenCalledWith({ key: "203.0.113.7" });
+      expect(upstreamFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
   it("0006-A5: an upstream timeout returns 504", async () => {
     vi.useFakeTimers();
     const upstreamFetch = vi.fn(

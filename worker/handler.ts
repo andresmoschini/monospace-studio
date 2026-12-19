@@ -157,14 +157,6 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     requestedProfile = body.profile;
   }
 
-  const config = resolveAiConfig(env);
-  const apiKey = env.AI_API_KEY?.trim() ?? "";
-  if (config.defaultProfile === null || !config.hasApiKey) {
-    return jsonResponse({ error: "AI provider is not configured" }, 502);
-  }
-  const profile = requestedProfile ?? config.defaultProfile;
-  const settings = resolveProfileSettings(profile);
-
   if (env.AI_RATE_LIMIT) {
     const key = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
     const { success } = await env.AI_RATE_LIMIT.limit({ key });
@@ -172,6 +164,14 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
       return jsonResponse({ error: "Rate limit exceeded" }, 429);
     }
   }
+
+  const config = resolveAiConfig(env);
+  const apiKey = env.AI_API_KEY?.trim() ?? "";
+  if (config.defaultProfile === null || !config.hasApiKey) {
+    return jsonResponse({ error: "AI provider is not configured" }, 502);
+  }
+  const profile = requestedProfile ?? config.defaultProfile;
+  const settings = resolveProfileSettings(profile);
 
   const validRepair =
     repair && typeof repair.candidate === "string" && typeof repair.error === "string"
