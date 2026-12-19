@@ -693,6 +693,15 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           pendingAdoptionOriginRef.current = null;
         }
       }
+      // 0031: capture the accepted candidate's footprint before import consumes it. The
+      // candidate block drives the trigger and the minimal target; the resulting session
+      // footprint only clamps the target to the content bounds.
+      let candidateFootprint: Footprint | null;
+      try {
+        candidateFootprint = candidate.footprint();
+      } catch {
+        candidateFootprint = null;
+      }
       try {
         if (options.mode === "add") {
           importCandidate(session, candidate);
@@ -709,12 +718,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
       let targetOrigin: CellOrigin | undefined;
       try {
-        const footprint = session.footprint();
+        const resultFootprint = session.footprint();
         const currentWindow = lastOutcomeRef.current.window;
-        if (footprint !== null && currentWindow !== null) {
+        if (candidateFootprint !== null && resultFootprint !== null && currentWindow !== null) {
           targetOrigin = autoScrollOriginFor({
-            footprint,
-            window: windowSizeForFootprint(footprint),
+            footprint: candidateFootprint,
+            clampFootprint: resultFootprint,
+            window: windowSizeForFootprint(resultFootprint),
             origin: { x: currentWindow.x, y: currentWindow.y },
           });
         }

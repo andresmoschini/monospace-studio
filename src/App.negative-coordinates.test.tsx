@@ -65,7 +65,28 @@ function performHandler(command: { kind: string }): number | "whole" | null {
   return command.kind === "clear" || command.kind === "import" ? "whole" : null;
 }
 
-const openSimpleSession: OpenSession = () => {
+function candidateFootprintFrom(description: Description): Footprint | null {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const shape of description.shapes) {
+    if (shape.kind !== "box") {
+      continue;
+    }
+    minX = Math.min(minX, shape.at.x);
+    minY = Math.min(minY, shape.at.y);
+    maxX = Math.max(maxX, shape.at.x + shape.size.width - 1);
+    maxY = Math.max(maxY, shape.at.y + shape.size.height - 1);
+  }
+  if (!Number.isFinite(minX)) {
+    return null;
+  }
+  return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
+}
+
+const openSimpleSession: OpenSession = (input) => {
+  const candidateFootprint = typeof input === "object" ? candidateFootprintFrom(input) : null;
   const session = new FakeSession({
     description: {
       next_id: 2,
@@ -79,7 +100,7 @@ const openSimpleSession: OpenSession = () => {
         },
       ],
     },
-    footprint: () => mock.state.footprint,
+    footprint: candidateFootprint !== null ? candidateFootprint : () => mock.state.footprint,
     renderText: (rect) => textFor(rect),
     onPerform: performHandler,
     onUndo: () => "whole",
@@ -676,28 +697,65 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     submitPrompt(container, "add a box far down");
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(session.renderRects[session.renderRects.length - 1]).toEqual({
-      x: 0,
+      x: 414,
       y: 75,
       width: 92,
       height: 28,
     });
-    expect(viewport.scrollLeft).toBe(200);
+    expect(viewport.scrollLeft).toBe(4340);
     expect(viewport.scrollTop).toBe(1500);
     expect(container.querySelector(".ruler-corner")?.textContent).toBe("-20,0");
-    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 75)");
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (414, 75)");
 
     mock.viewport.width = 1200;
     triggerResize();
     flushFrames();
     expect(session.renderRects[session.renderRects.length - 1]).toEqual({
-      x: 0,
+      x: 394,
       y: 75,
       width: 112,
       height: 28,
     });
-    expect(viewport.scrollLeft).toBe(200);
+    expect(viewport.scrollLeft).toBe(4140);
     expect(viewport.scrollTop).toBe(1500);
-    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 75)");
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (394, 75)");
+  });
+
+  it("0031-A1 0031-A2: an Add candidate below a visible diagram scrolls to reveal the candidate", async () => {
+    // The existing diagram is fully visible; the Add candidate lands below the viewport.
+    mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 8, y: 16 } };
+    mock.state.onPerform = (command) => {
+      if (command.kind === "import") {
+        mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 8, y: 42 } };
+        return "whole";
+      }
+      return null;
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(successResponse(candidateJson([boxShape(1, 4, 40, 5, 3)]))),
+    );
+    const { container } = render(<App openSession={openSimpleSession} />);
+    const session = mock.state.records[0];
+    if (session === undefined) {
+      throw new Error("session was not opened");
+    }
+    const viewport = canvasViewport(container);
+    expect(viewport.scrollTop).toBe(0);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Add" }));
+    submitPrompt(container, "add a box below the diagram");
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(session.renderRects[session.renderRects.length - 1]).toEqual({
+      x: 0,
+      y: 15,
+      width: 93,
+      height: 28,
+    });
+    expect(viewport.scrollLeft).toBe(0);
+    expect(viewport.scrollTop).toBe(300);
+    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 15)");
   });
 
   it("0031-A3: failed generation never moves the viewport", async () => {

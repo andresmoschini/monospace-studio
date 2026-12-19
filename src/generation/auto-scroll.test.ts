@@ -91,6 +91,31 @@ describe("auto-scroll helper (spec 0031)", () => {
     ).toEqual({ x: -20, y: -5 });
   });
 
+  it("0031-A1 0031-A2: triggers on the accepted block and clamps to the full result footprint", () => {
+    // A visible existing diagram plus an Add candidate below the viewport: the candidate block
+    // triggers even though the full result footprint spans the visible rows.
+    const candidate = footprint(4, 30, 8, 32);
+    const result = footprint(0, 0, 8, 32);
+    expect(
+      autoScrollOriginFor({
+        footprint: candidate,
+        clampFootprint: result,
+        window: WINDOW,
+        origin: { x: 0, y: 0 },
+      }),
+    ).toEqual({ x: 0, y: 28 });
+
+    // A visible candidate block inside a larger off-screen result does not scroll.
+    expect(
+      autoScrollOriginFor({
+        footprint: footprint(2, 2, 4, 4),
+        clampFootprint: footprint(-50, -50, 50, 50),
+        window: WINDOW,
+        origin: { x: 0, y: 0 },
+      }),
+    ).toEqual({ x: 0, y: 0 });
+  });
+
   it("0031-A4: negative and mixed-sign footprints clamp to spec 0030 bounds", () => {
     // Negative-only footprint: target cannot leave [contentMin, far - window].
     const negativeOnly = footprint(-20, -8, -12, -6);

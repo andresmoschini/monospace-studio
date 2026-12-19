@@ -8,7 +8,10 @@ export interface VisibleFootprintCells {
 }
 
 export interface AutoScrollInput {
+  /** The accepted candidate block whose visibility triggers and drives the target. */
   footprint: Footprint | null;
+  /** Full resulting content footprint used to clamp the origin; defaults to `footprint`. */
+  clampFootprint?: Footprint | null;
   window: WindowSize;
   origin: CellOrigin;
 }
@@ -85,7 +88,8 @@ export function autoScrollOriginFor(input: AutoScrollInput): CellOrigin {
     x: minimalAxisOrigin(footprint.min.x, footprint.max.x, origin.x, window.width),
     y: minimalAxisOrigin(footprint.min.y, footprint.max.y, origin.y, window.height),
   };
-  const min = contentMinFor(footprint);
-  const extent = extentCellsFor(footprint, window);
+  const boundsFootprint = input.clampFootprint ?? footprint;
+  const min = contentMinFor(boundsFootprint);
+  const extent = extentCellsFor(boundsFootprint, window);
   return clampOrigin(target, extent, window, min);
 }
