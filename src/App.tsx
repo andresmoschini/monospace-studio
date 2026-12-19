@@ -35,6 +35,8 @@ import {
 import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connector-commands.ts";
 import { buildResizeCommand, resizeDeltaForKey } from "./editing/resize-shape.ts";
 import type { ResizeDelta } from "./editing/resize-shape.ts";
+import { buildZOrderCommand } from "./editing/z-order.ts";
+import type { ZOrderAction } from "./editing/z-order.ts";
 import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
 import {
   buildDetachEndpointCommand,
@@ -1513,6 +1515,30 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
+  // A recorded Z-order step re-renders the current window (origin and scroll
+  // preserved), clears the telemetry badge, and keeps the shape selected.
+  // Boundary `null` responses (already at front or back) are silent no-ops.
+  function handleZOrder(action: ZOrderAction): void {
+    if (!runUserMutation()) {
+      return;
+    }
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform(buildZOrderCommand(selectedShapeId, action));
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    settleRecordedStep(session, touched, "keep");
+  }
+
   function handleStrokeChange(stroke: string): void {
     if (!runUserMutation()) {
       return;
@@ -2380,6 +2406,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onRotateLine={handleRotateLine}
             onAddConnector={handleToggleAddConnector}
             onDuplicate={handleDuplicate}
+            onZOrder={handleZOrder}
             onUndo={() => handleHistoryStep("undo")}
             onRedo={() => handleHistoryStep("redo")}
             onClear={handleClear}

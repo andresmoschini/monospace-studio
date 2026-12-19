@@ -2,6 +2,7 @@ import type { ChangeEvent, ReactElement } from "react";
 import type { DescriptionShape } from "../session/diagram-session.ts";
 import { canResizeShape, lineResizeDelta } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
+import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
@@ -67,6 +68,7 @@ export interface ToolbarProps {
   onRotateLine: () => void;
   onAddConnector: () => void;
   onDuplicate: () => void;
+  onZOrder: (action: ZOrderAction) => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
@@ -121,6 +123,7 @@ export function Toolbar({
   onRotateLine,
   onAddConnector,
   onDuplicate,
+  onZOrder,
   onUndo,
   onRedo,
   onClear,
@@ -133,6 +136,7 @@ export function Toolbar({
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null || mutationsLocked;
   const resizeDisabled = selectedShapeId === null || mutationsLocked;
+  const zOrderDisabled = selectedShapeId === null || mutationsLocked;
   const shortcuts = getToolbarShortcutLabels(isApplePlatform());
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
@@ -534,6 +538,70 @@ export function Toolbar({
             ⧉
           </span>
           <span className="tool-label">Duplicate</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("forward")}
+          aria-keyshortcuts="PageUp"
+          title="Bring the selected shape forward one layer (PageUp)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ▲
+          </span>
+          <span className="tool-label">Bring forward</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.bringForward}
+          </kbd>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("backward")}
+          aria-keyshortcuts="PageDown"
+          title="Send the selected shape backward one layer (PageDown)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ▼
+          </span>
+          <span className="tool-label">Send backward</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.sendBackward}
+          </kbd>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("toFront")}
+          aria-keyshortcuts="Home"
+          title="Bring the selected shape to the front layer (Home)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⤒
+          </span>
+          <span className="tool-label">Bring to front</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.bringToFront}
+          </kbd>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("toBack")}
+          aria-keyshortcuts="End"
+          title="Send the selected shape to the back layer (End)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            ⤓
+          </span>
+          <span className="tool-label">Send to back</span>
+          <kbd className="tool-shortcut" aria-hidden="true">
+            {shortcuts.sendToBack}
+          </kbd>
         </button>
         <button
           type="button"

@@ -24,6 +24,10 @@ export interface ToolbarShortcutLabels {
   moveDown: string;
   moveLeft: string;
   moveRight: string;
+  bringForward: string;
+  sendBackward: string;
+  bringToFront: string;
+  sendToBack: string;
   delete: string;
   editText: string;
   rotateLine: string;
@@ -45,6 +49,10 @@ export function getToolbarShortcutLabels(isApple: boolean): ToolbarShortcutLabel
     moveDown: "↓",
     moveLeft: "←",
     moveRight: "→",
+    bringForward: "PgUp",
+    sendBackward: "PgDn",
+    bringToFront: "Home",
+    sendToBack: "End",
     delete: isApple ? "⌫" : "Del",
     editText: "Enter",
     rotateLine: "R",
