@@ -724,4 +724,60 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     fireEvent.click(namedButton("Start empty diagram"));
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("0038-A5: cancels endpoint pick mode on prompt submission, candidate application, and selection change away from the connector", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidate: JSON.stringify(TWO_BOXES_AND_LINE),
+          telemetry: {
+            model: "test-model",
+            latencyMs: 18,
+            tokensPerSec: 60,
+            profile: "luna-medium",
+            effort: "medium",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App openSession={openDescription(BOX_LINE_AND_CONNECTOR)} />);
+    await flushStartup();
+    selectShape(3, BOX_LINE_AND_CONNECTOR);
+
+    // Prompt submission cancels endpoint pick mode even when the prompt is empty and no request starts.
+    fireEvent.click(namedButton("Attach To endpoint"));
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("prompt-spinner")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Selection change away from the connector (Add box selects the new box via settleRecordedStep) cancels endpoint pick mode.
+    fireEvent.click(namedButton("Attach To endpoint"));
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.click(namedButton("Add box"));
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 4");
+    expect(screen.queryByRole("status")).toBeNull();
+
+    // Candidate application leaves endpoint pick mode cancelled and clears selection.
+    // Re-selecting connector 3 also confirms endpointPick was cleared, not merely hidden.
+    selectShape(3, BOX_LINE_AND_CONNECTOR);
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(namedButton("Attach To endpoint"));
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "replace with two boxes" } },
+    );
+    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByTestId("selected-shape").textContent).toContain("No shape selected");
+  });
 });
