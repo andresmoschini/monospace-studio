@@ -341,14 +341,15 @@ disabled fallback for an unknown symbol style), single-grapheme validation (`Int
 custom-glyph draft, scoped by connector id and current terminal keys so selection and Undo/Redo
 resynchronize it without an effect.
 
-For free endpoints, the editor exposes 4-way position buttons (`←`/`↑`/`→`/`↓`, `moveEndpoint`) and
-an **Attach** button that enters canvas endpoint pick mode (`endpointPick` in `App.tsx`, mutually
-exclusive with `addConnectorMode`). Clicking a `box` or `line` on the canvas dispatches a single
-`hang` command using `defaultAttachAnchor`. For attached endpoints, the editor exposes anchor and
-exit selects, a **Change target** button (entering `"retarget"` pick mode when at least one other
-attachable target exists; clicking another `box` or `line` runs the 2-step
-`runConnectorAnchorChange` with undo rollback on `hang` failure), 4-way offset controls,
-`Out −`/`Out +` standoff controls, and **Reset** (`resetEndpoint` when offset or `out` is non-zero).
+For free endpoints, the editor exposes an exit select, 4-way position buttons (`←`/`↑`/`→`/`↓`,
+`moveEndpoint`), and an **Attach** button that enters canvas endpoint pick mode (`endpointPick` in
+`App.tsx`, mutually exclusive with `addConnectorMode`). Clicking a `box` or `line` on the canvas
+dispatches a single `hang` command using `defaultAttachAnchor`. For attached endpoints, the editor
+exposes an anchor select, 4-way offset controls, `Out −`/`Out +` standoff controls, **Reset**
+(`resetEndpoint` when offset or `out` is non-zero), **Make free point** (`detachEndpoint`), and
+**Change target** (entering `"retarget"` pick mode when at least one other attachable target exists;
+clicking another `box` or `line` runs the 2-step `runConnectorAnchorChange` with undo rollback on
+`hang` failure).
 
 Every connector mutation goes through `editing/connector-commands.ts` and the spec 0029 gate.
 `runConnectorCommand` performs one command and settles through
