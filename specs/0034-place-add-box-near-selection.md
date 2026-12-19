@@ -21,8 +21,8 @@ always landing in the middle of the viewport, which can be far from a scrolled o
   selected shape is a box; otherwise (nothing selected, or a non-box shape selected) it keeps
   `buildCenteredBox` behavior from spec 0025.
   - The new box is still selected, clears telemetry, and is undoable/redoable.
-  - Placement reads the selected shape from the current rendered session, so a stale selection never
-    anchors a box.
+  - Placement reads the selected shape from the live session, so a stale selection never anchors a
+    box.
 
 ## Acceptance criteria
 

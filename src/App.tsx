@@ -1650,7 +1650,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     const window = lastOutcomeRef.current.window ?? { x: 0, y: 0, width: 0, height: 0 };
-    const selected = selectedShapeId === null ? undefined : shapesById.get(selectedShapeId);
+    const selected = selectedShapeId === null ? null : findShape(session, selectedShapeId);
     const shape = selected?.kind === "box" ? buildAnchoredBox(selected) : buildCenteredBox(window);
     performAddShape(session, shape);
   }
