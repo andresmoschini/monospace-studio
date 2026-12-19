@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DescriptionConnectorShape } from "../session/diagram-session.ts";
+import type { DescriptionConnectorShape, DescriptionShape } from "../session/diagram-session.ts";
 import {
   ANCHOR_OPTIONS,
   buildDetachEndpointCommand,
@@ -8,9 +8,11 @@ import {
   buildInvertTerminalsCommand,
   buildSetEndpointLeavingCommand,
   buildSetEndpointTerminalCommand,
+  defaultAttachAnchor,
   endpointKind,
   endpointSummary,
   EXIT_OPTIONS,
+  isAttachableTargetShape,
   isSingleGrapheme,
   SYMBOL_STYLES,
   tipSelectOptions,
@@ -156,5 +158,57 @@ describe("connector endpoint helpers (spec 0033)", () => {
       { kind: "detachEndpoint", id: 3, end: "to" },
       { kind: "hang", id: 3, end: "to", target: 9, anchor: "left" },
     ]);
+  });
+});
+
+describe("connector attach and retarget helpers (spec 0038)", () => {
+  it("0038-A1 0038-A2 0038-A3: accepts only box and line shapes as attachable targets", () => {
+    const box: DescriptionShape = {
+      kind: "box",
+      id: 1,
+      at: { x: 0, y: 0 },
+      size: { width: 4, height: 3 },
+      stroke: "light",
+    };
+    const line: DescriptionShape = {
+      kind: "line",
+      id: 2,
+      at: { x: 6, y: 0 },
+      len: 4,
+      orientation: "vertical",
+      stroke: "light",
+    };
+    const connector: DescriptionShape = {
+      kind: "connector",
+      id: 3,
+      from: referenceEndpoint(1, "right"),
+      to: pointEndpoint(6, 1),
+      stroke: "light",
+    };
+    expect(isAttachableTargetShape(box)).toBe(true);
+    expect(isAttachableTargetShape(line)).toBe(true);
+    expect(isAttachableTargetShape(connector)).toBe(false);
+  });
+
+  it("0038-A2 0038-A3: picks opposite anchor for free points and preserves reference anchor", () => {
+    const cases: readonly [leaving: "right" | "left" | "down" | "up", expected: string][] = [
+      ["right", "left"],
+      ["left", "right"],
+      ["down", "top"],
+      ["up", "bottom"],
+    ];
+    for (const [leaving, expected] of cases) {
+      expect(
+        defaultAttachAnchor({
+          at: { kind: "point", x: 0, y: 0 },
+          leaving,
+          terminal: { kind: "arm" },
+        }),
+      ).toBe(expected);
+    }
+    expect(defaultAttachAnchor(referenceEndpoint(1, "top"))).toBe("top");
+    expect(defaultAttachAnchor(referenceEndpoint(1, "right"))).toBe("right");
+    expect(defaultAttachAnchor(referenceEndpoint(1, "bottom"))).toBe("bottom");
+    expect(defaultAttachAnchor(referenceEndpoint(1, "left"))).toBe("left");
   });
 });
