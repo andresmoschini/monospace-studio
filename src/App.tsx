@@ -1700,7 +1700,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         pick.connectorId,
         pick.end,
         target.id,
-        defaultAttachAnchor(endpoint),
+        endpoint.at.anchor,
       )
     ) {
       cancelEndpointPickMode();
