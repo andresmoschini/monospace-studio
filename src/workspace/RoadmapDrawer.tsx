@@ -146,10 +146,7 @@ export function RoadmapDrawer({
                   Keyboard ergonomics and terminal parity (Tab/Shift+Tab selection cycling,
                   single-key shortcuts for duplicate and swap, and an in-app shortcut cheat sheet).
                 </li>
-                <li>
-                  Canvas UX polish (pan by dragging, double-click box text editing, and alignment
-                  helpers).
-                </li>
+                <li>Canvas UX polish (pan by dragging and alignment helpers).</li>
               </ul>
             </section>
 

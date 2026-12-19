@@ -71,7 +71,7 @@ const EXPECTED_NEXT_ITEMS = [
   "Drag handles to resize boxes and lines (#40).",
   "Drag connector endpoints to attach, retarget, or adjust offsets on the canvas.",
   "Keyboard ergonomics and terminal parity (Tab/Shift+Tab selection cycling, single-key shortcuts for duplicate and swap, and an in-app shortcut cheat sheet).",
-  "Canvas UX polish (pan by dragging, double-click box text editing, and alignment helpers).",
+  "Canvas UX polish (pan by dragging and alignment helpers).",
 ] as const;
 
 const EXPECTED_LATER_ITEMS = [
