@@ -66,6 +66,9 @@ export function PromptBar({
 
   function handleExampleClick(example: StarterPrompt): void {
     onPromptChange(example.prompt);
+    if (hasShapes) {
+      onModeChange("replace");
+    }
     textareaRef.current?.focus();
   }
 

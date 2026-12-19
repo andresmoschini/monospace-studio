@@ -195,7 +195,16 @@ describe("App basic manual creation (spec 0025)", () => {
       shape: ShapeInput;
     };
     const secondId = performSpy.mock.results[secondAddIndex]?.value as number;
-    expect(secondAddCommand.shape).toEqual(firstBox);
+    if (firstBox.kind !== "box") {
+      throw new Error("expected first added shape to be a box");
+    }
+    expect(secondAddCommand.shape).toEqual({
+      kind: "box",
+      at: { x: firstBox.at.x, y: firstBox.at.y + 4 },
+      size: { width: 11, height: 3 },
+      stroke: "light",
+      text: "Box",
+    });
     expect(secondId).toBeGreaterThan(firstId);
     expect(selectedText()).toBe(`Selected shape: ${String(secondId)}`);
 
@@ -207,6 +216,89 @@ describe("App basic manual creation (spec 0025)", () => {
     fireEvent.click(button("Redo"));
     expect(pictureText()).toContain("Box");
     expect(selectedText()).toBe(`Selected shape: ${String(firstId)}`);
+  });
+
+  it("0034-A2: Add box anchors below a selected box and falls back to the viewport center for a selected line", async () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    render(<App openSession={openSampleSession} />);
+
+    openJsonFile(
+      JSON.stringify({
+        next_id: 2,
+        shapes: [
+          {
+            kind: "box",
+            id: 1,
+            at: { x: 0, y: 0 },
+            size: { width: 6, height: 3 },
+            stroke: "light",
+            text: "One",
+          },
+        ],
+      }),
+    );
+    await waitFor(() => {
+      expect(pictureText()).toContain("One");
+    });
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    performSpy.mockClear();
+    fireEvent.click(button("Add box"));
+    const anchored = (
+      performSpy.mock.calls.find(
+        ([command]) => (command as { kind: string }).kind === "add",
+      )?.[0] as { kind: "add"; shape: ShapeInput }
+    ).shape;
+    expect(anchored).toMatchObject({
+      kind: "box",
+      at: { x: 0, y: 4 },
+      size: { width: 11, height: 3 },
+      stroke: "light",
+      text: "Box",
+    });
+    expect(selectedText()).toBe("Selected shape: 2");
+    fireEvent.click(button("Undo"));
+    expect(pictureText()).not.toContain("Box");
+    fireEvent.click(button("Redo"));
+    expect(pictureText()).toContain("Box");
+
+    openJsonFile(
+      JSON.stringify({
+        next_id: 2,
+        shapes: [
+          {
+            kind: "line",
+            id: 1,
+            at: { x: 0, y: 5 },
+            len: 8,
+            orientation: "horizontal",
+            stroke: "light",
+          },
+        ],
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).toContain("─");
+    });
+    performSpy.mockClear();
+    fireEvent.click(button("Add box"));
+    const centered = (
+      performSpy.mock.calls.find(
+        ([command]) => (command as { kind: string }).kind === "add",
+      )?.[0] as { kind: "add"; shape: ShapeInput }
+    ).shape;
+    expect(centered).toMatchObject({ kind: "box", text: "Box" });
+    fireEvent.click(button("Undo"));
+    clickCell(5, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    performSpy.mockClear();
+    fireEvent.click(button("Add box"));
+    const fromLine = (
+      performSpy.mock.calls.find(
+        ([command]) => (command as { kind: string }).kind === "add",
+      )?.[0] as { kind: "add"; shape: ShapeInput }
+    ).shape;
+    expect(fromLine).toEqual(centered);
   });
 
   it("0025-A1: Add box is disabled when no session is open", () => {

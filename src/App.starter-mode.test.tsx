@@ -1,0 +1,143 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Description, OpenSession } from "./session/diagram-session.ts";
+import { STARTER_PROMPTS } from "./workspace/starter-prompts.ts";
+import { FakeSession } from "./test/support/fake-session.ts";
+import { validCandidate } from "./test/support/generation-fixtures.ts";
+import App from "./App.tsx";
+import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+
+isolateDiagramStorage();
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function radio(name: string): HTMLInputElement {
+  return screen.getByRole("radio", { name }) as unknown as HTMLInputElement;
+}
+
+function promptInput(): HTMLTextAreaElement {
+  return screen.getByPlaceholderText(
+    "A login box with a field above a button, both inside a frame",
+  ) as unknown as HTMLTextAreaElement;
+}
+
+function starter(label: string): HTMLButtonElement {
+  return screen.getByRole("button", { name: label }) as unknown as HTMLButtonElement;
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function successResponse(candidate: string): Response {
+  return jsonResponse({
+    candidate,
+    telemetry: {
+      model: "sample-model",
+      latencyMs: 1234,
+      tokensPerSec: 56.7,
+      profile: "luna-medium",
+      effort: "medium",
+    },
+  });
+}
+
+const ACTIVE_DESCRIPTION: Description = {
+  next_id: 2,
+  shapes: [
+    {
+      kind: "box",
+      id: 1,
+      at: { x: 0, y: 0 },
+      size: { width: 10, height: 3 },
+      stroke: "light",
+      text: "Old",
+    },
+  ],
+};
+
+const CANDIDATE_DESCRIPTION = JSON.parse(validCandidate()) as Description;
+
+describe("starter prompt mode selection (spec 0035)", () => {
+  it("0035-A1: on a non-empty canvas a starter chip fills the prompt, focuses it, and selects Replace without a request", () => {
+    const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
+    vi.stubGlobal("fetch", fetchFn);
+    const session = new FakeSession({ description: ACTIVE_DESCRIPTION });
+    const openSession: OpenSession = () => session;
+    render(<App openSession={openSession} />);
+
+    const first = STARTER_PROMPTS[0];
+    const second = STARTER_PROMPTS[1];
+    if (first === undefined || second === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    expect(radio("Modify").checked).toBe(true);
+
+    fireEvent.click(starter(first.label));
+    expect(promptInput().value).toBe(first.prompt);
+    expect(document.activeElement).toBe(promptInput());
+    expect(radio("Replace").checked).toBe(true);
+    expect(radio("Modify").checked).toBe(false);
+
+    fireEvent.click(starter(second.label));
+    expect(promptInput().value).toBe(second.prompt);
+    expect(radio("Replace").checked).toBe(true);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("0035-A2: on an empty canvas a starter chip keeps the effective Replace mode and later prompts return to Modify", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(successResponse(validCandidate())));
+    vi.stubGlobal("fetch", fetchFn);
+    let currentDescription: Description = { next_id: 1, shapes: [] };
+    const active = new FakeSession({
+      onDescribe: () => currentDescription,
+      onPerform: (command) => {
+        if (command.kind === "clear") {
+          currentDescription = { next_id: 1, shapes: [] };
+          return "whole";
+        }
+        if (command.kind === "import") {
+          currentDescription = command.diagram;
+          return "whole";
+        }
+        return null;
+      },
+    });
+    const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
+    const queue: FakeSession[] = [active, candidate];
+    const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
+    const { container } = render(<App openSession={openSession} />);
+
+    expect(radio("Replace").checked).toBe(true);
+    const first = STARTER_PROMPTS[0];
+    if (first === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    fireEvent.click(starter(first.label));
+    expect(promptInput().value).toBe(first.prompt);
+    expect(radio("Replace").checked).toBe(true);
+
+    const form = container.querySelector("form.prompt-bar");
+    if (form === null) {
+      throw new Error("prompt form not found");
+    }
+    fireEvent.submit(form);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Modify").checked).toBe(true);
+    window.localStorage.removeItem(DIAGRAM_STORAGE_KEY);
+  });
+});

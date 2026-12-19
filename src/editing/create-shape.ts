@@ -54,6 +54,30 @@ export function buildCenteredBox(window: WindowRect): ShapeInput {
   };
 }
 
+/**
+ * Builds the same 11x3 light-stroke "Box" one empty row below `box`, aligned to
+ * its left edge. Clamps to signed 16-bit bounds and flips above `box` when the
+ * lower bound is reached.
+ */
+export function buildAnchoredBox(box: DescriptionBoxShape): ShapeInput {
+  const x = clamp(box.at.x, MIN_COORDINATE, MAX_COORDINATE - BOX_WIDTH);
+  const belowY = box.at.y + box.size.height + 1;
+  const aboveY = box.at.y - BOX_HEIGHT - 1;
+  const y =
+    belowY <= MAX_COORDINATE - BOX_HEIGHT
+      ? belowY
+      : aboveY >= MIN_COORDINATE
+        ? aboveY
+        : clamp(belowY, MIN_COORDINATE, MAX_COORDINATE - BOX_HEIGHT);
+  return {
+    kind: "box",
+    at: { x, y },
+    size: { width: BOX_WIDTH, height: BOX_HEIGHT },
+    stroke: "light",
+    text: "Box",
+  };
+}
+
 function boxCenter(shape: DescriptionBoxShape): { x: number; y: number } {
   return {
     x: shape.at.x + (shape.size.width - 1) / 2,
