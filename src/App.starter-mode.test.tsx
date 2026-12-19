@@ -70,9 +70,9 @@ const ACTIVE_DESCRIPTION: Description = {
 
 const CANDIDATE_DESCRIPTION = JSON.parse(validCandidate()) as Description;
 
-function createGenerationSession(initialDescription: Description): OpenSession {
+function createMutableSession(initialDescription: Description): FakeSession {
   let currentDescription = initialDescription;
-  const active = new FakeSession({
+  return new FakeSession({
     onDescribe: () => currentDescription,
     onPerform: (command) => {
       if (command.kind === "clear") {
@@ -86,8 +86,17 @@ function createGenerationSession(initialDescription: Description): OpenSession {
       return null;
     },
   });
-  const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
-  const queue: FakeSession[] = [active, candidate];
+}
+
+function createGenerationSession(
+  initialDescription: Description,
+  extraSessions: FakeSession[] = [],
+): OpenSession {
+  const queue: FakeSession[] = [
+    createMutableSession(initialDescription),
+    ...extraSessions,
+    new FakeSession({ description: CANDIDATE_DESCRIPTION }),
+  ];
   return () => queue.shift() ?? new FakeSession();
 }
 
@@ -184,7 +193,7 @@ describe("starter prompt mode selection (spec 0035)", () => {
     expect(radio("Replace").checked).toBe(true);
   });
 
-  it("0035-A3: manually changing mode after a starter click clears the one-shot reset flag", async () => {
+  it("0035-A3: a single manual mode change after a starter click clears the one-shot reset flag", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
@@ -198,14 +207,91 @@ describe("starter prompt mode selection (spec 0035)", () => {
     fireEvent.click(starter(first.label));
     expect(radio("Replace").checked).toBe(true);
 
-    fireEvent.click(radio("Modify"));
-    expect(radio("Modify").checked).toBe(true);
+    fireEvent.click(radio("Add"));
+    expect(radio("Add").checked).toBe(true);
 
-    fireEvent.click(radio("Replace"));
+    submitPromptForm(container);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Add").checked).toBe(true);
+    expect(radio("Modify").checked).toBe(false);
+  });
+
+  it("0035-A3: Clear after a starter click resets starter-initiated Replace before the next generation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
+    );
+    const { container } = render(<App openSession={createGenerationSession(ACTIVE_DESCRIPTION)} />);
+
+    const first = STARTER_PROMPTS[0];
+    if (first === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    fireEvent.click(starter(first.label));
+    expect(radio("Replace").checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(radio("Replace").checked).toBe(true);
+    expect(radio("Modify").disabled).toBe(true);
+
+    fireEvent.change(promptInput(), { target: { value: "a fresh login box" } });
+    submitPromptForm(container);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Modify").checked).toBe(true);
+    expect(radio("Replace").checked).toBe(false);
+  });
+
+  it("0035-A3: New diagram after a starter click resets starter-initiated Replace before the next generation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
+    );
+    const openSession = createGenerationSession(ACTIVE_DESCRIPTION, [
+      createMutableSession({ next_id: 1, shapes: [] }),
+    ]);
+    const { container } = render(<App openSession={openSession} />);
+
+    const first = STARTER_PROMPTS[0];
+    if (first === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    fireEvent.click(starter(first.label));
+    expect(radio("Replace").checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    expect(radio("Replace").checked).toBe(true);
+    expect(radio("Modify").disabled).toBe(true);
+
+    fireEvent.change(promptInput(), { target: { value: "a fresh login box" } });
+    submitPromptForm(container);
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(radio("Modify").checked).toBe(true);
+    expect(radio("Replace").checked).toBe(false);
+  });
+
+  it("0035-A3: a failed starter generation keeps Replace pending and resets to Modify after a successful retry", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: "temporary outage" }, 500))
+      .mockImplementation(() => Promise.resolve(successResponse(validCandidate())));
+    vi.stubGlobal("fetch", fetchFn);
+    const { container } = render(<App openSession={createGenerationSession(ACTIVE_DESCRIPTION)} />);
+
+    const first = STARTER_PROMPTS[0];
+    if (first === undefined) {
+      throw new Error("missing starter prompt");
+    }
+    fireEvent.click(starter(first.label));
+    expect(radio("Replace").checked).toBe(true);
+
+    submitPromptForm(container);
+    expect(await screen.findByRole("alert")).toBeTruthy();
     expect(radio("Replace").checked).toBe(true);
 
     submitPromptForm(container);
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
-    expect(radio("Replace").checked).toBe(true);
+    expect(radio("Modify").checked).toBe(true);
+    expect(radio("Replace").checked).toBe(false);
   });
 });
