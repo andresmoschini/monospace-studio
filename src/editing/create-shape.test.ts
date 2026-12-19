@@ -6,6 +6,7 @@ import type {
   DescriptionShape,
 } from "../session/diagram-session.ts";
 import {
+  buildAnchoredBox,
   buildAttachedConnector,
   buildCenteredBox,
   buildDuplicateShape,
@@ -103,6 +104,25 @@ describe("manual shape creation helpers (spec 0025)", () => {
     });
     expect(buildCenteredBox({ x: -20, y: -20, width: 4, height: 2 })).toMatchObject({
       at: { x: 0, y: 0 },
+    });
+  });
+
+  it("0034-A1: buildAnchoredBox places an 11x3 light box one empty row below the selected box, clamped and flipped above at the lower bound", () => {
+    expect(buildAnchoredBox(box(1, 4, 6, 11, 3))).toEqual({
+      kind: "box",
+      at: { x: 4, y: 10 },
+      size: { width: 11, height: 3 },
+      stroke: "light",
+      text: "Box",
+    });
+    expect(buildAnchoredBox(box(1, -3, -10, 5, 4))).toMatchObject({
+      at: { x: -3, y: -5 },
+    });
+    expect(buildAnchoredBox(box(1, 32_760, 6))).toMatchObject({
+      at: { x: 32_756, y: 10 },
+    });
+    expect(buildAnchoredBox(box(1, 5, 32_765))).toMatchObject({
+      at: { x: 5, y: 32_761 },
     });
   });
 

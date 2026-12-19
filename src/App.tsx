@@ -25,6 +25,7 @@ import type {
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import {
+  buildAnchoredBox,
   buildAttachedConnector,
   buildCenteredBox,
   buildDuplicateShape,
@@ -1649,7 +1650,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     const window = lastOutcomeRef.current.window ?? { x: 0, y: 0, width: 0, height: 0 };
-    performAddShape(session, buildCenteredBox(window));
+    const selected = selectedShapeId === null ? undefined : shapesById.get(selectedShapeId);
+    const shape = selected?.kind === "box" ? buildAnchoredBox(selected) : buildCenteredBox(window);
+    performAddShape(session, shape);
   }
 
   function handleToggleAddConnector(): void {
