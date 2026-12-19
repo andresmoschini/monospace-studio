@@ -46,6 +46,11 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
     `line` between vertical and horizontal (calling `event.preventDefault()` when handled), under
     the same guards and the spec 0029 mutation lock. No-op without calling `preventDefault()` when
     nothing or a non-line (`box`/`connector`) is selected, or when modifiers are held.
+  - `PageUp`, `PageDown`, `Home`, `End` (without `Ctrl`, `Meta`, `Alt`, or `Shift`): amended by spec
+    0040 to reorder the selected shape (`forward`, `backward`, `toFront`, `toBack`, calling
+    `event.preventDefault()` when handled), under the same guards, active pick-mode guards, and the
+    spec 0029 mutation lock. No-op without calling `preventDefault()` when nothing is selected or
+    when modifiers are held.
   - `Ctrl+Z` / `Cmd+Z` (without `Shift`, `Alt`): invokes Undo when `canUndo` is true (prevents
     default browser undo when handled).
   - `Ctrl+Shift+Z` / `Cmd+Shift+Z` / `Ctrl+Y` (without `Alt`; `Cmd+Y` is ignored): invokes Redo when

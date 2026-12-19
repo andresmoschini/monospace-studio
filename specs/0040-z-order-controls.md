@@ -1,7 +1,7 @@
 ---
 id: 0040
 title: Z-order layering controls
-status: draft
+status: implemented
 ---
 
 # 0040 — Z-order layering controls
