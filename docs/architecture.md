@@ -18,8 +18,10 @@ pipeline (measuring the viewport, computing the visible window, rendering throug
 frame scheduler, startup draft/`#d=` resolution, the central generation mutation gate, zoom/grid/
 roadmap state, and wiring of the concrete adapters (the WASM session opener and a `fetch` wrapper)
 into the hooks below. Presentational components in `src/workspace/` and `src/canvas/` receive only
-props and callbacks. A fresh visit starts empty; startup resolves a shared `#d=` link or restores
-the autosaved `localStorage` draft before falling back to the empty description.
+props and callbacks. With no `#d=` link, the initial session opens the autosaved `localStorage`
+draft (or the empty description when there is none or it cannot open); with a `#d=` link, the
+initial session starts empty while the link decodes asynchronously and is adopted by replacement,
+and an invalid link falls back to the draft by replacement.
 
 ```mermaid
 flowchart LR
@@ -172,11 +174,13 @@ flowchart TD
 
 ## Startup, autosave and session lifecycle
 
-Startup begins from `EMPTY_DESCRIPTION`. A `#d=` hash in the URL opens the shared diagram (spec
-0024); when no hash is present, `App` restores the autosaved draft from `diagram-storage.ts`
-(spec 0027) through the same session factory and replacement path. An unopenable draft is removed
-silently and the session stays empty; an invalid shared link reports an alert and falls back to the
-draft. There is no built-in startup drawing: `src/drawing.ts` remains only a test sample. Every
+With no `#d=` link, `App` passes the autosaved draft from `diagram-storage.ts` (spec 0027) as the
+`initial` session to `useDiagramSession`, so it opens before the first paint; if the draft cannot be
+opened or rendered it is removed silently and the empty description from spec 0026 opens as the
+silent fallback. With a `#d=` link, the initial session is `EMPTY_DESCRIPTION` and the link decodes
+asynchronously (spec 0024): a valid link is adopted by replacement without persisting, while an
+invalid link reports an alert and then falls back to the valid saved draft by replacement (or stays
+empty). There is no built-in startup drawing: `src/drawing.ts` remains only a test sample. Every
 accepted recorded edit, generation adoption or New diagram updates the draft through
 `writeDiagramDraft` (including New, which saves the new empty description so a reload does not
 resurrect an older draft), so a reload restores the latest picture.
