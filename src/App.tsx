@@ -41,6 +41,7 @@ import {
   buildHangCommand,
   buildInvertTerminalsCommand,
   buildMoveEndpointCommand,
+  buildResetEndpointCommand,
   buildSetEndpointLeavingCommand,
   buildSetEndpointTerminalCommand,
   defaultAttachAnchor,
@@ -1591,6 +1592,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     );
   }
 
+  function handleConnectorResetEndpoint(end: ConnectorEnd): void {
+    if (selectedShapeId === null) {
+      return;
+    }
+    runConnectorCommand(connectorCommandRuntime(), buildResetEndpointCommand(selectedShapeId, end));
+  }
+
   function handleConnectorTerminalChange(end: ConnectorEnd, terminal: ConnectorTerminal): boolean {
     if (selectedShapeId === null) {
       return false;
@@ -2349,6 +2357,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onConnectorMakeFreePoint={handleConnectorMakeFreePoint}
             onConnectorExitChange={handleConnectorExitChange}
             onConnectorMoveEndpoint={handleConnectorMoveEndpoint}
+            onConnectorResetEndpoint={handleConnectorResetEndpoint}
             onConnectorTerminalChange={handleConnectorTerminalChange}
             onConnectorSwapEnds={handleConnectorSwapEnds}
             deleteDisabled={deleteDisabled}

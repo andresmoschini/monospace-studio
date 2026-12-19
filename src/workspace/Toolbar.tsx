@@ -44,6 +44,7 @@ export interface ToolbarProps {
   onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
   onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
   onConnectorMoveEndpoint: (end: ConnectorEnd, by: ConnectorDelta, out: number) => void;
+  onConnectorResetEndpoint: (end: ConnectorEnd) => void;
   onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
   onConnectorSwapEnds: () => void;
   deleteDisabled: boolean;
@@ -97,6 +98,7 @@ export function Toolbar({
   onConnectorMakeFreePoint,
   onConnectorExitChange,
   onConnectorMoveEndpoint,
+  onConnectorResetEndpoint,
   onConnectorTerminalChange,
   onConnectorSwapEnds,
   deleteDisabled,
@@ -261,6 +263,7 @@ export function Toolbar({
             onMakeFreePoint={onConnectorMakeFreePoint}
             onExitChange={onConnectorExitChange}
             onMoveEndpoint={onConnectorMoveEndpoint}
+            onResetEndpoint={onConnectorResetEndpoint}
             onTerminalChange={onConnectorTerminalChange}
             onSwapEnds={onConnectorSwapEnds}
           />

@@ -4,7 +4,10 @@ import type { DescriptionConnectorShape } from "../session/diagram-session.ts";
 import {
   ANCHOR_OPTIONS,
   EXIT_OPTIONS,
+  canResetEndpoint,
   endpointKind,
+  endpointOffset,
+  endpointOut,
   endpointSummary,
   isSingleGrapheme,
   tipSelectOptions,
@@ -33,6 +36,7 @@ export interface ConnectorEndpointEditorProps {
   onMakeFreePoint: (end: ConnectorEnd) => void;
   onExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
   onMoveEndpoint: (end: ConnectorEnd, by: ConnectorDelta, out: number) => void;
+  onResetEndpoint: (end: ConnectorEnd) => void;
   onTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
   onSwapEnds: () => void;
 }
@@ -84,6 +88,7 @@ export function ConnectorEndpointEditor({
   onMakeFreePoint,
   onExitChange,
   onMoveEndpoint,
+  onResetEndpoint,
   onTerminalChange,
   onSwapEnds,
 }: ConnectorEndpointEditorProps): ReactElement {
@@ -121,6 +126,9 @@ export function ConnectorEndpointEditor({
         const label = endLabel(end);
         const summary = endpointSummary(endpoint);
         const kind = endpointKind(endpoint);
+        const offset = endpointOffset(endpoint);
+        const out = endpointOut(endpoint);
+        const resetEnabled = canResetEndpoint(endpoint) && !disabled;
         const editing = glyphEditing.scope === scope ? glyphEditing[end] : null;
         const showGlyph = editing !== null || endpoint.terminal.kind === "glyph";
         const glyphValue =
@@ -172,6 +180,69 @@ export function ConnectorEndpointEditor({
                     ))}
                   </select>
                 </div>
+                <p className="endpoint-metrics">
+                  {`Offset (${String(offset.dx)}, ${String(offset.dy)}) · Out ${String(out)}`}
+                </p>
+                <div className="connector-field">
+                  <span>{`${label} offset`}</span>
+                  <div
+                    className="connector-step-row"
+                    role="group"
+                    aria-label={`Offset ${label} endpoint`}
+                  >
+                    {ENDPOINT_MOVE_STEPS.map((step) => (
+                      <button
+                        key={step.direction}
+                        type="button"
+                        className="connector-step-button"
+                        disabled={disabled}
+                        aria-label={`Offset ${label} endpoint ${step.direction}`}
+                        title={`Offset ${label} endpoint ${step.direction}`}
+                        onClick={() => onMoveEndpoint(end, step.by, 0)}
+                      >
+                        {step.symbol}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="connector-field">
+                  <span>{`${label} out`}</span>
+                  <div
+                    className="connector-standoff-row"
+                    role="group"
+                    aria-label={`${label} standoff`}
+                  >
+                    <button
+                      type="button"
+                      className="connector-step-button"
+                      disabled={disabled || out === 0}
+                      aria-label={`Decrease ${label} standoff`}
+                      title={`Decrease ${label} standoff`}
+                      onClick={() => onMoveEndpoint(end, { dx: 0, dy: 0 }, -1)}
+                    >
+                      Out −
+                    </button>
+                    <button
+                      type="button"
+                      className="connector-step-button"
+                      disabled={disabled}
+                      aria-label={`Increase ${label} standoff`}
+                      title={`Increase ${label} standoff`}
+                      onClick={() => onMoveEndpoint(end, { dx: 0, dy: 0 }, 1)}
+                    >
+                      Out +
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="connector-button"
+                  disabled={!resetEnabled}
+                  aria-label={`Reset ${label} endpoint`}
+                  onClick={() => onResetEndpoint(end)}
+                >
+                  Reset
+                </button>
                 <button
                   type="button"
                   className="connector-button"

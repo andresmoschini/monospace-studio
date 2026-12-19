@@ -120,7 +120,8 @@
   margin: 0 0 0.1rem;
 }
 
-.endpoint-kind {
+.endpoint-kind,
+.endpoint-metrics {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.62rem;
@@ -247,6 +248,12 @@
 .connector-step-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.connector-standoff-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.25rem;
 }
 
