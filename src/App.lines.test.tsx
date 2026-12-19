@@ -501,7 +501,7 @@ describe("App line creation and rotation (spec 0037)", () => {
     fireEvent.click(namedButton("Close roadmap"));
     vi.unstubAllGlobals();
 
-    // Text editor modal guard: select box, open modal, verify R is blocked, then close
+    // Non-line no-op while the text editor modal is open (text editing only opens for boxes)
     clickCell(0, 0);
     fireEvent.click(namedButton("Edit text"));
     expect(screen.getByRole("dialog")).toBeTruthy();
