@@ -30,6 +30,15 @@ import {
   buildDuplicateShape,
   canDuplicateShape,
 } from "./editing/create-shape.ts";
+import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connector-commands.ts";
+import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
+import {
+  buildDetachEndpointCommand,
+  buildSetEndpointLeavingCommand,
+  type ConnectorAnchor,
+  type ConnectorDirection,
+  type ConnectorEnd,
+} from "./workspace/connector-endpoint-options.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
@@ -1414,6 +1423,52 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
+  function resyncConnectorSession(session: DiagramSession): void {
+    renderCurrentWindow(session, { source: "session", resetOrigin: false });
+  }
+
+  function connectorCommandRuntime(): ConnectorCommandRuntime {
+    return {
+      runUserMutation,
+      getSession,
+      settleRecordedStep,
+      showError: showSessionActionError,
+      snapBack: () => applyOutcome({ ...lastOutcomeRef.current }),
+      resyncSession: resyncConnectorSession,
+    };
+  }
+
+  function handleConnectorAnchorChange(
+    end: ConnectorEnd,
+    anchor: ConnectorAnchor,
+    target: number,
+  ): void {
+    if (selectedShapeId === null) {
+      return;
+    }
+    runConnectorAnchorChange(connectorCommandRuntime(), selectedShapeId, end, target, anchor);
+  }
+
+  function handleConnectorMakeFreePoint(end: ConnectorEnd): void {
+    if (selectedShapeId === null) {
+      return;
+    }
+    runConnectorCommand(
+      connectorCommandRuntime(),
+      buildDetachEndpointCommand(selectedShapeId, end),
+    );
+  }
+
+  function handleConnectorExitChange(end: ConnectorEnd, leaving: ConnectorDirection): void {
+    if (selectedShapeId === null) {
+      return;
+    }
+    runConnectorCommand(
+      connectorCommandRuntime(),
+      buildSetEndpointLeavingCommand(selectedShapeId, end, leaving),
+    );
+  }
+
   function handleDeleteShape(): void {
     if (!runUserMutation()) {
       return;
@@ -1949,6 +2004,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               activeSession === null || selectedShape === null || generation.isGenerating
             }
             onStrokeChange={handleStrokeChange}
+            onConnectorAnchorChange={handleConnectorAnchorChange}
+            onConnectorMakeFreePoint={handleConnectorMakeFreePoint}
+            onConnectorExitChange={handleConnectorExitChange}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}
             addBoxDisabled={addBoxDisabled}

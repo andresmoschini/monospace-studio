@@ -89,6 +89,105 @@
   color: var(--text-muted);
 }
 
+.connector-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0.35rem;
+  padding: 0.45rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.45rem;
+  background: rgba(11, 14, 20, 0.35);
+}
+
+.connector-editor fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.endpoint-heading {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0;
+  margin: 0 0 0.1rem;
+}
+
+.endpoint-kind {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connector-field {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.64rem;
+  color: var(--text-secondary);
+}
+
+.connector-field label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.connector-select {
+  min-width: 0;
+  padding: 0.22rem 0.3rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.68rem;
+}
+
+.connector-select:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.connector-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.connector-button {
+  display: inline-flex;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.4rem;
+  border-radius: 0.38rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.connector-button:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.connector-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .stroke-control {
   display: flex;
   align-items: center;

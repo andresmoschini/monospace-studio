@@ -4,6 +4,12 @@ import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
+import { ConnectorEndpointEditor } from "./ConnectorEndpointEditor.tsx";
+import type {
+  ConnectorAnchor,
+  ConnectorDirection,
+  ConnectorEnd,
+} from "./connector-endpoint-options.ts";
 
 export interface MoveBy {
   dx: number;
@@ -23,6 +29,9 @@ export interface ToolbarProps {
   selectedShape: DescriptionShape | null;
   strokeDisabled: boolean;
   onStrokeChange: (stroke: string) => void;
+  onConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
+  onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
+  onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
   addBoxDisabled: boolean;
@@ -62,6 +71,9 @@ export function Toolbar({
   selectedShape,
   strokeDisabled,
   onStrokeChange,
+  onConnectorAnchorChange,
+  onConnectorMakeFreePoint,
+  onConnectorExitChange,
   deleteDisabled,
   editTextDisabled,
   addBoxDisabled,
@@ -206,6 +218,15 @@ export function Toolbar({
         <p className="selected-shape" data-testid="selected-shape">
           {selectedShapeId === null ? "No shape selected" : `Selected shape: ${selectedShapeId}`}
         </p>
+        {selectedShape?.kind === "connector" ? (
+          <ConnectorEndpointEditor
+            shape={selectedShape}
+            disabled={mutationsLocked}
+            onAnchorChange={onConnectorAnchorChange}
+            onMakeFreePoint={onConnectorMakeFreePoint}
+            onExitChange={onConnectorExitChange}
+          />
+        ) : null}
         <div className="stroke-control">
           <label className="stroke-label" htmlFor="stroke-select">
             Stroke
