@@ -86,14 +86,41 @@ function selectShape(id: number, description: Description): void {
   clickCell(cell.row, cell.column);
 }
 
+function installAnimationFrame(): () => void {
+  const callbacks = new Map<number, FrameRequestCallback>();
+  let nextId = 1;
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    const id = nextId;
+    nextId += 1;
+    callbacks.set(id, callback);
+    return id;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+    callbacks.delete(id);
+  });
+  return () => {
+    const pending = Array.from(callbacks.values());
+    callbacks.clear();
+    act(() => {
+      for (const callback of pending) {
+        callback(0);
+      }
+    });
+  };
+}
+
 function wrapWithSpy(base: OpenSession) {
   const commands: Command[] = [];
+  const renderCalls: WindowRect[] = [];
   const activeSessions: DiagramSession[] = [];
   const openSession: OpenSession = (input) => {
     const inner = base(input);
     const wrapped: DiagramSession = {
       footprint: () => inner.footprint(),
-      render: (window) => inner.render(window),
+      render: (window) => {
+        renderCalls.push({ ...window });
+        return inner.render(window);
+      },
       describe: () => inner.describe(),
       serialize: () => inner.serialize(),
       perform: (command) => {
@@ -115,7 +142,12 @@ function wrapWithSpy(base: OpenSession) {
     activeSessions.push(wrapped);
     return wrapped;
   };
-  return { openSession, commands, getActiveSession: () => activeSessions.at(-1) ?? null };
+  return {
+    openSession,
+    commands,
+    renderCalls,
+    getActiveSession: () => activeSessions.at(-1) ?? null,
+  };
 }
 
 function ownersWith(
@@ -249,7 +281,8 @@ describe("App Z-order layering controls (spec 0040)", () => {
     });
   });
 
-  it("0040-A2: clicking Z-order buttons updates overlap rendering, keeps selection and scroll, and supports Undo/Redo", () => {
+  it("0040-A2: clicking Z-order buttons updates overlap rendering, keeps selection, window origin, and scroll, and supports Undo/Redo", () => {
+    const flushFrames = installAnimationFrame();
     const spy = wrapWithSpy(() => openWasmSession(OVERLAPPING_BOXES));
     const { container } = render(<App openSession={spy.openSession} />);
 
@@ -257,12 +290,17 @@ describe("App Z-order layering controls (spec 0040)", () => {
     selectShape(1, OVERLAPPING_BOXES);
     expect(selectedText()).toBe("Selected shape: 1");
 
-    const viewport = container.querySelector(".canvas-viewport");
-    expect(viewport).not.toBeNull();
-    if (viewport !== null) {
-      viewport.scrollLeft = 24;
-      viewport.scrollTop = 12;
+    const viewport = container.querySelector("main.canvas-viewport");
+    if (!(viewport instanceof HTMLElement)) {
+      throw new Error("canvas viewport not found");
     }
+    viewport.scrollLeft = 24;
+    viewport.scrollTop = 12;
+    fireEvent.scroll(viewport);
+    flushFrames();
+
+    const initialWindow = spy.renderCalls.at(-1);
+    expect(initialWindow).toBeDefined();
 
     const orderIds = () =>
       spy
@@ -277,8 +315,10 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(spy.commands).toEqual([{ kind: "forward", id: 1 }]);
     expect(orderIds()).toEqual([2, 1, 3]);
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(viewport?.scrollLeft).toBe(24);
-    expect(viewport?.scrollTop).toBe(12);
+    expect(spy.renderCalls.at(-1)?.x).toBe(initialWindow?.x);
+    expect(spy.renderCalls.at(-1)?.y).toBe(initialWindow?.y);
+    expect(viewport.scrollLeft).toBe(24);
+    expect(viewport.scrollTop).toBe(12);
     const afterForward = pictureText();
     expect(afterForward).not.toBe(initialPicture);
 
@@ -304,18 +344,79 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     expect(pictureText()).toBe(initialPicture);
 
-    // Undo and Redo walk back and forth while preserving selection
+    // Undo and Redo walk back and forth while preserving selection, window origin, and scroll
     fireEvent.click(namedButton("Undo"));
     expect(orderIds()).toEqual([2, 1, 3]);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(pictureText()).toBe(afterForward);
+    expect(spy.renderCalls.at(-1)?.x).toBe(initialWindow?.x);
+    expect(spy.renderCalls.at(-1)?.y).toBe(initialWindow?.y);
 
     fireEvent.click(namedButton("Redo"));
     expect(orderIds()).toEqual([1, 2, 3]);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(pictureText()).toBe(initialPicture);
-    expect(viewport?.scrollLeft).toBe(24);
-    expect(viewport?.scrollTop).toBe(12);
+    expect(spy.renderCalls.at(-1)?.x).toBe(initialWindow?.x);
+    expect(spy.renderCalls.at(-1)?.y).toBe(initialWindow?.y);
+    expect(viewport.scrollLeft).toBe(24);
+    expect(viewport.scrollTop).toBe(12);
+
+    // A recorded Z-order step also preserves a strictly non-zero viewport window origin and scroll
+    cleanup();
+    const scrollableFake = new FakeSession({
+      description: OVERLAPPING_BOXES,
+      footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 150 } },
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"scrollable".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      canRedo: true,
+      onPerform: (command) =>
+        command.kind === "forward" ||
+        command.kind === "backward" ||
+        command.kind === "toFront" ||
+        command.kind === "toBack"
+          ? command.id
+          : null,
+      onUndo: () => 1,
+      onRedo: () => 1,
+    });
+    const { container: scrollableContainer } = render(<App openSession={() => scrollableFake} />);
+    const scrollableViewport = scrollableContainer.querySelector("main.canvas-viewport");
+    if (!(scrollableViewport instanceof HTMLElement)) {
+      throw new Error("scrollable canvas viewport not found");
+    }
+    scrollableViewport.scrollLeft = 100;
+    scrollableViewport.scrollTop = 90;
+    fireEvent.scroll(scrollableViewport);
+    flushFrames();
+
+    clickCell(0, 0);
+    const beforeWindow = scrollableFake.renderCalls.at(-1);
+    expect(beforeWindow).toBeDefined();
+    expect((beforeWindow?.x ?? 0) > 0 && (beforeWindow?.y ?? 0) > 0).toBe(true);
+    const beforeScrollLeft = scrollableViewport.scrollLeft;
+    const beforeScrollTop = scrollableViewport.scrollTop;
+    expect(beforeScrollLeft).toBeGreaterThan(0);
+    expect(beforeScrollTop).toBeGreaterThan(0);
+
+    fireEvent.click(namedButton("Bring forward"));
+    const afterStepWindow = scrollableFake.renderCalls.at(-1);
+    expect(afterStepWindow?.x).toBe(beforeWindow?.x);
+    expect(afterStepWindow?.y).toBe(beforeWindow?.y);
+    expect(scrollableViewport.scrollLeft).toBe(beforeScrollLeft);
+    expect(scrollableViewport.scrollTop).toBe(beforeScrollTop);
+
+    fireEvent.click(namedButton("Undo"));
+    expect(scrollableFake.renderCalls.at(-1)?.x).toBe(beforeWindow?.x);
+    expect(scrollableFake.renderCalls.at(-1)?.y).toBe(beforeWindow?.y);
+    expect(scrollableViewport.scrollLeft).toBe(beforeScrollLeft);
+    expect(scrollableViewport.scrollTop).toBe(beforeScrollTop);
+
+    fireEvent.click(namedButton("Redo"));
+    expect(scrollableFake.renderCalls.at(-1)?.x).toBe(beforeWindow?.x);
+    expect(scrollableFake.renderCalls.at(-1)?.y).toBe(beforeWindow?.y);
+    expect(scrollableViewport.scrollLeft).toBe(beforeScrollLeft);
+    expect(scrollableViewport.scrollTop).toBe(beforeScrollTop);
   });
 
   it("0040-A5: boundary null is a silent no-op preserving telemetry and history; thrown error alerts; recorded step clears badge/hash and persists draft", async () => {
