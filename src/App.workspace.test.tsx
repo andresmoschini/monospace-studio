@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -101,5 +103,12 @@ describe("App editor workspace", () => {
 
     const projectLink = screen.getByRole("link", { name: "monospace project" });
     expect(projectLink.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
+  });
+
+  it("shows a linked Merry Shipmas '26 badge at the top of README.md", () => {
+    const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
+    const badgeLine =
+      readme.split("\n").find((line) => line.startsWith("[![Merry Shipmas '26](")) ?? "";
+    expect(badgeLine).toContain("](https://merryshipmas.com/)");
   });
 });

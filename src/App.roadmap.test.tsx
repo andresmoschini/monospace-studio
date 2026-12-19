@@ -93,22 +93,36 @@ describe("App roadmap", () => {
     const now = screen.getByTestId("roadmap-now");
     const next = screen.getByTestId("roadmap-next");
 
-    expect(now.textContent).toContain("Rendering the initial typed diagram");
+    expect(now.textContent).toContain("Rendering and editing diagrams in the browser");
+    expect(now.textContent).toContain(
+      "Starting a new empty diagram with automatic browser autosave and draft recovery",
+    );
     expect(now.textContent).toContain(
       "Generating and iteratively editing diagrams from a written prompt",
     );
     expect(now.textContent).toContain("Modify, Add, and Replace modes");
     expect(now.textContent).toContain("starter prompt chips");
+    expect(now.textContent).toContain(
+      "Choosing a server-enforced generation profile (Luna · medium, Luna · low, Mini · low)",
+    );
+    expect(now.textContent).toContain("showing profile and effort in telemetry");
     expect(now.textContent).toContain("Undo and redo a generation or edit");
     expect(now.textContent).toContain("Clear the canvas (undo restores it)");
     expect(now.textContent).toContain(
       "Selecting, moving, adding boxes and connectors, duplicating, editing box text, and deleting shapes directly on the canvas",
     );
     expect(now.textContent).toContain("undo and redo");
+    expect(now.textContent).toContain("Changing the selected shape's stroke from the toolbar");
+    expect(now.textContent).toContain(
+      "Editing a selected connector's endpoint anchors, exit directions, terminal tips, custom glyph and swapped ends",
+    );
     expect(now.textContent).toContain(
       "Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape)",
     );
     expect(now.textContent).toContain("Highlight the selection on the canvas");
+    expect(now.textContent).toContain(
+      "Negative-coordinate rendering and scrolling, with minimal auto-scroll after an accepted generation",
+    );
     expect(now.textContent).toContain("Copy diagrams as Markdown fenced code blocks");
     expect(now.textContent).toContain("share diagram links via compressed URL hashes");
     expect(now.textContent).toContain("Opening and saving JSON and plain-text files");
@@ -117,21 +131,26 @@ describe("App roadmap", () => {
     expect(next.textContent).not.toContain("Prompt-based diagram generation");
     expect(next.textContent).not.toContain("Opening and saving JSON and plain-text files");
     expect(next.textContent).not.toContain("Interactive editing");
-    expect(next.textContent).toContain("Start a new empty diagram");
+    expect(next.textContent).not.toContain("Start a new empty diagram");
     expect(next.textContent).not.toContain("Delete the selected shape");
     expect(next.textContent).not.toContain("Edit the selected shape's text");
-    expect(next.textContent).toContain("Change the selected shape's stroke");
+    expect(next.textContent).not.toContain("Change the selected shape's stroke");
+    expect(next.textContent).toContain("Drag shapes to move them (#39)");
+    expect(next.textContent).toContain("Drag shapes to resize them (#40)");
     expect(next.textContent).not.toContain("Undo and redo a generation");
 
     const later = screen.getByTestId("roadmap-later").textContent;
     expect(later).not.toContain("Highlight the selection on the canvas");
-    expect(later).toContain("Drag shapes to move them");
-    expect(later).toContain("Drag shapes to resize them");
+    expect(later).not.toContain("Drag shapes to move them");
+    expect(later).not.toContain("Drag shapes to resize them");
     expect(later).not.toContain("Undo and redo a generation");
     expect(later).not.toContain("Clear the canvas (undo restores it)");
     expect(later).not.toContain("Modify, Add, and Replace");
-    expect(later).toContain("Remaining editing commands");
+    expect(later).toContain(
+      "Remaining editing commands (#41): z-order, rotate line, reset/move endpoint, and more",
+    );
     expect(later).toContain("Keyboard parity with the terminal editor");
+    expect(later).toContain("Latency measurement improvements (#21)");
     expect(later).not.toContain("Richer shape editing controls");
   });
 
@@ -179,7 +198,11 @@ describe("App roadmap", () => {
     const nextSection = roadmapSection.slice(nextStart, laterStart);
     const laterSection = roadmapSection.slice(laterStart);
 
-    expect(nowSection).toContain("Rendering the initial typed diagram");
+    const nowNormalized = nowSection.replace(/\s+/g, " ");
+    expect(nowSection).toContain("Rendering and editing diagrams in the browser");
+    expect(nowNormalized).toContain(
+      "Starting a new empty diagram with automatic browser autosave and draft recovery",
+    );
     expect(nowSection).toContain(
       "Generating and iteratively editing diagrams from a written prompt",
     );
@@ -190,10 +213,20 @@ describe("App roadmap", () => {
     expect(nowSection).toContain(
       "Interactive editing: select, move, add boxes and connectors, duplicate, edit box text, and delete",
     );
-    expect(nowSection.replace(/\s+/g, " ")).toContain(
+    expect(nowNormalized).toContain(
+      "Choosing a server-enforced generation profile (Luna · medium, Luna · low, Mini · low) and showing profile and effort in telemetry",
+    );
+    expect(nowSection).toContain("Changing the selected shape's stroke from the toolbar");
+    expect(nowNormalized).toContain(
+      "Editing a selected connector's endpoint anchors, exit directions, terminal tips, custom glyph and swapped ends",
+    );
+    expect(nowNormalized).toContain(
       "Essential keyboard shortcuts (Arrow move, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape)",
     );
     expect(nowSection).toContain("Highlight the selection on the canvas");
+    expect(nowNormalized).toContain(
+      "Negative-coordinate rendering and scrolling, with minimal auto-scroll after an accepted generation",
+    );
     expect(nowSection).toContain("Copy diagrams as Markdown fenced code blocks");
     expect(nowSection).toContain("share diagram links via compressed URL hashes");
     expect(nowSection).toContain("Opening and saving JSON and plain-text files");
@@ -203,18 +236,23 @@ describe("App roadmap", () => {
     expect(nextSection).not.toContain("Opening and saving JSON and plain-text files");
     expect(nextSection).not.toContain("Interactive editing");
     expect(nextSection).not.toContain("undo and redo");
-    expect(nextSection).toContain("Start a new empty diagram");
+    expect(nextSection).not.toContain("Start a new empty diagram");
     expect(nextSection).not.toContain("Delete the selected shape");
     expect(nextSection).not.toContain("Edit the selected shape's text");
-    expect(nextSection).toContain("Change the selected shape's stroke");
+    expect(nextSection).not.toContain("Change the selected shape's stroke");
+    expect(nextSection).toContain("Drag shapes to move them (#39)");
+    expect(nextSection).toContain("Drag shapes to resize them (#40)");
 
     expect(laterSection).not.toContain("Highlight the selection on the canvas");
-    expect(laterSection).toContain("Drag shapes to move them");
-    expect(laterSection).toContain("Drag shapes to resize them");
+    expect(laterSection).not.toContain("Drag shapes to move them");
+    expect(laterSection).not.toContain("Drag shapes to resize them");
     expect(laterSection).not.toContain("Undo and redo a generation");
     expect(laterSection).not.toContain("Clear the canvas (undo restores it)");
     expect(laterSection).not.toContain("Modify, Add, and Replace");
-    expect(laterSection).toContain("Remaining editing commands");
+    expect(laterSection).toContain(
+      "Remaining editing commands (#41): z-order, rotate line, reset/move endpoint, and more",
+    );
+    expect(laterSection).toContain("Latency measurement improvements (#21)");
     expect(laterSection).toContain("Keyboard parity with the terminal editor");
     expect(laterSection).not.toContain("Richer shape editing controls");
   });
