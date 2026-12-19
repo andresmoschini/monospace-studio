@@ -1204,6 +1204,29 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
+  function handleStrokeChange(stroke: string): void {
+    if (generation.isGenerating) {
+      return;
+    }
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform({ kind: "setStroke", id: selectedShapeId, stroke });
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      // Silent no-op: force a render so the controlled select snaps back to the session value.
+      applyOutcome({ ...lastOutcomeRef.current });
+      return;
+    }
+    settleRecordedStep(session, touched, "keep");
+  }
+
   function handleDeleteShape(): void {
     const session = getSession();
     if (session === null || selectedShapeId === null) {
@@ -1683,6 +1706,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             showGrid={showGrid}
             onToggleGrid={() => setShowGrid((visible) => !visible)}
             selectedShapeId={selectedShapeId}
+            selectedShape={selectedShape}
+            strokeDisabled={
+              activeSession === null || selectedShape === null || generation.isGenerating
+            }
+            onStrokeChange={handleStrokeChange}
             deleteDisabled={deleteDisabled}
             editTextDisabled={editTextDisabled}
             addBoxDisabled={addBoxDisabled}

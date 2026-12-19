@@ -1,7 +1,7 @@
 ---
 id: 0028
 title: Change the selected shape's stroke from the toolbar
-status: draft
+status: implemented
 ---
 
 # 0028 — Change the selected shape's stroke from the toolbar
