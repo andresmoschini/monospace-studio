@@ -383,7 +383,7 @@ Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands
 - `handleGlobalKeyDown` in `App.tsx` enforces spec `0021`/`0029` guards (`isEditableTarget`,
   `runUserMutation()`, `roadmapBlocksCanvas`, `pickModeActive`, and `isInteractiveControlTarget` for
   `Enter`) and handles `Escape` in strict precedence: `newDiagramModalOpen` modal -> text edit
-  dialog (`editingShapeId`) -> `addConnectorMode` -> `endpointPick` -> `roadmapOpen` drawer ->
+  dialog (`editingShapeId`) -> `addConnectorMode` -> `activeEndpointPick` -> `roadmapOpen` drawer ->
   `selectedShapeId` deselection.
 
 ```mermaid
