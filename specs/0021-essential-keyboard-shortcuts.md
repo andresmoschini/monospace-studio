@@ -18,10 +18,11 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
   text editor modal from spec 0020) or `event.defaultPrevented`. Ignore all shortcuts (including
   `Escape`) while IME composition is active (`event.isComposing` or `keyCode === 229`).
 - **Desktop docked Roadmap vs mobile overlay**: on desktop (`>= 768px`), `RoadmapDrawer` renders as
-  a docked non-modal side panel, so canvas shortcuts (`Arrow*`, `Delete`/`Backspace`, `Enter`)
-  remain active while it is open whenever the target is outside `#roadmap-drawer`. They are blocked
-  when `RoadmapDrawer` acts as a full-screen mobile overlay (`roadmapOpen && isMobileViewport()`) or
-  when `event.target` is inside `#roadmap-drawer`.
+  a docked non-modal side panel, so canvas shortcuts (`Arrow*`, `Shift+Arrow*`,
+  `Delete`/`Backspace`, `Enter`, `R`, `PageUp`/`PageDown`/`Home`/`End`) remain active while it is
+  open whenever the target is outside `#roadmap-drawer`. They are blocked when `RoadmapDrawer` acts
+  as a full-screen mobile overlay (`roadmapOpen && isMobileViewport()`) or when `event.target` is
+  inside `#roadmap-drawer`.
 - **Bindings** (inactive while the text editor modal from spec 0020 is open):
   - `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` (without `Ctrl`, `Meta`, `Alt`, or `Shift`):
     when a shape is selected (and not blocked by a mobile or focused `RoadmapDrawer`), calls
@@ -46,6 +47,11 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
     `line` between vertical and horizontal (calling `event.preventDefault()` when handled), under
     the same guards and the spec 0029 mutation lock. No-op without calling `preventDefault()` when
     nothing or a non-line (`box`/`connector`) is selected, or when modifiers are held.
+  - `PageUp`, `PageDown`, `Home`, `End` (without `Ctrl`, `Meta`, `Alt`, or `Shift`): amended by spec
+    0040 to reorder the selected shape (`forward`, `backward`, `toFront`, `toBack`, calling
+    `event.preventDefault()` when handled), under the same guards, active pick-mode guards, and the
+    spec 0029 mutation lock. No-op without calling `preventDefault()` when nothing is selected or
+    when modifiers are held.
   - `Ctrl+Z` / `Cmd+Z` (without `Shift`, `Alt`): invokes Undo when `canUndo` is true (prevents
     default browser undo when handled).
   - `Ctrl+Shift+Z` / `Cmd+Shift+Z` / `Ctrl+Y` (without `Alt`; `Cmd+Y` is ignored): invokes Redo when
@@ -63,8 +69,9 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
   renders right-aligned `<kbd className="tool-shortcut" aria-hidden="true">` hints (hidden below
   `768px`), `aria-keyshortcuts`, and updated `title` tooltips on `Move up`, `Move down`,
   `Move left`, `Move right`, `Delete`, `Edit text`, `Rotate line` (added by spec 0037 with `R`),
-  `Undo`, and `Redo` (adapting Mac `⌫`/`⌘Z`/`⌘⇧Z` vs non-Mac `Del`/`Ctrl+Z`/`Ctrl+Y` labels) while
-  keeping each button's exact accessible name.
+  `Bring forward`, `Send backward`, `Bring to front`, `Send to back` (spec 0040), `Undo`, and `Redo`
+  (adapting Mac `⌫`/`⌘Z`/`⌘⇧Z` vs non-Mac `Del`/`Ctrl+Z`/`Ctrl+Y` labels) while keeping each
+  button's exact accessible name.
 
 Issue: #58 (tracker #70).
 
@@ -93,9 +100,10 @@ Issue: #58 (tracker #70).
   is an editable element or interactive control
   (`button, a[href], summary, [role="button"], [role="link"]`).
 - A7: Edit toolbar buttons (`Move up`, `Move down`, `Move left`, `Move right`, `Delete`,
-  `Edit text`, `Rotate line`, `Undo`, `Redo`) display `aria-hidden="true"` `.tool-shortcut` `<kbd>`
-  hints (platform-aware on Mac vs non-Mac; `R` on `Rotate line` per spec 0037) and
-  `aria-keyshortcuts` without changing their accessible names.
+  `Edit text`, `Rotate line`, `Bring forward`, `Send backward`, `Bring to front`, `Send to back`,
+  `Undo`, `Redo`) display `aria-hidden="true"` `.tool-shortcut` `<kbd>` hints (platform-aware on Mac
+  vs non-Mac; `R` on `Rotate line` per spec 0037) and `aria-keyshortcuts` without changing their
+  accessible names.
 
 ## Out of scope
 
