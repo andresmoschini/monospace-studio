@@ -28,22 +28,28 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
    mode; the view auto-scrolls minimally to the accepted drawing and shows telemetry with model,
    latency, tokens/s, profile and effort. Mutating controls lock while the request is in flight;
    undo or redo any generation or edit.
-3. Click a shape to select and highlight it, move it with toolbar buttons or Arrow keys, change its
-   **Stroke**, or select a connector to edit its endpoint anchors, exit directions, terminal tips,
-   custom glyph and **Swap ends**. Use **Add box**, **Add connector**, **Duplicate**, **Edit text**,
-   **Delete**, or **Clear**; open/save JSON or plain text, copy as Markdown, share a
-   `#d=v1.<payload>` link, scroll negative coordinates, and adjust zoom or grid/rulers. Edits
-   autosave to browser storage and recover after reload; **New diagram** starts a fresh empty
-   document. Upcoming next: drag move `#39`, drag resize `#40`, and remaining editing commands
-   `#41`.
+3. Click a shape to select and highlight it; move it with toolbar buttons or `Arrow` keys, resize
+   boxes or lines (`W−`/`W+`/`H−`/`H+`, `Len−`/`Len+`, or `Shift+Arrow`), rotate lines
+   (`Rotate line` or `R`), reorder Z-layers
+   (`Bring forward`/`Send backward`/`Bring to front`/`Send to back` or
+   `PageUp`/`PageDown`/`Home`/`End`), or change **Stroke**. Select a connector to attach free ends
+   or retarget attached ends on boxes and lines, edit anchors and exit directions, adjust free-point
+   positions, offsets, and standoffs, **Reset** endpoints, customize terminal tips/glyphs, and
+   **Swap ends**. Use **Add box**, **Add line**, **Add connector**, **Duplicate**, **Edit text**
+   (`Enter`), **Delete** (`Delete`/`Backspace`), or **Clear**; open/save JSON or plain text, copy as
+   Markdown, share a `#d=v1.<payload>` link, scroll negative coordinates, and adjust zoom or
+   grid/rulers. Edits autosave to browser storage and recover after reload; **New diagram** starts a
+   fresh empty document. Upcoming next: drag move (`#39`), drag resize (`#40`), drag connector
+   endpoints, keyboard ergonomics/terminal parity, and canvas UX polish.
 
 ## Completed Editor Shell
 
 - [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers for the rendered
       window, drafting dot grid, `Copy as Markdown`, `Share`, `Zoom`, and `Grid & Rulers` controls
 - [x] Ghost toolbar framework previewing upcoming capabilities (`Text Tool` in `LATER`) alongside
-      live editing tools (`New diagram`, `Stroke`, `Add box`, `Add connector`, `Duplicate`,
-      `Edit text`, `Delete`, `Move`, `Undo / Redo`, `Clear`)
+      live editing tools (`New diagram`, `Stroke`, `Add box`, `Add line`, `Add connector`,
+      `Duplicate`, `Edit text`, `Rotate line`, `Resize`, `Bring forward` / `Send backward` /
+      `Bring to front` / `Send to back`, `Delete`, `Move`, `Undo / Redo`, `Clear`)
 - [x] Interactive expandable Roadmap drawer (desktop side drawer and mobile full-height sheet) with
       all five monospace stages and `Now` / `Next` / `Later` horizons
 - [x] Bottom status bar with tracked cell owners for the currently rendered window, `monospace-wasm`
@@ -51,8 +57,7 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Generate a diagram from a prompt (Spec 0006, PR #13; amended by Spec 0032): prompt bar,
       `POST /api/generate` Worker endpoint with server-side provider key, client validation with one
       repair round, telemetry badge with profile and effort, and a server-enforced **Profile**
-      selector (`luna-medium`, `luna-low`, `mini-low`); live in production since 2026-12-14 (profile
-      selector pending Wave 2 merge/deploy)
+      selector (`luna-medium`, `luna-low`, `mini-low`); live in production since 2026-12-14
 - [x] Viewport-sized render window with scroll re-rendering, absolute cell rulers,
       negative-coordinate bounds and signed rulers, minimal auto-scroll after accepted generation,
       and complete-diagram text copy (Spec 0009, implemented after the 2026-12-18 manual checklist
@@ -72,8 +77,10 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 - [x] Delete the selected shape from the toolbar (`Delete`) as one undoable step (Spec 0019)
 - [x] Edit the selected box's multiline text via modal dialog (`Edit text` button or canvas
       double-click) with undo/redo (Spec 0020)
-- [x] Essential canvas and history keyboard shortcuts (Arrow move, `Delete`/`Backspace`,
-      `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` / `Ctrl+Y`, layered `Escape`) (Spec 0021)
+- [x] Essential canvas and history keyboard shortcuts (Arrow move, `Shift+Arrow` resize, `R` rotate
+      line, `PageUp`/`PageDown`/`Home`/`End` Z-order, `Delete`/`Backspace`, `Ctrl/Cmd+Z` /
+      `Ctrl/Cmd+Shift+Z` / `Ctrl+Y`, layered `Escape`) (Spec 0021; amended by Specs 0036, 0037,
+      and 0040)
 - [x] `Copy as Markdown` fenced text block (` ```text `) while keeping raw `.txt` download via
       `Save diagram as text` (Spec 0022)
 - [x] Iterative AI editing with `Modify`, `Add`, and `Replace` generation modes, sending
@@ -91,8 +98,23 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
   - [x] Choose a server-enforced generation profile and report profile/effort telemetry (Spec 0032)
   - [x] Edit a selected connector's endpoint anchors, exits, terminal tips, custom glyph and swapped
         ends (Spec 0033)
-- [x] Feedback-driven v7 (PR #94, merge `10b071c`): **Add box** anchors near the selected box
-      (Spec 0034) and starter prompt chips select **Replace** on a non-empty canvas (Spec 0035)
+- [x] Feedback-driven v7 (PR #94, merge `10b071c`; review follow-ups in `#95`): **Add box** anchors
+      near the selected box reading the live session shape (Spec 0034), starter prompt chips select
+      **Replace** on a non-empty canvas and reset back to **Modify** after that one-shot generation
+      succeeds (Spec 0035), and `buildAnchoredBox` signed-16-bit bounds fallback is covered by unit
+      tests
+- [x] Wave 3 editing parity (`#41`, Specs 0036–0040 — implemented on stacked branches; merge and
+      deploy pending):
+  - [x] Resize selected boxes and lines via contextual toolbar controls and `Shift+Arrow`
+        (Spec 0036)
+  - [x] Add centered vertical lines (`Add line`) and rotate lines via toolbar button or `R`
+        (Spec 0037)
+  - [x] Attach free connector endpoints or retarget attached endpoints to boxes and lines via canvas
+        pick mode (Spec 0038)
+  - [x] Move free connector endpoints and edit attached endpoint offsets, `Out` standoff, and
+        **Reset** (Spec 0039)
+  - [x] Reorder shape Z-layers via toolbar buttons (`Bring forward`, `Send backward`,
+        `Bring to front`, `Send to back`) and `PageUp`/`PageDown`/`Home`/`End` shortcuts (Spec 0040)
 
 ## Unified Journey Progress
 
@@ -113,19 +135,23 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 Specs 0018–0035 are merged and live in production: Wave 2 (Specs 0026–0033: empty start and
 autosave, stroke, generation mutation lock, negative-coordinate scrolling, auto-scroll after
 generation, server-enforced profiles, and the connector endpoint editor) landed on 2026-12-19, and
-v7 (Specs 0034–0035) ships the first feedback-driven follow-up. Next on the roadmap: drag move
-`#39`, drag resize `#40`, and remaining editing commands `#41` (z-order, rotate line, reset/move
-endpoint, and more); latency measurement `#21` stays in Later and is not prioritized.
+v7 (Specs 0034–0035) ships the first feedback-driven follow-up. Wave 3 (`#41`, Specs 0036–0040, plus
+`#95` review follow-ups) completes manual UI coverage across the 19 interactive `monospace-editing`
+commands (alongside generation-only `import`, covering all 20) on stacked branches pending merge and
+deploy. Post-hackathon next milestones focus on direct mouse editing and UX polish: drag move
+(`#39`), drag resize (`#40`), drag connector endpoints, keyboard ergonomics/terminal parity, and
+canvas UX polish; latency measurement (`#21`) stays in Later and is not prioritized.
 
 ## Next 1 Milestone
 
-- **Goal:** Submit Monospace Studio on the Merry Shipmas web page before the deadline, filling in
-  the `learned` answer from testing feedback, then keep polishing roadmap follow-ups if time
-  remains.
+- **Goal:** Merge and deploy Wave 3 (`#95` + `#41`, Specs 0036–0040), submit Monospace Studio on the
+  Merry Shipmas web page before the deadline filling in the `learned` answer from testing feedback,
+  and then start post-hackathon direct mouse editing (`#39`, `#40`).
 - **User signal behind it:** `v7` is live in production answering two fresh builder notes (Add box
-  placement and clean starter examples); the feedback loop is complete (2 given, 5 received, 1
-  change logged) and only the human-only final submission is left.
-- **Done when:** The `learned` submission answer is saved on the web, the final Submit button is
-  pressed by the builder before `Mon 21 Dec 04:59` local (`2026-12-21T07:59:00Z`), and
-  `NEXT-30-DAYS.md` is filled in. Follow-ups `#39`, `#40` and `#41` are planned after that; `#21` is
-  not prioritized.
+  placement and clean starter examples), and Wave 3 closes `#41` with full manual editing parity
+  across boxes, lines, connectors, and Z-order; only merging/deploying Wave 3 and the human-only
+  final submission remain for the hackathon.
+- **Done when:** Wave 3 is merged and verified, the `learned` submission answer is saved on the web,
+  the final Submit button is pressed by the builder before `Mon 21 Dec 04:59` local
+  (`2026-12-21T07:59:00Z`), and `NEXT-30-DAYS.md` is filled in. Post-hackathon follow-ups `#39`,
+  `#40`, and UX polish come next; `#21` stays in Later.
