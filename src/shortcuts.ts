@@ -26,6 +26,7 @@ export interface ToolbarShortcutLabels {
   moveRight: string;
   delete: string;
   editText: string;
+  rotateLine: string;
   undo: string;
   redo: string;
 }
@@ -46,6 +47,7 @@ export function getToolbarShortcutLabels(isApple: boolean): ToolbarShortcutLabel
     moveRight: "→",
     delete: isApple ? "⌫" : "Del",
     editText: "Enter",
+    rotateLine: "R",
     undo: isApple ? "⌘Z" : "Ctrl+Z",
     redo: isApple ? "⌘⇧Z" : "Ctrl+Y",
   };

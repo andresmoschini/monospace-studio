@@ -603,6 +603,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
       moveRight: "→",
       delete: "⌫",
       editText: "Enter",
+      rotateLine: "R",
       undo: "⌘Z",
       redo: "⌘⇧Z",
     });

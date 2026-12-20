@@ -6,9 +6,11 @@ import type {
   DescriptionShape,
 } from "../session/diagram-session.ts";
 import {
+  LINE_LEN,
   buildAnchoredBox,
   buildAttachedConnector,
   buildCenteredBox,
+  buildCenteredLine,
   buildDuplicateShape,
   canDuplicateShape,
 } from "./create-shape.ts";
@@ -105,6 +107,53 @@ describe("manual shape creation helpers (spec 0025)", () => {
     expect(buildCenteredBox({ x: -20, y: -20, width: 4, height: 2 })).toMatchObject({
       at: { x: 0, y: 0 },
     });
+  });
+
+  it("0037-A1: buildCenteredLine places a vertical light line of length 5 centered in the viewport, supporting negative origins and 16-bit bounds", () => {
+    const window = { x: 0, y: 0, width: 100, height: 50 };
+    const first = buildCenteredLine(window);
+    expect(first).toEqual({
+      kind: "line",
+      at: { x: 49, y: 22 },
+      len: LINE_LEN,
+      orientation: "vertical",
+      stroke: "light",
+    });
+    expect(LINE_LEN).toBe(5);
+    expect(buildCenteredLine(window)).toEqual(first);
+    expect(buildCenteredLine({ x: 20, y: 10, width: 100, height: 50 })).toMatchObject({
+      at: { x: 69, y: 32 },
+    });
+    expect(buildCenteredLine({ x: -50, y: -30, width: 100, height: 50 })).toMatchObject({
+      at: { x: -1, y: -8 },
+    });
+    expect(buildCenteredLine({ x: 32_760, y: 32_760, width: 100, height: 50 })).toMatchObject({
+      at: { x: 32_767, y: 32_762 },
+    });
+    expect(buildCenteredLine({ x: -32_768, y: -32_768, width: 1, height: 1 })).toMatchObject({
+      at: { x: -32_768, y: -32_768 },
+    });
+
+    const session = MonospaceSession.open(JSON.stringify({ next_id: 1, shapes: [] }));
+    try {
+      const id = session.perform({
+        kind: "add",
+        shape: buildCenteredLine({ x: -10, y: -10, width: 20, height: 20 }),
+      });
+      expect(id).toBe(1);
+      expect(session.describe().shapes).toEqual([
+        {
+          kind: "line",
+          id: 1,
+          at: { x: -1, y: -3 },
+          len: 5,
+          orientation: "vertical",
+          stroke: "light",
+        },
+      ]);
+    } finally {
+      session.free();
+    }
   });
 
   it("0034-A1: buildAnchoredBox places an 11x3 light box one empty row below the selected box, clamped and flipped above at the lower bound", () => {
