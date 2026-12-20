@@ -5,9 +5,10 @@ without jumping into code prematurely.
 
 ## Step 1A — Scoped Research & Findings
 
-1. **Delegate cross-file discovery** to read-only `research` subagents (fast model tier for broad
-   file/test scans; strong model tier for subtle architecture/state comparisons) so the
-   coordinator's context stays clean.
+1. **Delegate cross-file discovery** to read-only research/explore subagents available in your
+   harness (fast/cheap model tier for broad file/test scans; strong model tier for subtle
+   architecture/state comparisons) so the coordinator's context stays clean. _Gemini harness
+   example: read-only `research` subagents._
 2. Collect **verified facts** before forming opinions:
    - Current repository state (`main`, open PR stack, relevant open GitHub issues/trackers).
    - Existing specs, contracts, and acceptance criteria (`NNNN-A<n>`) that overlap with or constrain
@@ -36,8 +37,9 @@ Do **not** silently invent product, UX, scope, or architecture decisions. After 
    - Live/external verification cut policy (what to do if an external credential or service check
      cannot run unattended).
 3. **How to run the interview:**
-   - Use `ask_question` for crisp multiple-choice forks (2–4 questions per round), or concise
-     numbered questions with a **recommended default** on each item.
+   - Use your harness's question/multiple-choice tool for crisp forks (2–4 questions per round), or
+     concise numbered questions with a **recommended default** on each item. _Gemini harness
+     example: `ask_question`._
    - Keep rounds tight (1–2 rounds max); never ask trivia you can verify from the codebase.
    - **Low-time / default-driven shortcut:** if the maintainer explicitly states they have no time
      for decisions (or wants strict parity with an existing reference such as a TUI/spec), present

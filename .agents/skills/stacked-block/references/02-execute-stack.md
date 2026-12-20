@@ -33,14 +33,16 @@ Keep the coordinator lightweight — do **not** read large source files or run m
 loops in the coordinator thread.
 
 1. **Sequential write execution:** stacked branches share one working tree. **Never** run two write
-   subagents in parallel. (Parallel read-only `research` subagents are fine.)
-2. **One branch per fresh subagent:** invoke `TypeName: "self"`, `Workspace: "inherit"`.
-3. **Model tiering:**
-   - **Light/fast tier** (`flash` / Helium): mechanical or tightly bounded branches (branch 0 spec
-     copy, docs catch-up, isolated single-command UI controls).
-   - **Strong tier** (`pro` / Neon): complex branches (prior test migrations, async / streams,
-     global keyboard / Escape precedence, state machines, Worker / API contracts, WASM type
-     friction, rebase conflict resolution).
+   subagents in parallel. (Parallel read-only research/explore subagents are fine.)
+2. **One branch per fresh subagent:** use the subagent mechanism available in your harness, with a
+   fresh self-contained subagent per branch that inherits the working tree. _Gemini harness example:
+   `invoke_subagent` with `TypeName: "self"`, `Workspace: "inherit"`._
+3. **Model tiering:** pick the fast/cheap and strong tiers available in your current harness.
+   - **Light/fast tier** (Gemini harness: `flash` / Helium): mechanical or tightly bounded branches
+     (branch 0 spec copy, docs catch-up, isolated single-command UI controls).
+   - **Strong tier** (Gemini harness: `pro` / Neon): complex branches (prior test migrations, async
+     / streams, global keyboard / Escape precedence, state machines, Worker / API contracts, WASM
+     type friction, rebase conflict resolution).
    - **Auto-escalation:** if a fast-tier subagent fails the full gate (`npm run check`) **2
      consecutive times** on the same step, gets stuck on migrated tests, or hits ambiguity/rebase
      conflicts, dispatch a fresh strong-tier subagent to finish that branch without dumping raw logs
@@ -52,8 +54,9 @@ loops in the coordinator thread.
    - Applicable risk/gotcha notes from `02-dudas-abiertas.md`.
    - Exact issue links (`Closes #N`, `Refs #T` — never invent numbers).
    - Required compact handoff format (≤10 lines).
-5. **Single-agent fallback:** if `invoke_subagent` is unavailable, execute the exact same sequential
-   branch-by-branch loop directly, reading only the active branch's spec and touched files.
+5. **Single-agent fallback:** if subagent invocation is unavailable in your harness (for Gemini,
+   when `invoke_subagent` is unavailable), execute the exact same sequential branch-by-branch loop
+   directly, reading only the active branch's spec and touched files.
 
 ## Step 3 — Per-Branch Implementation & Commit Protocol
 

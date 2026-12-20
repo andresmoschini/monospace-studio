@@ -27,14 +27,15 @@ gh pr list --state open --json number,title,headRefName,baseRefName,url
 ## Step 2 — Bottom-Up Per-PR Loop (No Intermediate Rebase)
 
 For each PR with actionable feedback, going bottom-up from `branch_0` to `branch_N`, dispatch **two
-fresh, distinct subagents in sequence** (`TypeName: "self"`, `Workspace: "inherit"`). Never run two
-write subagents in parallel.
+fresh, distinct subagents in sequence** using your harness's subagent mechanism. _Gemini harness
+example: invoke subagents with `TypeName: "self"`, `Workspace: "inherit"`._ Never run two write
+subagents in parallel.
 
 ### Subagent A — Implementer
 
-- Model tier: fast tier (`flash` / Helium) for docs/copy/mechanical tweaks; strong tier (`pro` /
-  Neon) for architecture, state, async, WASM, or migrated tests. Escalate fast → strong after 2
-  consecutive gate failures or ambiguity.
+- Model tier: use the fast tier for docs/copy/mechanical tweaks and the strong tier for
+  architecture, state, async, WASM, or migrated tests (Gemini harness: fast = `flash` / Helium,
+  strong = `pro` / Neon). Escalate fast → strong after 2 consecutive gate failures or ambiguity.
 - Rules:
   1. `git checkout <branch>` — **do NOT rebase** onto lower branches in this step.
   2. Evaluate every unresolved thread against the spec, `AGENTS.md`, and code:
@@ -52,8 +53,8 @@ write subagents in parallel.
 
 ### Subagent B — Independent Reviewer
 
-- Always a **fresh, separate subagent** (never the implementer). Use strong tier (`pro` / Neon) by
-  default; fast tier only for trivial docs-only PRs.
+- Always a **fresh, separate subagent** (never the implementer). Use the strong tier by default
+  (Gemini harness: `pro` / Neon); fast tier only for trivial docs-only PRs.
 - Inspect `git log <OLD_SHA>..HEAD`, `git diff <OLD_SHA>..HEAD`, and **all** threads on the PR (both
   newly resolved and any still open).
 - Audit 5 mandatory checks:
@@ -75,8 +76,8 @@ next PR.)_
 Only after **every** PR with feedback finishes Step 2:
 
 - `branch_0` (based on `main`) needs no rebase unless `main` moved.
-- Delegate bottom-up for `i = 1..N` to a fresh strong-tier (`pro` / Neon) subagent (one subagent per
-  branch if conflicts are non-trivial):
+- Delegate bottom-up for `i = 1..N` to a fresh strong-tier subagent (Gemini harness: `pro` / Neon;
+  one subagent per branch if conflicts are non-trivial):
   1. `git checkout <branch_i>`
   2. `git rebase --onto <branch_{i-1}> <OLD_SHA_of_branch_{i-1}> <branch_i>`
   3. Resolve any conflicts preserving both consolidated lower-branch fixes and `<branch_i>`'s
