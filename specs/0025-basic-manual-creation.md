@@ -51,8 +51,9 @@ no upstream changes and no expansion of `DiagramSession`'s method surface:
   - Clicking an empty cell, a non-box shape, or the same box again does **not** mutate the session.
   - Clicking **Add connector** again, pressing `Escape`, opening a file, clearing, or generating
     exits pick mode without mutating the session.
-  - **Extended `Escape` precedence** (extending spec 0021):
-    `Text editor modal (0020) > Add connector mode (0025) > RoadmapDrawer > clear selection`.
+  - **Extended `Escape` precedence** (extending spec 0021; shared with spec 0038 endpoint pick
+    mode):
+    `New diagram modal (0026) > Text editor modal (0020) > Active pick mode (Add connector 0025 or Endpoint attach/retarget 0038) > RoadmapDrawer > clear selection`.
 - **Duplicate**:
   - Button **Duplicate** in Edit toolbar, enabled only when an active session has a selected shape
     for which `canDuplicateShape(shape)` is `true`.
@@ -87,6 +88,7 @@ Issue: #65 (tracker #70).
 
 - Freeform dragging to create shapes or resizing new boxes on creation (`Add line` was added by spec
   0037).
-- Re-attaching, detaching, or manually editing connector endpoints (issue #41).
+- Re-attaching, detaching, or manually editing connector endpoints (handled by specs 0033 and 0038;
+  **Add connector** remains box-only).
 - Duplicating attached connectors.
 - Standalone text-only tool (`monospace#492`).

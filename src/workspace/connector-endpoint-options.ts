@@ -2,6 +2,7 @@ import type {
   Anchor,
   Command,
   DescriptionConnectorShape,
+  DescriptionShape,
   Direction,
   End,
   Terminal,
@@ -99,6 +100,24 @@ const TIP_OPTIONS: readonly TipOption[] = [
 
 export function endpointKind(endpoint: ConnectorEndpoint): "reference" | "point" {
   return endpoint.at.kind;
+}
+
+export function isAttachableTargetShape(shape: DescriptionShape): boolean {
+  return shape.kind === "box" || shape.kind === "line";
+}
+
+const OPPOSITE_ANCHOR: Record<ConnectorDirection, ConnectorAnchor> = {
+  right: "left",
+  left: "right",
+  down: "top",
+  up: "bottom",
+};
+
+export function defaultAttachAnchor(endpoint: ConnectorEndpoint): ConnectorAnchor {
+  if (endpoint.at.kind === "reference") {
+    return endpoint.at.anchor;
+  }
+  return endpoint.leaving === undefined ? "left" : OPPOSITE_ANCHOR[endpoint.leaving];
 }
 
 export function endpointSummary(endpoint: ConnectorEndpoint): string {
