@@ -371,7 +371,7 @@ Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands
 - `src/editing/create-shape.ts` adds `buildCenteredLine` (length-5 vertical light line centered in
   the current window within signed 16-bit bounds) alongside `buildCenteredBox`, `buildAnchoredBox`
   (reading the live selected shape via `findShape(session, selectedShapeId)` in `App.tsx`),
-  `buildConnector`, and `buildDuplicateShape`.
+  `buildAttachedConnector`, `canDuplicateShape`, and `buildDuplicateShape`.
 - `src/editing/resize-shape.ts` provides `canResizeShape`, `lineResizeDelta`, `resizeDeltaForKey`,
   and `buildResizeCommand` backing contextual `W−`/`W+`/`H−`/`H+` (box) and `Len−`/`Len+` (line)
   controls in `Toolbar.tsx` plus `Shift+Arrow` shortcuts.
