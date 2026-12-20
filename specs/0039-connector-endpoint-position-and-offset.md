@@ -1,7 +1,7 @@
 ---
 id: 0039
 title: Connector endpoint position, offset, standoff, and reset
-status: draft
+status: implemented
 ---
 
 # 0039 — Connector endpoint position, offset, standoff, and reset
@@ -29,9 +29,9 @@ keys.
     - Render four compact directional offset buttons (`←`, `↑`, `→`, `↓`) with accessible labels
       (`Offset From endpoint left/up/right/down` and `Offset To endpoint left/up/right/down`)
       dispatching `{ kind: "moveEndpoint", id, end, by, out: 0 }`.
-    - Render standoff controls: `Out −` (`Decrease From/To standoff`,
+    - Render standoff controls: `Out −` (`aria-label` `Out − (Decrease From/To standoff)`,
       `by: { dx: 0, dy: 0 }, out: -1`, disabled when `endpointOut(endpoint) === 0 || disabled`) and
-      `Out +` (`Increase From/To standoff`, `by: { dx: 0, dy: 0 }, out: 1`).
+      `Out +` (`aria-label` `Out + (Increase From/To standoff)`, `by: { dx: 0, dy: 0 }, out: 1`).
     - Render a **Reset** button (`Reset From endpoint` / `Reset To endpoint`), enabled strictly when
       `canResetEndpoint(endpoint) && !disabled`, dispatching `{ kind: "resetEndpoint", id, end }`.
 - **Keyboard non-interference (`src/App.tsx`)**:

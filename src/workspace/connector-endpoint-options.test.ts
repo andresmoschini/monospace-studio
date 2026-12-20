@@ -6,10 +6,15 @@ import {
   buildHangCommand,
   buildDetachAndHangCommands,
   buildInvertTerminalsCommand,
+  buildMoveEndpointCommand,
+  buildResetEndpointCommand,
   buildSetEndpointLeavingCommand,
   buildSetEndpointTerminalCommand,
+  canResetEndpoint,
   defaultAttachAnchor,
   endpointKind,
+  endpointOffset,
+  endpointOut,
   endpointSummary,
   EXIT_OPTIONS,
   isAttachableTargetShape,
@@ -210,5 +215,96 @@ describe("connector attach and retarget helpers (spec 0038)", () => {
     expect(defaultAttachAnchor(referenceEndpoint(1, "right"))).toBe("right");
     expect(defaultAttachAnchor(referenceEndpoint(1, "bottom"))).toBe("bottom");
     expect(defaultAttachAnchor(referenceEndpoint(1, "left"))).toBe("left");
+  });
+});
+
+describe("connector endpoint position and offset helpers (spec 0039)", () => {
+  it("0039-A1 0039-A2: reads endpoint offset and non-negative standoff with zero defaults", () => {
+    const point = pointEndpoint(4, 2);
+    expect(endpointOffset(point)).toEqual({ dx: 0, dy: 0 });
+    expect(endpointOut(point)).toBe(0);
+
+    const plainRef = referenceEndpoint(1, "right");
+    expect(endpointOffset(plainRef)).toEqual({ dx: 0, dy: 0 });
+    expect(endpointOut(plainRef)).toBe(0);
+
+    const adjustedRef: DescriptionConnectorShape["from"] = {
+      at: { kind: "reference", shape: 1, anchor: "right", offset: { dx: -2, dy: 3 }, out: 4 },
+      terminal: { kind: "arm" },
+    };
+    const offset = endpointOffset(adjustedRef);
+    expect(offset).toEqual({ dx: -2, dy: 3 });
+    expect(offset).not.toBe(adjustedRef.at.kind === "reference" ? adjustedRef.at.offset : null);
+    expect(endpointOut(adjustedRef)).toBe(4);
+
+    const negativeOutRef: DescriptionConnectorShape["from"] = {
+      at: { kind: "reference", shape: 1, anchor: "right", out: -2 },
+      terminal: { kind: "arm" },
+    };
+    expect(endpointOut(negativeOutRef)).toBe(0);
+  });
+
+  it("0039-A3: enables reset only for reference endpoints with non-zero offset or standoff", () => {
+    expect(canResetEndpoint(pointEndpoint(4, 2))).toBe(false);
+    expect(canResetEndpoint(referenceEndpoint(1, "right"))).toBe(false);
+    expect(
+      canResetEndpoint({
+        at: { kind: "reference", shape: 1, anchor: "right", offset: { dx: 0, dy: 0 }, out: 0 },
+        terminal: { kind: "arm" },
+      }),
+    ).toBe(false);
+    expect(
+      canResetEndpoint({
+        at: { kind: "reference", shape: 1, anchor: "right", offset: { dx: 1, dy: 0 } },
+        terminal: { kind: "arm" },
+      }),
+    ).toBe(true);
+    expect(
+      canResetEndpoint({
+        at: { kind: "reference", shape: 1, anchor: "right", offset: { dx: 0, dy: -1 } },
+        terminal: { kind: "arm" },
+      }),
+    ).toBe(true);
+    expect(
+      canResetEndpoint({
+        at: { kind: "reference", shape: 1, anchor: "right", out: 2 },
+        terminal: { kind: "arm" },
+      }),
+    ).toBe(true);
+    expect(
+      canResetEndpoint({
+        at: { kind: "reference", shape: 1, anchor: "right", out: -1 },
+        terminal: { kind: "arm" },
+      }),
+    ).toBe(true);
+  });
+
+  it("0039-A1 0039-A2 0039-A3: builds exact moveEndpoint and resetEndpoint commands", () => {
+    expect(buildMoveEndpointCommand(5, "from", { dx: -1, dy: 0 }, 0)).toEqual({
+      kind: "moveEndpoint",
+      id: 5,
+      end: "from",
+      by: { dx: -1, dy: 0 },
+      out: 0,
+    });
+    expect(buildMoveEndpointCommand(5, "to", { dx: 0, dy: 0 }, 1)).toEqual({
+      kind: "moveEndpoint",
+      id: 5,
+      end: "to",
+      by: { dx: 0, dy: 0 },
+      out: 1,
+    });
+    expect(buildMoveEndpointCommand(5, "to", { dx: 0, dy: 0 }, -1)).toEqual({
+      kind: "moveEndpoint",
+      id: 5,
+      end: "to",
+      by: { dx: 0, dy: 0 },
+      out: -1,
+    });
+    expect(buildResetEndpointCommand(5, "from")).toEqual({
+      kind: "resetEndpoint",
+      id: 5,
+      end: "from",
+    });
   });
 });
