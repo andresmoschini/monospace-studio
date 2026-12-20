@@ -32,6 +32,8 @@ import {
   canDuplicateShape,
 } from "./editing/create-shape.ts";
 import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connector-commands.ts";
+import { buildResizeCommand, resizeDeltaForKey } from "./editing/resize-shape.ts";
+import type { ResizeDelta } from "./editing/resize-shape.ts";
 import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
 import {
   buildDetachEndpointCommand,
@@ -1432,6 +1434,31 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
+  // A recorded resize re-renders the same session into the current window
+  // (origin and scroll preserved) and clears the generation badge. A `null`
+  // return (e.g. at minimum box or line size) changed nothing: no re-render,
+  // no alert, nothing cleared.
+  function handleResizeShape(by: ResizeDelta): void {
+    if (!runUserMutation()) {
+      return;
+    }
+    const session = getSession();
+    if (session === null || selectedShapeId === null) {
+      return;
+    }
+    let touched: number | "whole" | null;
+    try {
+      touched = session.perform(buildResizeCommand(selectedShapeId, by));
+    } catch (error) {
+      showSessionActionError(error);
+      return;
+    }
+    if (touched === null) {
+      return;
+    }
+    settleRecordedStep(session, touched, "keep");
+  }
+
   function handleStrokeChange(stroke: string): void {
     if (!runUserMutation()) {
       return;
@@ -1837,6 +1864,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       ) {
         return;
       }
+      if (event.shiftKey) {
+        const session = getSession();
+        const shape = session === null ? null : findShape(session, selectedShapeId);
+        const delta = shape === null ? null : resizeDeltaForKey(shape, key);
+        if (delta === null) {
+          return;
+        }
+        event.preventDefault();
+        handleResizeShape(delta);
+        return;
+      }
       event.preventDefault();
       if (key === "ArrowUp") handleMoveShape({ dx: 0, dy: -1 });
       else if (key === "ArrowDown") handleMoveShape({ dx: 0, dy: 1 });
@@ -2071,6 +2109,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             canRedo={canRedo}
             clearDisabled={clearDisabled}
             onMove={handleMoveShape}
+            onResize={handleResizeShape}
             onDelete={handleDeleteShape}
             onEditText={handleEditText}
             onAddBox={handleAddBox}

@@ -23,10 +23,15 @@ after toolbar clicks, and surface those bindings directly on the left Toolbar.
   when `RoadmapDrawer` acts as a full-screen mobile overlay (`roadmapOpen && isMobileViewport()`) or
   when `event.target` is inside `#roadmap-drawer`.
 - **Bindings** (inactive while the text editor modal from spec 0020 is open):
-  - `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` (without `Ctrl`, `Meta`, or `Alt`): when a
-    shape is selected (and not blocked by a mobile or focused `RoadmapDrawer`), calls
+  - `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` (without `Ctrl`, `Meta`, `Alt`, or `Shift`):
+    when a shape is selected (and not blocked by a mobile or focused `RoadmapDrawer`), calls
     `event.preventDefault()` and invokes the same 1-cell move path as spec 0008. When nothing is
     selected, does nothing and does not prevent default scrolling.
+  - `Shift+ArrowUp`, `Shift+ArrowDown`, `Shift+ArrowLeft`, `Shift+ArrowRight` (without `Ctrl`,
+    `Meta`, or `Alt`): amended by spec 0036 to resize the selected `box` in all four directions or
+    the selected `line` along its active orientation (calling `event.preventDefault()` when
+    handled), under the same guards and the spec 0029 mutation lock. Orthogonal `Shift+Arrow` on a
+    line and any `Shift+Arrow` on a connector or empty selection are silent no-ops.
   - `Delete` / `Backspace` (without `Ctrl`, `Meta`, or `Alt`): when a shape is selected (and not
     blocked by a mobile or focused `RoadmapDrawer`), calls `event.preventDefault()` and invokes the
     same delete path as spec 0019. When nothing is selected, no-op.
@@ -60,11 +65,12 @@ Issue: #58 (tracker #70).
 
 ## Acceptance criteria
 
-- A1: `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` move the selected shape by one cell via the
-  spec 0008 move handler and prevent default scroll when a shape is selected (including while the
-  desktop `RoadmapDrawer` panel is docked open); they are a no-op when nothing is selected, when
-  modifier keys are held, when the target is inside `#roadmap-drawer`, or when `RoadmapDrawer` is a
-  mobile overlay.
+- A1: Unmodified `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` move the selected shape by one cell
+  via the spec 0008 move handler and prevent default scroll when a shape is selected (including
+  while the desktop `RoadmapDrawer` panel is docked open); they are a no-op when nothing is
+  selected, when modifier keys (`Ctrl`, `Meta`, `Alt`, or `Shift`) are held (with `Shift+Arrow`
+  reserved for resizing per spec 0036), when the target is inside `#roadmap-drawer`, or when
+  `RoadmapDrawer` is a mobile overlay.
 - A2: `Delete` and `Backspace` delete the selected shape via the spec 0019 delete handler when a
   shape is selected (including while the desktop `RoadmapDrawer` panel is docked open); they are a
   no-op when nothing is selected, when modifier keys are held, when the target is inside
