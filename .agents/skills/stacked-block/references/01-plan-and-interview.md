@@ -48,7 +48,8 @@ Do **not** silently invent product, UX, scope, or architecture decisions. After 
 
 ## Step 1C — Write the Dossier & Draft Specs
 
-Create `<drafts-root>/YYYY-MM-DD-<project>-<wave-slug>/` (outside the target repo) with:
+Create `<drafts-root>/YYYY-MM-DD-<project>-<wave-slug>/` (outside the target repo; see `SKILL.md`
+for the current default drafts root) with:
 
 ### `00-contexto-y-hallazgos.md`
 

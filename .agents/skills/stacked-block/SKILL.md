@@ -57,6 +57,10 @@ explicitly hands you an already-approved dossier and asks to execute directly.
 
 ## Standard Dossier Layout
 
+`<drafts-root>` is a directory outside the target repository. If it is not already known from the
+session or maintainer instructions, ask the maintainer. On the maintainer's PC at the time of
+writing, the default is `C:\Users\amoschini\projects\monospace-drafts\`.
+
 ```text
 <drafts-root>/YYYY-MM-DD-<project>-<wave-slug>/
 ├── 00-contexto-y-hallazgos.md      # Verified repo findings, affected specs/tests, out of scope
