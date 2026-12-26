@@ -94,7 +94,8 @@ Specifications live in `specs/` as `NNNN-slug.md` (start from `specs/0000-templa
 shape and both directions of traceability — every criterion of an `accepted` or `implemented` spec
 is cited by a test as `NNNN-A1`, and every citation in a test names a criterion that exists. Whether
 the criteria are the right ones is a reviewer's question; whether they exist and are cited is the
-gate's.
+gate's. Do not amend existing specifications as living documentation when behavior evolves: keep
+implemented specs as historical records and update `docs/architecture.md` as the consolidated state.
 
 ## Dependency policy
 
