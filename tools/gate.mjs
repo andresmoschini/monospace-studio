@@ -264,6 +264,8 @@ function main() {
       return runGate(args.slice(1));
     case "fix":
       return runFix();
+    case "verify":
+      return runVerify();
     case "setup":
       return runSetup();
     case undefined:
@@ -378,6 +380,21 @@ async function runFix() {
       `${remaining.join(", ")}\n`,
   );
   return 1;
+}
+
+/**
+ * Runs `fix` followed by `check`, propagating a non-zero exit code if either fails.
+ *
+ * @param {() => Promise<number>} [fixFn] Fix runner (overridable in tests).
+ * @param {() => Promise<number>} [checkFn] Check runner (overridable in tests).
+ * @returns {Promise<number>} The process exit code.
+ */
+export async function runVerify(fixFn = runFix, checkFn = runGate) {
+  const fixCode = await fixFn();
+  if (fixCode !== 0) {
+    return fixCode;
+  }
+  return checkFn();
 }
 
 /**
@@ -506,10 +523,11 @@ function printUsage() {
   console.log("  setup            Install the Node tooling the gate needs, from package-lock.json");
   console.log("  fix              Run every step of the gate that can fix what it finds");
   console.log("  check [step...]  Run every quality gate step (or only the named steps)");
+  console.log("  verify           Run `fix` followed by `check` (local/agent shortcut)");
   console.log("  help             Show this message");
   console.log();
   console.log(`Steps: ${GATE.map((step) => step.name).join(", ")}`);
   console.log();
   console.log("Every command above is also an npm script: `npm run setup`, `npm run fix`,");
-  console.log("`npm run check`.");
+  console.log("`npm run check`, `npm run verify`.");
 }

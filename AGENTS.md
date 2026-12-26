@@ -16,9 +16,10 @@ Follow the rules below in every session. Read other docs only when your task tou
 - Iterate with focused runs: `node tools/gate.mjs check <step...>` (subset in canonical order, never
   a substitute for the full gate), `npm run typecheck`, `npx vitest run <file>`, `npm test`,
   `npx eslint <files>`, `node --test tools/gate.test.mjs`, `npm run build`.
-- At commit and PR boundaries, run `npm run fix` before `npm run check`.
-- Report what actually ran: "the gate is green" applies only to `npm run check`, never to a focused
-  run.
+- At commit and PR boundaries, run `npm run verify` (runs `fix`, then `check`); CI and `pre-commit`
+  still run pure `npm run check`.
+- Report what actually ran: "the gate is green" applies only to `npm run check` (or a passing
+  `npm run verify`), never to a focused run.
 - Ask before adding any dependency (see `CONTRIBUTING.md` for pinning and release-age rules).
 
 ## Session hygiene

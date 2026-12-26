@@ -13,7 +13,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { FIX, GATE, selectGateSteps, usesNodeTooling } from "./gate.mjs";
+import { FIX, GATE, runVerify, selectGateSteps, usesNodeTooling } from "./gate.mjs";
 import { parseJson } from "./lib/process.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -137,16 +137,17 @@ test("every test file in the tree is one the test step reaches", () => {
   }
 });
 
-// Setup, check and fix have to keep the same name in the npm scripts and in the gate dispatch,
-// because CONTRIBUTING.md tells the reader to run `npm run check` while CI runs the gate itself.
-// The app scripts (`dev`, `build`, `test`) are focused runs and are not gate commands.
+// Setup, check, fix and verify have to keep the same name in the npm scripts and in the gate
+// dispatch, because CONTRIBUTING.md tells the reader to run `npm run check` / `npm run verify`
+// while CI runs the gate itself. The app scripts (`dev`, `build`, `test`) are focused runs and are
+// not gate commands.
 test("the gate's npm scripts are commands the gate dispatches", () => {
   const source = fs.readFileSync(path.join(ROOT, "tools", "gate.mjs"), "utf8");
   /** @type {{scripts: Record<string, string>}} */
   const packageJson = parseJson(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const scripts = packageJson.scripts;
 
-  for (const name of ["setup", "check", "fix"]) {
+  for (const name of ["setup", "check", "fix", "verify"]) {
     assert.match(
       scripts[name],
       new RegExp(`gate\\.mjs ${name}\\b`, "u"),
@@ -173,6 +174,9 @@ test("the gate's answer is the process's exit code", () => {
     0,
     "`gate.mjs help` should succeed, and say so through its exit code",
   );
+  assert.match(settled.stdout, /check \[step\.\.\.\]/u);
+  assert.match(settled.stdout, /\bverify\b/u);
+  assert.match(settled.stdout, /Steps:/u);
 
   const refused = spawnSync(
     process.execPath,
@@ -235,4 +239,51 @@ test("check [step...] runs a partial subset with warning and rejects unknown ste
   assert.equal(unknown.status, 1, "an unknown check step must exit non-zero");
   assert.match(unknown.stderr, /unknown check step\(s\): nonexistent/u);
   assert.match(unknown.stderr, /Available steps:/u);
+});
+
+test("verify runs fix followed by check and propagates non-zero exit codes", async () => {
+  /** @type {string[]} */
+  const order = [];
+  const ok = await runVerify(
+    () => {
+      order.push("fix");
+      return Promise.resolve(0);
+    },
+    () => {
+      order.push("check");
+      return Promise.resolve(0);
+    },
+  );
+  assert.equal(ok, 0);
+  assert.deepEqual(order, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const fixFailedOrder = [];
+  const fixFailed = await runVerify(
+    () => {
+      fixFailedOrder.push("fix");
+      return Promise.resolve(1);
+    },
+    () => {
+      fixFailedOrder.push("check");
+      return Promise.resolve(0);
+    },
+  );
+  assert.equal(fixFailed, 1);
+  assert.deepEqual(fixFailedOrder, ["fix"]);
+
+  /** @type {string[]} */
+  const checkFailedOrder = [];
+  const checkFailed = await runVerify(
+    () => {
+      checkFailedOrder.push("fix");
+      return Promise.resolve(0);
+    },
+    () => {
+      checkFailedOrder.push("check");
+      return Promise.resolve(2);
+    },
+  );
+  assert.equal(checkFailed, 2);
+  assert.deepEqual(checkFailedOrder, ["fix", "check"]);
 });
