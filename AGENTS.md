@@ -1,12 +1,16 @@
 # Monospace Studio — instructions for agents
 
-Follow the rules below in every session. Read other docs only when your task touches their area:
+Follow the rules below in every session. Rules live only in `AGENTS.md` and `CONTRIBUTING.md` (if
+they disagree, flag it in the first paragraph and ask; `CONTRIBUTING.md` governs meanwhile). Read
+other docs and skills only when your task touches their area:
 
-| When working on                                                 | Read                               |
-| --------------------------------------------------------------- | ---------------------------------- |
-| Gate steps, `tools/`, formatters, dependencies, hooks, or specs | `CONTRIBUTING.md`                  |
-| Merry Shipmas build week (planning, shipping, feedback, MCP)    | `docs/merry-shipmas.md`            |
-| Pull request body                                               | `.github/pull_request_template.md` |
+| When working on                                                        | Read                                    |
+| ---------------------------------------------------------------------- | --------------------------------------- |
+| Gate steps, `tools/`, formatters, dependencies, `.githooks/`, or specs | `CONTRIBUTING.md`                       |
+| Consolidated architecture and runtime state                            | `docs/architecture.md`                  |
+| Multi-PR feature blocks (plan, execute, review)                        | `.agents/skills/stacked-block/SKILL.md` |
+| Merry Shipmas build week (planning, shipping, feedback, MCP)           | `docs/merry-shipmas.md`                 |
+| Pull request body                                                      | `.github/pull_request_template.md`      |
 
 ## Gate and verification
 
@@ -41,6 +45,10 @@ Context cost scales quadratically with session length.
 
 ## Commits and stacks
 
+- **Change flow.** Default to one stage (`NNN-slug`, `Closes #NNN`) for _Two-Way Doors_ (reversible
+  fixes, refactors, incremental features). Use two stages (`NNN-slug-deciding` with `Refs #NNN` →
+  `NNN-slug-building` with `Closes #NNN`) only for _One-Way Doors_ (hard-to-reverse contracts or
+  upfront consensus), and `stacked-block` for planned multi-PR blocks.
 - **Atomic commits.** Conventional Commits, one unit of behavior per commit, each passing
   `npm run check` on its own so any commit can be bisected.
 - **Separate refactors from behavior.** Follow Kent Beck's order: _preparatory_ commits refactor
