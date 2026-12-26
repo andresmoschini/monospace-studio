@@ -13,7 +13,8 @@ Follow the rules below in every session. Read other docs only when your task tou
 - `npm run check` (`tools/gate.mjs`) is the single definition of green (pre-commit, CI, terminal).
   Never add a check outside it, and never commit with `--no-verify`.
 - After changing dependencies or the lockfile, run `npm run setup`.
-- Iterate with focused runs: `npm run typecheck`, `npx vitest run <file>`, `npm test`,
+- Iterate with focused runs: `node tools/gate.mjs check <step...>` (subset in canonical order, never
+  a substitute for the full gate), `npm run typecheck`, `npx vitest run <file>`, `npm test`,
   `npx eslint <files>`, `node --test tools/gate.test.mjs`, `npm run build`.
 - At commit and PR boundaries, run `npm run fix` before `npm run check`.
 - Report what actually ran: "the gate is green" applies only to `npm run check`, never to a focused

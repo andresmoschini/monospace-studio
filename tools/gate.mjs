@@ -215,6 +215,42 @@ if (isEntryPoint(process.argv[1], fileURLToPath(import.meta.url))) {
 }
 
 /**
+ * Resolves requested step names against `GATE`, returning the steps to run in canonical order and
+ * the names of the steps that were skipped.
+ *
+ * @param {string[]} requested Step names passed on the command line (empty means all steps).
+ * @returns {{selected: Step[], skipped: string[]} | {unknown: string[]}} Selected steps or the
+ *   unknown names that could not be matched.
+ */
+export function selectGateSteps(requested) {
+  if (requested.length === 0) {
+    return { selected: GATE, skipped: [] };
+  }
+
+  const known = new Set(GATE.map((step) => step.name));
+  const unknown = [...new Set(requested.filter((name) => !known.has(name)))];
+  if (unknown.length > 0) {
+    return { unknown };
+  }
+
+  const wanted = new Set(requested);
+  const selected = GATE.filter((step) => wanted.has(step.name));
+  const skipped = GATE.filter((step) => !wanted.has(step.name)).map((step) => step.name);
+  return { selected, skipped };
+}
+
+/**
+ * Whether any step in `steps` executes an npm-installed tool and therefore requires the
+ * lockfile-freshness guard.
+ *
+ * @param {Step[]} steps Steps about to run.
+ * @returns {boolean} Whether the Node tooling guard is needed.
+ */
+export function usesNodeTooling(steps) {
+  return steps.some((step) => step.action.kind === "tool");
+}
+
+/**
  * Reads the command and dispatches to it.
  *
  * @returns {Promise<number>} The process exit code.
@@ -225,7 +261,7 @@ function main() {
 
   switch (command) {
     case "check":
-      return runGate();
+      return runGate(args.slice(1));
     case "fix":
       return runFix();
     case "setup":
@@ -244,22 +280,36 @@ function main() {
 }
 
 /**
- * Runs every step of the gate and reports which ones failed.
+ * Runs every step of the gate (or a validated subset in canonical order) and reports which ones
+ * failed.
  *
+ * @param {string[]} [requestedSteps] Optional step names to run instead of the full gate.
  * @returns {Promise<number>} The process exit code.
  */
-async function runGate() {
+async function runGate(requestedSteps = []) {
+  const selection = selectGateSteps(requestedSteps);
+  if ("unknown" in selection) {
+    process.stderr.write(
+      `gate: unknown check step(s): ${selection.unknown.join(", ")}\n` +
+        `Available steps: ${GATE.map((step) => step.name).join(", ")}\n`,
+    );
+    return 1;
+  }
+
+  const { selected, skipped } = selection;
   const root = workspaceRoot();
 
-  const problem = nodeToolingState(root);
-  if (problem !== undefined) {
-    reportStaleTooling(problem, "Nothing was checked");
-    return 1;
+  if (usesNodeTooling(selected)) {
+    const problem = nodeToolingState(root);
+    if (problem !== undefined) {
+      reportStaleTooling(problem, "Nothing was checked");
+      return 1;
+    }
   }
 
   const failed = [];
 
-  for (const step of GATE) {
+  for (const step of selected) {
     console.log(`\n--- ${step.name} ---`);
     if (!(await run(root, step))) {
       failed.push(step.name);
@@ -267,13 +317,29 @@ async function runGate() {
   }
 
   if (failed.length === 0) {
-    console.log(`\nall ${GATE.length} checks passed`);
+    console.log(
+      skipped.length === 0
+        ? `\nall ${selected.length} checks passed`
+        : `\n${selected.length} selected check(s) passed`,
+    );
+    if (skipped.length > 0) {
+      console.log(`skipped (${skipped.length}): ${skipped.join(", ")}`);
+      console.log("warning: partial run — this does not replace the full `npm run check` gate");
+    }
     return 0;
   }
 
   process.stderr.write(
-    `\n${failed.length} of ${GATE.length} checks failed: ${failed.join(", ")}\n`,
+    skipped.length === 0
+      ? `\n${failed.length} of ${selected.length} checks failed: ${failed.join(", ")}\n`
+      : `\n${failed.length} of ${selected.length} selected check(s) failed: ${failed.join(", ")}\n`,
   );
+  if (skipped.length > 0) {
+    process.stderr.write(
+      `skipped (${skipped.length}): ${skipped.join(", ")}\n` +
+        "warning: partial run — this does not replace the full `npm run check` gate\n",
+    );
+  }
   return 1;
 }
 
@@ -437,11 +503,13 @@ function printUsage() {
   console.log("Usage: node tools/gate.mjs <command>");
   console.log();
   console.log("Commands:");
-  console.log("  check    Run every quality gate step; this is what CI runs, and what you run");
-  console.log("  fix      Run every step of the gate that can fix what it finds");
-  console.log("  setup    Install the Node tooling the gate needs, from package-lock.json");
-  console.log("  help     Show this message");
+  console.log("  setup            Install the Node tooling the gate needs, from package-lock.json");
+  console.log("  fix              Run every step of the gate that can fix what it finds");
+  console.log("  check [step...]  Run every quality gate step (or only the named steps)");
+  console.log("  help             Show this message");
   console.log();
-  console.log("Every command above is also an npm script: `npm run check`, `npm run fix`,");
-  console.log("`npm run setup`.");
+  console.log(`Steps: ${GATE.map((step) => step.name).join(", ")}`);
+  console.log();
+  console.log("Every command above is also an npm script: `npm run setup`, `npm run fix`,");
+  console.log("`npm run check`.");
 }

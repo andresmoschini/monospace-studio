@@ -13,7 +13,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { FIX, GATE } from "./gate.mjs";
+import { FIX, GATE, selectGateSteps, usesNodeTooling } from "./gate.mjs";
 import { parseJson } from "./lib/process.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -181,4 +181,58 @@ test("the gate's answer is the process's exit code", () => {
   );
 
   assert.equal(refused.status, 1, "a command the gate does not know must exit non-zero");
+});
+
+test("selectGateSteps deduplicates and preserves canonical GATE order", () => {
+  const all = selectGateSteps([]);
+  assert.ok("selected" in all);
+  assert.deepEqual(all.selected, GATE);
+  assert.deepEqual(all.skipped, []);
+
+  const subset = selectGateSteps(["build", "prettier", "build"]);
+  assert.ok("selected" in subset);
+  assert.deepEqual(
+    subset.selected.map((step) => step.name),
+    ["prettier", "build"],
+  );
+  assert.equal(subset.skipped.length, GATE.length - 2);
+  assert.ok(!subset.skipped.includes("prettier"));
+  assert.ok(!subset.skipped.includes("build"));
+
+  const invalid = selectGateSteps(["prettier", "nonexistent", "nonexistent"]);
+  assert.ok("unknown" in invalid);
+  assert.deepEqual(invalid.unknown, ["nonexistent"]);
+});
+
+test("usesNodeTooling is true only when a selected step invokes an npm tool", () => {
+  const pureOnly = selectGateSteps(["git-state", "spec", "gate-test"]);
+  assert.ok("selected" in pureOnly);
+  assert.equal(usesNodeTooling(pureOnly.selected), false);
+
+  const withTool = selectGateSteps(["spec", "prettier"]);
+  assert.ok("selected" in withTool);
+  assert.equal(usesNodeTooling(withTool.selected), true);
+});
+
+test("check [step...] runs a partial subset with warning and rejects unknown steps", () => {
+  const partial = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "tools", "gate.mjs"), "check", "spec"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+
+  assert.equal(partial.status, 0, "a passing single-step check should exit 0");
+  assert.match(partial.stdout, /--- spec ---/u);
+  assert.match(partial.stdout, /skipped \(\d+\):/u);
+  assert.match(partial.stdout, /partial run/u);
+
+  const unknown = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "tools", "gate.mjs"), "check", "nonexistent"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+
+  assert.equal(unknown.status, 1, "an unknown check step must exit non-zero");
+  assert.match(unknown.stderr, /unknown check step\(s\): nonexistent/u);
+  assert.match(unknown.stderr, /Available steps:/u);
 });
