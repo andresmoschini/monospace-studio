@@ -15,7 +15,7 @@
 # which is a worse failure than the one it prevents. See CONTRIBUTING.md.
 #
 # Installed by the agent SessionStart arrangements, which run
-# `git config core.hooksPath .claude/git-hooks`. So this does not run for
+# `git config core.hooksPath .githooks`. So this does not run for
 # someone working outside an agent session. That is deliberate: CI is the
 # enforcement boundary, and this hook is fast feedback rather than the
 # guarantee. See CONTRIBUTING.md, under The hooks.

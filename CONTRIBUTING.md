@@ -105,9 +105,9 @@ exists to hold that line, so it is not a step an agent takes on its own. When on
 
 ## The hooks
 
-Tracked hooks live in `.claude/git-hooks/`. They are installed by a local setting,
-`git config core.hooksPath .claude/git-hooks`, which is per-clone and never committed. Three
-SessionStart arrangements set it when an agent session opens: `.claude/settings.json` (Claude Code),
+Tracked hooks live in `.githooks/`. They are installed by a local setting,
+`git config core.hooksPath .githooks`, which is per-clone and never committed. Three SessionStart
+arrangements set it when an agent session opens: `.claude/settings.json` (Claude Code),
 `.agents/hooks.json` (Antigravity) and `.opencode/plugins/install-git-hooks.js` (OpenCode). Outside
 an agent session nothing installs them, which is deliberate: CI is the enforcement boundary, and a
 hook every contributor had to install by hand would be a rule nobody checked. OpenCode keeps one
