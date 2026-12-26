@@ -12,7 +12,8 @@
     "test": "vitest run",
     "setup": "node tools/gate.mjs setup",
     "check": "node tools/gate.mjs check",
-    "fix": "node tools/gate.mjs fix"
+    "fix": "node tools/gate.mjs fix",
+    "verify": "node tools/gate.mjs verify"
   },
   "dependencies": {
     "monospace-wasm": "https://github.com/andresmoschini/monospace/releases/download/v0.1.11/monospace-wasm-v0.1.11-bundler.tar.gz",

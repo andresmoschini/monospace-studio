@@ -13,7 +13,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { FIX, GATE } from "./gate.mjs";
+import { FIX, GATE, runVerify, selectGateSteps, usesNodeTooling } from "./gate.mjs";
 import { parseJson } from "./lib/process.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -137,16 +137,17 @@ test("every test file in the tree is one the test step reaches", () => {
   }
 });
 
-// Setup, check and fix have to keep the same name in the npm scripts and in the gate dispatch,
-// because CONTRIBUTING.md tells the reader to run `npm run check` while CI runs the gate itself.
-// The app scripts (`dev`, `build`, `test`) are focused runs and are not gate commands.
+// Setup, check, fix and verify have to keep the same name in the npm scripts and in the gate
+// dispatch, because CONTRIBUTING.md tells the reader to run `npm run check` / `npm run verify`
+// while CI runs the gate itself. The app scripts (`dev`, `build`, `test`) are focused runs and are
+// not gate commands.
 test("the gate's npm scripts are commands the gate dispatches", () => {
   const source = fs.readFileSync(path.join(ROOT, "tools", "gate.mjs"), "utf8");
   /** @type {{scripts: Record<string, string>}} */
   const packageJson = parseJson(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const scripts = packageJson.scripts;
 
-  for (const name of ["setup", "check", "fix"]) {
+  for (const name of ["setup", "check", "fix", "verify"]) {
     assert.match(
       scripts[name],
       new RegExp(`gate\\.mjs ${name}\\b`, "u"),
@@ -173,6 +174,9 @@ test("the gate's answer is the process's exit code", () => {
     0,
     "`gate.mjs help` should succeed, and say so through its exit code",
   );
+  assert.match(settled.stdout, /check \[step\.\.\.\]/u);
+  assert.match(settled.stdout, /\bverify\b/u);
+  assert.match(settled.stdout, /Steps:/u);
 
   const refused = spawnSync(
     process.execPath,
@@ -181,4 +185,158 @@ test("the gate's answer is the process's exit code", () => {
   );
 
   assert.equal(refused.status, 1, "a command the gate does not know must exit non-zero");
+});
+
+test("selectGateSteps deduplicates and preserves canonical GATE order", () => {
+  const all = selectGateSteps([]);
+  assert.ok("selected" in all);
+  assert.deepEqual(all.selected, GATE);
+  assert.deepEqual(all.skipped, []);
+
+  const subset = selectGateSteps(["build", "prettier", "build"]);
+  assert.ok("selected" in subset);
+  assert.deepEqual(
+    subset.selected.map((step) => step.name),
+    ["prettier", "build"],
+  );
+  assert.equal(subset.skipped.length, GATE.length - 2);
+  assert.ok(!subset.skipped.includes("prettier"));
+  assert.ok(!subset.skipped.includes("build"));
+
+  const invalid = selectGateSteps(["prettier", "nonexistent", "nonexistent"]);
+  assert.ok("unknown" in invalid);
+  assert.deepEqual(invalid.unknown, ["nonexistent"]);
+});
+
+test("usesNodeTooling is true only when a selected step invokes an npm tool", () => {
+  const pureOnly = selectGateSteps(["git-state", "spec", "gate-test"]);
+  assert.ok("selected" in pureOnly);
+  assert.equal(usesNodeTooling(pureOnly.selected), false);
+
+  const withTool = selectGateSteps(["spec", "prettier"]);
+  assert.ok("selected" in withTool);
+  assert.equal(usesNodeTooling(withTool.selected), true);
+});
+
+test("check [step...] runs a partial subset with warning and rejects unknown steps", () => {
+  const partial = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "tools", "gate.mjs"), "check", "spec"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+
+  assert.equal(partial.status, 0, "a passing single-step check should exit 0");
+  assert.match(partial.stdout, /--- spec ---/u);
+  assert.match(partial.stdout, /skipped \(\d+\):/u);
+  assert.match(partial.stdout, /partial run/u);
+
+  const unknown = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "tools", "gate.mjs"), "check", "nonexistent"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+
+  assert.equal(unknown.status, 1, "an unknown check step must exit non-zero");
+  assert.match(unknown.stderr, /unknown check step\(s\): nonexistent/u);
+  assert.match(unknown.stderr, /Available steps:/u);
+});
+
+test("fix, verify and setup reject unexpected CLI arguments", () => {
+  for (const command of ["fix", "verify", "setup"]) {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(ROOT, "tools", "gate.mjs"), command, "prettier"],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+
+    assert.equal(result.status, 1, `\`gate.mjs ${command} prettier\` must exit non-zero`);
+    assert.match(
+      result.stderr,
+      new RegExp(`\`${command}\` takes no arguments \\(got: prettier\\)`, "u"),
+    );
+  }
+});
+
+test("verify runs fix followed by check and propagates non-zero exit codes", async () => {
+  const freshTooling = () => undefined;
+
+  /** @type {string[]} */
+  const order = [];
+  const ok = await runVerify(
+    () => {
+      order.push("fix");
+      return Promise.resolve(0);
+    },
+    () => {
+      order.push("check");
+      return Promise.resolve(0);
+    },
+    freshTooling,
+  );
+  assert.equal(ok, 0);
+  assert.deepEqual(order, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const fixFailedOrder = [];
+  const fixFailed = await runVerify(
+    () => {
+      fixFailedOrder.push("fix");
+      return Promise.resolve(1);
+    },
+    () => {
+      fixFailedOrder.push("check");
+      return Promise.resolve(0);
+    },
+    freshTooling,
+  );
+  assert.equal(fixFailed, 1);
+  assert.deepEqual(fixFailedOrder, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const bothFailedOrder = [];
+  const bothFailed = await runVerify(
+    () => {
+      bothFailedOrder.push("fix");
+      return Promise.resolve(1);
+    },
+    () => {
+      bothFailedOrder.push("check");
+      return Promise.resolve(2);
+    },
+    freshTooling,
+  );
+  assert.equal(bothFailed, 2);
+  assert.deepEqual(bothFailedOrder, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const checkFailedOrder = [];
+  const checkFailed = await runVerify(
+    () => {
+      checkFailedOrder.push("fix");
+      return Promise.resolve(0);
+    },
+    () => {
+      checkFailedOrder.push("check");
+      return Promise.resolve(2);
+    },
+    freshTooling,
+  );
+  assert.equal(checkFailed, 2);
+  assert.deepEqual(checkFailedOrder, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const staleOrder = [];
+  const stale = await runVerify(
+    () => {
+      staleOrder.push("fix");
+      return Promise.resolve(0);
+    },
+    () => {
+      staleOrder.push("check");
+      return Promise.resolve(0);
+    },
+    () => "gate: the Node tooling is not installed.",
+  );
+  assert.equal(stale, 1);
+  assert.deepEqual(staleOrder, []);
 });

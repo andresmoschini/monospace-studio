@@ -1,23 +1,29 @@
 # Monospace Studio — instructions for agents
 
-Follow the rules below in every session. Read other docs only when your task touches their area:
+Follow the rules below in every session. Rules live only in `AGENTS.md` and `CONTRIBUTING.md` (if
+they disagree, flag it in the first paragraph and ask; `CONTRIBUTING.md` governs meanwhile). Read
+other docs and skills only when your task touches their area:
 
-| When working on                                                 | Read                               |
-| --------------------------------------------------------------- | ---------------------------------- |
-| Gate steps, `tools/`, formatters, dependencies, hooks, or specs | `CONTRIBUTING.md`                  |
-| Merry Shipmas build week (planning, shipping, feedback, MCP)    | `docs/merry-shipmas.md`            |
-| Pull request body                                               | `.github/pull_request_template.md` |
+| When working on                                                        | Read                                    |
+| ---------------------------------------------------------------------- | --------------------------------------- |
+| Gate steps, `tools/`, formatters, dependencies, `.githooks/`, or specs | `CONTRIBUTING.md`                       |
+| Consolidated architecture and runtime state                            | `docs/architecture.md`                  |
+| Multi-PR feature blocks (plan, execute, review)                        | `.agents/skills/stacked-block/SKILL.md` |
+| Merry Shipmas build week (planning, shipping, feedback, MCP)           | `docs/merry-shipmas.md`                 |
+| Pull request body                                                      | `.github/pull_request_template.md`      |
 
 ## Gate and verification
 
 - `npm run check` (`tools/gate.mjs`) is the single definition of green (pre-commit, CI, terminal).
   Never add a check outside it, and never commit with `--no-verify`.
 - After changing dependencies or the lockfile, run `npm run setup`.
-- Iterate with focused runs: `npm run typecheck`, `npx vitest run <file>`, `npm test`,
+- Iterate with focused runs: `node tools/gate.mjs check <step...>` (subset in canonical order, never
+  a substitute for the full gate), `npm run typecheck`, `npx vitest run <file>`, `npm test`,
   `npx eslint <files>`, `node --test tools/gate.test.mjs`, `npm run build`.
-- At commit and PR boundaries, run `npm run fix` before `npm run check`.
-- Report what actually ran: "the gate is green" applies only to `npm run check`, never to a focused
-  run.
+- At commit and PR boundaries, run `npm run verify` (runs `fix`, then `check`); CI and `pre-commit`
+  still run pure `npm run check`.
+- Report what actually ran: "the gate is green" applies only to `npm run check` (or a passing
+  `npm run verify`), never to a focused run.
 - Ask before adding any dependency (see `CONTRIBUTING.md` for pinning and release-age rules).
 
 ## Session hygiene
@@ -39,6 +45,10 @@ Context cost scales quadratically with session length.
 
 ## Commits and stacks
 
+- **Change flow.** Default to one stage (`NNN-slug`, `Closes #NNN`) for _Two-Way Doors_ (reversible
+  fixes, refactors, incremental features). Use two stages (`NNN-slug-deciding` with `Refs #NNN` →
+  `NNN-slug-building` with `Closes #NNN`) only for _One-Way Doors_ (hard-to-reverse contracts or
+  upfront consensus), and `stacked-block` for planned multi-PR blocks.
 - **Atomic commits.** Conventional Commits, one unit of behavior per commit, each passing
   `npm run check` on its own so any commit can be bisected.
 - **Separate refactors from behavior.** Follow Kent Beck's order: _preparatory_ commits refactor

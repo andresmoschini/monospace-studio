@@ -35,13 +35,20 @@ npm run typecheck # the TypeScript checks, on their own
 npm test          # the app tests, on their own
 npm run fix       # every fixer the gate has, in order
 npm run check     # the whole gate; this is what CI runs and what you run before committing
+npm run verify    # run fix, then check (local/agent shortcut; CI and pre-commit run check)
+node tools/gate.mjs check <step...> # run a subset of gate steps in canonical order (local only)
 ```
 
 ## The quality gate
 
 `tools/gate.mjs` is the single definition of green. CI runs `npm run check` and nothing else, and
-the `pre-commit` hook runs the same command, so the two cannot disagree. Every step runs even after
-a failure, and a step passes or fails on its exit code alone.
+the `pre-commit` hook runs the same command, so the two cannot disagree. Locally, `npm run verify`
+runs `fix` followed by `check` (short-circuiting only on missing or stale Node tooling, so `check`
+still surfaces every remaining failure after an unfixable lint error) and returns non-zero if either
+phase fails. Every step runs even after a failure, and a step passes or fails on its exit code
+alone. Passing step names to `check` (`node tools/gate.mjs check <step...>` or
+`npm run check -- <step...>`) runs only those steps in their canonical `GATE` order, lists the
+skipped steps, and warns that a partial run does not replace the full gate.
 
 | Step           | What it runs                                                     | What it owns                                               |
 | -------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -88,7 +95,8 @@ Specifications live in `specs/` as `NNNN-slug.md` (start from `specs/0000-templa
 shape and both directions of traceability — every criterion of an `accepted` or `implemented` spec
 is cited by a test as `NNNN-A1`, and every citation in a test names a criterion that exists. Whether
 the criteria are the right ones is a reviewer's question; whether they exist and are cited is the
-gate's.
+gate's. Do not amend existing specifications as living documentation when behavior evolves: keep
+implemented specs as historical records and update `docs/architecture.md` as the consolidated state.
 
 ## Dependency policy
 
@@ -105,8 +113,8 @@ exists to hold that line, so it is not a step an agent takes on its own. When on
 
 ## The hooks
 
-Tracked hooks live in `.claude/git-hooks/`. They are installed by a local setting,
-`git config core.hooksPath .claude/git-hooks`, which is per-clone and never committed. Three
+Tracked hooks live in `.githooks/`. They are installed by a local setting,
+`git config --local core.hooksPath .githooks`, which is per-clone and never committed. Three
 SessionStart arrangements set it when an agent session opens: `.claude/settings.json` (Claude Code),
 `.agents/hooks.json` (Antigravity) and `.opencode/plugins/install-git-hooks.js` (OpenCode). Outside
 an agent session nothing installs them, which is deliberate: CI is the enforcement boundary, and a
@@ -118,10 +126,11 @@ plugin file per concern so a plugin that throws only takes its own behavior down
   checks the working tree, not the staged snapshot, so unstaged changes are verified as if they were
   being committed.
 - `commit-msg` first stamps a session trailer, then validates the message with commitlint. Claude
-  Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; OpenCode exports
+  Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; Antigravity exports
+  `ANTIGRAVITY_CONVERSATION_ID` (a UUID) and stamps `Antigravity-Conversation:`; OpenCode exports
   nothing, so `.opencode/plugins/session-trailer.js` injects `MONOSPACE_STUDIO_SESSION_ID` (an id
-  beginning `ses_`) and stamps `OpenCode-Session:`. Two keys because neither client's id resumes the
-  other's conversation. A missing or malformed id stamps nothing and never blocks a commit;
+  beginning `ses_`) and stamps `OpenCode-Session:`. Three keys because no client's id resumes
+  another's conversation. A missing or malformed id stamps nothing and never blocks a commit;
   `--if-exists doNothing` keeps `--amend` from being re-stamped.
 - `pre-merge-commit` refuses a merge commit on any branch but `main`; rebase instead. It only runs
   where the hooks are installed, so `.github/workflows/linear-history.yml` fails a pull request that
@@ -141,3 +150,10 @@ message in shared history fails CI, rebase rather than amend.
 
 Commits are atomic and history is linear; the rules, and how to keep a stack of branches in order,
 are in `AGENTS.md`, under Commits and stacks.
+
+## Pull requests and reviews
+
+Fill every section of `.github/pull_request_template.md`; write `None.` rather than deleting a
+section. Any GitHub review or review reply published by an agent begins with
+`_Review by: <tool> (<model>)_` on its first line so human reviewers can tell which tool and model
+authored each pass.

@@ -8,6 +8,10 @@
   ],
   "enabledManagers": ["npm", "github-actions", "nvm"],
   "minimumReleaseAge": "7 days",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true
+  },
   "packageRules": [
     {
       "description": "Automerge patch updates after CI passes",

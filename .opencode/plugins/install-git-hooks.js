@@ -29,7 +29,7 @@
 // `define(plugin) { return plugin }`. The import bought type-checking that no step in the gate
 // performs, and cost the whole plugin.
 
-const HOOKS_PATH = ".claude/git-hooks";
+const HOOKS_PATH = ".githooks";
 
 export default {
   id: "monospace-studio.git-hooks",
@@ -55,7 +55,7 @@ export default {
       // the gap it closes. The boundary that actually holds is CI.
       console.warn(
         `[monospace-studio] could not set core.hooksPath; commits from this session run no gate.\n` +
-          `  ${error}\n  Run: git config core.hooksPath ${HOOKS_PATH}`,
+          `  ${error}\n  Run: git config --local core.hooksPath ${HOOKS_PATH}`,
       );
     }
   },
