@@ -38,7 +38,7 @@ export default tseslint.config(
       "shared/**/*.ts",
       "worker/**/*.ts",
       "tools/**/*.mjs",
-      "*.config.ts",
+      "*.config.{ts,mjs}",
     ],
   })),
   {
@@ -47,7 +47,7 @@ export default tseslint.config(
       "shared/**/*.ts",
       "worker/**/*.ts",
       "tools/**/*.mjs",
-      "*.config.ts",
+      "*.config.{ts,mjs}",
     ],
     languageOptions: {
       parserOptions: { projectService: true },
@@ -64,7 +64,7 @@ export default tseslint.config(
   },
   {
     // The gate and its helpers, the Vite and Vitest configs: Node programs, not browser code.
-    files: ["tools/**/*.mjs", "*.config.ts"],
+    files: ["tools/**/*.mjs", "*.config.{ts,mjs}"],
     languageOptions: {
       globals: globals.node,
     },

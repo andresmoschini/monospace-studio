@@ -7,7 +7,6 @@
 Agentverse
 andresmoschini
 cacheinfo
-commitlintrc
 fieldsets
 fmax
 fmin
