@@ -145,8 +145,13 @@ plugin file per concern so a plugin that throws only takes its own behavior down
 ## Commits
 
 Conventional Commits (`feat:`, `fix:`, `chore:`, …), enforced by commitlint in the hook and in CI.
-Never commit with `--no-verify`: if the gate or the message check fails, fix what it named. If a
-message in shared history fails CI, rebase rather than amend.
+`commitlint.config.mjs` also rejects ASCII control characters other than line feed and carriage
+return — the bytes a PowerShell double-quoted backtick escape leaves behind. Never commit with
+`--no-verify`: if the gate or the message check fails, fix what it named. If a message in shared
+history fails CI, rebase rather than amend.
+
+In PowerShell, pass any message with backticks through a UTF-8 file (`git commit -F <file>`) or a
+single-quoted here-string (`@' ... '@`), never a double-quoted string.
 
 Commits are atomic and history is linear; the rules, and how to keep a stack of branches in order,
 are in `AGENTS.md`, under Commits and stacks.
@@ -157,3 +162,7 @@ Fill every section of `.github/pull_request_template.md`; write `None.` rather t
 section. Any GitHub review or review reply published by an agent begins with
 `_Review by: <tool> (<model>)_` on its first line so human reviewers can tell which tool and model
 authored each pass.
+
+In PowerShell, pass a pull request or review body that contains backticks through a UTF-8 file
+(`gh ... --body-file <file>`, `gh api --input <file.json>`) or a single-quoted here-string; a
+double-quoted string turns each backtick into an escape.
