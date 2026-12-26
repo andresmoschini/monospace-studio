@@ -251,6 +251,26 @@ export function usesNodeTooling(steps) {
 }
 
 /**
+ * Refuses extra CLI arguments on commands that accept none, so invocations such as `verify prettier`
+ * fail loudly instead of silently running the full suite.
+ *
+ * @param {string} command Command name.
+ * @param {string[]} extraArgs Arguments passed after `command`.
+ * @returns {boolean} Whether unexpected arguments were reported.
+ */
+function hasUnexpectedArgs(command, extraArgs) {
+  if (extraArgs.length === 0) {
+    return false;
+  }
+
+  process.stderr.write(
+    `gate: \`${command}\` takes no arguments (got: ${extraArgs.join(", ")})\n` +
+      `Only \`check\` accepts step names. Run \`node tools/gate.mjs help\` for usage.\n`,
+  );
+  return true;
+}
+
+/**
  * Reads the command and dispatches to it.
  *
  * @returns {Promise<number>} The process exit code.
@@ -258,16 +278,17 @@ export function usesNodeTooling(steps) {
 function main() {
   const args = process.argv.slice(2);
   const command = args[0];
+  const extraArgs = args.slice(1);
 
   switch (command) {
     case "check":
-      return runGate(args.slice(1));
+      return runGate(extraArgs);
     case "fix":
-      return runFix();
+      return hasUnexpectedArgs("fix", extraArgs) ? Promise.resolve(1) : runFix();
     case "verify":
-      return runVerify();
+      return hasUnexpectedArgs("verify", extraArgs) ? Promise.resolve(1) : runVerify();
     case "setup":
-      return runSetup();
+      return hasUnexpectedArgs("setup", extraArgs) ? Promise.resolve(1) : runSetup();
     case undefined:
     case "help":
     case "--help":

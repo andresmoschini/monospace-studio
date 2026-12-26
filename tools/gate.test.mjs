@@ -241,6 +241,22 @@ test("check [step...] runs a partial subset with warning and rejects unknown ste
   assert.match(unknown.stderr, /Available steps:/u);
 });
 
+test("fix, verify and setup reject unexpected CLI arguments", () => {
+  for (const command of ["fix", "verify", "setup"]) {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(ROOT, "tools", "gate.mjs"), command, "prettier"],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+
+    assert.equal(result.status, 1, `\`gate.mjs ${command} prettier\` must exit non-zero`);
+    assert.match(
+      result.stderr,
+      new RegExp(`\`${command}\` takes no arguments \\(got: prettier\\)`, "u"),
+    );
+  }
+});
+
 test("verify runs fix followed by check and propagates non-zero exit codes", async () => {
   /** @type {string[]} */
   const order = [];
