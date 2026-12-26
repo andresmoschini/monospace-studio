@@ -43,11 +43,12 @@ node tools/gate.mjs check <step...> # run a subset of gate steps in canonical or
 
 `tools/gate.mjs` is the single definition of green. CI runs `npm run check` and nothing else, and
 the `pre-commit` hook runs the same command, so the two cannot disagree. Locally, `npm run verify`
-runs `fix` followed by `check` and propagates a non-zero exit code if either fails. Every step runs
-even after a failure, and a step passes or fails on its exit code alone. Passing step names to
-`check` (`node tools/gate.mjs check <step...>` or `npm run check -- <step...>`) runs only those
-steps in their canonical `GATE` order, lists the skipped steps, and warns that a partial run does
-not replace the full gate.
+runs `fix` followed by `check` (short-circuiting only on missing or stale Node tooling, so `check`
+still surfaces every remaining failure after an unfixable lint error) and returns non-zero if either
+phase fails. Every step runs even after a failure, and a step passes or fails on its exit code
+alone. Passing step names to `check` (`node tools/gate.mjs check <step...>` or
+`npm run check -- <step...>`) runs only those steps in their canonical `GATE` order, lists the
+skipped steps, and warns that a partial run does not replace the full gate.
 
 | Step           | What it runs                                                     | What it owns                                               |
 | -------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- |

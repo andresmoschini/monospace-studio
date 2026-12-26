@@ -406,16 +406,30 @@ async function runFix() {
 /**
  * Runs `fix` followed by `check`, propagating a non-zero exit code if either fails.
  *
+ * Short-circuits before running either phase only when the Node tooling is missing or stale, so
+ * the operator does not see the same stale-tooling banner twice. Otherwise `check` still runs
+ * after a failing fixer (for example, an unfixable lint rule) so one pass reports every problem
+ * across the gate.
+ *
  * @param {() => Promise<number>} [fixFn] Fix runner (overridable in tests).
  * @param {() => Promise<number>} [checkFn] Check runner (overridable in tests).
+ * @param {() => string | undefined} [toolingStateFn] Tooling guard (overridable in tests).
  * @returns {Promise<number>} The process exit code.
  */
-export async function runVerify(fixFn = runFix, checkFn = runGate) {
-  const fixCode = await fixFn();
-  if (fixCode !== 0) {
-    return fixCode;
+export async function runVerify(
+  fixFn = runFix,
+  checkFn = runGate,
+  toolingStateFn = () => nodeToolingState(workspaceRoot()),
+) {
+  const problem = toolingStateFn();
+  if (problem !== undefined) {
+    reportStaleTooling(problem, "Nothing was verified");
+    return 1;
   }
-  return checkFn();
+
+  const fixCode = await fixFn();
+  const checkCode = await checkFn();
+  return checkCode !== 0 ? checkCode : fixCode;
 }
 
 /**

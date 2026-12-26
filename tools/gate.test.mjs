@@ -258,6 +258,8 @@ test("fix, verify and setup reject unexpected CLI arguments", () => {
 });
 
 test("verify runs fix followed by check and propagates non-zero exit codes", async () => {
+  const freshTooling = () => undefined;
+
   /** @type {string[]} */
   const order = [];
   const ok = await runVerify(
@@ -269,6 +271,7 @@ test("verify runs fix followed by check and propagates non-zero exit codes", asy
       order.push("check");
       return Promise.resolve(0);
     },
+    freshTooling,
   );
   assert.equal(ok, 0);
   assert.deepEqual(order, ["fix", "check"]);
@@ -284,9 +287,26 @@ test("verify runs fix followed by check and propagates non-zero exit codes", asy
       fixFailedOrder.push("check");
       return Promise.resolve(0);
     },
+    freshTooling,
   );
   assert.equal(fixFailed, 1);
-  assert.deepEqual(fixFailedOrder, ["fix"]);
+  assert.deepEqual(fixFailedOrder, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const bothFailedOrder = [];
+  const bothFailed = await runVerify(
+    () => {
+      bothFailedOrder.push("fix");
+      return Promise.resolve(1);
+    },
+    () => {
+      bothFailedOrder.push("check");
+      return Promise.resolve(2);
+    },
+    freshTooling,
+  );
+  assert.equal(bothFailed, 2);
+  assert.deepEqual(bothFailedOrder, ["fix", "check"]);
 
   /** @type {string[]} */
   const checkFailedOrder = [];
@@ -299,7 +319,24 @@ test("verify runs fix followed by check and propagates non-zero exit codes", asy
       checkFailedOrder.push("check");
       return Promise.resolve(2);
     },
+    freshTooling,
   );
   assert.equal(checkFailed, 2);
   assert.deepEqual(checkFailedOrder, ["fix", "check"]);
+
+  /** @type {string[]} */
+  const staleOrder = [];
+  const stale = await runVerify(
+    () => {
+      staleOrder.push("fix");
+      return Promise.resolve(0);
+    },
+    () => {
+      staleOrder.push("check");
+      return Promise.resolve(0);
+    },
+    () => "gate: the Node tooling is not installed.",
+  );
+  assert.equal(stale, 1);
+  assert.deepEqual(staleOrder, []);
 });
