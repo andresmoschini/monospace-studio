@@ -10,6 +10,10 @@ description: >-
 
 # Stacked Block Workflow
 
+> **Canonical copy:** `monospace-studio` owns the canonical version of this skill. Copies in other
+> repositories should record the source commit SHA from `monospace-studio` right here so drift stays
+> visible, adapting only the repository's native gate/verify commands.
+
 Run multi-feature increments as clean, bisectable PR stacks with an external planning dossier
 (`<drafts-root>/YYYY-MM-DD-<project>-<wave-slug>/`). This skill supports **any** kind of feature
 block (new capabilities, UX improvements, architecture refactors, parity waves, or bug-fix waves),
@@ -31,20 +35,29 @@ explicitly hands you an already-approved dossier and asks to execute directly.
 
 ## Non-Negotiable Guardrails (All Modes)
 
-- **Never** merge PRs or branches, deploy (`wrangler deploy`, `cf deploy`, etc.), pass
-  `--no-verify`, add dependencies without prior approval, edit `node_modules` or external repos,
-  close issues manually, or invoke state-changing release/hackathon tools unless explicitly
-  authorized.
+- **Never** merge PRs or branches, deploy, pass `--no-verify`, add dependencies without prior
+  approval, edit `node_modules` or external repos, close issues manually, or invoke state-changing
+  release tools unless explicitly authorized.
 - **Keep the external dossier outside git.** Files in `<drafts-root>/.../` (especially
   `04-plan-de-commits.md`) must never be committed to any branch.
 - **Respect the repo's language split.** Planning dossiers, interviews, and status reports use the
   maintainer's language; repository artifacts (code, specs, comments, commit messages, PR bodies)
-  use the repository's required language (English in Monospace repositories).
+  use the repository's required language (English).
 - **Verify preconditions before mutating.** Confirm clean working tree, synced base branch, and
   required prior PRs/tooling before cutting branches. If a precondition is missing, stop and report.
-- **One green definition.** Run the repository's fix and full gate commands (for example
-  `npm run fix` then `npm run check` in Monospace Studio) at every commit and PR boundary. Never
-  call a focused test run "gate green"; report what actually ran.
+- **One green definition.** Use `npm run verify` (or the repository's equivalent `verify` verb:
+  `fix` then `check`) during local iteration and at every commit and PR boundary, while keeping
+  `npm run check` (the full quality gate) as the single definition of green. Never call a focused
+  test run "gate green"; report what actually ran.
+- **Sequential single-writer, bounded parallel readers.** Run at most **one** write subagent at a
+  time (`1` branch = `1` fresh subagent). Parallel fan-out is allowed only for read-only
+  research/audit subagents, capped at **3–5 simultaneous subagents**.
+- **Provider-agnostic model tiers and auto-escalation.** Use a **fast/light** tier for bounded
+  exploration, verification, and mechanical branches, and a **strong** tier for design, complex
+  implementation, and adjudication. Automatically escalate to a fresh strong-tier subagent after **2
+  consecutive failures** of the full gate.
+- **Compact handoff contract.** Every delegated subagent returns **<=10 lines** containing the
+  minimum fields: `status`, `tier/model`, `attempts`, `gate`, `files`, and `blockers`.
 - **Stop on spec/code conflicts.** If a spec contradicts existing code or a criterion cannot be
   satisfied, do not reconcile silently — stop at that point, document the conflict in the PR/issue
   or handoff, and report it.
@@ -52,24 +65,23 @@ explicitly hands you an already-approved dossier and asks to execute directly.
   with `--update-refs` or `--onto`, and push rewritten branches with `git push --force-with-lease`.
   Never rewrite commits already merged into `main`.
 - **Post-merge handoff.** Deploying, live production verification, and post-deploy release logging
-  belong outside the unattended stack (in Monospace Studio, hand off to the `ship-and-measure` skill
-  after merge).
+  belong outside the unattended stack.
 
 ## Standard Dossier Layout
 
-`<drafts-root>` is a directory outside the target repository. If it is not already known from the
-session or maintainer instructions, ask the maintainer. On the maintainer's PC at the time of
-writing, the default is `C:\Users\amoschini\projects\monospace-drafts\`.
+`<drafts-root>` is a directory outside the target repository (not every repository has a companion
+drafts repo). If `<drafts-root>` is not already known from the session or maintainer instructions,
+ask the maintainer before creating files.
 
 ```text
 <drafts-root>/YYYY-MM-DD-<project>-<wave-slug>/
-├── 00-contexto-y-hallazgos.md      # Verified repo findings, affected specs/tests, out of scope
+├── 00-contexto-y-hallazgos.md      # Verified repo findings, affected docs/tests, out of scope
 ├── 01-decisiones.md                # Closed decisions (D1..Dn: decision · reason · alternative) + stack table
 ├── 02-dudas-abiertas.md            # Open questions, risks, spec/test interactions, mitigations
 ├── 03-prompt-agente-desatendido.md # Self-contained execution (or post-merge resume) prompt
 ├── 04-plan-de-commits.md           # Living commit checklist (never committed to repo)
 └── specs/
-    └── NNNN-<slug>.md              # Repo-ready draft specs to copy verbatim on branch 0
+    └── NNNN-<slug>.md              # Optional repo-ready draft specs to copy verbatim on branch 0
 ```
 
 Optional files added only when needed: `05-prompt-continuacion.md` (mid-stack resume) and
@@ -77,11 +89,12 @@ Optional files added only when needed: `05-prompt-continuacion.md` (mid-stack re
 
 ## Canonical Stack Topology
 
-1. **Branch 0 (`docs/specs-XXXX-YYYY`, base `main` or agreed base):** copies `specs/NNNN-*.md` in
-   `status: draft` (only mechanical formatter fixes allowed). Opened as a PR, **not merged
-   standalone**.
+1. **Branch 0 (`docs/specs-XXXX-YYYY`, base `main` or agreed base — only when the block writes new
+   specs):** copies `specs/NNNN-*.md` in `status: draft` (only mechanical formatter fixes allowed).
+   Opened as a PR, **not merged standalone**.
 2. **Branches `1..N-1` (`feat/NNNN-<slug>` or `chore/...`, base = previous branch):** implements one
-   spec per branch using Kent Beck commit order (`prep` → `beh` → `docs`), citing every `NNNN-A<n>`
-   in tests and flipping `status: draft` → `status: implemented` in the final `docs` commit.
-3. **Branch `N` (`docs/<wave>-catchup`, base = branch `N-1`):** syncs docs, roadmap, architecture,
-   and plan files. Only touches release/ship logs if explicitly permitted by the block's decisions.
+   slice per branch using Kent Beck commit order (`prep` → `beh` → `docs`). When serving a spec,
+   cite every `NNNN-A<n>` in tests and flip `status: draft` → `status: implemented` in the final
+   `docs` commit; do not amend existing historical specs as living documentation.
+3. **Branch `N` (`docs/<wave>-catchup`, base = branch `N-1`):** syncs consolidated architecture,
+   README, and plan docs when the block's decisions call for a catch-up branch.
