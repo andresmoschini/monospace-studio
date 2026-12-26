@@ -118,10 +118,11 @@ plugin file per concern so a plugin that throws only takes its own behavior down
   checks the working tree, not the staged snapshot, so unstaged changes are verified as if they were
   being committed.
 - `commit-msg` first stamps a session trailer, then validates the message with commitlint. Claude
-  Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; OpenCode exports
+  Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; Antigravity exports
+  `ANTIGRAVITY_CONVERSATION_ID` (a UUID) and stamps `Antigravity-Conversation:`; OpenCode exports
   nothing, so `.opencode/plugins/session-trailer.js` injects `MONOSPACE_STUDIO_SESSION_ID` (an id
-  beginning `ses_`) and stamps `OpenCode-Session:`. Two keys because neither client's id resumes the
-  other's conversation. A missing or malformed id stamps nothing and never blocks a commit;
+  beginning `ses_`) and stamps `OpenCode-Session:`. Three keys because no client's id resumes
+  another's conversation. A missing or malformed id stamps nothing and never blocks a commit;
   `--if-exists doNothing` keeps `--amend` from being re-stamped.
 - `pre-merge-commit` refuses a merge commit on any branch but `main`; rebase instead. It only runs
   where the hooks are installed, so `.github/workflows/linear-history.yml` fails a pull request that
