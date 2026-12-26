@@ -150,3 +150,10 @@ message in shared history fails CI, rebase rather than amend.
 
 Commits are atomic and history is linear; the rules, and how to keep a stack of branches in order,
 are in `AGENTS.md`, under Commits and stacks.
+
+## Pull requests and reviews
+
+Fill every section of `.github/pull_request_template.md`; write `None.` rather than deleting a
+section. Any GitHub review or review reply published by an agent begins with
+`_Review by: <tool> (<model>)_` on its first line so human reviewers can tell which tool and model
+authored each pass.
