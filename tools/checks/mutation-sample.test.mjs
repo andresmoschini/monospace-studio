@@ -101,6 +101,8 @@ test("summarize counts killed and survivors and classifies the sample", () => {
           { mutatorName: "StringLiteral", status: "Timeout" },
           { mutatorName: "ArrayDeclaration", status: "CompileError" },
           { mutatorName: "BlockStatement", status: "Ignored" },
+          { mutatorName: "ObjectLiteral", status: "RuntimeError" },
+          { mutatorName: "MethodExpression", status: "Pending" },
         ],
       },
     },
@@ -111,6 +113,11 @@ test("summarize counts killed and survivors and classifies the sample", () => {
   assert.equal(summary.killed, 2);
   assert.equal(summary.total, 4);
   assert.equal(summary.survivors.length, 2);
+  // Each survivor carries the file it came from, which the report keys by path.
+  assert.deepEqual(
+    summary.survivors.map((survivor) => survivor.file),
+    ["src/a.ts", "src/a.ts"],
+  );
   // 2 of 4 is too small a sample to condemn, which is the point of the interval.
   assert.equal(summary.verdict, "INCONCLUSIVE");
 
@@ -134,7 +141,12 @@ test("formatSummary names the ranges, the interval and the survivors", () => {
     killed: 9,
     total: 10,
     survivors: [
-      { mutatorName: "BooleanLiteral", status: "Survived", location: { start: { line: 3 } } },
+      {
+        file: "src/a.ts",
+        mutatorName: "BooleanLiteral",
+        status: "Survived",
+        location: { start: { line: 3 } },
+      },
     ],
     verdict: "INCONCLUSIVE",
     low: 0.6,
@@ -145,5 +157,5 @@ test("formatSummary names the ranges, the interval and the survivors", () => {
   assert.match(markdown, /Mutation sampling/u);
   assert.match(markdown, /Verdict: \*\*INCONCLUSIVE\*\*/u);
   assert.match(markdown, /src\/a\.ts/u);
-  assert.match(markdown, /BooleanLiteral/u);
+  assert.match(markdown, /`src\/a\.ts:3` — `BooleanLiteral` \(`Survived`\)/u);
 });

@@ -33,10 +33,11 @@ export const DEFAULT_MAX_RANGES = 30;
 /**
  * @typedef {{path: string, start: number, end: number}} Range
  * @typedef {{mutatorName: string, status: string, location?: {start: {line: number}}}} Mutant
+ * @typedef {Mutant & {file: string}} Survivor A mutant the tests did not notice, with its file.
  * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
  * @typedef {{ranges: Range[], maxRanges: number, seed: string, base: string | undefined}}
  *   Options
- * @typedef {{killed: number, total: number, survivors: Mutant[], verdict: string,
+ * @typedef {{killed: number, total: number, survivors: Survivor[], verdict: string,
  *   low: number, high: number, score: number}} Summary
  */
 
@@ -202,32 +203,38 @@ export function sampleRanges(ranges, maxRanges, seed) {
     .sort((left, right) => left.path.localeCompare(right.path) || left.start - right.start);
 }
 
+/** Statuses that carry a result about the tests, as `mutation-testing-metrics` counts them. */
+const VALID_STATUSES = new Set(["Killed", "Timeout", "Survived", "NoCoverage"]);
+
 /**
  * Counts the mutants Stryker reported and classifies the sample.
  *
- * A `CompileError` or `Ignored` mutant is not a claim about the tests, so neither counts toward
- * the score. A timeout counts as killed: the mutation made the suite hang instead of pass.
+ * Only the four valid statuses count toward the score, which is the same set
+ * `mutation-testing-metrics` uses: a `CompileError`, `Ignored`, `RuntimeError` or `Pending` mutant
+ * says nothing about whether the tests would notice a change. A timeout counts as killed: the
+ * mutation made the suite hang instead of pass.
  *
  * @param {MutationReport} report Stryker's JSON report.
  * @param {{goFloor?: number, noGoCeiling?: number}} [floors] Decision boundaries.
  * @returns {Summary} Killed, total, survivors and the verdict.
  */
 export function summarize(report, floors = {}) {
-  /** @type {Mutant[]} */
+  /** @type {Survivor[]} */
   const survivors = [];
   let killed = 0;
   let total = 0;
 
-  for (const file of Object.values(report.files)) {
+  for (const [filePath, file] of Object.entries(report.files)) {
     for (const mutant of file.mutants) {
-      if (mutant.status === "Ignored" || mutant.status === "CompileError") {
+      if (!VALID_STATUSES.has(mutant.status)) {
         continue;
       }
       total += 1;
       if (mutant.status === "Killed" || mutant.status === "Timeout") {
         killed += 1;
-      } else if (mutant.status === "Survived" || mutant.status === "NoCoverage") {
-        survivors.push(mutant);
+      } else {
+        // The file path is the report's key, so it has to travel with the survivor.
+        survivors.push({ ...mutant, file: toPosix(filePath) });
       }
     }
   }
@@ -336,7 +343,9 @@ export function formatSummary(ranges, summary) {
     lines.push("", "### Survivors", "");
     for (const mutant of summary.survivors) {
       const line = mutant.location?.start.line ?? 0;
-      lines.push(`- \`${mutant.mutatorName}\` at line ${String(line)}`);
+      lines.push(
+        `- \`${mutant.file}:${String(line)}\` — \`${mutant.mutatorName}\` (\`${mutant.status}\`)`,
+      );
     }
   }
 
