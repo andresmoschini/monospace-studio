@@ -29,6 +29,7 @@ test("isEligible accepts product sources and rejects tests, helpers and other fi
   assert.equal(isEligible("shared/generate-contract.ts"), true);
   assert.equal(isEligible("src/editing/z-order.test.ts"), false);
   assert.equal(isEligible("src/test/support/sample-session.ts"), false);
+  assert.equal(isEligible("src/vite-env.d.ts"), false);
   assert.equal(isEligible("docs/architecture.md"), false);
   assert.equal(isEligible("src/index.css"), false);
 });

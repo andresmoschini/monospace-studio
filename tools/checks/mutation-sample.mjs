@@ -57,6 +57,10 @@ export function isEligible(relativePath) {
   if (/\.(test|spec)\./u.test(relativePath)) {
     return false;
   }
+  // A declaration file holds only types, the same exclusion `ast-metrics.mjs` makes.
+  if (/\.d\.ts$/u.test(relativePath)) {
+    return false;
+  }
   return ELIGIBLE_EXTENSIONS.has(path.extname(relativePath));
 }
 
