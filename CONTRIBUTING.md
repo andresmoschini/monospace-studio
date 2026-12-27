@@ -66,7 +66,7 @@ skipped steps, and warns that a partial run does not replace the full gate.
 | `typecheck`    | `tsc -b`, the `typescript` package's `tsc` bin                   | Types under `strict`: app, Node configs and gate's JSDoc   |
 | `architecture` | `tools/checks/architecture.mjs`                                  | Import layers, cycles and the structural ratchet           |
 | `test`         | `vitest run`                                                     | The app tests in `src/`                                    |
-| `gate-test`    | `node --test tools/**/*.test.mjs`                                | The shape of `GATE` and `FIX` themselves                   |
+| `gate-test`    | `node --test tools/**/*.test.mjs`                                | Tests for the gate, commitlint, and `tools/checks/`        |
 | `build`        | `vite build`                                                     | The production bundle                                      |
 
 Adding a step means, in the same commit: the tool as an exact-pinned devDependency, a `toolStep` in
@@ -78,8 +78,10 @@ fails the gate it was meant to extend.
 A check of this repository's own code that needs a devDependency lives in `tools/checks/`, not in
 `tools/lib/`. It is spawned as `spawnStep(process.execPath, ["tools/checks/<name>.mjs"])` and
 declares `needsNodeTooling: true`, so the lockfile guard still runs before a step that could not
-work without `node_modules`. `architecture` is the first such step: its script imports the
-`typescript` compiler, so neither `tools/gate.mjs` nor `tools/lib/` may import it.
+work without `node_modules`. `architecture` is the first such step (its script imports `typescript`,
+so neither `tools/gate.mjs` nor `tools/lib/` may import it), and `gate-test` also declares
+`needsNodeTooling: true` because its test glob runs `tools/checks/*.test.mjs` and
+`tools/lib/commitlint.test.mjs`.
 
 `fix` runs the fixers in a fixed order because they mutate what the next step reads: prettier, then
 ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, since it writes the

@@ -209,7 +209,7 @@ test("selectGateSteps deduplicates and preserves canonical GATE order", () => {
 });
 
 test("usesNodeTooling is true only when a selected step needs installed tooling", () => {
-  const pureOnly = selectGateSteps(["git-state", "spec", "gate-test"]);
+  const pureOnly = selectGateSteps(["git-state", "spec"]);
   assert.ok("selected" in pureOnly);
   assert.equal(usesNodeTooling(pureOnly.selected), false);
 
@@ -217,10 +217,17 @@ test("usesNodeTooling is true only when a selected step needs installed tooling"
   assert.ok("selected" in withTool);
   assert.equal(usesNodeTooling(withTool.selected), true);
 
-  // A spawn step whose script imports a devDependency is a third shape that needs the guard.
-  const withDeclaredTooling = selectGateSteps(["architecture"]);
-  assert.ok("selected" in withDeclaredTooling);
-  assert.equal(usesNodeTooling(withDeclaredTooling.selected), true);
+  // Spawn steps whose scripts or tests import devDependencies declare their tooling need so the
+  // lockfile guard runs before they execute.
+  for (const stepName of ["architecture", "gate-test"]) {
+    const withDeclaredTooling = selectGateSteps([stepName]);
+    assert.ok("selected" in withDeclaredTooling);
+    assert.equal(
+      usesNodeTooling(withDeclaredTooling.selected),
+      true,
+      `\`${stepName}\` must require installed Node tooling`,
+    );
+  }
 });
 
 test("the architecture step runs the check script and declares its tooling need", () => {
