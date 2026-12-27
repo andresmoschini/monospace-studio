@@ -214,7 +214,35 @@ function importClauseKind(clause) {
   if (bindings === undefined || !ts.isNamedImports(bindings)) {
     return "value";
   }
+  // An empty `import {} from "./side-effect.ts"` still runs the module for its side effects, so
+  // the edge is a value edge; only a non-empty list of `type` bindings erases.
+  if (bindings.elements.length === 0) {
+    return "value";
+  }
   return bindings.elements.every((element) => element.isTypeOnly) ? "type" : "value";
+}
+
+/**
+ * The import kind of an `export ... from` declaration: type-only when the whole statement or every
+ * named specifier is marked `type`.
+ *
+ * @param {ts.ExportDeclaration} statement The re-export declaration.
+ * @returns {ImportKind} Whether the whole edge is type-only.
+ */
+function exportDeclarationKind(statement) {
+  if (statement.isTypeOnly) {
+    return "type";
+  }
+  const clause = statement.exportClause;
+  if (
+    clause !== undefined &&
+    ts.isNamedExports(clause) &&
+    clause.elements.length > 0 &&
+    clause.elements.every((element) => element.isTypeOnly)
+  ) {
+    return "type";
+  }
+  return "value";
 }
 
 /**
@@ -249,7 +277,7 @@ export function collectImports(root, relativePath, sourceFile) {
         specifier,
         resolved: resolveImport(root, relativePath, specifier),
         external: !specifier.startsWith("."),
-        kind: statement.isTypeOnly ? "type" : "value",
+        kind: exportDeclarationKind(statement),
       });
     }
   }

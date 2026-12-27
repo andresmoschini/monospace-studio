@@ -174,3 +174,26 @@ test("collects non-test sources and skips tests, declarations and test support",
     workspace.remove();
   }
 });
+
+test("treats an empty import and a type-only re-export as the edges they are", () => {
+  const workspace = makeWorkspace({
+    "src/side-effect.ts": "export const side = 1;\n",
+    "src/types.ts": "export type T = { t: number };\n",
+  });
+
+  try {
+    const source = parseSource(
+      "src/x.ts",
+      ['import {} from "./side-effect.ts";', 'export { type T } from "./types.ts";', ""].join("\n"),
+    );
+    const edges = collectImports(workspace.root, "src/x.ts", source);
+    const bySpecifier = new Map(edges.map((edge) => [edge.specifier, edge]));
+
+    // `import {}` still runs the module, so it is a value edge; a named list of `type` specifiers
+    // erases, so the re-export is a type edge.
+    assert.equal(bySpecifier.get("./side-effect.ts")?.kind, "value");
+    assert.equal(bySpecifier.get("./types.ts")?.kind, "type");
+  } finally {
+    workspace.remove();
+  }
+});
