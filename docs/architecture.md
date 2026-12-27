@@ -32,7 +32,7 @@ flowchart LR
   App --> Workspace["workspace/<br/>TopBar · Toolbar · PromptBar<br/>ConnectorEndpointEditor · RoadmapDrawer · StatusBar"]
   App --> Canvas["canvas/CanvasViewport<br/>probe · rulers · diagram pre"]
   App --> Storage["session/diagram-storage<br/>localStorage draft"]
-  App --> Editing["editing/<br/>create-shape · resize-shape<br/>z-order · connector-commands"]
+  App --> Editing["editing/<br/>create-shape · resize-shape<br/>z-order · connector-commands<br/>connector-endpoint"]
   Editing -.-> Session["DiagramSession port"]
   App --> SessionHook["session/use-diagram-session<br/>session lifecycle"]
   App --> GenHook["generation/use-generation<br/>generation UI state"]
@@ -58,13 +58,13 @@ enforced by lint and tests: only `session/wasm-session.ts` may import the `Monos
 (package types flow through the port re-exports in `session/diagram-session.ts`, including
 `DescriptionLineShape` and `Delta`), and the pure modules listed in `PURE_MODULES`
 (`eslint.config.ts` — `canvas/complete-text.ts`, `canvas/geometry.ts`, `canvas/rulers.ts`,
-`canvas/selection.ts`, `editing/connector-commands.ts`, `editing/create-shape.ts`,
-`editing/resize-shape.ts`, `editing/z-order.ts`, `generation/auto-scroll.ts`,
-`generation/candidate.ts`, `generation/diagnostics.ts`, `share/url-codec.ts`,
-`workspace/connector-endpoint-options.ts`) use no DOM, network, React or session runtime —
-`candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under
-`src/generation/` imports the WASM adapter or the package; concrete defaults exist only in
-`App.tsx`.
+`canvas/selection.ts`, `editing/connector-commands.ts`, `editing/connector-endpoint.ts`,
+`editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
+`generation/auto-scroll.ts`, `generation/candidate.ts`, `generation/diagnostics.ts`,
+`share/url-codec.ts`, `workspace/connector-endpoint-options.ts`) use no DOM, network, React or
+session runtime — `candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`.
+No module under `src/generation/` imports the WASM adapter or the package; concrete defaults exist
+only in `App.tsx`.
 
 ```mermaid
 flowchart TD
@@ -85,8 +85,10 @@ flowchart TD
     ResizeShape -.-> Port
     ZOrder -.-> Port
     ConnectorCommands --> ConnectorEndpoint["src/editing/connector-endpoint.ts<br/>endpoint domain · command builders"]
+    App -.-> ConnectorEndpoint
     ConnectorOptions["src/workspace/connector-endpoint-options.ts<br/>labels · summaries · tip options"] --> ConnectorEndpoint
     ConnectorEditor["workspace/ConnectorEndpointEditor"] --> ConnectorOptions
+    ConnectorEditor -.-> ConnectorEndpoint
     Workspace -.-> Config
     Workspace -.-> ConnectorOptions
     Workspace -.-> ConnectorEndpoint
