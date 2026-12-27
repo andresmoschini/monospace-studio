@@ -30,6 +30,12 @@ export const REPORT_FILE = "reports/mutation/mutation.json";
 /** How many changed ranges a run samples unless told otherwise. */
 export const DEFAULT_MAX_RANGES = 30;
 
+/** Largest line window a diff-derived range is split into before sampling. */
+export const CHUNK_LINES = 20;
+
+/** Total sampled lines a diff-mode run takes unless `--max-lines` says otherwise. */
+export const DEFAULT_MAX_LINES = 60;
+
 /**
  * @typedef {{path: string, start?: number, end?: number}} Range A block, or a whole file when
  *   `start` and `end` are absent.
@@ -37,8 +43,8 @@ export const DEFAULT_MAX_RANGES = 30;
  * @typedef {{mutatorName: string, status: string, location?: {start: {line: number}}}} Mutant
  * @typedef {Mutant & {file: string}} Survivor A mutant the tests did not notice, with its file.
  * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
- * @typedef {{ranges: Range[], maxRanges: number, seed: string, base: string | undefined,
- *   head: string, summaryFile: string | undefined}} Options
+ * @typedef {{ranges: Range[], maxRanges: number, maxLines: number | undefined, seed: string,
+ *   base: string | undefined, head: string, summaryFile: string | undefined}} Options
  * @typedef {{killed: number, total: number, survivors: Survivor[], verdict: string,
  *   low: number, high: number, score: number}} Summary
  */
@@ -95,12 +101,48 @@ export function parseMutateSpec(spec) {
 }
 
 /**
+ * Splits line ranges larger than `chunkLines` into bounded windows.
+ *
+ * A newly created file or a large refactor can change hundreds of lines in one merged diff
+ * range; chunking turns it into windows that sampling can choose between, instead of one giant
+ * range that bypasses both `--max-ranges` and `--max-lines`. Whole-file ranges carry no line
+ * bounds and are kept as they are.
+ *
+ * @param {Range[]} ranges Ranges to split.
+ * @param {number} [chunkLines] Largest window size; defaults to `CHUNK_LINES`.
+ * @returns {Range[]} The ranges in the same order, with large line ranges split.
+ */
+export function chunkRanges(ranges, chunkLines = CHUNK_LINES) {
+  /** @type {Range[]} */
+  const chunked = [];
+  for (const range of ranges) {
+    if (
+      range.start === undefined ||
+      range.end === undefined ||
+      range.end - range.start + 1 <= chunkLines
+    ) {
+      chunked.push({ ...range });
+      continue;
+    }
+    for (let start = range.start; start <= range.end; start += chunkLines) {
+      chunked.push({
+        path: range.path,
+        start,
+        end: Math.min(start + chunkLines - 1, range.end),
+      });
+    }
+  }
+  return chunked;
+}
+
+/**
  * Extracts the added-line ranges from a `git diff --unified=0` text.
  *
- * Merges overlapping and adjacent ranges per file, so two nearby hunks become one mutant scope.
+ * Merges overlapping and adjacent ranges per file, so two nearby hunks become one mutant scope,
+ * then splits each merged range into windows no larger than `CHUNK_LINES`.
  *
  * @param {string} diffText The diff.
- * @returns {Range[]} Eligible added-line ranges, sorted.
+ * @returns {Range[]} Eligible added-line ranges, chunked and sorted.
  */
 export function parseDiff(diffText) {
   /** @type {Map<string, LineRange[]>} */
@@ -154,7 +196,7 @@ export function parseDiff(diffText) {
     }
   }
 
-  return merged.sort(compareRanges);
+  return chunkRanges(merged).sort(compareRanges);
 }
 
 /**
@@ -222,6 +264,53 @@ export function sampleRanges(ranges, maxRanges, seed) {
   }
 
   return shuffled.slice(0, maxRanges).sort(compareRanges);
+}
+
+/**
+ * Keeps sampled ranges within a total line budget.
+ *
+ * Walks the sampled ranges in order and stops before the next range would push the total past
+ * `maxLines`. When the very first range is larger than the whole budget, its tail is trimmed so
+ * the sample never exceeds the cap. A whole-file range carries no line bounds and counts as one
+ * indivisible window. `undefined` means no cap, so the sample is returned unchanged.
+ *
+ * @param {Range[]} ranges Sampled ranges.
+ * @param {number | undefined} maxLines Total line budget, or `undefined` for unbounded.
+ * @returns {Range[]} The ranges that fit the budget.
+ */
+export function limitRanges(ranges, maxLines) {
+  if (maxLines === undefined) {
+    return ranges;
+  }
+
+  /** @type {Range[]} */
+  const selected = [];
+  let lines = 0;
+
+  for (const range of ranges) {
+    if (range.start === undefined || range.end === undefined) {
+      if (selected.length === 0) {
+        selected.push(range);
+      }
+      break;
+    }
+    const remaining = maxLines - lines;
+    if (remaining <= 0) {
+      break;
+    }
+    const size = range.end - range.start + 1;
+    if (size <= remaining) {
+      selected.push(range);
+      lines += size;
+      continue;
+    }
+    if (selected.length === 0) {
+      selected.push({ ...range, end: range.start + remaining - 1 });
+    }
+    break;
+  }
+
+  return selected;
 }
 
 /** Statuses that carry a result about the tests, as `mutation-testing-metrics` counts them. */
@@ -339,6 +428,7 @@ const VALUE_FLAGS = new Set([
   "--head",
   "--seed",
   "--max-ranges",
+  "--max-lines",
   "--summary-file",
 ]);
 
@@ -364,7 +454,7 @@ export function parseArgs(argv) {
     if (!VALUE_FLAGS.has(arg)) {
       throw new Error(
         `unknown argument \`${arg}\`; expected --mutate, --base, --head, --seed, ` +
-          "--max-ranges or --summary-file",
+          "--max-ranges, --max-lines or --summary-file",
       );
     }
     const value = argv[index + 1];
@@ -388,9 +478,22 @@ export function parseArgs(argv) {
     throw new Error(`--max-ranges needs a positive whole number, got \`${rawMaxRanges}\``);
   }
 
+  const rawMaxLines = values.get("--max-lines");
+  let maxLines;
+  if (rawMaxLines === undefined) {
+    // Diff mode caps sampled lines by default; explicit --mutate calls keep their own scope.
+    maxLines = ranges.length === 0 ? DEFAULT_MAX_LINES : undefined;
+  } else {
+    maxLines = Number(rawMaxLines);
+    if (!Number.isInteger(maxLines) || maxLines < 1) {
+      throw new Error(`--max-lines needs a positive whole number, got \`${rawMaxLines}\``);
+    }
+  }
+
   return {
     ranges,
     maxRanges,
+    maxLines,
     seed: values.get("--seed") ?? "mutation-sample",
     base: values.get("--base"),
     head: values.get("--head") ?? "HEAD",
@@ -474,7 +577,10 @@ function main() {
       options.ranges.length > 0
         ? options.ranges
         : changedRanges(root, options.base ?? "origin/main", options.head);
-    const ranges = sampleRanges(changed, options.maxRanges, options.seed);
+    const ranges = limitRanges(
+      sampleRanges(changed, options.maxRanges, options.seed),
+      options.maxLines,
+    );
 
     if (ranges.length === 0) {
       console.log("mutation-sample: no eligible changed ranges; nothing to mutate.");

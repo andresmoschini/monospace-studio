@@ -97,7 +97,9 @@ on every pull request instead. `node tools/checks/crap.mjs --report` prints the 
 
 Mutation testing is the third measurement outside the gate, because it costs one test run per
 mutant. `npm run test:mutation -- --mutate src/App.tsx:392-581` mutates one block; `--base <ref>`
-samples the ranges a branch changed, bounded by `--max-ranges` and deterministic for `--seed`.
+samples the ranges a branch changed, splits merged diff ranges into 20-line windows, and bounds the
+sample by `--max-ranges` and by a total line budget (`--max-lines`, default 60 in diff mode;
+unbounded for explicit `--mutate` targets unless passed), deterministic for `--seed`.
 `tools/checks/mutation-sample.mjs` reads Stryker's JSON report, counts killed and surviving mutants,
 and reports a Wilson 95% interval with a `GO`, `NO-GO` or `INCONCLUSIVE` verdict (floors 0.75 and
 0.80). `.github/workflows/mutation.yml` runs it on every pull request against the base commit and

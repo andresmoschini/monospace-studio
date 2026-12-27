@@ -12,10 +12,13 @@ import test from "node:test";
 import {
   appendSummary,
   buildStrykerArgs,
+  chunkRanges,
+  DEFAULT_MAX_LINES,
   formatEmptySummary,
   formatSummary,
   hashSeed,
   isEligible,
+  limitRanges,
   parseArgs,
   parseDiff,
   parseMutateSpec,
@@ -46,6 +49,25 @@ test("parseArgs rejects a max-ranges that is not a positive whole number", () =>
   assert.throws(() => parseArgs(["--max-ranges", "-3"]), /positive whole number/u);
   assert.throws(() => parseArgs(["--max-ranges", "many"]), /positive whole number/u);
   assert.equal(parseArgs(["--max-ranges", "7"]).maxRanges, 7);
+});
+
+test("parseArgs validates --max-lines and defaults it only in diff mode", () => {
+  assert.throws(
+    () => parseArgs(["--base", "origin/main", "--max-lines", "0"]),
+    /positive whole number/u,
+  );
+  assert.throws(
+    () => parseArgs(["--base", "origin/main", "--max-lines", "-3"]),
+    /positive whole number/u,
+  );
+  assert.throws(
+    () => parseArgs(["--base", "origin/main", "--max-lines", "many"]),
+    /positive whole number/u,
+  );
+  assert.equal(parseArgs(["--base", "origin/main"]).maxLines, DEFAULT_MAX_LINES);
+  assert.equal(parseArgs(["--mutate", "src/a.ts:1-5"]).maxLines, undefined);
+  assert.equal(parseArgs(["--mutate", "src/a.ts:1-5", "--max-lines", "12"]).maxLines, 12);
+  assert.equal(parseArgs(["--base", "origin/main", "--max-lines", "12"]).maxLines, 12);
 });
 
 test("parseArgs collects every --mutate range", () => {
@@ -109,6 +131,53 @@ test("parseDiff ignores a deletion-only hunk", () => {
   const diff = ["+++ b/src/config.ts", "@@ -5,3 +4,0 @@", "-gone", "-gone", "-gone", ""].join("\n");
 
   assert.deepEqual(parseDiff(diff), []);
+});
+
+test("parseDiff splits a large added hunk into bounded windows", () => {
+  const diff = [
+    "+++ b/src/a.ts",
+    "@@ -0,0 +1,45 @@",
+    ...Array.from({ length: 45 }, () => "+line"),
+    "",
+  ].join("\n");
+
+  assert.deepEqual(parseDiff(diff), [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 45 },
+  ]);
+});
+
+test("chunkRanges splits large ranges and keeps small and whole-file ranges", () => {
+  assert.deepEqual(chunkRanges([{ path: "src/a.ts", start: 1, end: 45 }]), [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 45 },
+  ]);
+  assert.deepEqual(chunkRanges([{ path: "src/a.ts", start: 1, end: 5 }, { path: "src/b.ts" }]), [
+    { path: "src/a.ts", start: 1, end: 5 },
+    { path: "src/b.ts" },
+  ]);
+});
+
+test("limitRanges respects the line budget and trims an oversized first range", () => {
+  const ranges = [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 60 },
+  ];
+
+  assert.deepEqual(limitRanges(ranges, 45), ranges.slice(0, 2));
+  assert.deepEqual(limitRanges(ranges, 20), ranges.slice(0, 1));
+  assert.deepEqual(limitRanges(ranges, 10), [{ path: "src/a.ts", start: 1, end: 10 }]);
+  assert.deepEqual(limitRanges([{ path: "src/a.ts", start: 1, end: 100 }], 30), [
+    { path: "src/a.ts", start: 1, end: 30 },
+  ]);
+  assert.deepEqual(limitRanges(ranges, undefined), ranges);
+  assert.deepEqual(
+    limitRanges([{ path: "src/a.ts" }, { path: "src/b.ts", start: 1, end: 5 }], 10),
+    [{ path: "src/a.ts" }],
+  );
 });
 
 test("buildStrykerArgs passes every range in one comma-joined --mutate", () => {
