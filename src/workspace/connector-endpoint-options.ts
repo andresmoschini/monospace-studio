@@ -114,15 +114,3 @@ export function tipSelectOptions(current: ConnectorTerminal): TipOption[] {
   }
   return known;
 }
-
-// Re-exported so a workspace reader that already imports this module for the labels can also name
-// the endpoint types without a second import; the source of truth stays in `editing/`.
-export type {
-  ConnectorAnchor,
-  ConnectorDelta,
-  ConnectorDirection,
-  ConnectorEnd,
-  ConnectorEndpoint,
-  ConnectorTerminal,
-  KnownSymbolStyle,
-} from "../editing/connector-endpoint.ts";
