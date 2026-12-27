@@ -31,7 +31,9 @@ export const REPORT_FILE = "reports/mutation/mutation.json";
 export const DEFAULT_MAX_RANGES = 30;
 
 /**
- * @typedef {{path: string, start: number, end: number}} Range
+ * @typedef {{path: string, start?: number, end?: number}} Range A block, or a whole file when
+ *   `start` and `end` are absent.
+ * @typedef {{path: string, start: number, end: number}} LineRange A block with a line range.
  * @typedef {{mutatorName: string, status: string, location?: {start: {line: number}}}} Mutant
  * @typedef {Mutant & {file: string}} Survivor A mutant the tests did not notice, with its file.
  * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
@@ -65,16 +67,24 @@ export function isEligible(relativePath) {
 }
 
 /**
- * Parses one `file:start-end` specification.
+ * Parses one `file:start-end` or `file` specification.
+ *
+ * A bare path means the whole file, which Stryker accepts natively and the plan uses to mutate a
+ * module without naming a block.
  *
  * @param {string} spec The argument as written.
  * @returns {Range} The range it names.
  * @throws {Error} When the specification is malformed.
  */
 export function parseMutateSpec(spec) {
-  const match = /^(?<file>.+):(?<start>\d+)-(?<end>\d+)$/u.exec(spec.trim());
+  const trimmed = spec.trim();
+  const match = /^(?<file>.+):(?<start>\d+)-(?<end>\d+)$/u.exec(trimmed);
   if (match?.groups === undefined) {
-    throw new Error(`expected \`file:start-end\`, got \`${spec}\``);
+    const file = toPosix(trimmed);
+    if (file === "" || file.includes(":")) {
+      throw new Error(`expected \`file:start-end\` or \`file\`, got \`${spec}\``);
+    }
+    return { path: file };
   }
   const start = Number(match.groups.start);
   const end = Number(match.groups.end);
@@ -93,7 +103,7 @@ export function parseMutateSpec(spec) {
  * @returns {Range[]} Eligible added-line ranges, sorted.
  */
 export function parseDiff(diffText) {
-  /** @type {Map<string, Range[]>} */
+  /** @type {Map<string, LineRange[]>} */
   const byFile = new Map();
   let current = "";
 
@@ -121,11 +131,11 @@ export function parseDiff(diffText) {
     byFile.get(current)?.push({ path: current, start, end: start + count - 1 });
   }
 
-  /** @type {Range[]} */
+  /** @type {LineRange[]} */
   const merged = [];
   for (const ranges of byFile.values()) {
     ranges.sort((left, right) => left.start - right.start);
-    /** @type {Range | null} */
+    /** @type {LineRange | null} */
     let open = null;
     for (const range of ranges) {
       if (open !== null && range.start <= open.end + 1) {
@@ -142,9 +152,7 @@ export function parseDiff(diffText) {
     }
   }
 
-  return merged.sort(
-    (left, right) => left.path.localeCompare(right.path) || left.start - right.start,
-  );
+  return merged.sort(compareRanges);
 }
 
 /**
@@ -180,6 +188,17 @@ export function mulberry32(seed) {
 }
 
 /**
+ * Orders ranges by path, then by start line; a whole file comes first.
+ *
+ * @param {Range} left One range.
+ * @param {Range} right Another range.
+ * @returns {number} Negative when `left` comes first.
+ */
+function compareRanges(left, right) {
+  return left.path.localeCompare(right.path) || (left.start ?? 0) - (right.start ?? 0);
+}
+
+/**
  * Samples at most `maxRanges` ranges, deterministically for a given seed.
  *
  * @param {Range[]} ranges Available ranges.
@@ -188,9 +207,7 @@ export function mulberry32(seed) {
  * @returns {Range[]} The sample, in range order.
  */
 export function sampleRanges(ranges, maxRanges, seed) {
-  const sorted = [...ranges].sort(
-    (left, right) => left.path.localeCompare(right.path) || left.start - right.start,
-  );
+  const sorted = [...ranges].sort(compareRanges);
   if (sorted.length <= maxRanges) {
     return sorted;
   }
@@ -202,9 +219,7 @@ export function sampleRanges(ranges, maxRanges, seed) {
     [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
   }
 
-  return shuffled
-    .slice(0, maxRanges)
-    .sort((left, right) => left.path.localeCompare(right.path) || left.start - right.start);
+  return shuffled.slice(0, maxRanges).sort(compareRanges);
 }
 
 /** Statuses that carry a result about the tests, as `mutation-testing-metrics` counts them. */
@@ -283,7 +298,11 @@ export function readReport(root) {
  */
 export function buildStrykerArgs(ranges) {
   const list = ranges
-    .map((range) => `${range.path}:${String(range.start)}-${String(range.end)}`)
+    .map((range) =>
+      range.start === undefined || range.end === undefined
+        ? range.path
+        : `${range.path}:${String(range.start)}-${String(range.end)}`,
+    )
     .join(",");
   return ["run", "--mutate", list];
 }
@@ -419,7 +438,15 @@ export function formatSummary(ranges, summary) {
     "",
     "| File | Lines |",
     "| ---- | ----- |",
-    ...ranges.map((range) => `| \`${range.path}\` | ${String(range.start)}–${String(range.end)} |`),
+    ...ranges.map(
+      (range) =>
+        `| \`${range.path}\` | ` +
+        `${
+          range.start === undefined || range.end === undefined
+            ? "all"
+            : `${String(range.start)}–${String(range.end)}`
+        } |`,
+    ),
   ];
 
   if (summary.survivors.length > 0) {

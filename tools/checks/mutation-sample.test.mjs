@@ -68,7 +68,10 @@ test("parseMutateSpec reads a focal range and rejects malformed input", () => {
     start: 10,
     end: 20,
   });
-  assert.throws(() => parseMutateSpec("src/App.tsx"), /expected `file:start-end`/u);
+  // A bare path mutates the whole file, which Stryker accepts natively.
+  assert.deepEqual(parseMutateSpec("src/generation/diagnostics.ts"), {
+    path: "src/generation/diagnostics.ts",
+  });
   assert.throws(() => parseMutateSpec("src/App.tsx:20-10"), /invalid line range/u);
 });
 
@@ -111,6 +114,8 @@ test("buildStrykerArgs passes every range in one comma-joined --mutate", () => {
   );
   // Stryker keeps only the last value of a repeated flag, so one flag is the only safe form.
   assert.equal(buildStrykerArgs([{ path: "src/a.ts", start: 1, end: 5 }]).length, 3);
+  // A whole-file range goes without a line suffix.
+  assert.deepEqual(buildStrykerArgs([{ path: "src/a.ts" }]), ["run", "--mutate", "src/a.ts"]);
 });
 
 test("sampleRanges is bounded and deterministic for a seed", () => {
@@ -207,6 +212,20 @@ test("formatSummary names the ranges, the interval and the survivors", () => {
   assert.match(markdown, /Verdict: \*\*INCONCLUSIVE\*\*/u);
   assert.match(markdown, /src\/a\.ts/u);
   assert.match(markdown, /`src\/a\.ts:3` — `BooleanLiteral` \(`Survived`\)/u);
+});
+
+test("formatSummary renders a whole-file range as all lines", () => {
+  const markdown = formatSummary([{ path: "src/a.ts" }], {
+    killed: 1,
+    total: 1,
+    survivors: [],
+    verdict: "INCONCLUSIVE",
+    low: 0.2,
+    high: 1,
+    score: 1,
+  });
+
+  assert.match(markdown, /\| `src\/a\.ts` \| all \|/u);
 });
 
 test("formatEmptySummary says the diff had nothing to mutate", () => {
