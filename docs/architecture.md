@@ -85,10 +85,10 @@ flowchart TD
     ResizeShape -.-> Port
     ZOrder -.-> Port
     ConnectorCommands --> ConnectorEndpoint["src/editing/connector-endpoint.ts<br/>endpoint domain · command builders"]
-    App -.-> ConnectorEndpoint
+    App --> ConnectorEndpoint
     ConnectorOptions["src/workspace/connector-endpoint-options.ts<br/>labels · summaries · tip options"] --> ConnectorEndpoint
     ConnectorEditor["workspace/ConnectorEndpointEditor"] --> ConnectorOptions
-    ConnectorEditor -.-> ConnectorEndpoint
+    ConnectorEditor --> ConnectorEndpoint
     Workspace -.-> Config
     Workspace -.-> ConnectorOptions
     Workspace -.-> ConnectorEndpoint
