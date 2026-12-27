@@ -28,14 +28,16 @@ import { parseSource, scanRepository, workspaceRoot } from "./ast-metrics.mjs";
 export const BASELINE_FILE = "tools/architecture-baseline.json";
 
 /**
- * The layer each measured source belongs to, as an ordered rank. A module may import its own rank
- * or a lower one; a value import of a higher rank is an inversion. `worker/` is its own island at
- * the same rank as a feature: it imports `shared/` and itself, never `src/`.
+ * The layer each measured source belongs to, as an ordered rank. Within `src/`, a module may
+ * import its own rank or a lower one; a value import of a higher rank is an inversion. The other
+ * two layers are islands enforced by name, not by rank: `shared/` imports only `shared/`, and
+ * `worker/` imports only `worker/` and `shared/`, so neither may reach into `src/`. No `src/`
+ * layer may import `worker/` at all.
  *
  * @type {readonly {pattern: RegExp, rank: number, layer: string}[]}
  */
 export const LAYERS = [
-  { pattern: /^shared\//u, rank: 0, layer: "foundation" },
+  { pattern: /^shared\//u, rank: 0, layer: "shared" },
   { pattern: /^src\/config\.ts$/u, rank: 0, layer: "foundation" },
   { pattern: /^src\/drawing\.ts$/u, rank: 0, layer: "foundation" },
   { pattern: /^src\/shortcuts\.ts$/u, rank: 0, layer: "foundation" },
@@ -118,8 +120,29 @@ export function readPureModules(root) {
   return found;
 }
 
+/** The session adapter that only `session/` may import as a value. */
+export const WASM_SESSION = "src/session/wasm-session.ts";
+
 /**
- * Every value import that points at a higher layer than the file it is written in.
+ * Whether an island rule forbids a value edge, independent of the rank ordering.
+ *
+ * @param {string} sourceLayer The importing file's layer.
+ * @param {string} targetLayer The imported file's layer.
+ * @returns {boolean} Whether the edge crosses an island boundary.
+ */
+function crossesIsland(sourceLayer, targetLayer) {
+  if (sourceLayer === "shared") {
+    return targetLayer !== "shared";
+  }
+  if (sourceLayer === "worker") {
+    return targetLayer !== "worker" && targetLayer !== "shared";
+  }
+  return targetLayer === "worker";
+}
+
+/**
+ * Every value import that points at a higher layer than the file it is written in, crosses an
+ * island boundary, or imports the session adapter outside `session/`.
  *
  * Type-only edges are skipped: a type erases, so it creates no runtime dependency and no cycle
  * hazard. Targets outside the measured sources (a CSS file, a package) are skipped too.
@@ -142,7 +165,16 @@ export function layerViolations(metrics) {
         continue;
       }
       const target = classify(edge.resolved);
-      if (target !== null && target.rank > source.rank) {
+      if (target === null) {
+        continue;
+      }
+      const domainHelperImport =
+        /^src\/(editing|generation)\//u.test(file.path) && edge.resolved === WASM_SESSION;
+      if (
+        target.rank > source.rank ||
+        crossesIsland(source.layer, target.layer) ||
+        domainHelperImport
+      ) {
         violations.add(`${file.path} -> ${edge.resolved}`);
       }
     }

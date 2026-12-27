@@ -213,6 +213,42 @@ test("a recorded layer inversion that disappears must be removed from the baseli
   }
 });
 
+test("the shared, worker and src islands reject value edges across their boundaries", () => {
+  const workspace = makeWorkspace({
+    "src/config.ts": "export const config = 1;\n",
+    "worker/w.ts": 'import { config } from "../src/config.ts";\nexport const w = config;\n',
+    "shared/s.ts": 'import { config } from "../src/config.ts";\nexport const s = config;\n',
+    "src/canvas/c.ts": 'import { w } from "../../worker/w.ts";\nexport const c = w;\n',
+  });
+
+  try {
+    const evaluation = evaluate(workspace.root);
+    assertFailsWith(evaluation, "worker/w.ts -> src/config.ts");
+    assertFailsWith(evaluation, "shared/s.ts -> src/config.ts");
+    assertFailsWith(evaluation, "src/canvas/c.ts -> worker/w.ts");
+  } finally {
+    workspace.remove();
+  }
+});
+
+test("a feature module may not import the session adapter as a value", () => {
+  const workspace = makeWorkspace({
+    "src/session/wasm-session.ts": "export const session = 1;\n",
+    "src/editing/e.ts":
+      'import { session } from "../session/wasm-session.ts";\nexport const e = session;\n',
+    "src/canvas/ok.ts":
+      'import { session } from "../session/wasm-session.ts";\nexport const ok = session;\n',
+  });
+
+  try {
+    const evaluation = evaluate(workspace.root);
+    assertFailsWith(evaluation, "src/editing/e.ts -> src/session/wasm-session.ts");
+    assert.ok(!evaluation.errors.some((error) => error.includes("src/canvas/ok.ts")));
+  } finally {
+    workspace.remove();
+  }
+});
+
 test("an import cycle fails", () => {
   const workspace = makeWorkspace({
     "src/canvas/a.ts": 'import { b } from "./b.ts";\nexport const a = b;\n',

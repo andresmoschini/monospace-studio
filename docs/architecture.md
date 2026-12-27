@@ -409,9 +409,11 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
 - `CC <= 20` per function, `fan-out <= 15` distinct imports per file and `<= 12` React hooks per
   file. Exceeding a recorded number fails as a regression; coming under it fails as a stale entry,
   so the debt can only shrink.
-- No import cycles, and no value import that points at a higher layer (`shared/` and the root
-  helpers below `session/`, `canvas/`, `editing/`, `generation/`, `ui/` and `share/`, below
-  `workspace/`, below `App.tsx`). Type-only imports are exempt because they erase.
+- No import cycles, and no value import that points at a higher layer (the root helpers below
+  `session/`, `canvas/`, `editing/`, `generation/`, `ui/` and `share/`, below `workspace/`, below
+  `App.tsx`). `shared/` and `worker/` are islands: `shared/` imports only `shared/`, `worker/`
+  imports only `worker/` and `shared/`, and no `src/` layer imports `worker/`. Only `session/` may
+  import the `wasm-session.ts` adapter as a value. Type-only imports are exempt because they erase.
 - Every path in `PURE_MODULES` exists. ESLint silently ignores a glob that matches nothing, so the
   check asks the question the glob cannot.
 
