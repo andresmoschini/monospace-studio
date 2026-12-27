@@ -25,13 +25,27 @@ test("crapScore follows CC^2 * (1 - coverage)^3 + CC", () => {
 });
 
 test("a function with no statements counts as covered", () => {
-  const fn = { name: "f", startLine: 1, endLine: 3, complexity: 1 };
+  const fn = { name: "f", startLine: 1, startColumn: 0, endLine: 3, endColumn: 0, complexity: 1 };
   assert.equal(functionCoverage([], fn, [fn]), 1);
 });
 
 test("nested function ranges are excluded from the containing function's coverage", () => {
-  const parent = { name: "parent", startLine: 1, endLine: 10, complexity: 2 };
-  const inner = { name: "inner", startLine: 4, endLine: 6, complexity: 1 };
+  const parent = {
+    name: "parent",
+    startLine: 1,
+    startColumn: 0,
+    endLine: 10,
+    endColumn: 0,
+    complexity: 2,
+  };
+  const inner = {
+    name: "inner",
+    startLine: 4,
+    startColumn: 0,
+    endLine: 6,
+    endColumn: 0,
+    complexity: 1,
+  };
   const functions = [parent, inner];
   const statements = [
     { line: 2, count: 1 },
@@ -51,7 +65,9 @@ test("scoreFunctions crosses complexity with coverage per file", () => {
       imports: [],
       fanOut: 0,
       hooks: 0,
-      functions: [{ name: "f", startLine: 1, endLine: 3, complexity: 4 }],
+      functions: [
+        { name: "f", startLine: 1, startColumn: 0, endLine: 3, endColumn: 0, complexity: 4 },
+      ],
     },
   ];
   const coverage = new Map([
