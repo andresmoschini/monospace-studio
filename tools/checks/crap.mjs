@@ -263,12 +263,13 @@ export function ratchet(scores, baseline) {
  * Measures the tree and answers whether its CRAP scores still fit the baseline.
  *
  * @param {string} root Workspace root.
+ * @param {Baseline} [baseline] Recorded scores; read from disk when omitted.
  * @returns {Evaluation} The verdict and the scores behind it.
  */
-export function evaluate(root) {
+export function evaluate(root, baseline = readBaseline(root)) {
   const metrics = scanRepository(root);
   const scores = scoreFunctions(metrics, readCoverage(root));
-  const errors = ratchet(scores, readBaseline(root));
+  const errors = ratchet(scores, baseline);
   return { ok: errors.length === 0, errors, scores };
 }
 
@@ -331,8 +332,17 @@ function main() {
   const root = workspaceRoot();
 
   try {
-    const evaluation = evaluate(root);
     const baseline = readBaseline(root);
+    const evaluation = evaluate(root, baseline);
+
+    if (options.json) {
+      console.log(JSON.stringify(evaluation, null, 2));
+      for (const error of evaluation.errors) {
+        console.error(`  x ${error}`);
+      }
+      process.exitCode = evaluation.ok ? 0 : 1;
+      return;
+    }
 
     if (options.report) {
       const changed = options.base === undefined ? undefined : changedFiles(root, options.base);
@@ -352,17 +362,13 @@ function main() {
       );
     }
 
-    if (options.json) {
-      console.log(JSON.stringify(evaluation, null, 2));
-    }
-
     for (const error of evaluation.errors) {
       console.error(`  x ${error}`);
     }
 
     if (evaluation.ok) {
       console.log(
-        `CRAP: no regressions and no stale baseline entries (ceiling ${String(CEILING)})`,
+        `CRAP: no regressions and no stale baseline entries (ceiling ${String(baseline.ceiling)})`,
       );
       process.exitCode = 0;
     } else {
