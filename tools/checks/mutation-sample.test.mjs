@@ -97,6 +97,14 @@ test("parseDiff keeps eligible added-line ranges, merges neighbors and ignores o
   assert.deepEqual(parseDiff(diff), [{ path: "src/editing/z-order.ts", start: 11, end: 14 }]);
 });
 
+test("parseDiff keeps a hunk whose added line starts with two plus signs", () => {
+  const diff = ["+++ b/src/a.ts", "@@ -1,0 +2,3 @@", "+++ not a header", "+more", "+more", ""].join(
+    "\n",
+  );
+
+  assert.deepEqual(parseDiff(diff), [{ path: "src/a.ts", start: 2, end: 4 }]);
+});
+
 test("parseDiff ignores a deletion-only hunk", () => {
   const diff = ["+++ b/src/config.ts", "@@ -5,3 +4,0 @@", "-gone", "-gone", "-gone", ""].join("\n");
 

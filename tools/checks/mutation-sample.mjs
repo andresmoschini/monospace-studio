@@ -108,7 +108,9 @@ export function parseDiff(diffText) {
   let current = "";
 
   for (const line of diffText.split(/\r?\n/u)) {
-    if (line.startsWith("+++ ")) {
+    // Only a real file header counts: an added line whose text starts with `++` also renders as
+    // `+++ ...`, and mistaking it for a header would drop the rest of the hunk.
+    if (line.startsWith("+++ b/") || line === "+++ /dev/null") {
       const name = line.slice(4).trim();
       current = name === "/dev/null" ? "" : toPosix(name.replace(/^b\//u, ""));
       if (current !== "" && isEligible(current) && !byFile.has(current)) {
