@@ -399,6 +399,27 @@ flowchart TD
   Perform -->|"compound hang fails"| Rollback["session.undo() + resync actual state<br/>without clearing badge/hash"]
 ```
 
+## Quality guardrails
+
+`npm run check` is the single definition of green, and the `architecture` step is the part of it
+that measures shape rather than behavior. It runs `tools/checks/architecture.mjs`, which reads the
+syntax tree with the `typescript` compiler and applies a ratchet recorded in
+`tools/architecture-baseline.json`:
+
+- `CC <= 20` per function, `fan-out <= 15` distinct imports per file and `<= 12` React hooks per
+  file. Exceeding a recorded number fails as a regression; coming under it fails as a stale entry,
+  so the debt can only shrink.
+- No import cycles, and no value import that points at a higher layer (`shared/` and the root
+  helpers below `session/`, `canvas/`, `editing/`, `generation/`, `ui/`, `share/` and `test/`, below
+  `workspace/`, below `App.tsx`). Type-only imports are exempt because they erase.
+- Every path in `PURE_MODULES` exists. ESLint silently ignores a glob that matches nothing, so the
+  check asks the question the glob cannot.
+
+The baseline starts at today's eight over-budget functions, `App.tsx`'s fan-out and hook counts, and
+the single inversion `editing/connector-commands.ts -> workspace/connector-endpoint-options.ts`.
+Each later refactor that removes one lowers the baseline in the same change; leaving it stale is a
+failure, not a mercy.
+
 ## Testing seams
 
 Tests never need to mock the `monospace-wasm` package module except the acceptance tests that verify

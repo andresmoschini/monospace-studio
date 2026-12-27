@@ -38,7 +38,7 @@ const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
  * @typedef {{kind: "tool", packageName: string, binName: string | undefined, args: string[]}} ToolAction
  * @typedef {{kind: "here", fn: (root: string) => boolean | Promise<boolean>}} HereAction
  * @typedef {SpawnAction | ToolAction | HereAction} StepAction
- * @typedef {{name: string, action: StepAction}} Step
+ * @typedef {{name: string, action: StepAction, needsNodeTooling?: boolean}} Step
  */
 
 /**
@@ -161,6 +161,15 @@ export const GATE = [
     action: toolStep("typescript", ["-b"], "tsc"),
   },
   {
+    name: "architecture",
+    // The structural radar: import layers, cycles, `PURE_MODULES` existence, and the complexity,
+    // fan-out and hook ratchets in `tools/architecture-baseline.json`. It runs as this Node process
+    // against a script under `tools/checks/`, which imports the `typescript` devDependency — so the
+    // step declares `needsNodeTooling`, and the orchestrator itself keeps its built-ins-only rule.
+    needsNodeTooling: true,
+    action: spawnStep(process.execPath, ["tools/checks/architecture.mjs"]),
+  },
+  {
     name: "test",
     action: toolStep("vitest", ["run"]),
   },
@@ -240,14 +249,18 @@ export function selectGateSteps(requested) {
 }
 
 /**
- * Whether any step in `steps` executes an npm-installed tool and therefore requires the
+ * Whether any step in `steps` needs installed Node tooling and therefore requires the
  * lockfile-freshness guard.
+ *
+ * Two shapes qualify: a `tool` step, which resolves a devDependency's `bin`, and a `spawn` or
+ * `here` step that declares `needsNodeTooling` because its script imports a devDependency itself
+ * (`tools/checks/` is where such scripts live).
  *
  * @param {Step[]} steps Steps about to run.
  * @returns {boolean} Whether the Node tooling guard is needed.
  */
 export function usesNodeTooling(steps) {
-  return steps.some((step) => step.action.kind === "tool");
+  return steps.some((step) => step.action.kind === "tool" || step.needsNodeTooling === true);
 }
 
 /**
