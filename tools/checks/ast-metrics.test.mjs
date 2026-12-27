@@ -150,12 +150,13 @@ test("names anonymous functions by container and ordinal, not by line", () => {
   assert.ok(names.some((name) => name.includes("<anonymous#")));
 });
 
-test("collects non-test sources and skips tests and declarations", () => {
+test("collects non-test sources and skips tests, declarations and test support", () => {
   const workspace = makeWorkspace({
     "src/a.ts": "export const a = 1;\n",
     "src/a.test.ts": "export const t = 1;\n",
     "src/types.d.ts": "export type T = 1;\n",
     "src/nested/b.tsx": "export const B = () => null;\n",
+    "src/test/support/fake-session.ts": "export const fake = 1;\n",
     "worker/c.ts": "export const c = 1;\n",
     "tools/ignored.ts": "export const ignored = 1;\n",
   });

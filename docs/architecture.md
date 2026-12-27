@@ -410,7 +410,7 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
   file. Exceeding a recorded number fails as a regression; coming under it fails as a stale entry,
   so the debt can only shrink.
 - No import cycles, and no value import that points at a higher layer (`shared/` and the root
-  helpers below `session/`, `canvas/`, `editing/`, `generation/`, `ui/`, `share/` and `test/`, below
+  helpers below `session/`, `canvas/`, `editing/`, `generation/`, `ui/` and `share/`, below
   `workspace/`, below `App.tsx`). Type-only imports are exempt because they erase.
 - Every path in `PURE_MODULES` exists. ESLint silently ignores a glob that matches nothing, so the
   check asks the question the glob cannot.

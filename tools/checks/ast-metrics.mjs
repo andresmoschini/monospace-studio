@@ -111,13 +111,20 @@ export function parseSource(filePath, source) {
  * @returns {boolean} Whether it is a measured non-test source file.
  */
 export function isMeasuredSource(filePath) {
-  if (!SOURCE_EXTENSIONS.has(path.extname(filePath))) {
+  const normalized = filePath.split(path.sep).join("/");
+  if (!SOURCE_EXTENSIONS.has(path.extname(normalized))) {
     return false;
   }
-  if (/\.d\.ts$/u.test(filePath)) {
+  if (/\.d\.ts$/u.test(normalized)) {
     return false;
   }
-  return !/\.(test|spec)\.(ts|tsx|mts|cts|js|jsx|mjs)$/u.test(filePath);
+  // `src/test/**` holds the suites' own support code (`vitest` fakes, fixtures). It is not a
+  // production layer, and coverage excludes it, so measuring it here would make the two checks
+  // disagree about how many files exist.
+  if (/(?:^|\/)src\/test\//u.test(normalized)) {
+    return false;
+  }
+  return !/\.(test|spec)\.(ts|tsx|mts|cts|js|jsx|mjs)$/u.test(normalized);
 }
 
 /**
