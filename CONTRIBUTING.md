@@ -82,6 +82,15 @@ ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, sin
 index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
 type is fixed by editing it.
 
+`CRAP` is the one measurement deliberately outside the gate. `npm run check:crap` runs
+`vitest run --coverage`, then `tools/checks/crap.mjs`, which crosses each function's complexity with
+its statement coverage and applies the ratchet in `tools/crap-baseline.json`: over the ceiling of 30
+needs an entry, above the entry is a regression, well under it is a stale entry. It stays out of
+`npm run check` because V8 coverage added 3.7 s to 8.2 s to the test step (mean about 5.6 s over
+three paired runs), and the pre-commit loop keeps a 5 s budget; `.github/workflows/crap.yml` runs it
+on every pull request instead. `node tools/checks/crap.mjs --report` prints the scores, and
+`--file <path>` narrows them to one file.
+
 The orchestrator uses Node built-ins only (`tools/gate.mjs` and `tools/lib/`). Each tool is spawned
 directly from its package `bin` entry via `tools/lib/npm-tool.mjs`, never through
 `node_modules/.bin` or a shell: on Windows `.bin` shims are `.cmd` files that require a shell, and a

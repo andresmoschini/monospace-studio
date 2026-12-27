@@ -424,6 +424,12 @@ the single inversion `editing/connector-commands.ts -> workspace/connector-endpo
 Each later refactor that removes one lowers the baseline in the same change; leaving it stale is a
 failure, not a mercy.
 
+`CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
+whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and
+runs `tools/checks/crap.mjs`, whose ratchet lives in `tools/crap-baseline.json` with a ceiling of 30
+and two points of hysteresis for platform noise. It is not a gate step, because coverage adds 3.7 s
+to 8.2 s to the test step; `.github/workflows/crap.yml` runs it on every pull request.
+
 ## Testing seams
 
 Tests never need to mock the `monospace-wasm` package module except the acceptance tests that verify
