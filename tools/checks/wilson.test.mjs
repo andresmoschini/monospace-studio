@@ -45,7 +45,8 @@ test("classifyMutationScore uses the interval, not the point estimate", () => {
   const inconclusive = classifyMutationScore(10, 10);
   assert.equal(inconclusive.verdict, "INCONCLUSIVE");
 
-  assert.equal(classifyMutationScore(0, 0).verdict, "NO-GO");
+  // A PR that only edits types or comments produces no mutant, and no sample condemns it.
+  assert.equal(classifyMutationScore(0, 0).verdict, "INCONCLUSIVE");
 });
 
 test("classifyMutationScore honors custom floors", () => {

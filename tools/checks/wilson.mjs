@@ -66,7 +66,7 @@ export function classifyMutationScore(killed, total, floors = {}) {
   let verdict = "INCONCLUSIVE";
   if (total > 0 && interval.low >= goFloor) {
     verdict = "GO";
-  } else if (total === 0 || interval.high < noGoCeiling) {
+  } else if (total > 0 && interval.high < noGoCeiling) {
     verdict = "NO-GO";
   }
 
