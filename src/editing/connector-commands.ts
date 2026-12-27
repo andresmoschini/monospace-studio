@@ -1,10 +1,10 @@
 import type { Command, DiagramSession } from "../session/diagram-session.ts";
 import {
   buildDetachEndpointCommand,
+  buildHangCommand,
   type ConnectorAnchor,
   type ConnectorEnd,
-} from "../workspace/connector-endpoint-options.ts";
-import { buildHangCommand } from "../workspace/connector-endpoint-options.ts";
+} from "./connector-endpoint.ts";
 
 export interface ConnectorCommandRuntime {
   /** Spec 0029's central user-mutation gate. */

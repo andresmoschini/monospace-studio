@@ -36,9 +36,23 @@ export function jsonResponse(
 interface GenerateRequestBody {
   prompt?: unknown;
   profile?: unknown;
-  repair?: { candidate?: unknown; error?: unknown };
+  repair?: unknown;
   occupied?: unknown;
   currentDiagram?: unknown;
+}
+
+interface RepairRequest {
+  candidate: string;
+  error: string;
+}
+
+// One answer for every validation: a value, or the message that becomes the HTTP 400. The caller
+// checks `ok` in the same order the rules appear in the request contract, so the response order is
+// the contract and stays visible in `handleGenerate`.
+type Validated<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function invalid<T>(error: string): Validated<T> {
+  return { ok: false, error };
 }
 
 const MIN_COORDINATE = -32_768;
@@ -78,83 +92,130 @@ function parseOccupied(value: unknown): OccupiedRect | null {
   return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
 }
 
+async function readJsonBody(request: Request): Promise<Validated<GenerateRequestBody>> {
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return invalid("Invalid JSON body");
+  }
+  if (!isPlainRecord(rawBody)) {
+    return invalid("Invalid JSON body");
+  }
+  return { ok: true, value: rawBody };
+}
+
+function validatePrompt(value: unknown): Validated<string> {
+  const prompt = typeof value === "string" ? value : "";
+  if (prompt.trim().length === 0 || prompt.length > MAX_PROMPT_LENGTH) {
+    return invalid(`Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters`);
+  }
+  return { ok: true, value: prompt };
+}
+
+function validateRepair(value: unknown): Validated<RepairRequest | undefined> {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!isPlainRecord(value)) {
+    return invalid("Invalid repair request");
+  }
+  const { candidate, error } = value;
+  if (
+    typeof candidate !== "string" ||
+    typeof error !== "string" ||
+    candidate.length > MAX_REPAIR_CANDIDATE_LENGTH ||
+    error.length > MAX_REPAIR_ERROR_LENGTH
+  ) {
+    return invalid("Invalid repair request");
+  }
+  return { ok: true, value: { candidate, error } };
+}
+
+function validateOccupied(value: unknown): Validated<OccupiedRect | undefined> {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  const parsed = parseOccupied(value);
+  if (parsed === null) {
+    return invalid("Invalid occupied area");
+  }
+  return { ok: true, value: parsed };
+}
+
+function validateCurrentDiagram(
+  value: unknown,
+  occupied: OccupiedRect | undefined,
+): Validated<string | undefined> {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (occupied !== undefined) {
+    return invalid("currentDiagram cannot be combined with occupied");
+  }
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > MAX_CURRENT_DIAGRAM_LENGTH
+  ) {
+    return invalid(`currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters`);
+  }
+  let parsedDiagram: unknown;
+  try {
+    parsedDiagram = JSON.parse(value);
+  } catch {
+    return invalid("currentDiagram must be valid JSON");
+  }
+  if (!isPlainRecord(parsedDiagram) || !Array.isArray(parsedDiagram.shapes)) {
+    return invalid("currentDiagram must contain a shapes array");
+  }
+  return { ok: true, value };
+}
+
+function validateProfile(value: unknown): Validated<GenerationProfile | undefined> {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!isGenerationProfile(value)) {
+    return invalid("Unknown generation profile");
+  }
+  return { ok: true, value };
+}
+
 export async function handleGenerate(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON body" }, 400);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return jsonResponse({ error: bodyResult.error }, 400);
   }
-  if (typeof rawBody !== "object" || rawBody === null || Array.isArray(rawBody)) {
-    return jsonResponse({ error: "Invalid JSON body" }, 400);
-  }
-  const body = rawBody as GenerateRequestBody;
+  const body = bodyResult.value;
 
-  const prompt = typeof body.prompt === "string" ? body.prompt : "";
-  if (prompt.trim().length === 0 || prompt.length > MAX_PROMPT_LENGTH) {
-    return jsonResponse({ error: `Prompt must be 1 to ${MAX_PROMPT_LENGTH} characters` }, 400);
+  const prompt = validatePrompt(body.prompt);
+  if (!prompt.ok) {
+    return jsonResponse({ error: prompt.error }, 400);
   }
 
-  const repair = body.repair;
-  if (repair !== undefined) {
-    const malformed =
-      typeof repair !== "object" ||
-      repair === null ||
-      typeof repair.candidate !== "string" ||
-      typeof repair.error !== "string" ||
-      repair.candidate.length > MAX_REPAIR_CANDIDATE_LENGTH ||
-      repair.error.length > MAX_REPAIR_ERROR_LENGTH;
-    if (malformed) {
-      return jsonResponse({ error: "Invalid repair request" }, 400);
-    }
+  const repair = validateRepair(body.repair);
+  if (!repair.ok) {
+    return jsonResponse({ error: repair.error }, 400);
   }
 
-  let occupied: OccupiedRect | undefined;
-  if (body.occupied !== undefined) {
-    const parsed = parseOccupied(body.occupied);
-    if (parsed === null) {
-      return jsonResponse({ error: "Invalid occupied area" }, 400);
-    }
-    occupied = parsed;
+  const occupied = validateOccupied(body.occupied);
+  if (!occupied.ok) {
+    return jsonResponse({ error: occupied.error }, 400);
   }
 
-  let currentDiagram: string | undefined;
-  if (body.currentDiagram !== undefined) {
-    if (occupied !== undefined) {
-      return jsonResponse({ error: "currentDiagram cannot be combined with occupied" }, 400);
-    }
-    if (
-      typeof body.currentDiagram !== "string" ||
-      body.currentDiagram.length === 0 ||
-      body.currentDiagram.length > MAX_CURRENT_DIAGRAM_LENGTH
-    ) {
-      return jsonResponse(
-        { error: `currentDiagram must be 1 to ${MAX_CURRENT_DIAGRAM_LENGTH} characters` },
-        400,
-      );
-    }
-    let parsedDiagram: unknown;
-    try {
-      parsedDiagram = JSON.parse(body.currentDiagram);
-    } catch {
-      return jsonResponse({ error: "currentDiagram must be valid JSON" }, 400);
-    }
-    if (!isPlainRecord(parsedDiagram) || !Array.isArray(parsedDiagram.shapes)) {
-      return jsonResponse({ error: "currentDiagram must contain a shapes array" }, 400);
-    }
-    currentDiagram = body.currentDiagram;
+  const currentDiagram = validateCurrentDiagram(body.currentDiagram, occupied.value);
+  if (!currentDiagram.ok) {
+    return jsonResponse({ error: currentDiagram.error }, 400);
   }
 
-  let requestedProfile: GenerationProfile | undefined;
-  if (body.profile !== undefined) {
-    if (!isGenerationProfile(body.profile)) {
-      return jsonResponse({ error: "Unknown generation profile" }, 400);
-    }
-    requestedProfile = body.profile;
+  const requestedProfile = validateProfile(body.profile);
+  if (!requestedProfile.ok) {
+    return jsonResponse({ error: requestedProfile.error }, 400);
   }
 
   if (env.AI_RATE_LIMIT) {
@@ -170,13 +231,8 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
   if (config.defaultProfile === null || !config.hasApiKey) {
     return jsonResponse({ error: "AI provider is not configured" }, 502);
   }
-  const profile = requestedProfile ?? config.defaultProfile;
+  const profile = requestedProfile.value ?? config.defaultProfile;
   const settings = resolveProfileSettings(profile);
-
-  const validRepair =
-    repair && typeof repair.candidate === "string" && typeof repair.error === "string"
-      ? { candidate: repair.candidate, error: repair.error }
-      : undefined;
 
   const result = await fetchGenerationCandidate({
     baseUrl: config.baseUrl,
@@ -184,10 +240,10 @@ export async function handleGenerate(request: Request, env: Env): Promise<Respon
     profile,
     effort: settings.effort,
     apiKey,
-    prompt,
-    repair: validRepair,
-    occupied,
-    currentDiagram,
+    prompt: prompt.value,
+    repair: repair.value,
+    occupied: occupied.value,
+    currentDiagram: currentDiagram.value,
   });
   if (!result.ok) {
     return jsonResponse({ error: result.error }, result.status);

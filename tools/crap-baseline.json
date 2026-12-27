@@ -3,8 +3,6 @@
   "functions": {
     "src/App.tsx::App": 47,
     "src/App.tsx::renderCurrentWindow": 37,
-    "src/App.tsx::handleGlobalKeyDown": 94,
-    "src/generation/diagnostics.ts::collectDiagnostics": 41,
-    "worker/handler.ts::handleGenerate": 39
+    "src/App.tsx::handleGlobalKeyDown": 94
   }
 }

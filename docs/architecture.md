@@ -32,7 +32,7 @@ flowchart LR
   App --> Workspace["workspace/<br/>TopBar · Toolbar · PromptBar<br/>ConnectorEndpointEditor · RoadmapDrawer · StatusBar"]
   App --> Canvas["canvas/CanvasViewport<br/>probe · rulers · diagram pre"]
   App --> Storage["session/diagram-storage<br/>localStorage draft"]
-  App --> Editing["editing/<br/>create-shape · resize-shape<br/>z-order · connector-commands"]
+  App --> Editing["editing/<br/>create-shape · resize-shape<br/>z-order · connector-commands<br/>connector-endpoint"]
   Editing -.-> Session["DiagramSession port"]
   App --> SessionHook["session/use-diagram-session<br/>session lifecycle"]
   App --> GenHook["generation/use-generation<br/>generation UI state"]
@@ -58,13 +58,13 @@ enforced by lint and tests: only `session/wasm-session.ts` may import the `Monos
 (package types flow through the port re-exports in `session/diagram-session.ts`, including
 `DescriptionLineShape` and `Delta`), and the pure modules listed in `PURE_MODULES`
 (`eslint.config.ts` — `canvas/complete-text.ts`, `canvas/geometry.ts`, `canvas/rulers.ts`,
-`canvas/selection.ts`, `editing/connector-commands.ts`, `editing/create-shape.ts`,
-`editing/resize-shape.ts`, `editing/z-order.ts`, `generation/auto-scroll.ts`,
-`generation/candidate.ts`, `generation/diagnostics.ts`, `share/url-codec.ts`,
-`workspace/connector-endpoint-options.ts`) use no DOM, network, React or session runtime —
-`candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under
-`src/generation/` imports the WASM adapter or the package; concrete defaults exist only in
-`App.tsx`.
+`canvas/selection.ts`, `editing/connector-commands.ts`, `editing/connector-endpoint.ts`,
+`editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
+`generation/auto-scroll.ts`, `generation/candidate.ts`, `generation/diagnostics.ts`,
+`share/url-codec.ts`, `workspace/connector-endpoint-options.ts`) use no DOM, network, React or
+session runtime — `candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`.
+No module under `src/generation/` imports the WASM adapter or the package; concrete defaults exist
+only in `App.tsx`.
 
 ```mermaid
 flowchart TD
@@ -84,10 +84,14 @@ flowchart TD
     CreateShape -.-> Port
     ResizeShape -.-> Port
     ZOrder -.-> Port
-    ConnectorCommands --> ConnectorOptions["src/workspace/connector-endpoint-options.ts<br/>endpoint helpers · command builders"]
+    ConnectorCommands --> ConnectorEndpoint["src/editing/connector-endpoint.ts<br/>endpoint domain · command builders"]
+    App --> ConnectorEndpoint
+    ConnectorOptions["src/workspace/connector-endpoint-options.ts<br/>labels · summaries · tip options"] --> ConnectorEndpoint
     ConnectorEditor["workspace/ConnectorEndpointEditor"] --> ConnectorOptions
+    ConnectorEditor --> ConnectorEndpoint
     Workspace -.-> Config
     Workspace -.-> ConnectorOptions
+    Workspace -.-> ConnectorEndpoint
     PromptBar["workspace/PromptBar"] -.-> Shared["shared/generate-contract.ts"]
   end
 
@@ -332,15 +336,16 @@ flowchart TD
 
 When the selected shape is a connector, `Toolbar` renders `ConnectorEndpointEditor` directly after
 the `.selected-shape` summary and before Stroke. The editor is absent for no selection, boxes and
-lines. Pure helpers in `workspace/connector-endpoint-options.ts` describe endpoint kind/summary,
-attachable target eligibility (`isAttachableTargetShape` for `box` and `line`) and default attach
-anchors (`defaultAttachAnchor`), anchor and exit options, free-point position and attached
-offset/standoff/reset helpers (`endpointOffset`, `endpointOut`, `canResetEndpoint`,
-`buildMoveEndpointCommand`, `buildResetEndpointCommand`), tip options (including the selected
-disabled fallback for an unknown symbol style), single-grapheme validation (`Intl.Segmenter` with
-`Array.from` fallback) and exact command builders. Local state in the editor holds only the
-custom-glyph draft, scoped by connector id and current terminal keys so selection and Undo/Redo
-resynchronize it without an effect.
+lines. The endpoint domain lives in `editing/connector-endpoint.ts`: endpoint kind, attachable
+target eligibility (`isAttachableTargetShape` for `box` and `line`), default attach anchors
+(`defaultAttachAnchor`), attached offset/standoff/reset helpers (`endpointOffset`, `endpointOut`,
+`canResetEndpoint`), single-grapheme validation (`Intl.Segmenter` with `Array.from` fallback) and
+the exact command builders. `workspace/connector-endpoint-options.ts` imports that module and holds
+only what the editor draws: anchor and exit options, the endpoint summary line and the tip options,
+including the selected disabled fallback for an unknown symbol style. The direction is
+`workspace -> editing`, never the reverse. Local state in the editor holds only the custom-glyph
+draft, scoped by connector id and current terminal keys so selection and Undo/Redo resynchronize it
+without an effect.
 
 For free endpoints, the editor exposes an exit select, 4-way position buttons (`←`/`↑`/`→`/`↓`,
 `moveEndpoint`), and an **Attach** button that enters canvas endpoint pick mode (`endpointPick` in
@@ -419,10 +424,11 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
   that matches nothing, so the check asks the question the glob cannot, and a case-insensitive
   filesystem would otherwise hide a path Linux cannot resolve.
 
-The baseline starts at today's eight over-budget functions, `App.tsx`'s fan-out and hook counts, and
-the single inversion `editing/connector-commands.ts -> workspace/connector-endpoint-options.ts`.
-Each later refactor that removes one lowers the baseline in the same change; leaving it stale is a
-failure, not a mercy.
+The structural baseline now records six over-budget functions and `App.tsx`'s fan-out and hook
+counts, and no layer inversion: `collectDiagnostics` (15) and `handleGenerate` (16) left it after
+their decomposition, and `editing/connector-endpoint.ts` removed the only inversion. Each later
+refactor that removes one lowers the baseline in the same change; leaving it stale is a failure, not
+a mercy. The CRAP baseline keeps the three `App.tsx` entries that remain above 30.
 
 `CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and

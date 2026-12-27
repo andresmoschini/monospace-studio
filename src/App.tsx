@@ -53,7 +53,7 @@ import {
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
-} from "./workspace/connector-endpoint-options.ts";
+} from "./editing/connector-endpoint.ts";
 import type { ActiveEndpointPick, EndpointPickMode } from "./workspace/ConnectorEndpointEditor.tsx";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
