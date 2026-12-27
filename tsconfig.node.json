@@ -25,6 +25,7 @@
     "vitest.config.ts",
     "eslint.config.ts",
     "commitlint.config.mjs",
+    "stryker.config.mjs",
     "tools/**/*.mjs"
   ]
 }
