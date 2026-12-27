@@ -60,6 +60,7 @@ skipped steps, and warns that a partial run does not replace the full gate.
 | `spec`         | `tools/lib/spec.mjs`                                             | Spec shape in `specs/` and criterion-to-test traceability  |
 | `lint`         | `eslint .` under `eslint.config.ts`                              | TypeScript and JavaScript linting                          |
 | `typecheck`    | `tsc -b`, the `typescript` package's `tsc` bin                   | Types under `strict`: app, Node configs and gate's JSDoc   |
+| `architecture` | `tools/checks/architecture.mjs`                                  | Import layers, cycles and the structural ratchet           |
 | `test`         | `vitest run`                                                     | The app tests in `src/`                                    |
 | `gate-test`    | `node --test tools/**/*.test.mjs`                                | The shape of `GATE` and `FIX` themselves                   |
 | `build`        | `vite build`                                                     | The production bundle                                      |
@@ -70,6 +71,12 @@ made to fail. `tools/gate.test.mjs` enforces the shape — unique names, every f
 tool a declared dependency, the test glob reaching every test file — so a step added carelessly
 fails the gate it was meant to extend.
 
+A check of this repository's own code that needs a devDependency lives in `tools/checks/`, not in
+`tools/lib/`. It is spawned as `spawnStep(process.execPath, ["tools/checks/<name>.mjs"])` and
+declares `needsNodeTooling: true`, so the lockfile guard still runs before a step that could not
+work without `node_modules`. `architecture` is the first such step: its script imports the
+`typescript` compiler, so neither `tools/gate.mjs` nor `tools/lib/` may import it.
+
 `fix` runs the fixers in a fixed order because they mutate what the next step reads: prettier, then
 ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, since it writes the
 index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
@@ -78,7 +85,9 @@ type is fixed by editing it.
 The orchestrator uses Node built-ins only (`tools/gate.mjs` and `tools/lib/`). Each tool is spawned
 directly from its package `bin` entry via `tools/lib/npm-tool.mjs`, never through
 `node_modules/.bin` or a shell: on Windows `.bin` shims are `.cmd` files that require a shell, and a
-shell breaks checkouts under paths with spaces. `npm` itself is the only exception, for `setup`.
+shell breaks checkouts under paths with spaces. `npm` itself is the only exception, for `setup`. The
+`tools/checks/` scripts may import devDependencies; the orchestrator never imports them, and a step
+that runs one says so with `needsNodeTooling: true`.
 
 Each formatting concern has one owner so no invariant has two configurations: Prettier owns source,
 JSON, YAML and Markdown line width; markdownlint checks structure only (`MD013` and `MD060` are off

@@ -1,0 +1,26 @@
+{
+  "thresholds": {
+    "cyclomaticComplexity": 20,
+    "fanOut": 15,
+    "hooks": 12
+  },
+  "complexity": {
+    "src/App.tsx::App": 47,
+    "src/App.tsx::renderCurrentWindow": 37,
+    "src/App.tsx::handleGlobalKeyDown": 93,
+    "src/App.tsx::settleRecordedStep": 24,
+    "src/generation/diagnostics.ts::collectDiagnostics": 40,
+    "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
+    "src/workspace/Toolbar.tsx::Toolbar": 30,
+    "worker/handler.ts::handleGenerate": 39
+  },
+  "fanOut": {
+    "src/App.tsx": 33
+  },
+  "hooks": {
+    "src/App.tsx": 63
+  },
+  "layerViolations": [
+    "src/editing/connector-commands.ts -> src/workspace/connector-endpoint-options.ts"
+  ]
+}

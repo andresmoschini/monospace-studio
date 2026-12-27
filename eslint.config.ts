@@ -8,15 +8,19 @@ import tseslint from "typescript-eslint";
 // module joins this single list in the same commit that creates it, and the
 // purity block below is enforced against exactly this list.
 const PURE_MODULES = [
+  "src/canvas/complete-text.ts",
   "src/canvas/geometry.ts",
   "src/canvas/rulers.ts",
-  "src/canvas/render-plan.ts",
   "src/canvas/selection.ts",
+  "src/editing/connector-commands.ts",
   "src/editing/create-shape.ts",
   "src/editing/resize-shape.ts",
   "src/editing/z-order.ts",
+  "src/generation/auto-scroll.ts",
   "src/generation/candidate.ts",
   "src/generation/diagnostics.ts",
+  "src/share/url-codec.ts",
+  "src/workspace/connector-endpoint-options.ts",
 ];
 
 export default tseslint.config(

@@ -57,10 +57,11 @@ Arrows point from a module to what it imports. Dashed arrows are type-only edges
 enforced by lint and tests: only `session/wasm-session.ts` may import the `MonospaceSession` value
 (package types flow through the port re-exports in `session/diagram-session.ts`, including
 `DescriptionLineShape` and `Delta`), and the pure modules listed in `PURE_MODULES`
-(`eslint.config.ts` — `canvas/geometry.ts`, `canvas/rulers.ts`, `canvas/render-plan.ts`,
-`canvas/selection.ts`, `editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
-`generation/candidate.ts`, `generation/diagnostics.ts`) plus `generation/auto-scroll.ts` and
-`workspace/connector-endpoint-options.ts` use no DOM, network, React or session runtime —
+(`eslint.config.ts` — `canvas/complete-text.ts`, `canvas/geometry.ts`, `canvas/rulers.ts`,
+`canvas/selection.ts`, `editing/connector-commands.ts`, `editing/create-shape.ts`,
+`editing/resize-shape.ts`, `editing/z-order.ts`, `generation/auto-scroll.ts`,
+`generation/candidate.ts`, `generation/diagnostics.ts`, `share/url-codec.ts`,
+`workspace/connector-endpoint-options.ts`) use no DOM, network, React or session runtime —
 `candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under
 `src/generation/` imports the WASM adapter or the package; concrete defaults exist only in
 `App.tsx`.
@@ -397,6 +398,31 @@ flowchart TD
   Perform -->|"recorded"| Settle["settleRecordedStep(..., \"keep\")<br/>render · persist · clear badge + hash"]
   Perform -->|"compound hang fails"| Rollback["session.undo() + resync actual state<br/>without clearing badge/hash"]
 ```
+
+## Quality guardrails
+
+`npm run check` is the single definition of green, and the `architecture` step is the part of it
+that measures shape rather than behavior. It runs `tools/checks/architecture.mjs`, which reads the
+syntax tree with the `typescript` compiler and applies a ratchet recorded in
+`tools/architecture-baseline.json`:
+
+- `CC <= 20` per function, `fan-out <= 15` distinct imports per file and `<= 12` React hooks per
+  file. Exceeding a recorded number fails as a regression; coming under it fails as a stale entry,
+  so the debt can only shrink.
+- No import cycles, and no value import that points at a higher layer (the root helpers below
+  `session/`, `canvas/`, `editing/`, `generation/`, `ui/` and `share/`, below `workspace/`, below
+  `App.tsx`). `shared/` and `worker/` are islands: `shared/` imports only `shared/`, `worker/`
+  imports only `worker/` and `shared/`, and no `src/` layer imports `worker/`. Only `session/` and
+  the composition root (`App.tsx`) may import the `wasm-session.ts` adapter as a value. Type-only
+  imports are exempt because they erase.
+- Every path in `PURE_MODULES` exists with the exact casing on disk. ESLint silently ignores a glob
+  that matches nothing, so the check asks the question the glob cannot, and a case-insensitive
+  filesystem would otherwise hide a path Linux cannot resolve.
+
+The baseline starts at today's eight over-budget functions, `App.tsx`'s fan-out and hook counts, and
+the single inversion `editing/connector-commands.ts -> workspace/connector-endpoint-options.ts`.
+Each later refactor that removes one lowers the baseline in the same change; leaving it stale is a
+failure, not a mercy.
 
 ## Testing seams
 

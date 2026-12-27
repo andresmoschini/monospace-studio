@@ -208,7 +208,7 @@ test("selectGateSteps deduplicates and preserves canonical GATE order", () => {
   assert.deepEqual(invalid.unknown, ["nonexistent"]);
 });
 
-test("usesNodeTooling is true only when a selected step invokes an npm tool", () => {
+test("usesNodeTooling is true only when a selected step needs installed tooling", () => {
   const pureOnly = selectGateSteps(["git-state", "spec", "gate-test"]);
   assert.ok("selected" in pureOnly);
   assert.equal(usesNodeTooling(pureOnly.selected), false);
@@ -216,6 +216,27 @@ test("usesNodeTooling is true only when a selected step invokes an npm tool", ()
   const withTool = selectGateSteps(["spec", "prettier"]);
   assert.ok("selected" in withTool);
   assert.equal(usesNodeTooling(withTool.selected), true);
+
+  // A spawn step whose script imports a devDependency is a third shape that needs the guard.
+  const withDeclaredTooling = selectGateSteps(["architecture"]);
+  assert.ok("selected" in withDeclaredTooling);
+  assert.equal(usesNodeTooling(withDeclaredTooling.selected), true);
+});
+
+test("the architecture step runs the check script and declares its tooling need", () => {
+  const step = GATE.find((candidate) => candidate.name === "architecture");
+  assert.ok(step, "the gate has no `architecture` step");
+  assert.equal(step.needsNodeTooling, true, "`architecture` imports a devDependency");
+  assert.equal(step.action.kind, "spawn");
+  if (step.action.kind !== "spawn") {
+    return;
+  }
+  assert.equal(step.action.program, process.execPath);
+  assert.deepEqual(step.action.args, ["tools/checks/architecture.mjs"]);
+  assert.ok(
+    fs.existsSync(path.join(ROOT, step.action.args[0] ?? "")),
+    "the `architecture` step names a script that does not exist",
+  );
 });
 
 test("check [step...] runs a partial subset with warning and rejects unknown steps", () => {
