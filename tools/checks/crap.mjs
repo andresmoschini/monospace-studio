@@ -32,9 +32,9 @@ export const CEILING = 30;
 /**
  * @typedef {import("./ast-metrics.mjs").FileMetrics} FileMetrics
  * @typedef {import("./ast-metrics.mjs").FunctionMetric} FunctionMetric
- * @typedef {{start: {line: number}}} Location
+ * @typedef {{start: {line: number, column?: number}}} Location
  * @typedef {{statementMap: Record<string, Location>, s: Record<string, number>}} RawFileCoverage
- * @typedef {{line: number, count: number}} StatementCoverage
+ * @typedef {{line: number, column: number, count: number}} StatementCoverage
  * @typedef {{path: string, name: string, cc: number, coverage: number, crap: number}} FunctionScore
  * @typedef {{ceiling: number, functions: Record<string, number>}} Baseline
  * @typedef {{ok: boolean, errors: string[], scores: FunctionScore[]}} Evaluation
@@ -75,6 +75,7 @@ export function readCoverage(root) {
       relative,
       Object.entries(data.statementMap).map(([id, location]) => ({
         line: location.start.line,
+        column: location.start.column ?? 0,
         count: data.s[id] ?? 0,
       })),
     );
@@ -84,12 +85,26 @@ export function readCoverage(root) {
 }
 
 /**
- * A function's statement coverage: statements inside its line range, minus the ranges of the
- * functions nested in it, which are scored on their own.
+ * Orders two positions in a file.
  *
- * The subtraction is by line range rather than by exact position, because that is what a
- * statement map and a syntax tree can agree on across platforms. A statement on a line a nested
- * function also occupies is attributed to the nested function only.
+ * @param {number} aLine Line of the first position.
+ * @param {number} aColumn Column of the first position.
+ * @param {number} bLine Line of the second position.
+ * @param {number} bColumn Column of the second position.
+ * @returns {number} Negative when the first position comes first.
+ */
+function comparePositions(aLine, aColumn, bLine, bColumn) {
+  return aLine === bLine ? aColumn - bColumn : aLine - bLine;
+}
+
+/**
+ * A function's statement coverage: statements inside its `(line, column)` span, minus the spans of
+ * the functions nested in it, which are scored on their own.
+ *
+ * The span is what makes the mapping work on one line: a curried arrow or a callback passed as an
+ * argument shares its lines with the enclosing function, so a line-only range cannot tell which of
+ * the two a statement belongs to. A statement before the nested function's start column or after
+ * its end column stays with the enclosing function.
  *
  * @param {StatementCoverage[]} statements The file's statements.
  * @param {FunctionMetric} fn The function to score.
@@ -100,19 +115,30 @@ export function functionCoverage(statements, fn, functions) {
   const nested = functions.filter(
     (other) =>
       other !== fn &&
-      other.startLine >= fn.startLine &&
-      other.endLine <= fn.endLine &&
-      (other.startLine !== fn.startLine || other.endLine !== fn.endLine || other.name !== fn.name),
+      comparePositions(other.startLine, other.startColumn, fn.startLine, fn.startColumn) >= 0 &&
+      comparePositions(other.endLine, other.endColumn, fn.endLine, fn.endColumn) <= 0 &&
+      (other.startLine !== fn.startLine ||
+        other.startColumn !== fn.startColumn ||
+        other.endLine !== fn.endLine ||
+        other.endColumn !== fn.endColumn ||
+        other.name !== fn.name),
   );
 
   let total = 0;
   let covered = 0;
   for (const statement of statements) {
-    if (statement.line < fn.startLine || statement.line > fn.endLine) {
+    const afterStart =
+      comparePositions(statement.line, statement.column, fn.startLine, fn.startColumn) >= 0;
+    const beforeEnd =
+      comparePositions(statement.line, statement.column, fn.endLine, fn.endColumn) <= 0;
+    if (!afterStart || !beforeEnd) {
       continue;
     }
     const insideNested = nested.some(
-      (inner) => statement.line >= inner.startLine && statement.line <= inner.endLine,
+      (inner) =>
+        comparePositions(statement.line, statement.column, inner.startLine, inner.startColumn) >=
+          0 &&
+        comparePositions(statement.line, statement.column, inner.endLine, inner.endColumn) <= 0,
     );
     if (insideNested) {
       continue;

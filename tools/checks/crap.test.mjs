@@ -48,13 +48,69 @@ test("nested function ranges are excluded from the containing function's coverag
   };
   const functions = [parent, inner];
   const statements = [
-    { line: 2, count: 1 },
-    { line: 5, count: 0 },
-    { line: 7, count: 2 },
-    { line: 12, count: 1 },
+    { line: 2, column: 0, count: 1 },
+    { line: 5, column: 0, count: 0 },
+    { line: 7, column: 0, count: 2 },
+    { line: 12, column: 0, count: 1 },
   ];
 
   assert.equal(functionCoverage(statements, parent, functions), 1);
+  assert.equal(functionCoverage(statements, inner, functions), 0);
+});
+
+test("functions that share a line are split by column, not by line", () => {
+  // `const f = () => () => 1` puts the outer and the curried function on one line. A statement
+  // inside the inner arrow belongs to the inner function only.
+  const outer = {
+    name: "f",
+    startLine: 1,
+    startColumn: 10,
+    endLine: 1,
+    endColumn: 27,
+    complexity: 1,
+  };
+  const curried = {
+    name: "f<anonymous#1>",
+    startLine: 1,
+    startColumn: 16,
+    endLine: 1,
+    endColumn: 27,
+    complexity: 1,
+  };
+  const functions = [outer, curried];
+  const statements = [
+    { line: 1, column: 18, count: 0 },
+    { line: 1, column: 28, count: 3 },
+  ];
+
+  assert.equal(functionCoverage(statements, curried, functions), 0);
+  assert.equal(functionCoverage(statements, outer, functions), 1);
+});
+
+test("a statement before a same-line nested function stays with the enclosing one", () => {
+  const outer = {
+    name: "outer",
+    startLine: 1,
+    startColumn: 0,
+    endLine: 3,
+    endColumn: 1,
+    complexity: 2,
+  };
+  const inner = {
+    name: "inner",
+    startLine: 2,
+    startColumn: 10,
+    endLine: 2,
+    endColumn: 20,
+    complexity: 1,
+  };
+  const functions = [outer, inner];
+  const statements = [
+    { line: 2, column: 2, count: 1 },
+    { line: 2, column: 14, count: 0 },
+  ];
+
+  assert.equal(functionCoverage(statements, outer, functions), 1);
   assert.equal(functionCoverage(statements, inner, functions), 0);
 });
 
@@ -74,8 +130,8 @@ test("scoreFunctions crosses complexity with coverage per file", () => {
     [
       "src/a.ts",
       [
-        { line: 1, count: 1 },
-        { line: 2, count: 0 },
+        { line: 1, column: 0, count: 1 },
+        { line: 2, column: 0, count: 0 },
       ],
     ],
   ]);
@@ -161,7 +217,7 @@ test("readCoverage normalizes absolute report keys to root-relative paths", () =
   const absolute = path.join(root, "src", "a.ts");
   const report = {
     [absolute]: {
-      statementMap: { 0: { start: { line: 2 } }, 1: { start: { line: 5 } } },
+      statementMap: { 0: { start: { line: 2, column: 4 } }, 1: { start: { line: 5 } } },
       s: { 0: 3, 1: 0 },
     },
   };
@@ -171,8 +227,8 @@ test("readCoverage normalizes absolute report keys to root-relative paths", () =
   try {
     const coverage = readCoverage(root);
     assert.deepEqual(coverage.get("src/a.ts"), [
-      { line: 2, count: 3 },
-      { line: 5, count: 0 },
+      { line: 2, column: 4, count: 3 },
+      { line: 5, column: 0, count: 0 },
     ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
