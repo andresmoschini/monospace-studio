@@ -138,9 +138,12 @@ export function scoreFunctions(metrics, coverage) {
   const scores = [];
 
   for (const file of metrics) {
-    const statements = coverage.get(file.path) ?? [];
+    const statements = coverage.get(file.path);
     for (const fn of file.functions) {
-      const coverageRatio = functionCoverage(statements, fn, file.functions);
+      // A file the report does not mention was not run at all. Scoring it 100% would hide a
+      // function that no test loads, so an absent file is 0% rather than an empty, covered one.
+      const coverageRatio =
+        statements === undefined ? 0 : functionCoverage(statements, fn, file.functions);
       scores.push({
         path: file.path,
         name: fn.name,

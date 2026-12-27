@@ -87,6 +87,25 @@ test("scoreFunctions crosses complexity with coverage per file", () => {
   assert.equal(score.crap, 6);
 });
 
+test("a file absent from the coverage map scores zero coverage", () => {
+  const metrics = [
+    {
+      path: "src/never-imported.ts",
+      imports: [],
+      fanOut: 0,
+      hooks: 0,
+      functions: [
+        { name: "f", startLine: 1, startColumn: 0, endLine: 3, endColumn: 0, complexity: 3 },
+      ],
+    },
+  ];
+
+  const [score] = scoreFunctions(metrics, new Map());
+  assert.ok(score);
+  assert.equal(score.coverage, 0);
+  assert.equal(score.crap, 12);
+});
+
 test("baselineFor records the ceiling of every score over the budget", () => {
   const baseline = baselineFor([
     { path: "src/a.ts", name: "f", cc: 40, coverage: 0, crap: 1640 },
