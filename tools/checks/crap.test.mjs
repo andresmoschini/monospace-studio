@@ -11,8 +11,10 @@ import test from "node:test";
 
 import {
   baselineFor,
+  changedFiles,
   crapScore,
   functionCoverage,
+  parseArgs,
   ratchet,
   readCoverage,
   scoreFunctions,
@@ -169,6 +171,59 @@ test("baselineFor records the ceiling of every score over the budget", () => {
   ]);
 
   assert.deepEqual(baseline, { ceiling: 30, functions: { "src/a.ts::f": 1640 } });
+});
+
+test("baselineFor sorts its keys so a regeneration rewrites the same file", () => {
+  const baseline = baselineFor([
+    { path: "src/z.ts", name: "z", cc: 40, coverage: 0, crap: 1640 },
+    { path: "src/a.ts", name: "a", cc: 40, coverage: 0, crap: 1640 },
+  ]);
+
+  assert.deepEqual(Object.keys(baseline.functions), ["src/a.ts::a", "src/z.ts::z"]);
+});
+
+test("parseArgs reads the flags and their values", () => {
+  assert.deepEqual(parseArgs(["--report", "--base", "main", "--file", "src/a.ts"]), {
+    report: true,
+    json: false,
+    base: "main",
+    file: "src/a.ts",
+  });
+  assert.deepEqual(parseArgs(["--json"]), {
+    report: false,
+    json: true,
+    base: undefined,
+    file: undefined,
+  });
+  assert.deepEqual(parseArgs([]), {
+    report: false,
+    json: false,
+    base: undefined,
+    file: undefined,
+  });
+});
+
+test("parseArgs rejects an unknown flag, a missing value and a value that is a flag", () => {
+  assert.throws(() => parseArgs(["--nope"]), /unknown argument `--nope`/u);
+  assert.throws(() => parseArgs(["--report", "--base"]), /--base needs a value/u);
+  assert.throws(() => parseArgs(["--report", "--base", "--json"]), /--base needs a value/u);
+  assert.throws(() => parseArgs(["--report", "--file", "a", "--file", "b"]), /more than once/u);
+});
+
+test("parseArgs rejects --base and --file without --report", () => {
+  assert.throws(() => parseArgs(["--base", "main"]), /pass --report too/u);
+  assert.throws(() => parseArgs(["--json", "--file", "src/a.ts"]), /pass --report too/u);
+});
+
+test("changedFiles reports a failed git diff instead of throwing a TypeError", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "crap-"));
+
+  try {
+    // Not a git repository, so `git diff` exits non-zero and says why.
+    assert.throws(() => changedFiles(root, "main"), /git diff against `main` failed/u);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 /**

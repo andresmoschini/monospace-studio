@@ -210,7 +210,13 @@ export function baselineFor(scores, ceiling = CEILING) {
       functions[`${score.path}::${score.name}`] = Math.ceil(score.crap);
     }
   }
-  return { ceiling, functions };
+  // Sorted, so regenerating the baseline on another platform rewrites the same file.
+  /** @type {Record<string, number>} */
+  const sorted = {};
+  for (const key of Object.keys(functions).sort()) {
+    sorted[key] = functions[key];
+  }
+  return { ceiling, functions: sorted };
 }
 
 /**
@@ -286,7 +292,8 @@ export function changedFiles(root, base) {
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    throw new Error(`git diff against \`${base}\` failed: ${result.stderr.trim()}`);
+    const detail = (result.stderr ?? result.error?.message ?? "").trim();
+    throw new Error(`git diff against \`${base}\` failed: ${detail}`);
   }
   return new Set(
     result.stdout
@@ -310,20 +317,78 @@ function formatRow(score) {
   );
 }
 
+/** Flags this script takes without a value. */
+const BOOLEAN_FLAGS = new Set(["--report", "--json"]);
+
+/** Flags this script takes with one value. */
+const VALUE_FLAGS = new Set(["--base", "--file"]);
+
 /**
  * Parses the flags this script accepts.
+ *
+ * A misspelt flag, a flag that is repeated with another value, or a value that is missing or that
+ * is itself a flag is an error rather than a silently ignored argument: a CI job that passes
+ * `--base --head` should fail loudly, not report on the whole tree.
  *
  * @param {string[]} argv Arguments after the script name.
  * @returns {{report: boolean, json: boolean, base: string | undefined,
  *   file: string | undefined}} The options.
+ * @throws {Error} When a flag or its value is not valid.
  */
 export function parseArgs(argv) {
-  return {
-    report: argv.includes("--report"),
-    json: argv.includes("--json"),
-    base: argv.includes("--base") ? argv[argv.indexOf("--base") + 1] : undefined,
-    file: argv.includes("--file") ? argv[argv.indexOf("--file") + 1] : undefined,
+  let report = false;
+  let json = false;
+  /** @type {string | undefined} */
+  let base;
+  /** @type {string | undefined} */
+  let file;
+
+  /**
+   * Stores one option value, refusing a repeat.
+   *
+   * @param {"--base" | "--file"} flag The flag just read.
+   * @param {string} value Its value.
+   */
+  const setValue = (flag, value) => {
+    if (flag === "--base") {
+      if (base !== undefined) {
+        throw new Error(`${flag} was passed more than once`);
+      }
+      base = value;
+    } else {
+      if (file !== undefined) {
+        throw new Error(`${flag} was passed more than once`);
+      }
+      file = value;
+    }
   };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (BOOLEAN_FLAGS.has(arg)) {
+      if (arg === "--report") {
+        report = true;
+      } else {
+        json = true;
+      }
+      continue;
+    }
+    if (!VALUE_FLAGS.has(arg)) {
+      throw new Error(`unknown argument \`${arg}\`; expected --report, --json, --base or --file`);
+    }
+    const value = argv[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`${arg} needs a value`);
+    }
+    setValue(/** @type {"--base" | "--file"} */ (arg), value);
+    index += 1;
+  }
+
+  if ((base !== undefined || file !== undefined) && !report) {
+    throw new Error("--base and --file only shape --report; pass --report too");
+  }
+
+  return { report, json, base, file };
 }
 
 /** Runs the check as a program. */
