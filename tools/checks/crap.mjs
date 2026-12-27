@@ -387,6 +387,9 @@ export function parseArgs(argv) {
   if ((base !== undefined || file !== undefined) && !report) {
     throw new Error("--base and --file only shape --report; pass --report too");
   }
+  if (json && report) {
+    throw new Error("--json cannot be combined with --report");
+  }
 
   return { report, json, base, file };
 }
