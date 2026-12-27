@@ -393,10 +393,10 @@ export function parseArgs(argv) {
 
 /** Runs the check as a program. */
 function main() {
-  const options = parseArgs(process.argv.slice(2));
   const root = workspaceRoot();
 
   try {
+    const options = parseArgs(process.argv.slice(2));
     const baseline = readBaseline(root);
     const evaluation = evaluate(root, baseline);
 
