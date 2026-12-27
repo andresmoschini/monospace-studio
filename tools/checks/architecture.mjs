@@ -311,6 +311,13 @@ function ratchet(label, actual, ceiling, over) {
     const value = actual[key];
     if (value === undefined) {
       errors.push(`${label}: baseline names \`${key}\`, which no longer exists`);
+    } else if (!over(value)) {
+      // At or under the budget the entry enforces nothing, whether it sits at the threshold or
+      // below it, so keeping it would hide the next regression behind a stale ceiling.
+      errors.push(
+        `${label}: \`${key}\` is now ${String(value)}, within the budget — remove its ` +
+          `${String(allowed)} baseline entry`,
+      );
     } else if (value < allowed) {
       errors.push(
         `${label}: \`${key}\` is now ${String(value)}, below its ${String(allowed)} baseline — ` +

@@ -122,7 +122,24 @@ test("a function under its baseline complexity fails as a stale entry", () => {
   );
 
   try {
-    assertFailsWith(evaluate(workspace.root), "below its 9 baseline");
+    assertFailsWith(evaluate(workspace.root), "within the budget — remove its 9 baseline entry");
+  } finally {
+    workspace.remove();
+  }
+});
+
+test("a baseline entry exactly at the budget threshold is still stale", () => {
+  const workspace = makeWorkspace(
+    { "src/canvas/a.ts": BRANCHY_FUNCTION },
+    {
+      ...CLEAN_BASELINE,
+      thresholds: { ...CLEAN_BASELINE.thresholds, cyclomaticComplexity: 6 },
+      complexity: { "src/canvas/a.ts::f": 6 },
+    },
+  );
+
+  try {
+    assertFailsWith(evaluate(workspace.root), "within the budget — remove its 6 baseline entry");
   } finally {
     workspace.remove();
   }
