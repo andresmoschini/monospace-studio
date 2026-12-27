@@ -14,7 +14,7 @@ export default defineConfig({
         "shared/**/*.{ts,tsx,mts,cts,js,jsx,mjs}",
         "worker/**/*.{ts,tsx,mts,cts,js,jsx,mjs}",
       ],
-      exclude: ["**/*.test.{ts,tsx}", "src/test/**", "src/vite-env.d.ts"],
+      exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs}", "src/test/**", "**/*.d.ts"],
     },
     projects: [
       defineProject({
