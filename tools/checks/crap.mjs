@@ -1,7 +1,7 @@
 // CRAP: the cost of a function's complexity where its tests do not reach.
 //
 // `CRAP = CC^2 * (1 - coverage)^3 + CC`. The score is what makes "100% green" mean something: a
-// function of complexity 40 with 95% coverage still scores about 43, because the last five percent
+// function of complexity 40 with 95% coverage still scores about 40.2, because the last five percent
 // is where the branches nobody exercises live. The gate's `architecture` step owns complexity; this
 // check crosses it with the V8 coverage report `vitest run --coverage` writes.
 //
