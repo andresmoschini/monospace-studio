@@ -79,7 +79,90 @@ function endpointDiagnostics(
   return problems;
 }
 
+// `null` rather than an empty array: a stroke problem is one message at most, and the caller only
+// needs to know whether to push it.
+function strokeDiagnostic(shape: Record<string, unknown>, id: unknown): string | null {
+  if (shape.kind !== "box" && shape.kind !== "line" && shape.kind !== "connector") {
+    return null;
+  }
+  if (typeof shape.stroke !== "string" || STANDALONE_STROKES.has(shape.stroke)) {
+    return null;
+  }
+  const label = shape.kind === "box" ? "Box" : shape.kind === "line" ? "Line" : "Connector";
+  return `${label} ${String(id)} uses unsupported or non-standalone stroke "${shape.stroke}"`;
+}
+
+function boxSize(shape: Record<string, unknown>): { width: number | null; height: number | null } {
+  const size = isRecord(shape.size) ? shape.size : null;
+  return {
+    width: size !== null && isFiniteNumber(size.width) ? size.width : null,
+    height: size !== null && isFiniteNumber(size.height) ? size.height : null,
+  };
+}
+
+function textDiagnostics(
+  shape: Record<string, unknown>,
+  id: unknown,
+  width: number | null,
+  height: number | null,
+): string[] {
+  if (typeof shape.text !== "string") {
+    return [];
+  }
+  const problems: string[] = [];
+  const lines = shape.text.split("\n");
+
+  if (width !== null) {
+    const interiorWidth = width - 2;
+    if (lines.some((line) => graphemeCount(line) > interiorWidth)) {
+      problems.push(`Box ${String(id)} has a label line longer than the box interior`);
+    }
+  }
+  if (height !== null && shape.text.length > 0 && lines.length > height - 2) {
+    problems.push(`Box ${String(id)} has more label lines than fit inside the box`);
+  }
+
+  return problems;
+}
+
+function boxDiagnostics(shape: Record<string, unknown>, id: unknown): string[] {
+  const problems: string[] = [];
+
+  if (negativeAt(shape)) {
+    problems.push(`Box ${String(id)} is at negative coordinates`);
+  }
+
+  const { width, height } = boxSize(shape);
+  if (width !== null && height !== null && (width < 2 || height < 2)) {
+    problems.push(`Box ${String(id)} is smaller than 2 by 2`);
+  }
+
+  problems.push(...textDiagnostics(shape, id, width, height));
+
+  if (typeof shape.fill === "string" && /[\p{L}\p{N}]/u.test(shape.fill)) {
+    problems.push(`Box ${String(id)} has an alphanumeric fill glyph`);
+  }
+
+  return problems;
+}
+
+function lineDiagnostics(shape: Record<string, unknown>, id: unknown): string[] {
+  return negativeAt(shape) ? [`Line ${String(id)} is at negative coordinates`] : [];
+}
+
+function connectorDiagnostics(
+  shape: Record<string, unknown>,
+  id: unknown,
+  kindsById: ReadonlyMap<number, unknown>,
+): string[] {
+  return [
+    ...endpointDiagnostics(id, shape.from, kindsById),
+    ...endpointDiagnostics(id, shape.to, kindsById),
+  ];
+}
+
 // A10: deterministic checks the renderer cannot make, run on the parsed (normalized) candidate.
+// One shape at a time, in the order the candidate lists them, so the messages keep their order.
 export function collectDiagnostics(value: unknown): string[] {
   if (!isRecord(value) || !Array.isArray(value.shapes)) {
     return [];
@@ -108,48 +191,17 @@ export function collectDiagnostics(value: unknown): string[] {
       seenIds.add(id);
     }
 
-    if (shape.kind === "box" || shape.kind === "line" || shape.kind === "connector") {
-      if (typeof shape.stroke === "string" && !STANDALONE_STROKES.has(shape.stroke)) {
-        const label = shape.kind === "box" ? "Box" : shape.kind === "line" ? "Line" : "Connector";
-        problems.push(
-          `${label} ${String(id)} uses unsupported or non-standalone stroke "${shape.stroke}"`,
-        );
-      }
+    const stroke = strokeDiagnostic(shape, id);
+    if (stroke !== null) {
+      problems.push(stroke);
     }
 
     if (shape.kind === "box") {
-      if (negativeAt(shape)) {
-        problems.push(`Box ${String(id)} is at negative coordinates`);
-      }
-      const size = isRecord(shape.size) ? shape.size : null;
-      const width = size !== null && isFiniteNumber(size.width) ? size.width : null;
-      const height = size !== null && isFiniteNumber(size.height) ? size.height : null;
-      if (width !== null && height !== null && (width < 2 || height < 2)) {
-        problems.push(`Box ${String(id)} is smaller than 2 by 2`);
-      }
-      if (typeof shape.text === "string") {
-        const lines = shape.text.split("\n");
-        if (width !== null) {
-          const interiorWidth = width - 2;
-          const hasOverlongLine = lines.some((line) => graphemeCount(line) > interiorWidth);
-          if (hasOverlongLine) {
-            problems.push(`Box ${String(id)} has a label line longer than the box interior`);
-          }
-        }
-        if (height !== null && shape.text.length > 0 && lines.length > height - 2) {
-          problems.push(`Box ${String(id)} has more label lines than fit inside the box`);
-        }
-      }
-      if (typeof shape.fill === "string" && /[\p{L}\p{N}]/u.test(shape.fill)) {
-        problems.push(`Box ${String(id)} has an alphanumeric fill glyph`);
-      }
+      problems.push(...boxDiagnostics(shape, id));
     } else if (shape.kind === "line") {
-      if (negativeAt(shape)) {
-        problems.push(`Line ${String(id)} is at negative coordinates`);
-      }
+      problems.push(...lineDiagnostics(shape, id));
     } else if (shape.kind === "connector") {
-      problems.push(...endpointDiagnostics(id, shape.from, kindsById));
-      problems.push(...endpointDiagnostics(id, shape.to, kindsById));
+      problems.push(...connectorDiagnostics(shape, id, kindsById));
     }
   }
 
