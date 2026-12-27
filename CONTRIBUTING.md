@@ -35,6 +35,7 @@ npm run typecheck # the TypeScript checks, on their own
 npm test          # the app tests, on their own
 npm run test:coverage # the tests plus the V8 coverage report `check:crap` reads
 npm run check:crap    # the CRAP score and its ratchet, outside the gate
+npm run test:mutation # mutation sampling of the changed lines (advisory, slow)
 npm run fix       # every fixer the gate has, in order
 npm run check     # the whole gate; this is what CI runs and what you run before committing
 npm run verify    # run fix, then check (local/agent shortcut; CI and pre-commit run check)
