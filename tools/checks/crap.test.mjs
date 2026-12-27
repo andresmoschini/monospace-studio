@@ -215,6 +215,14 @@ test("parseArgs rejects --base and --file without --report", () => {
   assert.throws(() => parseArgs(["--json", "--file", "src/a.ts"]), /pass --report too/u);
 });
 
+test("parseArgs rejects --json combined with --report", () => {
+  assert.throws(() => parseArgs(["--report", "--json"]), /--json cannot be combined/u);
+  assert.throws(
+    () => parseArgs(["--report", "--file", "src/a.ts", "--json"]),
+    /--json cannot be combined/u,
+  );
+});
+
 test("changedFiles reports a failed git diff instead of throwing a TypeError", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "crap-"));
 

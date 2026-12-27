@@ -136,5 +136,6 @@ npm run check   # the whole quality gate; this is what CI runs
 | `specs/`          | Feature specifications and their acceptance criteria                                                                                             |
 | `tools/gate.mjs`  | The quality gate: the single definition of green                                                                                                 |
 | `tools/lib/`      | Gate helpers (tool resolution, line endings, hooks, tooling state)                                                                               |
+| `tools/checks/`   | Checks that need installed tooling: architecture radar, CRAP score and mutation sampling, with their baselines in `tools/*.json`                 |
 | `AGENTS.md`       | Instructions for agents working in this repository                                                                                               |
 | `CONTRIBUTING.md` | Setup, the gate's steps, dependency policy and the hooks                                                                                         |

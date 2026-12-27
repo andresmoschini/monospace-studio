@@ -90,16 +90,18 @@ test("counts only the hooks the hook budget names", () => {
     [
       "export function Component() {",
       "  const [a, setA] = useState(0);",
-      "  const ref = useRef(null);",
+      "  const ref = React.useRef(null);",
       "  useEffect(() => {}, []);",
+      "  React.useMemo(() => 1, []);",
       "  notAHook();",
+      "  React.notAHook();",
       "  return a + ref.current + String(setA);",
       "}",
       "",
     ].join("\n"),
   );
 
-  assert.equal(countHooks(source), 3);
+  assert.equal(countHooks(source), 4);
 });
 
 test("measures complexity per function and keeps nested functions separate", () => {
@@ -236,7 +238,7 @@ test("disambiguates functions that share a declared name in one file", () => {
   assert.deepEqual(names, ["constructor", "constructor#2"]);
 });
 
-test("reports a zero-indexed line and column span for every function", () => {
+test("reports a 1-indexed line and 0-indexed column span for every function", () => {
   const source = parseSource("src/span.ts", "export const f = () => 1;\n");
 
   const [fn] = collectFunctions(source);

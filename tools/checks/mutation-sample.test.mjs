@@ -168,6 +168,12 @@ test("limitRanges respects the line budget and trims an oversized first range", 
   ];
 
   assert.deepEqual(limitRanges(ranges, 45), ranges.slice(0, 2));
+  // A smaller range later in the order still fills the remaining line budget.
+  assert.deepEqual(limitRanges([...ranges, { path: "src/b.ts", start: 1, end: 5 }], 45), [
+    ranges[0],
+    ranges[1],
+    { path: "src/b.ts", start: 1, end: 5 },
+  ]);
   assert.deepEqual(limitRanges(ranges, 20), ranges.slice(0, 1));
   assert.deepEqual(limitRanges(ranges, 10), [{ path: "src/a.ts", start: 1, end: 10 }]);
   assert.deepEqual(limitRanges([{ path: "src/a.ts", start: 1, end: 100 }], 30), [
@@ -213,6 +219,36 @@ test("sampleRanges is bounded and deterministic for a seed", () => {
 
   // Under the bound, every range is used.
   assert.deepEqual(sampleRanges(ranges.slice(0, 2), 3, "seed-a"), ranges.slice(0, 2));
+});
+
+test("sampleRanges shuffles before applying maxLines so later files are not starved", () => {
+  // Eight ranges (160 lines total) stay under maxRanges=30, yet exceed maxLines=60. Without
+  // shuffling before the line cap, only `src/a.ts` would ever be picked.
+  const ranges = [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 60 },
+    { path: "src/a.ts", start: 61, end: 80 },
+    { path: "worker/w.ts", start: 1, end: 20 },
+    { path: "worker/w.ts", start: 21, end: 40 },
+    { path: "worker/w.ts", start: 41, end: 60 },
+    { path: "worker/w.ts", start: 61, end: 80 },
+  ];
+
+  const sampled = sampleRanges(ranges, 30, "pr-123-seed", 60);
+  const totalLines = sampled.reduce(
+    (sum, range) => sum + ((range.end ?? 0) - (range.start ?? 0) + 1),
+    0,
+  );
+
+  assert.equal(totalLines, 60);
+  assert.deepEqual(sampled, sampleRanges(ranges, 30, "pr-123-seed", 60));
+  // Across several seeds, later files must appear rather than always sticking to `src/a.ts`.
+  const seeds = ["seed-1", "seed-2", "seed-3", "seed-4", "seed-5"];
+  const pickedWorker = seeds.some((seed) =>
+    sampleRanges(ranges, 30, seed, 60).some((range) => range.path === "worker/w.ts"),
+  );
+  assert.equal(pickedWorker, true);
 });
 
 test("hashSeed is stable and 32-bit", () => {

@@ -175,9 +175,13 @@ export const GATE = [
   },
   {
     name: "gate-test",
-    // The tests of the gate's own shape, under Node's built-in runner. The glob is spelled out
-    // rather than given as `tools`, because `--test` treats a bare directory as a module to
-    // execute rather than as something to search.
+    // Tests for the gate, its helpers, commitlint, and the `tools/checks/` scripts under Node's
+    // built-in runner. The glob is spelled out rather than given as `tools`, because `--test`
+    // treats a bare directory as a module to execute rather than as something to search. Because
+    // `tools/checks/*.test.mjs` imports `typescript` and `tools/lib/commitlint.test.mjs` invokes
+    // `@commitlint/cli`, this step declares `needsNodeTooling` so stale or missing `node_modules`
+    // is refused before tests run.
+    needsNodeTooling: true,
     action: spawnStep(process.execPath, ["--test", "tools/**/*.test.mjs"]),
   },
   {
