@@ -293,6 +293,22 @@ test("a PURE_MODULES entry with no file behind it fails", () => {
   }
 });
 
+test("readPureModules rejects an entry that is not a string literal", () => {
+  const workspace = makeWorkspace({
+    "eslint.config.ts": 'const NAME = "src/canvas/a.ts";\nconst PURE_MODULES = [NAME];\n',
+    "src/canvas/a.ts": "export const a = 1;\n",
+  });
+
+  try {
+    assert.throws(
+      () => readPureModules(workspace.root),
+      /PURE_MODULES entries must be string literals/u,
+    );
+  } finally {
+    workspace.remove();
+  }
+});
+
 test("readPureModules reads the list from the config's syntax tree", () => {
   const workspace = makeWorkspace({
     "eslint.config.ts":

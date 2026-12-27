@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
-import { parseSource, scanRepository, workspaceRoot } from "./ast-metrics.mjs";
+import { parseSource, scanRepository, toPosix, workspaceRoot } from "./ast-metrics.mjs";
 
 /** The file the ratchet records live in, relative to the workspace root. */
 export const BASELINE_FILE = "tools/architecture-baseline.json";
@@ -103,9 +103,10 @@ export function readPureModules(root) {
         /** @type {string[]} */
         const paths = [];
         for (const element of node.initializer.elements) {
-          if (ts.isStringLiteral(element)) {
-            paths.push(element.text);
+          if (!ts.isStringLiteral(element)) {
+            throw new Error("PURE_MODULES entries must be string literals");
           }
+          paths.push(element.text);
         }
         found = paths;
       }
@@ -348,9 +349,20 @@ export function evaluate(root) {
     }
   }
 
+  const realRoot = fs.realpathSync.native(root);
   for (const pureModule of readPureModules(root)) {
-    if (!fs.existsSync(path.join(root, pureModule))) {
+    const absolute = path.join(root, pureModule);
+    if (!fs.existsSync(absolute)) {
       errors.push(`PURE_MODULES: \`${pureModule}\` does not exist`);
+      continue;
+    }
+    // `fs.existsSync` is case-insensitive on Windows, so a mistyped capital would pass locally
+    // and break ESLint's globs on Linux. Compare the canonical on-disk path instead.
+    const canonical = toPosix(path.relative(realRoot, fs.realpathSync.native(absolute)));
+    if (canonical !== pureModule) {
+      errors.push(
+        `PURE_MODULES: \`${pureModule}\` does not match the file on disk (\`${canonical}\`)`,
+      );
     }
   }
 

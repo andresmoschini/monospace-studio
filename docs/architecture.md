@@ -414,8 +414,9 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
   `App.tsx`). `shared/` and `worker/` are islands: `shared/` imports only `shared/`, `worker/`
   imports only `worker/` and `shared/`, and no `src/` layer imports `worker/`. Only `session/` may
   import the `wasm-session.ts` adapter as a value. Type-only imports are exempt because they erase.
-- Every path in `PURE_MODULES` exists. ESLint silently ignores a glob that matches nothing, so the
-  check asks the question the glob cannot.
+- Every path in `PURE_MODULES` exists with the exact casing on disk. ESLint silently ignores a glob
+  that matches nothing, so the check asks the question the glob cannot, and a case-insensitive
+  filesystem would otherwise hide a path Linux cannot resolve.
 
 The baseline starts at today's eight over-budget functions, `App.tsx`'s fan-out and hook counts, and
 the single inversion `editing/connector-commands.ts -> workspace/connector-endpoint-options.ts`.
