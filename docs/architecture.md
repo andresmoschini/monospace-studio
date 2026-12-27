@@ -57,10 +57,11 @@ Arrows point from a module to what it imports. Dashed arrows are type-only edges
 enforced by lint and tests: only `session/wasm-session.ts` may import the `MonospaceSession` value
 (package types flow through the port re-exports in `session/diagram-session.ts`, including
 `DescriptionLineShape` and `Delta`), and the pure modules listed in `PURE_MODULES`
-(`eslint.config.ts` — `canvas/geometry.ts`, `canvas/rulers.ts`, `canvas/render-plan.ts`,
-`canvas/selection.ts`, `editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
-`generation/candidate.ts`, `generation/diagnostics.ts`) plus `generation/auto-scroll.ts` and
-`workspace/connector-endpoint-options.ts` use no DOM, network, React or session runtime —
+(`eslint.config.ts` — `canvas/complete-text.ts`, `canvas/geometry.ts`, `canvas/rulers.ts`,
+`canvas/selection.ts`, `editing/connector-commands.ts`, `editing/create-shape.ts`,
+`editing/resize-shape.ts`, `editing/z-order.ts`, `generation/auto-scroll.ts`,
+`generation/candidate.ts`, `generation/diagnostics.ts`, `share/url-codec.ts`,
+`workspace/connector-endpoint-options.ts`) use no DOM, network, React or session runtime —
 `candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under
 `src/generation/` imports the WASM adapter or the package; concrete defaults exist only in
 `App.tsx`.
