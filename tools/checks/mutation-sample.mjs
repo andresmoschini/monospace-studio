@@ -301,41 +301,75 @@ export function changedRanges(root, base, head = "HEAD") {
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    throw new Error(`git diff against \`${base}\` failed: ${result.stderr.trim()}`);
+    const detail = (result.stderr ?? result.error?.message ?? "").trim();
+    throw new Error(`git diff against \`${base}\` failed: ${detail}`);
   }
   return parseDiff(result.stdout);
 }
 
+/** Flags this script takes with one value. */
+const VALUE_FLAGS = new Set([
+  "--mutate",
+  "--base",
+  "--head",
+  "--seed",
+  "--max-ranges",
+  "--summary-file",
+]);
+
 /**
  * Parses the flags this script accepts.
  *
+ * A misspelt flag, a repeated single-value flag, or a flag whose value is missing or is itself a
+ * flag is an error: a CI job that passes `--base --head` should fail, not sample the whole tree.
+ * `--mutate` may repeat, once per range.
+ *
  * @param {string[]} argv Arguments after the script name.
  * @returns {Options} The options.
+ * @throws {Error} When a flag or its value is not valid.
  */
 export function parseArgs(argv) {
   /** @type {Range[]} */
   const ranges = [];
+  /** @type {Map<string, string>} */
+  const values = new Map();
+
   for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index] === "--mutate" && argv[index + 1] !== undefined) {
-      ranges.push(parseMutateSpec(argv[index + 1]));
-      index += 1;
+    const arg = argv[index];
+    if (!VALUE_FLAGS.has(arg)) {
+      throw new Error(
+        `unknown argument \`${arg}\`; expected --mutate, --base, --head, --seed, ` +
+          "--max-ranges or --summary-file",
+      );
     }
+    const value = argv[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`${arg} needs a value`);
+    }
+    if (arg === "--mutate") {
+      ranges.push(parseMutateSpec(value));
+    } else {
+      if (values.has(arg)) {
+        throw new Error(`${arg} was passed more than once`);
+      }
+      values.set(arg, value);
+    }
+    index += 1;
   }
 
-  const indexOf = (/** @type {string} */ flag) => {
-    const at = argv.indexOf(flag);
-    return at === -1 ? undefined : argv[at + 1];
-  };
-
-  const maxRanges = Number(indexOf("--max-ranges") ?? String(DEFAULT_MAX_RANGES));
+  const rawMaxRanges = values.get("--max-ranges") ?? String(DEFAULT_MAX_RANGES);
+  const maxRanges = Number(rawMaxRanges);
+  if (!Number.isInteger(maxRanges) || maxRanges < 1) {
+    throw new Error(`--max-ranges needs a positive whole number, got \`${rawMaxRanges}\``);
+  }
 
   return {
     ranges,
-    maxRanges: Number.isFinite(maxRanges) && maxRanges > 0 ? maxRanges : DEFAULT_MAX_RANGES,
-    seed: indexOf("--seed") ?? "mutation-sample",
-    base: indexOf("--base"),
-    head: indexOf("--head") ?? "HEAD",
-    summaryFile: indexOf("--summary-file"),
+    maxRanges,
+    seed: values.get("--seed") ?? "mutation-sample",
+    base: values.get("--base"),
+    head: values.get("--head") ?? "HEAD",
+    summaryFile: values.get("--summary-file"),
   };
 }
 
@@ -399,10 +433,10 @@ export function formatSummary(ranges, summary) {
 
 /** Runs the sampler as a program. */
 function main() {
-  const options = parseArgs(process.argv.slice(2));
   const root = workspaceRoot();
 
   try {
+    const options = parseArgs(process.argv.slice(2));
     const changed =
       options.ranges.length > 0
         ? options.ranges
@@ -420,6 +454,10 @@ function main() {
 
     const entry = toolEntryPoint(root, "@stryker-mutator/core", "stryker");
     const args = buildStrykerArgs(ranges);
+
+    // Remove the previous report, so a run that writes nothing cannot be read as this run's result.
+    const reportPath = path.join(root, REPORT_FILE);
+    fs.rmSync(reportPath, { force: true });
 
     const result = spawnSync(process.execPath, [entry, ...args], { cwd: root, stdio: "inherit" });
     if (result.status !== 0) {

@@ -33,6 +33,29 @@ test("isEligible accepts product sources and rejects tests, helpers and other fi
   assert.equal(isEligible("src/index.css"), false);
 });
 
+test("parseArgs rejects an unknown flag, a missing value and a repeated single value", () => {
+  assert.throws(() => parseArgs(["--mutate"]), /--mutate needs a value/u);
+  assert.throws(() => parseArgs(["--base", "--head", "x"]), /--base needs a value/u);
+  assert.throws(() => parseArgs(["--seed", "a", "--seed", "b"]), /more than once/u);
+  assert.throws(() => parseArgs(["--nope"]), /unknown argument `--nope`/u);
+});
+
+test("parseArgs rejects a max-ranges that is not a positive whole number", () => {
+  assert.throws(() => parseArgs(["--max-ranges", "0"]), /positive whole number/u);
+  assert.throws(() => parseArgs(["--max-ranges", "-3"]), /positive whole number/u);
+  assert.throws(() => parseArgs(["--max-ranges", "many"]), /positive whole number/u);
+  assert.equal(parseArgs(["--max-ranges", "7"]).maxRanges, 7);
+});
+
+test("parseArgs collects every --mutate range", () => {
+  const options = parseArgs(["--mutate", "src/a.ts:1-5", "--mutate", "worker/b.ts:6-10"]);
+
+  assert.deepEqual(options.ranges, [
+    { path: "src/a.ts", start: 1, end: 5 },
+    { path: "worker/b.ts", start: 6, end: 10 },
+  ]);
+});
+
 test("parseArgs defaults the head ref and reads the explicit one", () => {
   assert.equal(parseArgs(["--base", "origin/main"]).head, "HEAD");
   assert.equal(parseArgs(["--base", "origin/main", "--head", "abc123"]).head, "abc123");
