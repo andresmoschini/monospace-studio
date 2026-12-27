@@ -334,11 +334,11 @@ function ratchet(label, actual, ceiling, over) {
  * Measures the tree and answers whether it still fits the baseline.
  *
  * @param {string} root Workspace root.
+ * @param {Baseline} [baseline] Already-read baseline, when the caller has one.
  * @returns {Evaluation} The verdict, every failure, and the counts behind it.
  */
-export function evaluate(root) {
+export function evaluate(root, baseline = readBaseline(root)) {
   const metrics = scanRepository(root);
-  const baseline = readBaseline(root);
   const { thresholds } = baseline;
   /** @type {string[]} */
   const errors = [];
@@ -466,7 +466,7 @@ function main() {
 
   try {
     const baseline = readBaseline(root);
-    const evaluation = evaluate(root);
+    const evaluation = evaluate(root, baseline);
     report(evaluation, baseline, { json });
     process.exitCode = evaluation.ok ? 0 : 1;
   } catch (error) {
