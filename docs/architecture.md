@@ -412,8 +412,9 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
 - No import cycles, and no value import that points at a higher layer (the root helpers below
   `session/`, `canvas/`, `editing/`, `generation/`, `ui/` and `share/`, below `workspace/`, below
   `App.tsx`). `shared/` and `worker/` are islands: `shared/` imports only `shared/`, `worker/`
-  imports only `worker/` and `shared/`, and no `src/` layer imports `worker/`. Only `session/` may
-  import the `wasm-session.ts` adapter as a value. Type-only imports are exempt because they erase.
+  imports only `worker/` and `shared/`, and no `src/` layer imports `worker/`. Only `session/` and
+  the composition root (`App.tsx`) may import the `wasm-session.ts` adapter as a value. Type-only
+  imports are exempt because they erase.
 - Every path in `PURE_MODULES` exists with the exact casing on disk. ESLint silently ignores a glob
   that matches nothing, so the check asks the question the glob cannot, and a case-insensitive
   filesystem would otherwise hide a path Linux cannot resolve.

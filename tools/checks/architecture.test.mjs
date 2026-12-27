@@ -248,19 +248,25 @@ test("the shared, worker and src islands reject value edges across their boundar
   }
 });
 
-test("a feature module may not import the session adapter as a value", () => {
+test("only session and composition may import the session adapter as a value", () => {
   const workspace = makeWorkspace({
     "src/session/wasm-session.ts": "export const session = 1;\n",
     "src/editing/e.ts":
       'import { session } from "../session/wasm-session.ts";\nexport const e = session;\n',
-    "src/canvas/ok.ts":
-      'import { session } from "../session/wasm-session.ts";\nexport const ok = session;\n',
+    "src/canvas/c.ts":
+      'import { session } from "../session/wasm-session.ts";\nexport const c = session;\n',
+    "src/App.tsx":
+      'import { session } from "./session/wasm-session.ts";\nexport const app = session;\n',
+    "src/session/other.ts":
+      'import { session } from "./wasm-session.ts";\nexport const other = session;\n',
   });
 
   try {
     const evaluation = evaluate(workspace.root);
     assertFailsWith(evaluation, "src/editing/e.ts -> src/session/wasm-session.ts");
-    assert.ok(!evaluation.errors.some((error) => error.includes("src/canvas/ok.ts")));
+    assertFailsWith(evaluation, "src/canvas/c.ts -> src/session/wasm-session.ts");
+    assert.ok(!evaluation.errors.some((error) => error.includes("src/App.tsx")));
+    assert.ok(!evaluation.errors.some((error) => error.includes("src/session/other.ts")));
   } finally {
     workspace.remove();
   }

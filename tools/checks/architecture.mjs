@@ -121,7 +121,7 @@ export function readPureModules(root) {
   return found;
 }
 
-/** The session adapter that only `session/` may import as a value. */
+/** The session adapter that only `session/` and the composition layer may import as a value. */
 export const WASM_SESSION = "src/session/wasm-session.ts";
 
 /**
@@ -143,7 +143,8 @@ function crossesIsland(sourceLayer, targetLayer) {
 
 /**
  * Every value import that points at a higher layer than the file it is written in, crosses an
- * island boundary, or imports the session adapter outside `session/`.
+ * island boundary, or imports the session adapter outside `session/` and the composition layer
+ * (`src/App.tsx`, `src/main.tsx`).
  *
  * Type-only edges are skipped: a type erases, so it creates no runtime dependency and no cycle
  * hazard. Targets outside the measured sources (a CSS file, a package) are skipped too.
@@ -169,13 +170,11 @@ export function layerViolations(metrics) {
       if (target === null) {
         continue;
       }
-      const domainHelperImport =
-        /^src\/(editing|generation)\//u.test(file.path) && edge.resolved === WASM_SESSION;
-      if (
-        target.rank > source.rank ||
-        crossesIsland(source.layer, target.layer) ||
-        domainHelperImport
-      ) {
+      const adapterImport =
+        edge.resolved === WASM_SESSION &&
+        !file.path.startsWith("src/session/") &&
+        source.layer !== "composition";
+      if (target.rank > source.rank || crossesIsland(source.layer, target.layer) || adapterImport) {
         violations.add(`${file.path} -> ${edge.resolved}`);
       }
     }
