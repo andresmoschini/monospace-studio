@@ -16,6 +16,7 @@ import {
   formatSummary,
   hashSeed,
   isEligible,
+  parseArgs,
   parseDiff,
   parseMutateSpec,
   sampleRanges,
@@ -30,6 +31,11 @@ test("isEligible accepts product sources and rejects tests, helpers and other fi
   assert.equal(isEligible("src/test/support/sample-session.ts"), false);
   assert.equal(isEligible("docs/architecture.md"), false);
   assert.equal(isEligible("src/index.css"), false);
+});
+
+test("parseArgs defaults the head ref and reads the explicit one", () => {
+  assert.equal(parseArgs(["--base", "origin/main"]).head, "HEAD");
+  assert.equal(parseArgs(["--base", "origin/main", "--head", "abc123"]).head, "abc123");
 });
 
 test("parseMutateSpec reads a focal range and rejects malformed input", () => {

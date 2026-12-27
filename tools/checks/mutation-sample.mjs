@@ -36,7 +36,7 @@ export const DEFAULT_MAX_RANGES = 30;
  * @typedef {Mutant & {file: string}} Survivor A mutant the tests did not notice, with its file.
  * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
  * @typedef {{ranges: Range[], maxRanges: number, seed: string, base: string | undefined,
- *   summaryFile: string | undefined}} Options
+ *   head: string, summaryFile: string | undefined}} Options
  * @typedef {{killed: number, total: number, survivors: Survivor[], verdict: string,
  *   low: number, high: number, score: number}} Summary
  */
@@ -285,14 +285,18 @@ export function buildStrykerArgs(ranges) {
 }
 
 /**
- * The added-line ranges between a base ref and `HEAD`.
+ * The added-line ranges between a base ref and a head ref.
+ *
+ * Both refs are explicit because a pull request checkout puts GitHub's synthetic merge commit on
+ * `HEAD`, which can carry changes the base branch received after `base.sha`.
  *
  * @param {string} root Workspace root.
  * @param {string} base Ref to diff against.
+ * @param {string} [head] Ref to diff to.
  * @returns {Range[]} Changed ranges.
  */
-export function changedRanges(root, base) {
-  const result = spawnSync("git", ["diff", "--unified=0", `${base}...HEAD`], {
+export function changedRanges(root, base, head = "HEAD") {
+  const result = spawnSync("git", ["diff", "--unified=0", `${base}...${head}`], {
     cwd: root,
     encoding: "utf8",
   });
@@ -330,6 +334,7 @@ export function parseArgs(argv) {
     maxRanges: Number.isFinite(maxRanges) && maxRanges > 0 ? maxRanges : DEFAULT_MAX_RANGES,
     seed: indexOf("--seed") ?? "mutation-sample",
     base: indexOf("--base"),
+    head: indexOf("--head") ?? "HEAD",
     summaryFile: indexOf("--summary-file"),
   };
 }
@@ -401,7 +406,7 @@ function main() {
     const changed =
       options.ranges.length > 0
         ? options.ranges
-        : changedRanges(root, options.base ?? "origin/main");
+        : changedRanges(root, options.base ?? "origin/main", options.head);
     const ranges = sampleRanges(changed, options.maxRanges, options.seed);
 
     if (ranges.length === 0) {
