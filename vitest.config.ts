@@ -3,6 +3,13 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   test: {
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "json"],
+      reportsDirectory: "coverage",
+      include: ["src/**/*.{ts,tsx}", "worker/**/*.ts", "shared/**/*.ts"],
+      exclude: ["**/*.test.{ts,tsx}", "src/test/**", "src/vite-env.d.ts"],
+    },
     projects: [
       defineProject({
         plugins: [react()],
