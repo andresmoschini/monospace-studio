@@ -1,0 +1,390 @@
+// Mutation sampling, scoped to the lines a pull request changed.
+//
+// A full mutation run over this tree would take many minutes; a pull request changes a few dozen
+// lines. This script takes the changed ranges from `git diff --unified=0`, or one explicit
+// `file:start-end` block such as a function inside `App.tsx`, samples a bounded number of them
+// deterministically, hands them to Stryker, and reports the mutation score with a Wilson 95%
+// interval and a `GO` / `NO-GO` / `INCONCLUSIVE` verdict.
+//
+// It is advisory: a `NO-GO` is information for the reviewer, not a blocked merge, while the floors
+// are calibrated. The verdict comes from `tools/checks/wilson.mjs`, not from a bare percentage.
+
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { toPosix, workspaceRoot } from "./ast-metrics.mjs";
+import { toolEntryPoint } from "../lib/npm-tool.mjs";
+import { classifyMutationScore } from "./wilson.mjs";
+
+/** Prefixes whose changed lines are worth mutating. */
+const ELIGIBLE_PREFIXES = ["src/", "shared/", "worker/"];
+
+/** Extensions a mutated file must have. */
+const ELIGIBLE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts"]);
+
+/** Where Stryker writes the JSON report, relative to the root (matches `stryker.config.mjs`). */
+export const REPORT_FILE = "reports/mutation/mutation.json";
+
+/** How many changed ranges a run samples unless told otherwise. */
+export const DEFAULT_MAX_RANGES = 30;
+
+/**
+ * @typedef {{path: string, start: number, end: number}} Range
+ * @typedef {{mutatorName: string, status: string, location?: {start: {line: number}}}} Mutant
+ * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
+ * @typedef {{ranges: Range[], maxRanges: number, seed: string, base: string | undefined}}
+ *   Options
+ * @typedef {{killed: number, total: number, survivors: Mutant[], verdict: string,
+ *   low: number, high: number, score: number}} Summary
+ */
+
+/**
+ * Whether a changed file is one worth mutating.
+ *
+ * @param {string} relativePath Workspace-relative POSIX path.
+ * @returns {boolean} Whether the file is product source.
+ */
+export function isEligible(relativePath) {
+  if (!ELIGIBLE_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
+    return false;
+  }
+  if (relativePath.startsWith("src/test/")) {
+    return false;
+  }
+  if (/\.(test|spec)\./u.test(relativePath)) {
+    return false;
+  }
+  return ELIGIBLE_EXTENSIONS.has(path.extname(relativePath));
+}
+
+/**
+ * Parses one `file:start-end` specification.
+ *
+ * @param {string} spec The argument as written.
+ * @returns {Range} The range it names.
+ * @throws {Error} When the specification is malformed.
+ */
+export function parseMutateSpec(spec) {
+  const match = /^(?<file>.+):(?<start>\d+)-(?<end>\d+)$/u.exec(spec.trim());
+  if (match?.groups === undefined) {
+    throw new Error(`expected \`file:start-end\`, got \`${spec}\``);
+  }
+  const start = Number(match.groups.start);
+  const end = Number(match.groups.end);
+  if (start < 1 || end < start) {
+    throw new Error(`invalid line range in \`${spec}\``);
+  }
+  return { path: toPosix(match.groups.file), start, end };
+}
+
+/**
+ * Extracts the added-line ranges from a `git diff --unified=0` text.
+ *
+ * Merges overlapping and adjacent ranges per file, so two nearby hunks become one mutant scope.
+ *
+ * @param {string} diffText The diff.
+ * @returns {Range[]} Eligible added-line ranges, sorted.
+ */
+export function parseDiff(diffText) {
+  /** @type {Map<string, Range[]>} */
+  const byFile = new Map();
+  let current = "";
+
+  for (const line of diffText.split(/\r?\n/u)) {
+    if (line.startsWith("+++ ")) {
+      const name = line.slice(4).trim();
+      current = name === "/dev/null" ? "" : toPosix(name.replace(/^b\//u, ""));
+      if (current !== "" && isEligible(current) && !byFile.has(current)) {
+        byFile.set(current, []);
+      }
+      continue;
+    }
+    if (current === "" || !line.startsWith("@@")) {
+      continue;
+    }
+    const match = /^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@/u.exec(line);
+    if (match?.groups === undefined) {
+      continue;
+    }
+    const start = Number(match.groups.start);
+    const count = Number(match.groups.count ?? "1");
+    if (count === 0) {
+      continue;
+    }
+    byFile.get(current)?.push({ path: current, start, end: start + count - 1 });
+  }
+
+  /** @type {Range[]} */
+  const merged = [];
+  for (const ranges of byFile.values()) {
+    ranges.sort((left, right) => left.start - right.start);
+    /** @type {Range | null} */
+    let open = null;
+    for (const range of ranges) {
+      if (open !== null && range.start <= open.end + 1) {
+        open.end = Math.max(open.end, range.end);
+      } else {
+        if (open !== null) {
+          merged.push(open);
+        }
+        open = { ...range };
+      }
+    }
+    if (open !== null) {
+      merged.push(open);
+    }
+  }
+
+  return merged.sort(
+    (left, right) => left.path.localeCompare(right.path) || left.start - right.start,
+  );
+}
+
+/**
+ * A 32-bit seed from a string, so the same `--seed` always samples the same ranges.
+ *
+ * @param {string} text Seed material.
+ * @returns {number} The derived seed.
+ */
+export function hashSeed(text) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+/**
+ * A deterministic pseudo-random generator (mulberry32).
+ *
+ * @param {number} seed Its seed.
+ * @returns {() => number} Numbers in `[0, 1)`.
+ */
+export function mulberry32(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Samples at most `maxRanges` ranges, deterministically for a given seed.
+ *
+ * @param {Range[]} ranges Available ranges.
+ * @param {number} maxRanges Upper bound.
+ * @param {string} seed Seed material.
+ * @returns {Range[]} The sample, in range order.
+ */
+export function sampleRanges(ranges, maxRanges, seed) {
+  const sorted = [...ranges].sort(
+    (left, right) => left.path.localeCompare(right.path) || left.start - right.start,
+  );
+  if (sorted.length <= maxRanges) {
+    return sorted;
+  }
+
+  const random = mulberry32(hashSeed(seed));
+  const shuffled = [...sorted];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+  }
+
+  return shuffled
+    .slice(0, maxRanges)
+    .sort((left, right) => left.path.localeCompare(right.path) || left.start - right.start);
+}
+
+/**
+ * Counts the mutants Stryker reported and classifies the sample.
+ *
+ * A `CompileError` or `Ignored` mutant is not a claim about the tests, so neither counts toward
+ * the score. A timeout counts as killed: the mutation made the suite hang instead of pass.
+ *
+ * @param {MutationReport} report Stryker's JSON report.
+ * @param {{goFloor?: number, noGoCeiling?: number}} [floors] Decision boundaries.
+ * @returns {Summary} Killed, total, survivors and the verdict.
+ */
+export function summarize(report, floors = {}) {
+  /** @type {Mutant[]} */
+  const survivors = [];
+  let killed = 0;
+  let total = 0;
+
+  for (const file of Object.values(report.files)) {
+    for (const mutant of file.mutants) {
+      if (mutant.status === "Ignored" || mutant.status === "CompileError") {
+        continue;
+      }
+      total += 1;
+      if (mutant.status === "Killed" || mutant.status === "Timeout") {
+        killed += 1;
+      } else if (mutant.status === "Survived" || mutant.status === "NoCoverage") {
+        survivors.push(mutant);
+      }
+    }
+  }
+
+  const result = classifyMutationScore(killed, total, floors);
+  return {
+    killed,
+    total,
+    survivors,
+    verdict: result.verdict,
+    low: result.low,
+    high: result.high,
+    score: result.score,
+  };
+}
+
+/**
+ * Reads the report Stryker wrote.
+ *
+ * @param {string} root Workspace root.
+ * @returns {MutationReport} The parsed report.
+ */
+export function readReport(root) {
+  const file = path.join(root, REPORT_FILE);
+  if (!fs.existsSync(file)) {
+    throw new Error(`${REPORT_FILE} is missing; did Stryker fail to run?`);
+  }
+  /** @type {unknown} */
+  const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  return /** @type {MutationReport} */ (parsed);
+}
+
+/**
+ * The added-line ranges between a base ref and `HEAD`.
+ *
+ * @param {string} root Workspace root.
+ * @param {string} base Ref to diff against.
+ * @returns {Range[]} Changed ranges.
+ */
+export function changedRanges(root, base) {
+  const result = spawnSync("git", ["diff", "--unified=0", `${base}...HEAD`], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    throw new Error(`git diff against \`${base}\` failed: ${result.stderr.trim()}`);
+  }
+  return parseDiff(result.stdout);
+}
+
+/**
+ * Parses the flags this script accepts.
+ *
+ * @param {string[]} argv Arguments after the script name.
+ * @returns {Options} The options.
+ */
+export function parseArgs(argv) {
+  /** @type {Range[]} */
+  const ranges = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] === "--mutate" && argv[index + 1] !== undefined) {
+      ranges.push(parseMutateSpec(argv[index + 1]));
+      index += 1;
+    }
+  }
+
+  const indexOf = (/** @type {string} */ flag) => {
+    const at = argv.indexOf(flag);
+    return at === -1 ? undefined : argv[at + 1];
+  };
+
+  const maxRanges = Number(indexOf("--max-ranges") ?? String(DEFAULT_MAX_RANGES));
+
+  return {
+    ranges,
+    maxRanges: Number.isFinite(maxRanges) && maxRanges > 0 ? maxRanges : DEFAULT_MAX_RANGES,
+    seed: indexOf("--seed") ?? "mutation-sample",
+    base: indexOf("--base"),
+  };
+}
+
+/**
+ * Formats the sample as Markdown for a step summary.
+ *
+ * @param {Range[]} ranges The sample.
+ * @param {Summary} summary Its result.
+ * @returns {string} Markdown.
+ */
+export function formatSummary(ranges, summary) {
+  const percent = (/** @type {number} */ value) => `${(value * 100).toFixed(1)}%`;
+  const lines = [
+    "## Mutation sampling",
+    "",
+    `- Ranges sampled: ${String(ranges.length)}`,
+    `- Mutants: ${String(summary.killed)} killed of ${String(summary.total)}`,
+    `- Score: ${percent(summary.score)}`,
+    `- Wilson 95%: ${percent(summary.low)} – ${percent(summary.high)}`,
+    `- Verdict: **${summary.verdict}**`,
+    "",
+    "| File | Lines |",
+    "| ---- | ----- |",
+    ...ranges.map((range) => `| \`${range.path}\` | ${String(range.start)}–${String(range.end)} |`),
+  ];
+
+  if (summary.survivors.length > 0) {
+    lines.push("", "### Survivors", "");
+    for (const mutant of summary.survivors) {
+      const line = mutant.location?.start.line ?? 0;
+      lines.push(`- \`${mutant.mutatorName}\` at line ${String(line)}`);
+    }
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+/** Runs the sampler as a program. */
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const root = workspaceRoot();
+
+  try {
+    const changed =
+      options.ranges.length > 0
+        ? options.ranges
+        : changedRanges(root, options.base ?? "origin/main");
+    const ranges = sampleRanges(changed, options.maxRanges, options.seed);
+
+    if (ranges.length === 0) {
+      console.log("mutation-sample: no eligible changed ranges; nothing to mutate.");
+      process.exitCode = 0;
+      return;
+    }
+
+    const entry = toolEntryPoint(root, "@stryker-mutator/core", "stryker");
+    const args = ["run"];
+    for (const range of ranges) {
+      args.push("--mutate", `${range.path}:${String(range.start)}-${String(range.end)}`);
+    }
+
+    const result = spawnSync(process.execPath, [entry, ...args], { cwd: root, stdio: "inherit" });
+    if (result.status !== 0) {
+      throw new Error(`Stryker exited with status ${String(result.status ?? "null")}`);
+    }
+
+    const summary = summarize(readReport(root));
+    console.log(`\n${formatSummary(ranges, summary)}`);
+    process.exitCode = 0;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`mutation-sample: ${message}`);
+    process.exitCode = 1;
+  }
+}
+
+if (
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  main();
+}

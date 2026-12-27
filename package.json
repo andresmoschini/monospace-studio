@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "check:crap": "vitest run --coverage && node tools/checks/crap.mjs",
+    "test:mutation": "node tools/checks/mutation-sample.mjs",
     "setup": "node tools/gate.mjs setup",
     "check": "node tools/gate.mjs check",
     "fix": "node tools/gate.mjs fix",

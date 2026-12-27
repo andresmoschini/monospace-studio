@@ -1,0 +1,149 @@
+// Tests for the diff-scoped mutation sampler.
+//
+// The diff parser, the deterministic sampling and the report summary are the parts that decide
+// what gets mutated and what the run claims; each is checked against a hand-built input.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  formatSummary,
+  hashSeed,
+  isEligible,
+  parseDiff,
+  parseMutateSpec,
+  sampleRanges,
+  summarize,
+} from "./mutation-sample.mjs";
+
+test("isEligible accepts product sources and rejects tests, helpers and other files", () => {
+  assert.equal(isEligible("src/editing/z-order.ts"), true);
+  assert.equal(isEligible("worker/config.ts"), true);
+  assert.equal(isEligible("shared/generate-contract.ts"), true);
+  assert.equal(isEligible("src/editing/z-order.test.ts"), false);
+  assert.equal(isEligible("src/test/support/sample-session.ts"), false);
+  assert.equal(isEligible("docs/architecture.md"), false);
+  assert.equal(isEligible("src/index.css"), false);
+});
+
+test("parseMutateSpec reads a focal range and rejects malformed input", () => {
+  assert.deepEqual(parseMutateSpec("src/App.tsx:10-20"), {
+    path: "src/App.tsx",
+    start: 10,
+    end: 20,
+  });
+  assert.throws(() => parseMutateSpec("src/App.tsx"), /expected `file:start-end`/u);
+  assert.throws(() => parseMutateSpec("src/App.tsx:20-10"), /invalid line range/u);
+});
+
+test("parseDiff keeps eligible added-line ranges, merges neighbors and ignores other files", () => {
+  const diff = [
+    "diff --git a/src/editing/z-order.ts b/src/editing/z-order.ts",
+    "--- a/src/editing/z-order.ts",
+    "+++ b/src/editing/z-order.ts",
+    "@@ -10,0 +11,2 @@",
+    "+one",
+    "+two",
+    "@@ -20,1 +13,2 @@",
+    "+three",
+    "+four",
+    "diff --git a/README.md b/README.md",
+    "--- a/README.md",
+    "+++ b/README.md",
+    "@@ -1,0 +2,3 @@",
+    "+text",
+    "",
+  ].join("\n");
+
+  assert.deepEqual(parseDiff(diff), [{ path: "src/editing/z-order.ts", start: 11, end: 14 }]);
+});
+
+test("parseDiff ignores a deletion-only hunk", () => {
+  const diff = ["+++ b/src/config.ts", "@@ -5,3 +4,0 @@", "-gone", "-gone", "-gone", ""].join("\n");
+
+  assert.deepEqual(parseDiff(diff), []);
+});
+
+test("sampleRanges is bounded and deterministic for a seed", () => {
+  const ranges = Array.from({ length: 10 }, (_unused, index) => ({
+    path: "src/a.ts",
+    start: index * 10 + 1,
+    end: index * 10 + 5,
+  }));
+
+  const first = sampleRanges(ranges, 3, "seed-a");
+  const second = sampleRanges(ranges, 3, "seed-a");
+
+  assert.equal(first.length, 3);
+  assert.deepEqual(first, second);
+  for (const range of first) {
+    assert.ok(ranges.some((candidate) => candidate.start === range.start));
+  }
+
+  // Under the bound, every range is used.
+  assert.deepEqual(sampleRanges(ranges.slice(0, 2), 3, "seed-a"), ranges.slice(0, 2));
+});
+
+test("hashSeed is stable and 32-bit", () => {
+  assert.equal(hashSeed("abc"), hashSeed("abc"));
+  assert.notEqual(hashSeed("abc"), hashSeed("abd"));
+  assert.ok(hashSeed("abc") <= 0xffffffff);
+});
+
+test("summarize counts killed and survivors and classifies the sample", () => {
+  const report = {
+    files: {
+      "src/a.ts": {
+        mutants: [
+          { mutatorName: "ArithmeticOperator", status: "Killed" },
+          { mutatorName: "BooleanLiteral", status: "Survived" },
+          { mutatorName: "ConditionalExpression", status: "NoCoverage" },
+          { mutatorName: "StringLiteral", status: "Timeout" },
+          { mutatorName: "ArrayDeclaration", status: "CompileError" },
+          { mutatorName: "BlockStatement", status: "Ignored" },
+        ],
+      },
+    },
+  };
+
+  const summary = summarize(report);
+
+  assert.equal(summary.killed, 2);
+  assert.equal(summary.total, 4);
+  assert.equal(summary.survivors.length, 2);
+  // 2 of 4 is too small a sample to condemn, which is the point of the interval.
+  assert.equal(summary.verdict, "INCONCLUSIVE");
+
+  const allSurvived = summarize({
+    files: {
+      "src/a.ts": {
+        mutants: [
+          { mutatorName: "A", status: "Survived" },
+          { mutatorName: "B", status: "Survived" },
+          { mutatorName: "C", status: "Survived" },
+          { mutatorName: "D", status: "Survived" },
+        ],
+      },
+    },
+  });
+  assert.equal(allSurvived.verdict, "NO-GO");
+});
+
+test("formatSummary names the ranges, the interval and the survivors", () => {
+  const markdown = formatSummary([{ path: "src/a.ts", start: 1, end: 4 }], {
+    killed: 9,
+    total: 10,
+    survivors: [
+      { mutatorName: "BooleanLiteral", status: "Survived", location: { start: { line: 3 } } },
+    ],
+    verdict: "INCONCLUSIVE",
+    low: 0.6,
+    high: 0.98,
+    score: 0.9,
+  });
+
+  assert.match(markdown, /Mutation sampling/u);
+  assert.match(markdown, /Verdict: \*\*INCONCLUSIVE\*\*/u);
+  assert.match(markdown, /src\/a\.ts/u);
+  assert.match(markdown, /BooleanLiteral/u);
+});
