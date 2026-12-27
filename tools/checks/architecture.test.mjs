@@ -211,7 +211,7 @@ test("a new layer inversion fails and an obsolete one is reported", () => {
   }
 });
 
-test("a recorded layer inversion that disappears must be removed from the baseline", () => {
+test("a recorded layer inversion in the baseline is allowed", () => {
   const workspace = makeWorkspace(
     {
       "src/editing/c.ts": 'import { b } from "../workspace/b.ts";\nexport const c = b;\n',
