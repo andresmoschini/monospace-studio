@@ -243,16 +243,49 @@ function compareRanges(left, right) {
 }
 
 /**
- * Samples at most `maxRanges` ranges, deterministically for a given seed.
+ * Whether `ranges` would exceed `maxLines` if taken as a whole.
+ *
+ * A whole-file range carries no line count and counts as taking the entire budget on its own, so
+ * a mix of more than one range that includes a whole file always requires selection.
+ *
+ * @param {Range[]} ranges Ranges to check.
+ * @param {number | undefined} maxLines Total line budget, or `undefined` for unbounded.
+ * @returns {boolean} Whether the ranges exceed the line budget.
+ */
+function exceedsLineBudget(ranges, maxLines) {
+  if (maxLines === undefined) {
+    return false;
+  }
+  let lines = 0;
+  for (const range of ranges) {
+    if (range.start === undefined || range.end === undefined) {
+      return ranges.length > 1;
+    }
+    lines += range.end - range.start + 1;
+    if (lines > maxLines) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Samples at most `maxRanges` ranges within an optional `maxLines` budget, deterministically for
+ * a given seed.
+ *
+ * Shuffling happens before applying either cap so a line-budgeted diff samples across every
+ * changed file instead of starving later paths in alphabetical order; the chosen ranges are
+ * sorted by path and line only afterward for display.
  *
  * @param {Range[]} ranges Available ranges.
- * @param {number} maxRanges Upper bound.
+ * @param {number} maxRanges Upper bound on range count.
  * @param {string} seed Seed material.
+ * @param {number} [maxLines] Optional total line budget.
  * @returns {Range[]} The sample, in range order.
  */
-export function sampleRanges(ranges, maxRanges, seed) {
+export function sampleRanges(ranges, maxRanges, seed, maxLines = undefined) {
   const sorted = [...ranges].sort(compareRanges);
-  if (sorted.length <= maxRanges) {
+  if (sorted.length <= maxRanges && !exceedsLineBudget(sorted, maxLines)) {
     return sorted;
   }
 
@@ -263,18 +296,18 @@ export function sampleRanges(ranges, maxRanges, seed) {
     [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
   }
 
-  return shuffled.slice(0, maxRanges).sort(compareRanges);
+  return limitRanges(shuffled, maxLines).slice(0, maxRanges).sort(compareRanges);
 }
 
 /**
- * Keeps sampled ranges within a total line budget.
+ * Keeps ranges within a total line budget.
  *
- * Walks the sampled ranges in order and stops before the next range would push the total past
- * `maxLines`. When the very first range is larger than the whole budget, its tail is trimmed so
- * the sample never exceeds the cap. A whole-file range carries no line bounds and counts as one
- * indivisible window. `undefined` means no cap, so the sample is returned unchanged.
+ * Walks `ranges` in order, taking every range that still fits the remaining budget instead of
+ * stopping at the first oversized entry. When no range fits on its own, trims the first bounded
+ * range so the sample never exceeds the cap. A whole-file range carries no line bounds and counts
+ * as one indivisible window. `undefined` means no cap, so the input is returned unchanged.
  *
- * @param {Range[]} ranges Sampled ranges.
+ * @param {Range[]} ranges Candidate ranges, in selection order.
  * @param {number | undefined} maxLines Total line budget, or `undefined` for unbounded.
  * @returns {Range[]} The ranges that fit the budget.
  */
@@ -291,8 +324,9 @@ export function limitRanges(ranges, maxLines) {
     if (range.start === undefined || range.end === undefined) {
       if (selected.length === 0) {
         selected.push(range);
+        break;
       }
-      break;
+      continue;
     }
     const remaining = maxLines - lines;
     if (remaining <= 0) {
@@ -302,12 +336,14 @@ export function limitRanges(ranges, maxLines) {
     if (size <= remaining) {
       selected.push(range);
       lines += size;
-      continue;
     }
-    if (selected.length === 0) {
-      selected.push({ ...range, end: range.start + remaining - 1 });
+  }
+
+  if (selected.length === 0 && ranges.length > 0) {
+    const first = ranges[0];
+    if (first.start !== undefined && first.end !== undefined) {
+      selected.push({ ...first, end: first.start + maxLines - 1 });
     }
-    break;
   }
 
   return selected;
@@ -577,10 +613,7 @@ function main() {
       options.ranges.length > 0
         ? options.ranges
         : changedRanges(root, options.base ?? "origin/main", options.head);
-    const ranges = limitRanges(
-      sampleRanges(changed, options.maxRanges, options.seed),
-      options.maxLines,
-    );
+    const ranges = sampleRanges(changed, options.maxRanges, options.seed, options.maxLines);
 
     if (ranges.length === 0) {
       console.log("mutation-sample: no eligible changed ranges; nothing to mutate.");
