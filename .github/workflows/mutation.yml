@@ -1,0 +1,57 @@
+# Mutation sampling is advisory on purpose: it reports what the tests would notice on the lines a
+# pull request changed, with a Wilson 95% interval, and does not block the merge while the GO /
+# NO-GO floors are calibrated. Unlike the gate, it needs the base ref, so the checkout keeps full
+# history and the sampler compares against the pull request's base commit.
+name: Mutation sampling
+
+on:
+  pull_request:
+    # Include `edited` so changing a stacked pull request's base branch re-samples against the new
+    # base even when no new commits are pushed afterward.
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+
+# The check reads the repository and writes only its ignored report directory.
+permissions:
+  contents: read
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation sampling
+    runs-on: ubuntu-latest
+    # A stuck Stryker run should fail as a timeout, not hold the runner for hours.
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The sampler diffs against the pull request's base commit, which a shallow clone lacks.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The version comes from .nvmrc so it is pinned in one place.
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install the Node tooling
+        run: npm run setup
+
+      - name: Sample mutation on the pull request diff
+        # Advisory: the summary informs the reviewer and does not fail the run.
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # The pull request's own commit: `actions/checkout` puts GitHub's synthetic merge commit on
+          # `HEAD`, which can carry changes the base branch received after `base.sha`.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base="${BASE_SHA:-origin/main}"
+          # Only the Markdown summary goes to the step summary; Stryker's live output stays in the log.
+          npm run test:mutation -- --base "$base" --head "${HEAD_SHA:-HEAD}" \
+            --summary-file "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,323 @@
+// Tests for the diff-scoped mutation sampler.
+//
+// The diff parser, the deterministic sampling and the report summary are the parts that decide
+// what gets mutated and what the run claims; each is checked against a hand-built input.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import {
+  appendSummary,
+  buildStrykerArgs,
+  chunkRanges,
+  DEFAULT_MAX_LINES,
+  formatEmptySummary,
+  formatSummary,
+  hashSeed,
+  isEligible,
+  limitRanges,
+  parseArgs,
+  parseDiff,
+  parseMutateSpec,
+  sampleRanges,
+  summarize,
+} from "./mutation-sample.mjs";
+
+test("isEligible accepts product sources and rejects tests, helpers and other files", () => {
+  assert.equal(isEligible("src/editing/z-order.ts"), true);
+  assert.equal(isEligible("worker/config.ts"), true);
+  assert.equal(isEligible("shared/generate-contract.ts"), true);
+  assert.equal(isEligible("src/editing/z-order.test.ts"), false);
+  assert.equal(isEligible("src/test/support/sample-session.ts"), false);
+  assert.equal(isEligible("src/vite-env.d.ts"), false);
+  assert.equal(isEligible("docs/architecture.md"), false);
+  assert.equal(isEligible("src/index.css"), false);
+});
+
+test("parseArgs rejects an unknown flag, a missing value and a repeated single value", () => {
+  assert.throws(() => parseArgs(["--mutate"]), /--mutate needs a value/u);
+  assert.throws(() => parseArgs(["--base", "--head", "x"]), /--base needs a value/u);
+  assert.throws(() => parseArgs(["--seed", "a", "--seed", "b"]), /more than once/u);
+  assert.throws(() => parseArgs(["--nope"]), /unknown argument `--nope`/u);
+});
+
+test("parseArgs rejects a max-ranges that is not a positive whole number", () => {
+  assert.throws(() => parseArgs(["--max-ranges", "0"]), /positive whole number/u);
+  assert.throws(() => parseArgs(["--max-ranges", "-3"]), /positive whole number/u);
+  assert.throws(() => parseArgs(["--max-ranges", "many"]), /positive whole number/u);
+  assert.equal(parseArgs(["--max-ranges", "7"]).maxRanges, 7);
+});
+
+test("parseArgs validates --max-lines and defaults it only in diff mode", () => {
+  assert.throws(
+    () => parseArgs(["--base", "origin/main", "--max-lines", "0"]),
+    /positive whole number/u,
+  );
+  assert.throws(
+    () => parseArgs(["--base", "origin/main", "--max-lines", "-3"]),
+    /positive whole number/u,
+  );
+  assert.throws(
+    () => parseArgs(["--base", "origin/main", "--max-lines", "many"]),
+    /positive whole number/u,
+  );
+  assert.equal(parseArgs(["--base", "origin/main"]).maxLines, DEFAULT_MAX_LINES);
+  assert.equal(parseArgs(["--mutate", "src/a.ts:1-5"]).maxLines, undefined);
+  assert.equal(parseArgs(["--mutate", "src/a.ts:1-5", "--max-lines", "12"]).maxLines, 12);
+  assert.equal(parseArgs(["--base", "origin/main", "--max-lines", "12"]).maxLines, 12);
+});
+
+test("parseArgs collects every --mutate range", () => {
+  const options = parseArgs(["--mutate", "src/a.ts:1-5", "--mutate", "worker/b.ts:6-10"]);
+
+  assert.deepEqual(options.ranges, [
+    { path: "src/a.ts", start: 1, end: 5 },
+    { path: "worker/b.ts", start: 6, end: 10 },
+  ]);
+});
+
+test("parseArgs defaults the head ref and reads the explicit one", () => {
+  assert.equal(parseArgs(["--base", "origin/main"]).head, "HEAD");
+  assert.equal(parseArgs(["--base", "origin/main", "--head", "abc123"]).head, "abc123");
+});
+
+test("parseMutateSpec reads a focal range and rejects malformed input", () => {
+  assert.deepEqual(parseMutateSpec("src/App.tsx:10-20"), {
+    path: "src/App.tsx",
+    start: 10,
+    end: 20,
+  });
+  // A bare path mutates the whole file, which Stryker accepts natively.
+  assert.deepEqual(parseMutateSpec("src/generation/diagnostics.ts"), {
+    path: "src/generation/diagnostics.ts",
+  });
+  assert.throws(() => parseMutateSpec("src/App.tsx:20-10"), /invalid line range/u);
+});
+
+test("parseDiff keeps eligible added-line ranges, merges neighbors and ignores other files", () => {
+  const diff = [
+    "diff --git a/src/editing/z-order.ts b/src/editing/z-order.ts",
+    "--- a/src/editing/z-order.ts",
+    "+++ b/src/editing/z-order.ts",
+    "@@ -10,0 +11,2 @@",
+    "+one",
+    "+two",
+    "@@ -20,1 +13,2 @@",
+    "+three",
+    "+four",
+    "diff --git a/README.md b/README.md",
+    "--- a/README.md",
+    "+++ b/README.md",
+    "@@ -1,0 +2,3 @@",
+    "+text",
+    "",
+  ].join("\n");
+
+  assert.deepEqual(parseDiff(diff), [{ path: "src/editing/z-order.ts", start: 11, end: 14 }]);
+});
+
+test("parseDiff keeps a hunk whose added line starts with two plus signs", () => {
+  const diff = ["+++ b/src/a.ts", "@@ -1,0 +2,3 @@", "+++ not a header", "+more", "+more", ""].join(
+    "\n",
+  );
+
+  assert.deepEqual(parseDiff(diff), [{ path: "src/a.ts", start: 2, end: 4 }]);
+});
+
+test("parseDiff ignores a deletion-only hunk", () => {
+  const diff = ["+++ b/src/config.ts", "@@ -5,3 +4,0 @@", "-gone", "-gone", "-gone", ""].join("\n");
+
+  assert.deepEqual(parseDiff(diff), []);
+});
+
+test("parseDiff splits a large added hunk into bounded windows", () => {
+  const diff = [
+    "+++ b/src/a.ts",
+    "@@ -0,0 +1,45 @@",
+    ...Array.from({ length: 45 }, () => "+line"),
+    "",
+  ].join("\n");
+
+  assert.deepEqual(parseDiff(diff), [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 45 },
+  ]);
+});
+
+test("chunkRanges splits large ranges and keeps small and whole-file ranges", () => {
+  assert.deepEqual(chunkRanges([{ path: "src/a.ts", start: 1, end: 45 }]), [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 45 },
+  ]);
+  assert.deepEqual(chunkRanges([{ path: "src/a.ts", start: 1, end: 5 }, { path: "src/b.ts" }]), [
+    { path: "src/a.ts", start: 1, end: 5 },
+    { path: "src/b.ts" },
+  ]);
+});
+
+test("limitRanges respects the line budget and trims an oversized first range", () => {
+  const ranges = [
+    { path: "src/a.ts", start: 1, end: 20 },
+    { path: "src/a.ts", start: 21, end: 40 },
+    { path: "src/a.ts", start: 41, end: 60 },
+  ];
+
+  assert.deepEqual(limitRanges(ranges, 45), ranges.slice(0, 2));
+  assert.deepEqual(limitRanges(ranges, 20), ranges.slice(0, 1));
+  assert.deepEqual(limitRanges(ranges, 10), [{ path: "src/a.ts", start: 1, end: 10 }]);
+  assert.deepEqual(limitRanges([{ path: "src/a.ts", start: 1, end: 100 }], 30), [
+    { path: "src/a.ts", start: 1, end: 30 },
+  ]);
+  assert.deepEqual(limitRanges(ranges, undefined), ranges);
+  assert.deepEqual(
+    limitRanges([{ path: "src/a.ts" }, { path: "src/b.ts", start: 1, end: 5 }], 10),
+    [{ path: "src/a.ts" }],
+  );
+});
+
+test("buildStrykerArgs passes every range in one comma-joined --mutate", () => {
+  assert.deepEqual(
+    buildStrykerArgs([
+      { path: "src/a.ts", start: 1, end: 5 },
+      { path: "worker/b.ts", start: 6, end: 10 },
+      { path: "shared/c.ts", start: 11, end: 15 },
+    ]),
+    ["run", "--mutate", "src/a.ts:1-5,worker/b.ts:6-10,shared/c.ts:11-15"],
+  );
+  // Stryker keeps only the last value of a repeated flag, so one flag is the only safe form.
+  assert.equal(buildStrykerArgs([{ path: "src/a.ts", start: 1, end: 5 }]).length, 3);
+  // A whole-file range goes without a line suffix.
+  assert.deepEqual(buildStrykerArgs([{ path: "src/a.ts" }]), ["run", "--mutate", "src/a.ts"]);
+});
+
+test("sampleRanges is bounded and deterministic for a seed", () => {
+  const ranges = Array.from({ length: 10 }, (_unused, index) => ({
+    path: "src/a.ts",
+    start: index * 10 + 1,
+    end: index * 10 + 5,
+  }));
+
+  const first = sampleRanges(ranges, 3, "seed-a");
+  const second = sampleRanges(ranges, 3, "seed-a");
+
+  assert.equal(first.length, 3);
+  assert.deepEqual(first, second);
+  for (const range of first) {
+    assert.ok(ranges.some((candidate) => candidate.start === range.start));
+  }
+
+  // Under the bound, every range is used.
+  assert.deepEqual(sampleRanges(ranges.slice(0, 2), 3, "seed-a"), ranges.slice(0, 2));
+});
+
+test("hashSeed is stable and 32-bit", () => {
+  assert.equal(hashSeed("abc"), hashSeed("abc"));
+  assert.notEqual(hashSeed("abc"), hashSeed("abd"));
+  assert.ok(hashSeed("abc") <= 0xffffffff);
+});
+
+test("summarize counts killed and survivors and classifies the sample", () => {
+  const report = {
+    files: {
+      "src/a.ts": {
+        mutants: [
+          { mutatorName: "ArithmeticOperator", status: "Killed" },
+          { mutatorName: "BooleanLiteral", status: "Survived" },
+          { mutatorName: "ConditionalExpression", status: "NoCoverage" },
+          { mutatorName: "StringLiteral", status: "Timeout" },
+          { mutatorName: "ArrayDeclaration", status: "CompileError" },
+          { mutatorName: "BlockStatement", status: "Ignored" },
+          { mutatorName: "ObjectLiteral", status: "RuntimeError" },
+          { mutatorName: "MethodExpression", status: "Pending" },
+        ],
+      },
+    },
+  };
+
+  const summary = summarize(report);
+
+  assert.equal(summary.killed, 2);
+  assert.equal(summary.total, 4);
+  assert.equal(summary.survivors.length, 2);
+  // Each survivor carries the file it came from, which the report keys by path.
+  assert.deepEqual(
+    summary.survivors.map((survivor) => survivor.file),
+    ["src/a.ts", "src/a.ts"],
+  );
+  // 2 of 4 is too small a sample to condemn, which is the point of the interval.
+  assert.equal(summary.verdict, "INCONCLUSIVE");
+
+  const allSurvived = summarize({
+    files: {
+      "src/a.ts": {
+        mutants: [
+          { mutatorName: "A", status: "Survived" },
+          { mutatorName: "B", status: "Survived" },
+          { mutatorName: "C", status: "Survived" },
+          { mutatorName: "D", status: "Survived" },
+        ],
+      },
+    },
+  });
+  assert.equal(allSurvived.verdict, "NO-GO");
+});
+
+test("formatSummary names the ranges, the interval and the survivors", () => {
+  const markdown = formatSummary([{ path: "src/a.ts", start: 1, end: 4 }], {
+    killed: 9,
+    total: 10,
+    survivors: [
+      {
+        file: "src/a.ts",
+        mutatorName: "BooleanLiteral",
+        status: "Survived",
+        location: { start: { line: 3 } },
+      },
+    ],
+    verdict: "INCONCLUSIVE",
+    low: 0.6,
+    high: 0.98,
+    score: 0.9,
+  });
+
+  assert.match(markdown, /Mutation sampling/u);
+  assert.match(markdown, /Verdict: \*\*INCONCLUSIVE\*\*/u);
+  assert.match(markdown, /src\/a\.ts/u);
+  assert.match(markdown, /`src\/a\.ts:3` — `BooleanLiteral` \(`Survived`\)/u);
+});
+
+test("formatSummary renders a whole-file range as all lines", () => {
+  const markdown = formatSummary([{ path: "src/a.ts" }], {
+    killed: 1,
+    total: 1,
+    survivors: [],
+    verdict: "INCONCLUSIVE",
+    low: 0.2,
+    high: 1,
+    score: 1,
+  });
+
+  assert.match(markdown, /\| `src\/a\.ts` \| all \|/u);
+});
+
+test("formatEmptySummary says the diff had nothing to mutate", () => {
+  assert.match(formatEmptySummary(), /No eligible changed ranges/u);
+});
+
+test("appendSummary adds Markdown to the file GitHub appends to", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-"));
+  const file = path.join(root, "step-summary.md");
+
+  try {
+    appendSummary(file, "## one\n");
+    appendSummary(file, "## two\n");
+    assert.equal(fs.readFileSync(file, "utf8"), "## one\n## two\n");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
