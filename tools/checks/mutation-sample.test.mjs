@@ -4,10 +4,15 @@
 // what gets mutated and what the run claims; each is checked against a hand-built input.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import {
+  appendSummary,
   buildStrykerArgs,
+  formatEmptySummary,
   formatSummary,
   hashSeed,
   isEligible,
@@ -172,4 +177,21 @@ test("formatSummary names the ranges, the interval and the survivors", () => {
   assert.match(markdown, /Verdict: \*\*INCONCLUSIVE\*\*/u);
   assert.match(markdown, /src\/a\.ts/u);
   assert.match(markdown, /`src\/a\.ts:3` — `BooleanLiteral` \(`Survived`\)/u);
+});
+
+test("formatEmptySummary says the diff had nothing to mutate", () => {
+  assert.match(formatEmptySummary(), /No eligible changed ranges/u);
+});
+
+test("appendSummary adds Markdown to the file GitHub appends to", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-"));
+  const file = path.join(root, "step-summary.md");
+
+  try {
+    appendSummary(file, "## one\n");
+    appendSummary(file, "## two\n");
+    assert.equal(fs.readFileSync(file, "utf8"), "## one\n## two\n");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

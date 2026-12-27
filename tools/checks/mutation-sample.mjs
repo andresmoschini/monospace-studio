@@ -35,8 +35,8 @@ export const DEFAULT_MAX_RANGES = 30;
  * @typedef {{mutatorName: string, status: string, location?: {start: {line: number}}}} Mutant
  * @typedef {Mutant & {file: string}} Survivor A mutant the tests did not notice, with its file.
  * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
- * @typedef {{ranges: Range[], maxRanges: number, seed: string, base: string | undefined}}
- *   Options
+ * @typedef {{ranges: Range[], maxRanges: number, seed: string, base: string | undefined,
+ *   summaryFile: string | undefined}} Options
  * @typedef {{killed: number, total: number, survivors: Survivor[], verdict: string,
  *   low: number, high: number, score: number}} Summary
  */
@@ -330,7 +330,30 @@ export function parseArgs(argv) {
     maxRanges: Number.isFinite(maxRanges) && maxRanges > 0 ? maxRanges : DEFAULT_MAX_RANGES,
     seed: indexOf("--seed") ?? "mutation-sample",
     base: indexOf("--base"),
+    summaryFile: indexOf("--summary-file"),
   };
+}
+
+/**
+ * The note a run writes when the diff has nothing to mutate.
+ *
+ * @returns {string} Markdown.
+ */
+export function formatEmptySummary() {
+  return "## Mutation sampling\n\n- No eligible changed ranges; nothing to mutate.\n";
+}
+
+/**
+ * Appends Markdown to a step summary file.
+ *
+ * GitHub appends `$GITHUB_STEP_SUMMARY`, so this appends too, and creates the file when it does
+ * not exist yet.
+ *
+ * @param {string} file Destination.
+ * @param {string} markdown Content to add.
+ */
+export function appendSummary(file, markdown) {
+  fs.appendFileSync(file, markdown, "utf8");
 }
 
 /**
@@ -383,6 +406,9 @@ function main() {
 
     if (ranges.length === 0) {
       console.log("mutation-sample: no eligible changed ranges; nothing to mutate.");
+      if (options.summaryFile !== undefined) {
+        appendSummary(options.summaryFile, formatEmptySummary());
+      }
       process.exitCode = 0;
       return;
     }
@@ -396,7 +422,11 @@ function main() {
     }
 
     const summary = summarize(readReport(root));
-    console.log(`\n${formatSummary(ranges, summary)}`);
+    const markdown = formatSummary(ranges, summary);
+    console.log(`\n${markdown}`);
+    if (options.summaryFile !== undefined) {
+      appendSummary(options.summaryFile, markdown);
+    }
     process.exitCode = 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
