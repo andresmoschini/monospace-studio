@@ -14,7 +14,7 @@ export default {
   ignoreStatic: true,
   mutate: ["src/editing/z-order.ts", "worker/config.ts"],
   tempDirName: ".stryker-tmp",
-  reporters: ["clear-text", "json"],
+  reporters: ["clear-text", "progress-append-only", "json"],
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
   // `break: null` disables threshold failures, which is the documented way to make the run
   // advisory: the sampler classifies the score, so Stryker must not fail the process first.
