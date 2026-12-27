@@ -500,6 +500,24 @@ export function collectFunctions(sourceFile) {
 }
 
 /**
+ * Whether a call callee names one of the tracked React hooks, bare or via `React`.
+ *
+ * @param {ts.Expression} expression The call's callee.
+ * @returns {boolean} Whether it is a tracked hook.
+ */
+function isTrackedHook(expression) {
+  if (ts.isIdentifier(expression)) {
+    return REACT_HOOKS.has(expression.text);
+  }
+  return (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === "React" &&
+    REACT_HOOKS.has(expression.name.text)
+  );
+}
+
+/**
  * Counts calls to the React hooks the hook budget covers.
  *
  * @param {ts.SourceFile} sourceFile Parsed file.
@@ -513,11 +531,7 @@ export function countHooks(sourceFile) {
    * @returns {void}
    */
   const visit = (node) => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      REACT_HOOKS.has(node.expression.text)
-    ) {
+    if (ts.isCallExpression(node) && isTrackedHook(node.expression)) {
       hooks += 1;
     }
     ts.forEachChild(node, visit);

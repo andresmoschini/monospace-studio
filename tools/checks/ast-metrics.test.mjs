@@ -90,16 +90,18 @@ test("counts only the hooks the hook budget names", () => {
     [
       "export function Component() {",
       "  const [a, setA] = useState(0);",
-      "  const ref = useRef(null);",
+      "  const ref = React.useRef(null);",
       "  useEffect(() => {}, []);",
+      "  React.useMemo(() => 1, []);",
       "  notAHook();",
+      "  React.notAHook();",
       "  return a + ref.current + String(setA);",
       "}",
       "",
     ].join("\n"),
   );
 
-  assert.equal(countHooks(source), 3);
+  assert.equal(countHooks(source), 4);
 });
 
 test("measures complexity per function and keeps nested functions separate", () => {
