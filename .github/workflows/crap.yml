@@ -1,0 +1,40 @@
+# CRAP stays outside the gate on purpose. Enabling V8 coverage in the `test` step adds 3.7 s to
+# 8.2 s (mean about 5.6 s over three paired runs), past the 5 s budget the pre-commit loop keeps.
+# This workflow runs the same check over the whole tree, against the ratchet in
+# `tools/crap-baseline.json`, so the coverage that matters is still measured on every pull request.
+name: CRAP
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# The check reads the repository and writes only its ignored coverage directory.
+permissions:
+  contents: read
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crap:
+    name: Coverage and CRAP
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The version comes from .nvmrc so it is pinned in one place.
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install the Node tooling
+        run: npm run setup
+
+      - name: Measure coverage and CRAP
+        run: npm run check:crap

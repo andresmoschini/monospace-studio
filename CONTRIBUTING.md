@@ -33,6 +33,8 @@ npm run dev       # the Vite dev server
 npm run build     # the production build, on its own
 npm run typecheck # the TypeScript checks, on their own
 npm test          # the app tests, on their own
+npm run test:coverage # the tests plus the V8 coverage report `check:crap` reads
+npm run check:crap    # the CRAP score and its ratchet, outside the gate
 npm run fix       # every fixer the gate has, in order
 npm run check     # the whole gate; this is what CI runs and what you run before committing
 npm run verify    # run fix, then check (local/agent shortcut; CI and pre-commit run check)
@@ -41,13 +43,14 @@ node tools/gate.mjs check <step...> # run a subset of gate steps in canonical or
 
 ## The quality gate
 
-`tools/gate.mjs` is the single definition of green. CI runs `npm run check` and nothing else, and
-the `pre-commit` hook runs the same command, so the two cannot disagree. Locally, `npm run verify`
-runs `fix` followed by `check` (short-circuiting only on missing or stale Node tooling, so `check`
-still surfaces every remaining failure after an unfixable lint error) and returns non-zero if either
-phase fails. Every step runs even after a failure, and a step passes or fails on its exit code
-alone. Passing step names to `check` (`node tools/gate.mjs check <step...>` or
-`npm run check -- <step...>`) runs only those steps in their canonical `GATE` order, lists the
+`tools/gate.mjs` is the single definition of green. `.github/workflows/ci.yml` runs `npm run check`
+and nothing else, and the `pre-commit` hook runs the same command, so the two cannot disagree.
+`.github/workflows/crap.yml` additionally runs `npm run check:crap` on every pull request. Locally,
+`npm run verify` runs `fix` followed by `check` (short-circuiting only on missing or stale Node
+tooling, so `check` still surfaces every remaining failure after an unfixable lint error) and
+returns non-zero if either phase fails. Every step runs even after a failure, and a step passes or
+fails on its exit code alone. Passing step names to `check` (`node tools/gate.mjs check <step...>`
+or `npm run check -- <step...>`) runs only those steps in their canonical `GATE` order, lists the
 skipped steps, and warns that a partial run does not replace the full gate.
 
 | Step           | What it runs                                                     | What it owns                                               |
@@ -81,6 +84,15 @@ work without `node_modules`. `architecture` is the first such step: its script i
 ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, since it writes the
 index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
 type is fixed by editing it.
+
+`CRAP` is the one measurement deliberately outside the gate. `npm run check:crap` runs
+`vitest run --coverage`, then `tools/checks/crap.mjs`, which crosses each function's complexity with
+its statement coverage and applies the ratchet in `tools/crap-baseline.json`: over the ceiling of 30
+needs an entry, above the entry is a regression, well under it is a stale entry. It stays out of
+`npm run check` because V8 coverage added 3.7 s to 8.2 s to the test step (mean about 5.6 s over
+three paired runs), and the pre-commit loop keeps a 5 s budget; `.github/workflows/crap.yml` runs it
+on every pull request instead. `node tools/checks/crap.mjs --report` prints the scores, and
+`--file <path>` narrows them to one file.
 
 The orchestrator uses Node built-ins only (`tools/gate.mjs` and `tools/lib/`). Each tool is spawned
 directly from its package `bin` entry via `tools/lib/npm-tool.mjs`, never through

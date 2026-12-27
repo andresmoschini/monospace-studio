@@ -3,6 +3,19 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   test: {
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "json"],
+      reportsDirectory: "coverage",
+      // The same extensions and directories `tools/checks/ast-metrics.mjs` measures: a measured file
+      // that the report does not cover counts as 0%, so a missing extension would fail the check.
+      include: [
+        "src/**/*.{ts,tsx,mts,cts,js,jsx,mjs}",
+        "shared/**/*.{ts,tsx,mts,cts,js,jsx,mjs}",
+        "worker/**/*.{ts,tsx,mts,cts,js,jsx,mjs}",
+      ],
+      exclude: ["**/*.test.{ts,tsx}", "src/test/**", "src/vite-env.d.ts"],
+    },
     projects: [
       defineProject({
         plugins: [react()],
