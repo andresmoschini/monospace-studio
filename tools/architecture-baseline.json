@@ -20,7 +20,5 @@
   "hooks": {
     "src/App.tsx": 63
   },
-  "layerViolations": [
-    "src/editing/connector-commands.ts -> src/workspace/connector-endpoint-options.ts"
-  ]
+  "layerViolations": []
 }

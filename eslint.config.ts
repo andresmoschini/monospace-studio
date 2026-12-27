@@ -13,6 +13,7 @@ const PURE_MODULES = [
   "src/canvas/rulers.ts",
   "src/canvas/selection.ts",
   "src/editing/connector-commands.ts",
+  "src/editing/connector-endpoint.ts",
   "src/editing/create-shape.ts",
   "src/editing/resize-shape.ts",
   "src/editing/z-order.ts",

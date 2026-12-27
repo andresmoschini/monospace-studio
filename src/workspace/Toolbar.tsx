@@ -18,7 +18,7 @@ import type {
   ConnectorDirection,
   ConnectorEnd,
   ConnectorTerminal,
-} from "./connector-endpoint-options.ts";
+} from "../editing/connector-endpoint.ts";
 
 export interface MoveBy {
   dx: number;

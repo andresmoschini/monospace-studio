@@ -2,21 +2,23 @@ import { useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { DescriptionConnectorShape } from "../session/diagram-session.ts";
 import {
-  ANCHOR_OPTIONS,
-  EXIT_OPTIONS,
   canResetEndpoint,
   endpointKind,
   endpointOffset,
   endpointOut,
-  endpointSummary,
   isSingleGrapheme,
-  tipSelectOptions,
-  tipValueForTerminal,
   type ConnectorAnchor,
   type ConnectorDelta,
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
+} from "../editing/connector-endpoint.ts";
+import {
+  ANCHOR_OPTIONS,
+  EXIT_OPTIONS,
+  endpointSummary,
+  tipSelectOptions,
+  tipValueForTerminal,
 } from "./connector-endpoint-options.ts";
 
 export type EndpointPickMode = "attach" | "retarget";
