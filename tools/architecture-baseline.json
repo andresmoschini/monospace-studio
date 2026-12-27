@@ -10,8 +10,7 @@
     "src/App.tsx::handleGlobalKeyDown": 93,
     "src/App.tsx::settleRecordedStep": 24,
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
-    "src/workspace/Toolbar.tsx::Toolbar": 30,
-    "worker/handler.ts::handleGenerate": 39
+    "src/workspace/Toolbar.tsx::Toolbar": 30
   },
   "fanOut": {
     "src/App.tsx": 33
