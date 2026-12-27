@@ -44,7 +44,7 @@ const REACT_HOOKS = new Set([
  *   specifier names no file in this tree (a package, or something that does not resolve).
  * @typedef {{name: string, startLine: number, endLine: number, startColumn: number,
  *   endColumn: number, complexity: number}} FunctionMetric One function, named by a
- *   line-independent key and bounded by a zero-indexed `(line, column)` span.
+ *   line-independent key and bounded by a 1-indexed line, 0-indexed column span.
  * @typedef {{path: string, imports: ImportEdge[], fanOut: number, hooks: number,
  *   functions: FunctionMetric[]}} FileMetrics
  */

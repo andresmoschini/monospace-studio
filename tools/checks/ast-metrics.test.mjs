@@ -238,7 +238,7 @@ test("disambiguates functions that share a declared name in one file", () => {
   assert.deepEqual(names, ["constructor", "constructor#2"]);
 });
 
-test("reports a zero-indexed line and column span for every function", () => {
+test("reports a 1-indexed line and 0-indexed column span for every function", () => {
   const source = parseSource("src/span.ts", "export const f = () => 1;\n");
 
   const [fn] = collectFunctions(source);
