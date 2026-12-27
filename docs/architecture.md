@@ -90,7 +90,6 @@ flowchart TD
     ConnectorEditor["workspace/ConnectorEndpointEditor"] --> ConnectorOptions
     ConnectorEditor --> ConnectorEndpoint
     Workspace -.-> Config
-    Workspace -.-> ConnectorOptions
     Workspace -.-> ConnectorEndpoint
     PromptBar["workspace/PromptBar"] -.-> Shared["shared/generate-contract.ts"]
   end
