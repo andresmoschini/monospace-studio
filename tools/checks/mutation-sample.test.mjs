@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildStrykerArgs,
   formatSummary,
   hashSeed,
   isEligible,
@@ -62,6 +63,19 @@ test("parseDiff ignores a deletion-only hunk", () => {
   const diff = ["+++ b/src/config.ts", "@@ -5,3 +4,0 @@", "-gone", "-gone", "-gone", ""].join("\n");
 
   assert.deepEqual(parseDiff(diff), []);
+});
+
+test("buildStrykerArgs passes every range in one comma-joined --mutate", () => {
+  assert.deepEqual(
+    buildStrykerArgs([
+      { path: "src/a.ts", start: 1, end: 5 },
+      { path: "worker/b.ts", start: 6, end: 10 },
+      { path: "shared/c.ts", start: 11, end: 15 },
+    ]),
+    ["run", "--mutate", "src/a.ts:1-5,worker/b.ts:6-10,shared/c.ts:11-15"],
+  );
+  // Stryker keeps only the last value of a repeated flag, so one flag is the only safe form.
+  assert.equal(buildStrykerArgs([{ path: "src/a.ts", start: 1, end: 5 }]).length, 3);
 });
 
 test("sampleRanges is bounded and deterministic for a seed", () => {

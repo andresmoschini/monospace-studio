@@ -268,6 +268,23 @@ export function readReport(root) {
 }
 
 /**
+ * The Stryker arguments for a sample.
+ *
+ * Stryker registers `--mutate` without an accumulator, so a repeated flag keeps only its last
+ * value and silently drops every earlier range. One comma-joined argument is the form Stryker
+ * splits itself.
+ *
+ * @param {Range[]} ranges The sample.
+ * @returns {string[]} Arguments for the Stryker entry point.
+ */
+export function buildStrykerArgs(ranges) {
+  const list = ranges
+    .map((range) => `${range.path}:${String(range.start)}-${String(range.end)}`)
+    .join(",");
+  return ["run", "--mutate", list];
+}
+
+/**
  * The added-line ranges between a base ref and `HEAD`.
  *
  * @param {string} root Workspace root.
@@ -371,10 +388,7 @@ function main() {
     }
 
     const entry = toolEntryPoint(root, "@stryker-mutator/core", "stryker");
-    const args = ["run"];
-    for (const range of ranges) {
-      args.push("--mutate", `${range.path}:${String(range.start)}-${String(range.end)}`);
-    }
+    const args = buildStrykerArgs(ranges);
 
     const result = spawnSync(process.execPath, [entry, ...args], { cwd: root, stdio: "inherit" });
     if (result.status !== 0) {
