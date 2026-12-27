@@ -42,8 +42,9 @@ const REACT_HOOKS = new Set([
  * @typedef {{specifier: string, resolved: string | null, external: boolean, kind: ImportKind}}
  *   ImportEdge `resolved` is the workspace-relative POSIX path of the target, or `null` when the
  *   specifier names no file in this tree (a package, or something that does not resolve).
- * @typedef {{name: string, startLine: number, endLine: number, complexity: number}}
- *   FunctionMetric One function, named by a line-independent key.
+ * @typedef {{name: string, startLine: number, endLine: number, startColumn: number,
+ *   endColumn: number, complexity: number}} FunctionMetric One function, named by a
+ *   line-independent key and bounded by a zero-indexed `(line, column)` span.
  * @typedef {{path: string, imports: ImportEdge[], fanOut: number, hooks: number,
  *   functions: FunctionMetric[]}} FileMetrics
  */
@@ -304,6 +305,25 @@ export function isFunctionLike(node) {
 }
 
 /**
+ * Whether an expression names one of the React hooks that wrap a function value, so the function
+ * can take the name of the variable the hook call is assigned to.
+ *
+ * @param {ts.Expression} expression The call's callee.
+ * @returns {boolean} Whether it is `useCallback` or `useMemo`, bare or via `React`.
+ */
+function isMemoizingHook(expression) {
+  if (ts.isIdentifier(expression)) {
+    return expression.text === "useCallback" || expression.text === "useMemo";
+  }
+  return (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === "React" &&
+    (expression.name.text === "useCallback" || expression.name.text === "useMemo")
+  );
+}
+
+/**
  * A function's name as written in the code, or `null` when it has none to offer.
  *
  * @param {ts.Node} node A function-like node.
@@ -331,6 +351,17 @@ function declaredFunctionName(node) {
   const parent = node.parent;
   if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
     return parent.name.text;
+  }
+  // `const name = useCallback((...) => { ... })` names the callback by its variable, not by a
+  // positional ordinal that shifts whenever an earlier callback in the same component changes.
+  if (
+    ts.isCallExpression(parent) &&
+    parent.arguments[0] === node &&
+    isMemoizingHook(parent.expression) &&
+    ts.isVariableDeclaration(parent.parent) &&
+    ts.isIdentifier(parent.parent.name)
+  ) {
+    return parent.parent.name.text;
   }
   if (ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
     const name = parent.name;
@@ -419,6 +450,8 @@ export function collectFunctions(sourceFile) {
   const functions = [];
   /** @type {Map<string, number>} */
   const anonymousCounts = new Map();
+  /** @type {Map<string, number>} */
+  const nameCounts = new Map();
 
   /**
    * @param {ts.Node} node Current node.
@@ -436,12 +469,22 @@ export function collectFunctions(sourceFile) {
         anonymousCounts.set(container, ordinal + 1);
         name = `${container}<anonymous#${String(ordinal)}>`;
       }
+      // Two functions with the same declared name in one file would otherwise collapse into one
+      // key in the baselines, and the second would silently overwrite the first. Suffix only on
+      // collision, so every existing unique name keeps its key.
+      const seen = nameCounts.get(name) ?? 0;
+      nameCounts.set(name, seen + 1);
+      if (seen > 0) {
+        name = `${name}#${String(seen + 1)}`;
+      }
       const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
       const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd());
       functions.push({
         name,
         startLine: start.line + 1,
         endLine: end.line + 1,
+        startColumn: start.character,
+        endColumn: end.character,
         complexity: complexityOf(node),
       });
       inner = name;

@@ -197,3 +197,52 @@ test("treats an empty import and a type-only re-export as the edges they are", (
     workspace.remove();
   }
 });
+
+test("names a useCallback and useMemo value after the variable it is assigned to", () => {
+  const source = parseSource(
+    "src/component.tsx",
+    [
+      "export function Component() {",
+      "  const renderWindow = useCallback(() => 1, []);",
+      "  const settle = React.useMemo(() => 2, []);",
+      "  return [renderWindow, settle];",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const names = collectFunctions(source).map((entry) => entry.name);
+
+  assert.ok(names.includes("renderWindow"), `expected renderWindow in ${names.join(", ")}`);
+  assert.ok(names.includes("settle"), `expected settle in ${names.join(", ")}`);
+});
+
+test("disambiguates functions that share a declared name in one file", () => {
+  const source = parseSource(
+    "src/dupes.ts",
+    [
+      "export class A {",
+      "  constructor() {}",
+      "}",
+      "export class B {",
+      "  constructor() {}",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const names = collectFunctions(source).map((entry) => entry.name);
+
+  assert.deepEqual(names, ["constructor", "constructor#2"]);
+});
+
+test("reports a zero-indexed line and column span for every function", () => {
+  const source = parseSource("src/span.ts", "export const f = () => 1;\n");
+
+  const [fn] = collectFunctions(source);
+
+  assert.equal(fn?.startLine, 1);
+  assert.equal(fn?.endLine, 1);
+  assert.equal(fn?.startColumn, 17);
+  assert.equal(fn?.endColumn, 24);
+});
