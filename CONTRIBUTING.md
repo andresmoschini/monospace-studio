@@ -94,6 +94,15 @@ three paired runs), and the pre-commit loop keeps a 5 s budget; `.github/workflo
 on every pull request instead. `node tools/checks/crap.mjs --report` prints the scores, and
 `--file <path>` narrows them to one file.
 
+Mutation testing is the third measurement outside the gate, because it costs one test run per
+mutant. `npm run test:mutation -- --mutate src/App.tsx:392-581` mutates one block; `--base <ref>`
+samples the ranges a branch changed, bounded by `--max-ranges` and deterministic for `--seed`.
+`tools/checks/mutation-sample.mjs` reads Stryker's JSON report, counts killed and surviving mutants,
+and reports a Wilson 95% interval with a `GO`, `NO-GO` or `INCONCLUSIVE` verdict (floors 0.75 and
+0.80). `.github/workflows/mutation.yml` runs it on every pull request against the base commit and
+writes the table to the step summary; it is advisory and never blocks a merge while the floors are
+calibrated.
+
 The orchestrator uses Node built-ins only (`tools/gate.mjs` and `tools/lib/`). Each tool is spawned
 directly from its package `bin` entry via `tools/lib/npm-tool.mjs`, never through
 `node_modules/.bin` or a shell: on Windows `.bin` shims are `.cmd` files that require a shell, and a

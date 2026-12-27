@@ -430,6 +430,14 @@ runs `tools/checks/crap.mjs`, whose ratchet lives in `tools/crap-baseline.json` 
 and two points of hysteresis for platform noise. It is not a gate step, because coverage adds 3.7 s
 to 8.2 s to the test step; `.github/workflows/crap.yml` runs it on every pull request.
 
+Mutation sampling closes the last gap, between "this line ran" and "a test would notice it is
+wrong". `stryker.config.mjs` mutates only quick pure modules by default (`editing/z-order.ts`,
+`worker/config.ts`); `tools/checks/mutation-sample.mjs` narrows that to the lines a pull request
+changed (`--base <ref>`) or to one `file:start-end` block such as a function in `App.tsx`, samples
+them deterministically, and reports a Wilson 95% interval with a `GO` / `NO-GO` / `INCONCLUSIVE`
+verdict. `.github/workflows/mutation.yml` runs it advisory against the pull request's base commit,
+so it never blocks a merge while the floors are calibrated.
+
 ## Testing seams
 
 Tests never need to mock the `monospace-wasm` package module except the acceptance tests that verify
