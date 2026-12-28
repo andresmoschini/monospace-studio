@@ -443,6 +443,14 @@ them deterministically, and reports a Wilson 95% interval with a `GO` / `NO-GO` 
 verdict. `.github/workflows/mutation.yml` runs it advisory against the pull request's base commit,
 so it never blocks a merge while the floors are calibrated.
 
+Full audit snapshots of the test baseline live under `docs/test-audits/`
+(`docs/test-audits/2026-12-27.md` with its `summary.csv` and `inventory.csv`), and the reusable
+long-running runners live in `tools/audit/`: `build-manifest.mjs` builds a dynamic manifest from
+`git ls-files`, `run-queue.mjs` resumes and bounds batch execution with an injectable executor for
+tests, and `consolidate.mjs` writes the same `summary.csv` schema plus `consolidated-metrics.json`.
+They are not gate steps because a full mutation campaign runs for hours; their own tests run under
+`node --test` as part of `gate-test`.
+
 ## Testing seams
 
 Tests never need to mock the `monospace-wasm` package module except the acceptance tests that verify
