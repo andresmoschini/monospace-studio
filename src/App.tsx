@@ -44,13 +44,15 @@ import {
   buildSetEndpointTerminalCommand,
   defaultAttachAnchor,
   isAttachableTargetShape,
+  type ActiveEndpointPick,
   type ConnectorAnchor,
   type ConnectorDelta,
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
+  type EndpointPickMode,
 } from "./editing/connector-endpoint.ts";
-import type { ActiveEndpointPick, EndpointPickMode } from "./workspace/ConnectorEndpointEditor.tsx";
+import { reconcileAddConnectorMode, reconcileEndpointPick } from "./editing/pick-mode.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
@@ -1026,6 +1028,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // badge, and settle the selection. `"whole"` names no single shape, so the
   // selection clears; `"follow"` looks up a returned shape id, while `"keep"`
   // leaves the current selection alone.
+  function describeShapesSafe(session: DiagramSession): readonly DescriptionShape[] | null {
+    try {
+      return session.describe().shapes;
+    } catch {
+      return null;
+    }
+  }
+
   function settleRecordedStep(
     session: DiagramSession,
     touched: number | "whole",
@@ -1038,47 +1048,18 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     clearDiagramHash();
     generation.clearTelemetryBadge();
     if (addConnectorMode) {
-      try {
-        const boxes = session.describe().shapes.filter((shape) => shape.kind === "box");
-        if (boxes.length < 2) {
-          cancelConnectorPickMode();
-        } else if (
-          connectorSourceId !== null &&
-          !boxes.some((box) => box.id === connectorSourceId)
-        ) {
-          setConnectorSourceId(null);
-        }
-      } catch {
+      const action = reconcileAddConnectorMode(describeShapesSafe(session), connectorSourceId);
+      if (action === "cancel") {
         cancelConnectorPickMode();
+      } else if (action === "clearSource") {
+        setConnectorSourceId(null);
       }
     }
-    if (endpointPick !== null) {
-      if (touched === "whole" || (selection === "follow" && touched !== endpointPick.connectorId)) {
-        cancelEndpointPickMode();
-      } else {
-        try {
-          const shapes = session.describe().shapes;
-          const connector = shapes.find((candidate) => candidate.id === endpointPick.connectorId);
-          const targetIds = shapes.filter(isAttachableTargetShape).map((candidate) => candidate.id);
-          if (connector === undefined || connector.kind !== "connector") {
-            cancelEndpointPickMode();
-          } else {
-            const endpoint = connector[endpointPick.end];
-            if (endpointPick.mode === "attach") {
-              if (endpoint.at.kind !== "point" || targetIds.length === 0) {
-                cancelEndpointPickMode();
-              }
-            } else {
-              const currentTarget = endpoint.at.kind === "reference" ? endpoint.at.shape : null;
-              if (currentTarget === null || !targetIds.some((id) => id !== currentTarget)) {
-                cancelEndpointPickMode();
-              }
-            }
-          }
-        } catch {
-          cancelEndpointPickMode();
-        }
-      }
+    if (
+      endpointPick !== null &&
+      reconcileEndpointPick(endpointPick, touched, selection, () => describeShapesSafe(session))
+    ) {
+      cancelEndpointPickMode();
     }
     if (touched === "whole") {
       setSelectedShapeId(null);

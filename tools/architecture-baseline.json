@@ -8,7 +8,6 @@
     "src/App.tsx::App": 44,
     "src/App.tsx::renderCurrentWindow": 37,
     "src/App.tsx::handleGlobalKeyDown": 93,
-    "src/App.tsx::settleRecordedStep": 24,
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
