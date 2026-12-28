@@ -19,7 +19,8 @@ import {
 
 /**
  * @typedef {{totalRawMutants: number, totalUniqueMutants: number, duplicatesRemoved: number,
- *   batchStatusCounts: Record<string, number>,
+ *   batchStatusCounts: Record<string, number>, replacedBatches: number,
+ *   totalCompletedMinutes: number,
  *   globalMutation: {Killed: number, Survived: number, NoCoverage: number, RuntimeError: number,
  *     Ignored: number, detected: number, denom: number, scorePct: number | null,
  *     wilsonLowPct: number | null, wilsonHighPct: number | null},
@@ -438,8 +439,10 @@ test("consolidate deduplicates, excludes replaced and non-denominator mutants, a
   assert.equal(metrics.totalRawMutants, 8);
   assert.equal(metrics.totalUniqueMutants, 7);
   assert.equal(metrics.duplicatesRemoved, 1);
-  assert.equal(metrics.batchStatusCounts.completed, 4);
+  assert.equal(metrics.batchStatusCounts.completed, 3);
   assert.equal(metrics.batchStatusCounts.pending, 1);
+  assert.equal(metrics.replacedBatches, 1);
+  assert.equal(metrics.totalCompletedMinutes, 0.03);
   assert.equal(metrics.globalMutation.detected, 2);
   assert.equal(metrics.globalMutation.denom, 4);
   assert.equal(metrics.globalMutation.scorePct, 50);

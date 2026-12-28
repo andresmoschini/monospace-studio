@@ -214,6 +214,7 @@ export function consolidate(options) {
   let duplicatesRemoved = 0;
   let totalCompletedMs = 0;
   let totalAllAttemptsMs = 0;
+  let replacedBatches = 0;
   /** @type {Record<string, number>} */
   const batchStatusCounts = {};
   /** @type {Array<{id: string, area: string, durationMs: number | null,
@@ -221,10 +222,6 @@ export function consolidate(options) {
   const perBatchStats = [];
 
   for (const batch of manifest.batches) {
-    batchStatusCounts[batch.status] = (batchStatusCounts[batch.status] ?? 0) + 1;
-    if (batch.status === "completed" && typeof batch.durationMs === "number") {
-      totalCompletedMs += batch.durationMs;
-    }
     if (Array.isArray(batch.attempts)) {
       for (const attempt of batch.attempts) {
         if (typeof attempt.durationMs === "number") {
@@ -232,8 +229,16 @@ export function consolidate(options) {
         }
       }
     }
+    if (batch.replacedBy) {
+      replacedBatches += 1;
+      continue;
+    }
+    batchStatusCounts[batch.status] = (batchStatusCounts[batch.status] ?? 0) + 1;
+    if (batch.status === "completed" && typeof batch.durationMs === "number") {
+      totalCompletedMs += batch.durationMs;
+    }
 
-    if (batch.status !== "completed" || !batch.reportJson || batch.replacedBy) {
+    if (batch.status !== "completed" || !batch.reportJson) {
       continue;
     }
     const reportPath = path.join(outDir, batch.reportJson);
@@ -506,6 +511,7 @@ export function consolidate(options) {
     commitSha: manifest.commitSha,
     shortSha: manifest.shortSha ?? manifest.commitSha.slice(0, 7),
     batchStatusCounts,
+    replacedBatches,
     totalCompletedMinutes: Number((totalCompletedMs / 60000).toFixed(2)),
     totalAllAttemptsMinutes: Number((totalAllAttemptsMs / 60000).toFixed(2)),
     totalRawMutants,
