@@ -5,7 +5,7 @@
     "hooks": 12
   },
   "complexity": {
-    "src/App.tsx::App": 44,
+    "src/App.tsx::App": 42,
     "src/App.tsx::renderCurrentWindow": 37,
     "src/App.tsx::handleGlobalKeyDown": 93,
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
@@ -15,7 +15,7 @@
     "src/App.tsx": 35
   },
   "hooks": {
-    "src/App.tsx": 49
+    "src/App.tsx": 46
   },
   "layerViolations": []
 }

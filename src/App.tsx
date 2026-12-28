@@ -22,37 +22,18 @@ import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import {
   buildAnchoredBox,
-  buildAttachedConnector,
   buildCenteredBox,
   buildCenteredLine,
   buildDuplicateShape,
   canDuplicateShape,
 } from "./editing/create-shape.ts";
-import { runConnectorAnchorChange, runConnectorCommand } from "./editing/connector-commands.ts";
+import { isAttachableTargetShape } from "./editing/connector-endpoint.ts";
+import { reconcileAddConnectorMode, reconcileEndpointPick } from "./editing/pick-mode.ts";
+import { useConnectorEditing } from "./editing/use-connector-editing.ts";
 import { buildResizeCommand, resizeDeltaForKey } from "./editing/resize-shape.ts";
 import type { ResizeDelta } from "./editing/resize-shape.ts";
 import { buildZOrderCommand, zOrderActionForKey } from "./editing/z-order.ts";
 import type { ZOrderAction } from "./editing/z-order.ts";
-import type { ConnectorCommandRuntime } from "./editing/connector-commands.ts";
-import {
-  buildDetachEndpointCommand,
-  buildHangCommand,
-  buildInvertTerminalsCommand,
-  buildMoveEndpointCommand,
-  buildResetEndpointCommand,
-  buildSetEndpointLeavingCommand,
-  buildSetEndpointTerminalCommand,
-  defaultAttachAnchor,
-  isAttachableTargetShape,
-  type ActiveEndpointPick,
-  type ConnectorAnchor,
-  type ConnectorDelta,
-  type ConnectorDirection,
-  type ConnectorEnd,
-  type ConnectorTerminal,
-  type EndpointPickMode,
-} from "./editing/connector-endpoint.ts";
-import { reconcileAddConnectorMode, reconcileEndpointPick } from "./editing/pick-mode.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
@@ -222,12 +203,6 @@ export interface AppProps {
   openSession?: OpenSession;
 }
 
-interface EndpointPickState {
-  connectorId: number;
-  end: ConnectorEnd;
-  mode: EndpointPickMode;
-}
-
 export default function App({ openSession = openWasmSession }: AppProps = {}): ReactElement {
   // The session lifecycle itself is owned by useDiagramSession below (see its module
   // comment); App only renders through the session it exposes.
@@ -236,15 +211,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
-  const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
-  const [endpointPick, setEndpointPick] = useState<EndpointPickState | null>(null);
-  const activeEndpointPick: ActiveEndpointPick | null =
-    endpointPick !== null && endpointPick.connectorId === selectedShapeId
-      ? { end: endpointPick.end, mode: endpointPick.mode }
-      : null;
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
-  const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
   const starterReplacePendingRef = useRef<boolean>(false);
   const [generationProfile, setGenerationProfile] = useState<GenerationProfile>("luna-medium");
@@ -289,16 +257,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     action?.();
     return true;
-  }, []);
-
-  const handleGenerationFlightChange = useCallback((locked: boolean): void => {
-    mutationsLockedRef.current = locked;
-    setMutationsLocked(locked);
-    if (locked) {
-      setAddConnectorMode(false);
-      setConnectorSourceId(null);
-      setEndpointPick(null);
-    }
   }, []);
 
   const applyOutcome = useCallback((next: RenderOutcome): void => {
@@ -597,6 +555,52 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep,
   });
 
+  const {
+    addConnectorMode,
+    connectorSourceId,
+    endpointPick,
+    setConnectorSourceId,
+    activeEndpointPick,
+    cancelConnectorPickMode,
+    cancelEndpointPickMode,
+    handleConnectorAnchorChange,
+    handleConnectorMakeFreePoint,
+    handleConnectorExitChange,
+    handleConnectorMoveEndpoint,
+    handleConnectorResetEndpoint,
+    handleConnectorTerminalChange,
+    handleConnectorSwapEnds,
+    handleToggleEndpointPick,
+    handleEndpointPick,
+    handleToggleAddConnector,
+    handleConnectorPick,
+  } = useConnectorEditing({
+    runUserMutation,
+    getSession,
+    selectedShapeId,
+    getOutcome: () => lastOutcomeRef.current,
+    findShape,
+    performAddShape,
+    settleRecordedStep,
+    showSessionActionError,
+    snapBack: () => applyOutcome({ ...lastOutcomeRef.current }),
+    resyncSession: (session) => {
+      renderCurrentWindow(session, { source: "session", resetOrigin: false });
+    },
+  });
+
+  const handleGenerationFlightChange = useCallback(
+    (locked: boolean): void => {
+      mutationsLockedRef.current = locked;
+      setMutationsLocked(locked);
+      if (locked) {
+        cancelConnectorPickMode();
+        cancelEndpointPickMode();
+      }
+    },
+    [cancelConnectorPickMode, cancelEndpointPickMode],
+  );
+
   const clearStarterReplacePending = useCallback((): void => {
     if (starterReplacePendingRef.current) {
       starterReplacePendingRef.current = false;
@@ -614,9 +618,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (adopted) {
         setSelectedShapeId(null);
         resetTextEditor();
-        setAddConnectorMode(false);
-        setConnectorSourceId(null);
-        setEndpointPick(null);
+        cancelConnectorPickMode();
+        cancelEndpointPickMode();
         clearStarterReplacePending();
         if (options.clearHash) {
           clearDiagramHash();
@@ -630,7 +633,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
       return adopted;
     },
-    [applyOutcome, clearStarterReplacePending, replaceDiagramSession, resetTextEditor],
+    [
+      applyOutcome,
+      cancelConnectorPickMode,
+      cancelEndpointPickMode,
+      clearStarterReplacePending,
+      replaceDiagramSession,
+      resetTextEditor,
+    ],
   );
 
   // 0031: derive the visible window size for a footprint the same way renderCurrentWindow does,
@@ -769,9 +779,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       clearDiagramHash();
       setSelectedShapeId(null);
       resetTextEditor();
-      setAddConnectorMode(false);
-      setConnectorSourceId(null);
-      setEndpointPick(null);
+      cancelConnectorPickMode();
+      cancelEndpointPickMode();
       if (starterReplacePendingRef.current) {
         starterReplacePendingRef.current = false;
         setGenerationMode("modify");
@@ -781,6 +790,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     [
       applyOutcome,
       autoScrollTargetForAdoption,
+      cancelConnectorPickMode,
+      cancelEndpointPickMode,
       getSession,
       renderCurrentWindow,
       replaceSessionAndClearSelection,
@@ -1177,197 +1188,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep(session, touched, "keep");
   }
 
-  function resyncConnectorSession(session: DiagramSession): void {
-    renderCurrentWindow(session, { source: "session", resetOrigin: false });
-  }
-
-  function connectorCommandRuntime(): ConnectorCommandRuntime {
-    return {
-      runUserMutation,
-      getSession,
-      settleRecordedStep,
-      showError: showSessionActionError,
-      snapBack: () => applyOutcome({ ...lastOutcomeRef.current }),
-      resyncSession: resyncConnectorSession,
-    };
-  }
-
-  function handleConnectorAnchorChange(
-    end: ConnectorEnd,
-    anchor: ConnectorAnchor,
-    target: number,
-  ): void {
-    if (selectedShapeId === null) {
-      return;
-    }
-    runConnectorAnchorChange(connectorCommandRuntime(), selectedShapeId, end, target, anchor);
-  }
-
-  function handleConnectorMakeFreePoint(end: ConnectorEnd): void {
-    if (selectedShapeId === null) {
-      return;
-    }
-    runConnectorCommand(
-      connectorCommandRuntime(),
-      buildDetachEndpointCommand(selectedShapeId, end),
-    );
-  }
-
-  function handleConnectorExitChange(end: ConnectorEnd, leaving: ConnectorDirection): void {
-    if (selectedShapeId === null) {
-      return;
-    }
-    runConnectorCommand(
-      connectorCommandRuntime(),
-      buildSetEndpointLeavingCommand(selectedShapeId, end, leaving),
-    );
-  }
-
-  function handleConnectorMoveEndpoint(end: ConnectorEnd, by: ConnectorDelta, out: number): void {
-    if (selectedShapeId === null) {
-      return;
-    }
-    runConnectorCommand(
-      connectorCommandRuntime(),
-      buildMoveEndpointCommand(selectedShapeId, end, by, out),
-    );
-  }
-
-  function handleConnectorResetEndpoint(end: ConnectorEnd): void {
-    if (selectedShapeId === null) {
-      return;
-    }
-    runConnectorCommand(connectorCommandRuntime(), buildResetEndpointCommand(selectedShapeId, end));
-  }
-
-  function handleConnectorTerminalChange(end: ConnectorEnd, terminal: ConnectorTerminal): boolean {
-    if (selectedShapeId === null) {
-      return false;
-    }
-    return runConnectorCommand(
-      connectorCommandRuntime(),
-      buildSetEndpointTerminalCommand(selectedShapeId, end, terminal),
-    );
-  }
-
-  function handleConnectorSwapEnds(): void {
-    if (selectedShapeId === null) {
-      return;
-    }
-    runConnectorCommand(connectorCommandRuntime(), buildInvertTerminalsCommand(selectedShapeId));
-  }
-
-  function handleToggleEndpointPick(end: ConnectorEnd, mode: EndpointPickMode): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (selectedShapeId === null) {
-      return;
-    }
-    if (
-      activeEndpointPick !== null &&
-      activeEndpointPick.end === end &&
-      activeEndpointPick.mode === mode
-    ) {
-      setEndpointPick(null);
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    let shapes: DescriptionShape[];
-    try {
-      shapes = session.describe().shapes;
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    const shape = shapes.find((candidate) => candidate.id === selectedShapeId) ?? null;
-    if (shape === null || shape.kind !== "connector") {
-      return;
-    }
-    const endpoint = shape[end];
-    const targetIds = shapes.filter(isAttachableTargetShape).map((candidate) => candidate.id);
-    if (mode === "attach") {
-      if (endpoint.at.kind !== "point" || targetIds.length === 0) {
-        return;
-      }
-    } else {
-      if (endpoint.at.kind !== "reference") {
-        return;
-      }
-      const currentTarget = endpoint.at.shape;
-      if (!targetIds.some((id) => id !== currentTarget)) {
-        return;
-      }
-    }
-    cancelConnectorPickMode();
-    setEndpointPick({ connectorId: selectedShapeId, end, mode });
-  }
-
-  function handleEndpointPick(cell: { row: number; column: number }): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (activeEndpointPick === null || endpointPick === null) {
-      return;
-    }
-    const pick = endpointPick;
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const current = lastOutcomeRef.current;
-    const targetId = shapeIdAtCell(current.owners, current.window, cell);
-    if (targetId === null) {
-      return;
-    }
-    const target = findShape(session, targetId);
-    if (target === null || !isAttachableTargetShape(target)) {
-      return;
-    }
-    const connector = findShape(session, pick.connectorId);
-    if (connector === null || connector.kind !== "connector") {
-      cancelEndpointPickMode();
-      return;
-    }
-    const endpoint = connector[pick.end];
-    if (pick.mode === "attach") {
-      if (endpoint.at.kind !== "point") {
-        cancelEndpointPickMode();
-        return;
-      }
-      if (
-        runConnectorCommand(
-          connectorCommandRuntime(),
-          buildHangCommand(pick.connectorId, pick.end, target.id, defaultAttachAnchor(endpoint)),
-        )
-      ) {
-        cancelEndpointPickMode();
-      }
-      return;
-    }
-    if (endpoint.at.kind !== "reference") {
-      cancelEndpointPickMode();
-      return;
-    }
-    if (target.id === endpoint.at.shape) {
-      return;
-    }
-    if (
-      runConnectorAnchorChange(
-        connectorCommandRuntime(),
-        pick.connectorId,
-        pick.end,
-        target.id,
-        endpoint.at.anchor,
-      )
-    ) {
-      cancelEndpointPickMode();
-    }
-  }
-
   function handleDeleteShape(): void {
     if (!runUserMutation()) {
       return;
@@ -1438,15 +1258,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     return true;
   }
 
-  function cancelConnectorPickMode(): void {
-    setAddConnectorMode(false);
-    setConnectorSourceId(null);
-  }
-
-  function cancelEndpointPickMode(): void {
-    setEndpointPick(null);
-  }
-
   function handleAddBox(): void {
     if (!runUserMutation()) {
       return;
@@ -1498,67 +1309,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       return;
     }
     settleRecordedStep(session, touched, "keep");
-  }
-
-  function handleToggleAddConnector(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (addConnectorMode) {
-      cancelConnectorPickMode();
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    let boxes: number;
-    try {
-      boxes = session.describe().shapes.filter((shape) => shape.kind === "box").length;
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (boxes < 2) {
-      return;
-    }
-    cancelEndpointPickMode();
-    setAddConnectorMode(true);
-    setConnectorSourceId(null);
-  }
-
-  function handleConnectorPick(cell: { row: number; column: number }): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const current = lastOutcomeRef.current;
-    const shapeId = shapeIdAtCell(current.owners, current.window, cell);
-    if (shapeId === null) {
-      return;
-    }
-    const shape = findShape(session, shapeId);
-    if (shape === null || shape.kind !== "box") {
-      return;
-    }
-    if (connectorSourceId === null) {
-      setConnectorSourceId(shapeId);
-      return;
-    }
-    if (shapeId === connectorSourceId) {
-      return;
-    }
-    const source = findShape(session, connectorSourceId);
-    if (source === null || source.kind !== "box") {
-      setConnectorSourceId(null);
-      return;
-    }
-    if (performAddShape(session, buildAttachedConnector(source, shape))) {
-      cancelConnectorPickMode();
-    }
   }
 
   function handleDuplicate(): void {
