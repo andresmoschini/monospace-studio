@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { executeQueue, parseArgs } from "./run-queue.mjs";
+import { executeQueue, parseArgs, spawnRunBatch } from "./run-queue.mjs";
 import { parseJson } from "./shared.mjs";
 
 /**
@@ -377,6 +377,28 @@ test("executeQueue retries failed batches only with retryFailed and scales timeo
   assert.equal(retryRecord.calls[1].attemptNum, 2);
   assert.equal(retryRecord.calls[2].attemptNum, 3);
   assert.equal(retryRecord.calls[2].timeoutMs, 120000);
+});
+
+test("spawnRunBatch kills a hung batch process tree on timeout", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "audit-spawn-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const worktree = path.join(directory, "worktree");
+  const outDir = path.join(directory, "out");
+  writeText(
+    path.join(worktree, "tools/checks/mutation-sample.mjs"),
+    "setInterval(() => {}, 1000);\n",
+  );
+
+  const startedMs = Date.now();
+  const hangBatch = /** @type {import("./run-queue.mjs").QueueBatch} */ (makeBatch("hang"));
+  const outcome = await spawnRunBatch(worktree, hangBatch, outDir, 1, 250);
+  const elapsedMs = Date.now() - startedMs;
+
+  assert.equal(outcome.status, "timeout");
+  assert.equal(outcome.reportJson, null);
+  assert.match(outcome.errorMsg ?? "", /Timed out/u);
+  assert.ok(elapsedMs < 5000, `timeout cleanup took ${elapsedMs}ms`);
+  assert.equal(fs.existsSync(path.join(outDir, "evidence/mutation/hang.json")), false);
 });
 
 test("executeQueue records a non-completed outcome and stops at the deadline", async (t) => {

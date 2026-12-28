@@ -223,7 +223,11 @@ function killTree(pid) {
     if (process.platform === "win32") {
       execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
     } else {
-      process.kill(-pid, "SIGKILL");
+      try {
+        process.kill(-pid, "SIGKILL");
+      } catch {
+        process.kill(pid, "SIGKILL");
+      }
     }
   } catch {
     // The process may already have exited.
@@ -382,6 +386,7 @@ export function spawnRunBatch(worktree, batch, outDir, attemptNum, timeoutMs) {
     const child = spawn(process.execPath, args, {
       cwd: worktree,
       stdio: ["ignore", "pipe", "pipe"],
+      detached: process.platform !== "win32",
       windowsHide: true,
     });
 
