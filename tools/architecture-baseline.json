@@ -12,7 +12,7 @@
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
   "fanOut": {
-    "src/App.tsx": 35
+    "src/App.tsx": 34
   },
   "hooks": {
     "src/App.tsx": 46
