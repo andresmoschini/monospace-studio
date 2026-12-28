@@ -18,14 +18,12 @@ import type {
   OccupiedRect,
 } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
-import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
 import { canDuplicateShape } from "./editing/create-shape.ts";
 import { isAttachableTargetShape } from "./editing/connector-endpoint.ts";
 import { useConnectorEditing } from "./editing/use-connector-editing.ts";
 import { useShapeEditing } from "./editing/use-shape-editing.ts";
+import { useGlobalShortcuts } from "./workspace/use-global-shortcuts.ts";
 import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
-import { resizeDeltaForKey } from "./editing/resize-shape.ts";
-import { zOrderActionForKey } from "./editing/z-order.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
@@ -179,14 +177,6 @@ function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
 
 const browserFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
 
-function dialogFocusableElements(dialog: HTMLElement): HTMLElement[] {
-  return Array.from(
-    dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  );
-}
-
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
   // instead of mocking the monospace-wasm package module.
@@ -214,7 +204,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const viewportRef = useRef<HTMLElement | null>(null);
-  const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
   const rulerYRef = useRef<HTMLDivElement | null>(null);
@@ -912,16 +901,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   );
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      keyDownHandlerRef.current(event);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
-
-  useEffect(() => {
     const viewport = viewportRef.current;
     if (viewport === null) {
       return;
@@ -1138,194 +1117,36 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         }
       : null;
 
-  function handleGlobalKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
-      return;
-    }
-    if (newDiagramModalOpen) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        handleCancelNewDiagram();
-        return;
-      }
-      const dialog = newDiagramDialogRef.current;
-      if (event.key === "Tab") {
-        event.preventDefault();
-        if (dialog === null) {
-          return;
-        }
-        const focusable = dialogFocusableElements(dialog);
-        if (focusable.length === 0) {
-          return;
-        }
-        const active = document.activeElement;
-        const currentIndex = active instanceof HTMLElement ? focusable.indexOf(active) : -1;
-        const nextIndex = event.shiftKey
-          ? currentIndex <= 0
-            ? focusable.length - 1
-            : currentIndex - 1
-          : currentIndex === -1 || currentIndex === focusable.length - 1
-            ? 0
-            : currentIndex + 1;
-        focusable[nextIndex]?.focus();
-        return;
-      }
-      if (event.key === "Enter" || event.key === " ") {
-        if (dialog === null || !(event.target instanceof Node) || !dialog.contains(event.target)) {
-          event.preventDefault();
-        }
-      }
-      return;
-    }
-    if (event.key === "Escape") {
-      if (editingShapeId !== null) {
-        event.preventDefault();
-        handleCancelTextEdit();
-        return;
-      }
-      if (addConnectorMode) {
-        event.preventDefault();
-        cancelConnectorPickMode();
-        return;
-      }
-      if (activeEndpointPick !== null) {
-        event.preventDefault();
-        cancelEndpointPickMode();
-        return;
-      }
-      if (roadmapOpen) {
-        event.preventDefault();
-        setRoadmapOpen(false);
-        return;
-      }
-      if (selectedShapeId !== null) {
-        event.preventDefault();
-        setSelectedShapeId(null);
-      }
-      return;
-    }
-    if (isEditableTarget(event.target) || editingShapeId !== null) {
-      return;
-    }
-    const canMutate = runUserMutation();
-    const key = event.key;
-    const plainModifier = event.ctrlKey || event.metaKey || event.altKey;
-    const pickModeActive = addConnectorMode || activeEndpointPick !== null;
-    const roadmapBlocksCanvas =
-      (roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer");
-    if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
-      if (
-        !canMutate ||
-        plainModifier ||
-        selectedShapeId === null ||
-        roadmapBlocksCanvas ||
-        pickModeActive
-      ) {
-        return;
-      }
-      if (event.shiftKey) {
-        const session = getSession();
-        const shape = session === null ? null : findShape(session, selectedShapeId);
-        const delta = shape === null ? null : resizeDeltaForKey(shape, key);
-        if (delta === null) {
-          return;
-        }
-        event.preventDefault();
-        handleResizeShape(delta);
-        return;
-      }
-      event.preventDefault();
-      if (key === "ArrowUp") handleMoveShape({ dx: 0, dy: -1 });
-      else if (key === "ArrowDown") handleMoveShape({ dx: 0, dy: 1 });
-      else if (key === "ArrowLeft") handleMoveShape({ dx: -1, dy: 0 });
-      else handleMoveShape({ dx: 1, dy: 0 });
-      return;
-    }
-    if (key === "Delete" || key === "Backspace") {
-      if (
-        !canMutate ||
-        plainModifier ||
-        selectedShapeId === null ||
-        roadmapBlocksCanvas ||
-        pickModeActive
-      ) {
-        return;
-      }
-      event.preventDefault();
-      handleDeleteShape();
-      return;
-    }
-    if (key === "Enter") {
-      if (
-        !canMutate ||
-        plainModifier ||
-        event.shiftKey ||
-        editTextDisabled ||
-        roadmapBlocksCanvas ||
-        pickModeActive ||
-        isInteractiveControlTarget(event.target)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      handleEditText();
-      return;
-    }
-    if (key.toLowerCase() === "r") {
-      if (
-        event.repeat ||
-        !canMutate ||
-        plainModifier ||
-        event.shiftKey ||
-        rotateLineDisabled ||
-        roadmapBlocksCanvas ||
-        pickModeActive
-      ) {
-        return;
-      }
-      event.preventDefault();
-      handleRotateLine();
-      return;
-    }
-    const zOrderAction = zOrderActionForKey(key);
-    if (zOrderAction !== null) {
-      if (
-        !canMutate ||
-        plainModifier ||
-        event.shiftKey ||
-        selectedShapeId === null ||
-        roadmapBlocksCanvas ||
-        pickModeActive
-      ) {
-        return;
-      }
-      event.preventDefault();
-      handleZOrder(zOrderAction);
-      return;
-    }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-      const lower = key.toLowerCase();
-      if (lower === "z" && !event.shiftKey) {
-        if (canMutate && canUndo) {
-          event.preventDefault();
-          handleHistoryStep("undo");
-        }
-        return;
-      }
-      if (
-        (lower === "z" && event.shiftKey) ||
-        (event.ctrlKey && !event.metaKey && lower === "y" && !event.shiftKey)
-      ) {
-        if (canMutate && canRedo) {
-          event.preventDefault();
-          handleHistoryStep("redo");
-        }
-      }
-    }
-  }
-  useLayoutEffect(() => {
-    keyDownHandlerRef.current = handleGlobalKeyDown;
+  useGlobalShortcuts({
+    newDiagramModalOpen,
+    newDiagramDialog: () => newDiagramDialogRef.current,
+    handleCancelNewDiagram,
+    editingShapeId,
+    handleCancelTextEdit,
+    addConnectorMode,
+    cancelConnectorPickMode,
+    activeEndpointPick,
+    cancelEndpointPickMode,
+    roadmapOpen,
+    closeRoadmap: () => setRoadmapOpen(false),
+    selectedShapeId,
+    setSelectedShapeId,
+    runUserMutation,
+    getSession,
+    findShape,
+    canUndo,
+    canRedo,
+    editTextDisabled,
+    rotateLineDisabled,
+    handleResizeShape,
+    handleMoveShape,
+    handleDeleteShape,
+    handleEditText,
+    handleRotateLine,
+    handleZOrder,
+    handleHistoryStep,
   });
+
   return (
     <>
       <div className="studio-shell" inert={newDiagramModalOpen ? true : undefined}>
