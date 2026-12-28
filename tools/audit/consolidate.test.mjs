@@ -42,13 +42,13 @@ function writeJson(absolute, value) {
 }
 
 /**
- * @param {string} dir Directory to search.
- * @param {string} role Role label used for paths.
+ * @param {string} absolute Path to write.
+ * @param {string} text File content.
  * @returns {void}
  */
-function writeText(dir, role) {
-  fs.mkdirSync(path.dirname(dir), { recursive: true });
-  fs.writeFileSync(dir, role, "utf8");
+function writeText(absolute, text) {
+  fs.mkdirSync(path.dirname(absolute), { recursive: true });
+  fs.writeFileSync(absolute, text, "utf8");
 }
 
 /**
