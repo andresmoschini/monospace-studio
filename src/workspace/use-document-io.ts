@@ -13,6 +13,8 @@ import { copyText } from "../ui/clipboard.ts";
 import { downloadTextFile } from "../ui/download.ts";
 import { useTimedFeedback } from "../ui/use-timed-feedback.ts";
 
+export { removeDiagramDraft } from "../session/diagram-storage.ts";
+
 // Spec 0027: with no shared link, resolve the saved draft before the initial session opens so
 // the first paint already shows the recovered diagram, never an empty frame.
 export function resolveStartupDraft(): string | null {

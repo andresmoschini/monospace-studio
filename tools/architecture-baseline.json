@@ -8,9 +8,7 @@
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
-  "fanOut": {
-    "src/App.tsx": 24
-  },
+  "fanOut": {},
   "hooks": {},
   "layerViolations": []
 }
