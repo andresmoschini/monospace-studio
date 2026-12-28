@@ -1,9 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import type { DescriptionShape, OpenSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { removeDiagramDraft } from "./session/diagram-storage.ts";
-import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { canDuplicateShape } from "./editing/create-shape.ts";
 import { isAttachableTargetShape } from "./editing/connector-endpoint.ts";
 import { useConnectorEditing } from "./editing/use-connector-editing.ts";
@@ -19,6 +18,7 @@ import { TopBar } from "./workspace/TopBar.tsx";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
 import { useGenerationBridge } from "./generation/use-generation-bridge.ts";
+import type { GenerationEditingActions } from "./generation/use-generation-bridge.ts";
 import { resolveStartupDraft, useDocumentIo } from "./workspace/use-document-io.ts";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
@@ -44,21 +44,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
-  const mutationsLockedRef = useRef<boolean>(false);
-  const clearStarterReplacePendingRef = useRef<() => void>(() => {});
+  const editingActionsRef = useRef<GenerationEditingActions | null>(null);
 
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
   const zoomScale = zoomPercent / 100;
-
-  // Spec 0029: one central gate for every user-initiated mutation. The synchronous ref blocks
-  // same-tick events before React re-renders; the state lives in the generation bridge.
-  const runUserMutation = useCallback((action?: () => void): boolean => {
-    if (mutationsLockedRef.current) {
-      return false;
-    }
-    action?.();
-    return true;
-  }, []);
 
   const {
     viewportRef,
@@ -90,6 +79,36 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     applyOutcome({ ...getOutcome(), error: String(error) });
   }
 
+  const activeSession = getSession();
+  const hasShapes = activeSession !== null && shapesById.size > 0;
+
+  const {
+    mutationsLocked,
+    effectiveGenerationMode,
+    generationProfile,
+    setGenerationProfile,
+    runUserMutation,
+    handleGenerationModeChange,
+    clearStarterReplacePending,
+    handleStarterReplace,
+    replaceSessionAndClearSelection,
+    handlePromptSubmit,
+    generation,
+  } = useGenerationBridge({
+    getSession,
+    replaceSession: replaceDiagramSession,
+    isMounted,
+    openSession,
+    getOutcome,
+    applyOutcome,
+    renderCurrentWindow,
+    windowSizeForFootprint,
+    currentOriginForAutoScroll,
+    setPendingAdoptionOrigin,
+    hasShapes,
+    editingActionsRef,
+  });
+
   const {
     selectedShapeId,
     setSelectedShapeId,
@@ -116,7 +135,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow: (session, options) => renderCurrentWindow(session, options),
     snapBack: () => applyOutcome({ ...getOutcome() }),
     showSessionActionError,
-    clearStarterReplacePending: () => clearStarterReplacePendingRef.current(),
+    clearStarterReplacePending,
     getBridge: () => shapeBridgeRef.current,
   });
 
@@ -174,37 +193,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
-  const {
-    mutationsLocked,
-    generationMode,
-    generationProfile,
-    setGenerationProfile,
-    handleGenerationModeChange,
-    clearStarterReplacePending,
-    handleStarterReplace,
-    replaceSessionAndClearSelection,
-    generation,
-  } = useGenerationBridge({
-    getSession,
-    replaceSession: replaceDiagramSession,
-    isMounted,
-    openSession,
-    getOutcome,
-    applyOutcome,
-    setError,
-    renderCurrentWindow,
-    windowSizeForFootprint,
-    currentOriginForAutoScroll,
-    setPendingAdoptionOrigin,
-    selectedShapeId,
-    setSelectedShapeId,
-    resetTextEditor,
-    cancelConnectorPickMode,
-    cancelEndpointPickMode,
-    mutationsLockedRef,
-  });
   useLayoutEffect(() => {
-    clearStarterReplacePendingRef.current = clearStarterReplacePending;
+    editingActionsRef.current = {
+      setSelectedShapeId,
+      resetTextEditor,
+      cancelConnectorPickMode,
+      cancelEndpointPickMode,
+    };
   });
 
   useLayoutEffect(() => {
@@ -293,8 +288,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // Clear availability, `boxCount`, and selected-shape metadata are derived from
   // `shapesById` (cached on session-sourced renders) instead of calling
   // `describe()` in render.
-  const activeSession = getSession();
-  const hasShapes = activeSession !== null && shapesById.size > 0;
   const clearDisabled = !hasShapes;
   const copyDisabled = !hasShapes || outcome.picture === null;
   const deleteDisabled = activeSession === null || selectedShapeId === null;
@@ -321,7 +314,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const addConnectorDisabled = activeSession === null || boxCount < 2;
   const duplicateDisabled =
     activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
-  const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
   let canUndo = false;
   let canRedo = false;
   if (activeSession !== null) {
@@ -465,30 +457,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               onStarterReplace={handleStarterReplace}
               onProfileChange={setGenerationProfile}
               onSubmit={(event) => {
-                cancelConnectorPickMode();
-                cancelEndpointPickMode();
-                const mode = effectiveGenerationMode;
-                const profile = generationProfile;
-                let occupied: OccupiedRect | null = null;
-                let currentDiagram: string | null = null;
-                const session = getSession();
-                if (mode === "add" && session !== null) {
-                  try {
-                    occupied = session.footprint();
-                  } catch {
-                    occupied = null;
-                  }
-                }
-                if (mode === "modify" && session !== null) {
-                  try {
-                    currentDiagram = session.serialize();
-                  } catch (error) {
-                    event.preventDefault();
-                    showSessionActionError(error);
-                    return;
-                  }
-                }
-                void generation.submit(event, { mode, profile, occupied, currentDiagram });
+                void handlePromptSubmit(event);
               }}
             />
 
