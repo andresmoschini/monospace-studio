@@ -1,3 +1,5 @@
+import type { DiagramSession } from "./diagram-session.ts";
+
 // Spec 0027: one versioned localStorage key holds exactly the active diagram's serialized
 // description. Every operation is best-effort and never throws: a denied or full storage must
 // leave the editor fully usable with no alert.
@@ -25,4 +27,16 @@ export function removeDiagramDraft(): void {
   } catch {
     // Best effort cleanup.
   }
+}
+
+// Spec 0027: write exactly `session.serialize()` after a successful visible change. The storage
+// helper swallows storage failures; a serialize throw also stays silent.
+export function persistSessionDraft(session: DiagramSession): void {
+  let serialized: string;
+  try {
+    serialized = session.serialize();
+  } catch {
+    return;
+  }
+  writeDiagramDraft(serialized);
 }

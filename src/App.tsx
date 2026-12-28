@@ -9,14 +9,10 @@ import type {
   ShapeInput,
   WindowRect,
 } from "./session/diagram-session.ts";
-import { EMPTY_DESCRIPTION, freeDiagramSession } from "./session/diagram-session.ts";
+import { EMPTY_DESCRIPTION } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useDiagramSession } from "./session/use-diagram-session.ts";
-import {
-  readDiagramDraft,
-  removeDiagramDraft,
-  writeDiagramDraft,
-} from "./session/diagram-storage.ts";
+import { persistSessionDraft, removeDiagramDraft } from "./session/diagram-storage.ts";
 import type {
   GenerationMode,
   GenerationProfile,
@@ -82,22 +78,15 @@ import {
 } from "./canvas/rulers.ts";
 import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
-import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 import { shapeIdAtCell } from "./canvas/selection.ts";
 import { ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
 import { TopBar } from "./workspace/TopBar.tsx";
-import { copyText } from "./ui/clipboard.ts";
-import { downloadTextFile } from "./ui/download.ts";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
-import {
-  MAX_SHARE_URL_LENGTH,
-  decodeDiagramHash,
-  encodeDiagramHash,
-  extractDiagramHashParam,
-} from "./share/url-codec.ts";
+import { clearDiagramHash } from "./share/diagram-hash.ts";
+import { resolveStartupDraft, useDocumentIo } from "./workspace/use-document-io.ts";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
@@ -221,18 +210,6 @@ function dialogFocusableElements(dialog: HTMLElement): HTMLElement[] {
   );
 }
 
-// Spec 0027: write exactly `session.serialize()` after a successful visible change. The storage
-// helper swallows storage failures; a serialize throw also stays silent.
-function persistSessionDraft(session: DiagramSession): void {
-  let serialized: string;
-  try {
-    serialized = session.serialize();
-  } catch {
-    return;
-  }
-  writeDiagramDraft(serialized);
-}
-
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
   // instead of mocking the monospace-wasm package module.
@@ -274,21 +251,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [showGrid, setShowGrid] = useState<boolean>(true);
   // Spec 0027: with no shared link, resolve the saved draft before the initial session opens so
   // the first paint already shows the recovered diagram, never an empty frame.
-  const [startupDraft] = useState<string | null>(() => {
-    if (typeof window === "undefined") {
-      return null;
-    }
-    try {
-      if (extractDiagramHashParam(window.location.hash) !== null) {
-        return null;
-      }
-    } catch {
-      return null;
-    }
-    return readDiagramDraft();
-  });
-  const shareFeedback = useTimedFeedback<boolean>(false, false, 2000);
-  const diagramFeedback = useTimedFeedback<boolean>(false, false, 2000);
+  const [startupDraft] = useState<string | null>(resolveStartupDraft);
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const viewportRef = useRef<HTMLElement | null>(null);
@@ -346,6 +309,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     lastOutcomeRef.current = next;
     dispatchOutcome(next);
   }, []);
+
+  function setError(error: string | null): void {
+    applyOutcome({ ...lastOutcomeRef.current, error });
+  }
 
   const measureCurrentViewport = useCallback((): ViewportMeasurement => {
     const viewportEl = viewportRef.current;
@@ -621,13 +588,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     setEditingText("");
     setEditingError(null);
   }, []);
-
-  function clearDiagramHash(): void {
-    if (typeof window === "undefined" || !window.location.hash.startsWith("#d=")) {
-      return;
-    }
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-  }
 
   const clearStarterReplacePending = useCallback((): void => {
     if (starterReplacePendingRef.current) {
@@ -1019,113 +979,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
-  // Spec 0027: a valid saved draft opens through the same session factory and replacement path
-  // with empty history, no selection and origin (0,0). An unopenable draft is removed silently.
-  function restoreSavedDraft(clearAlert: boolean): boolean {
-    const draft = readDiagramDraft();
-    if (draft === null) {
-      return false;
-    }
-    let session: DiagramSession;
-    try {
-      session = openSession(draft);
-    } catch {
-      removeDiagramDraft();
-      return false;
-    }
-    const previousError = lastOutcomeRef.current.error;
-    const adopted = replaceSessionAndClearSelection(session, {
-      clearHash: true,
-      clearAlert,
-      persist: false,
-    });
-    if (adopted) {
-      generation.clearGenerationState();
-      return true;
-    }
-    removeDiagramDraft();
-    if (lastOutcomeRef.current.error !== previousError) {
-      applyOutcome({ ...lastOutcomeRef.current, error: clearAlert ? null : previousError });
-    }
-    return false;
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    const hash = window.location.hash;
-    let payload: string | null;
-    try {
-      payload = extractDiagramHashParam(hash);
-    } catch (error) {
-      applyOutcome({
-        ...lastOutcomeRef.current,
-        error: `Invalid shared diagram link: ${String(error)}`,
-      });
-      void (async () => {
-        await Promise.resolve();
-        if (!cancelled) {
-          restoreSavedDraft(false);
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }
-    if (payload === null) {
-      // Spec 0027: the saved draft already resolved as the initial session above.
-      return;
-    }
-    void (async () => {
-      let json: string;
-      try {
-        json = await decodeDiagramHash(hash);
-      } catch (error) {
-        if (!cancelled && window.location.hash === hash) {
-          applyOutcome({
-            ...lastOutcomeRef.current,
-            error: `Invalid shared diagram link: ${String(error)}`,
-          });
-          restoreSavedDraft(false);
-        }
-        return;
+  const documentIo = useDocumentIo({
+    openSession,
+    getSession,
+    isMounted,
+    runUserMutation,
+    replaceSessionAndClearSelection,
+    getLastError: () => lastOutcomeRef.current.error,
+    setError,
+    clearGenerationState: generation.clearGenerationState,
+    onCloseNewDiagramModal: () => {
+      if (newDiagramModalOpen) {
+        closeNewDiagramModal(false);
       }
-      if (cancelled || window.location.hash !== hash) {
-        return;
-      }
-      let session: DiagramSession;
-      try {
-        session = openSession(json);
-      } catch (error) {
-        if (!cancelled && window.location.hash === hash) {
-          applyOutcome({
-            ...lastOutcomeRef.current,
-            error: `Invalid shared diagram link: ${String(error)}`,
-          });
-          restoreSavedDraft(false);
-        }
-        return;
-      }
-      if (cancelled || window.location.hash !== hash) {
-        freeDiagramSession(session);
-        return;
-      }
-      if (
-        replaceSessionAndClearSelection(session, {
-          clearHash: false,
-          clearAlert: true,
-          persist: false,
-        })
-      ) {
-        generation.clearGenerationState();
-      } else {
-        restoreSavedDraft(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    },
+  });
 
   function closeNewDiagramModal(restoreFocus: boolean): void {
     shouldRestoreNewDiagramFocusRef.current = restoreFocus;
@@ -1133,29 +1001,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       previousFocusRef.current = null;
     }
     setNewDiagramModalOpen(false);
-  }
-
-  // Spec 0026: New diagram opens a fresh empty session through the factory and adopts it
-  // through the single replacement path. A failed open or refused render keeps the previous
-  // session, picture, selection and telemetry, and shows the error in role="alert".
-  function startNewDiagram(): void {
-    let adopted = false;
-    try {
-      const next = openSession({ next_id: 1, shapes: [] });
-      adopted = replaceSessionAndClearSelection(next, {
-        clearHash: true,
-        clearAlert: true,
-        persist: true,
-      });
-    } catch (error) {
-      applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
-    }
-    if (adopted) {
-      generation.clearGenerationState();
-    }
-    if (newDiagramModalOpen) {
-      closeNewDiagramModal(false);
-    }
   }
 
   function handleNewDiagramClick(): void {
@@ -1168,7 +1013,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       setNewDiagramModalOpen(true);
       return;
     }
-    startNewDiagram();
+    documentIo.startNewDiagram();
   }
 
   function handleCancelNewDiagram(): void {
@@ -1179,7 +1024,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     if (!runUserMutation()) {
       return;
     }
-    startNewDiagram();
+    documentIo.startNewDiagram();
   }
 
   function handleCycleZoom(): void {
@@ -1199,173 +1044,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   function handleGhostToolClick(horizon: "next" | "later"): void {
     setRoadmapOpen(true);
     highlightFeedback.activate(horizon);
-  }
-
-  async function handleShare(): Promise<void> {
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    let serialized: string;
-    try {
-      serialized = session.serialize();
-    } catch (error) {
-      shareFeedback.reset();
-      showSessionActionError(error);
-      return;
-    }
-    let hash: string;
-    try {
-      hash = await encodeDiagramHash(serialized);
-    } catch (error) {
-      if (!isMounted()) {
-        return;
-      }
-      shareFeedback.reset();
-      showSessionActionError(error);
-      return;
-    }
-    if (!isMounted()) {
-      return;
-    }
-    const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
-    if (shareUrl.length > MAX_SHARE_URL_LENGTH) {
-      shareFeedback.reset();
-      applyOutcome({
-        ...lastOutcomeRef.current,
-        error: "This diagram is too large for a shareable link. Use Save diagram as JSON instead.",
-      });
-      return;
-    }
-    copyText(
-      shareUrl,
-      () => {
-        if (!isMounted()) {
-          return;
-        }
-        if (lastOutcomeRef.current.error !== null) {
-          applyOutcome({ ...lastOutcomeRef.current, error: null });
-        }
-        shareFeedback.activate(true);
-      },
-      (error) => {
-        if (!isMounted()) {
-          return;
-        }
-        shareFeedback.reset();
-        applyOutcome({
-          ...lastOutcomeRef.current,
-          error: `Could not share diagram: ${String(error)}`,
-        });
-      },
-    );
-  }
-
-  function handleCopyDiagram(): void {
-    const session = getSession();
-    if (session === null) return;
-    let text: string;
-    try {
-      text = renderCompleteDiagramText(session);
-    } catch (error) {
-      diagramFeedback.reset();
-      applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
-      return;
-    }
-
-    copyText(
-      formatDiagramAsMarkdown(text),
-      () => {
-        if (!isMounted()) return;
-        if (lastOutcomeRef.current.error !== null) {
-          applyOutcome({ ...lastOutcomeRef.current, error: null });
-        }
-        diagramFeedback.activate(true);
-      },
-      (error) => {
-        if (!isMounted()) return;
-        diagramFeedback.reset();
-        applyOutcome({
-          ...lastOutcomeRef.current,
-          error: `Could not copy diagram: ${String(error)}`,
-        });
-      },
-    );
-  }
-
-  // Spec 0007 open: the file is read in the browser and opened through the same
-  // session factory as every other open, then adopted through the single
-  // replacement path (which frees the previous session, renders the new one and
-  // clears the selection); a refusal at any step alerts and leaves the previous
-  // session and picture untouched.
-  async function handleOpenFile(file: File): Promise<void> {
-    if (!runUserMutation()) {
-      return;
-    }
-    let text: string;
-    try {
-      text = await file.text();
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (!runUserMutation()) {
-      return;
-    }
-    let session: DiagramSession;
-    try {
-      session = openSession(text);
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (!runUserMutation()) {
-      freeDiagramSession(session);
-      return;
-    }
-    if (
-      replaceSessionAndClearSelection(session, {
-        clearHash: true,
-        clearAlert: true,
-        persist: true,
-      })
-    ) {
-      generation.clearGenerationState();
-    }
-  }
-
-  // Spec 0007 save: JSON is the session's saved description; text is the
-  // complete diagram over its footprint, never clipped to the visible window.
-  function handleSaveJson(): void {
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    try {
-      downloadTextFile("diagram.json", session.serialize(), "application/json");
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (lastOutcomeRef.current.error !== null) {
-      applyOutcome({ ...lastOutcomeRef.current, error: null });
-    }
-  }
-
-  function handleSaveText(): void {
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    try {
-      downloadTextFile("diagram.txt", renderCompleteDiagramText(session), "text/plain");
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (lastOutcomeRef.current.error !== null) {
-      applyOutcome({ ...lastOutcomeRef.current, error: null });
-    }
   }
 
   // Spec 0008 selection: the press arrives in absolute window coordinates and
@@ -2368,20 +2046,20 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         <TopBar
           hasError={outcome.error !== null}
           roadmapOpen={roadmapOpen}
-          shareCopied={shareFeedback.value}
+          shareCopied={documentIo.shareCopied}
           shareDisabled={activeSession === null}
           onToggleRoadmap={() => setRoadmapOpen((open) => !open)}
           onShare={() => {
-            void handleShare();
+            void documentIo.handleShare();
           }}
         />
 
         <div className="studio-body">
           <Toolbar
-            diagramCopied={diagramFeedback.value}
+            diagramCopied={documentIo.diagramCopied}
             diagramDisabled={outcome.picture === null}
             copyDisabled={copyDisabled}
-            onCopyDiagram={handleCopyDiagram}
+            onCopyDiagram={documentIo.handleCopyDiagram}
             zoomPercent={zoomPercent}
             onCycleZoom={handleCycleZoom}
             showGrid={showGrid}
@@ -2429,10 +2107,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             mutationsLocked={mutationsLocked}
             onNewDiagram={handleNewDiagramClick}
             onOpenFile={(file) => {
-              void handleOpenFile(file);
+              void documentIo.handleOpenFile(file);
             }}
-            onSaveJson={handleSaveJson}
-            onSaveText={handleSaveText}
+            onSaveJson={documentIo.handleSaveJson}
+            onSaveText={documentIo.handleSaveText}
             onGhostToolClick={handleGhostToolClick}
           />
 
