@@ -47,7 +47,10 @@ function clickCell(row: number, column: number): void {
     toJSON: () => ({}),
   } as unknown as DOMRect;
   Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  fireEvent.click(pre, {
+    clientX: 100 + (column + 0.5) * (16 * 0.6),
+    clientY: 100 + (row + 0.5) * (16 * 1.15),
+  });
 }
 
 function ownersWithBox(): (window: WindowRect) => (number | null)[][] {
@@ -211,6 +214,290 @@ describe("findShape characterization", () => {
     fireEvent.click(duplicateButton());
 
     expect(alertText()).toBe("");
+    expect(session.commands).toEqual([]);
+  });
+});
+
+function ownersByCell(cells: Record<string, number>): (window: WindowRect) => (number | null)[][] {
+  return (window) =>
+    Array.from({ length: window.height }, (_, row) =>
+      Array.from({ length: window.width }, (_, column) => cells[`${row},${column}`] ?? null),
+    );
+}
+
+const BOX_ONE = {
+  kind: "box" as const,
+  id: 1,
+  at: { x: 0, y: 0 },
+  size: { width: 4, height: 3 },
+  stroke: "light" as const,
+};
+const BOX_TWO = {
+  kind: "box" as const,
+  id: 2,
+  at: { x: 10, y: 0 },
+  size: { width: 4, height: 3 },
+  stroke: "light" as const,
+};
+const BOX_THREE = {
+  kind: "box" as const,
+  id: 3,
+  at: { x: 20, y: 0 },
+  size: { width: 4, height: 3 },
+  stroke: "light" as const,
+};
+const THREE_BOXES: Description = { next_id: 4, shapes: [BOX_ONE, BOX_TWO, BOX_THREE] };
+const LINE_TWO = {
+  kind: "line" as const,
+  id: 2,
+  at: { x: 15, y: 0 },
+  len: 5,
+  orientation: "vertical" as const,
+  stroke: "light" as const,
+};
+const BOX_LINE_CONNECTOR: Description = {
+  next_id: 4,
+  shapes: [
+    BOX_ONE,
+    LINE_TWO,
+    {
+      kind: "connector",
+      id: 3,
+      from: {
+        at: { kind: "point", x: 2, y: 2 },
+        leaving: "right",
+        terminal: { kind: "arm" },
+      },
+      to: {
+        at: { kind: "point", x: 10, y: 2 },
+        leaving: "left",
+        terminal: { kind: "symbol", style: "solid" },
+      },
+      stroke: "light",
+    },
+  ],
+};
+
+describe("settleRecordedStep pick-mode reconciliation characterization", () => {
+  it("cancels add connector mode when the recorded step leaves fewer than two boxes", () => {
+    let current: Description = { next_id: 3, shapes: [BOX_ONE, BOX_TWO] };
+    const session = new FakeSession({
+      description: current,
+      owners: ownersByCell({ "0,0": 1, "0,10": 2 }),
+      onDescribe: () => current,
+      onPerform: (command) => {
+        if (command.kind === "remove" && command.id === 1) {
+          current = { next_id: 3, shapes: [BOX_TWO] };
+          return 1;
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => session} />);
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(session.commands).toEqual([{ kind: "remove", id: 1 }]);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("clears the connector source without leaving add connector mode when the source box is removed", () => {
+    let current: Description = THREE_BOXES;
+    const session = new FakeSession({
+      description: current,
+      owners: ownersByCell({ "0,0": 1, "0,10": 2, "0,20": 3 }),
+      onDescribe: () => current,
+      onPerform: (command) => {
+        if (command.kind === "remove" && command.id === 1) {
+          current = { next_id: 4, shapes: [BOX_TWO, BOX_THREE] };
+          return 1;
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => session} />);
+
+    clickCell(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
+    clickCell(0, 0);
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
+  });
+
+  it("keeps the connector source when a recorded step removes a different box", () => {
+    let current: Description = THREE_BOXES;
+    const session = new FakeSession({
+      description: current,
+      owners: ownersByCell({ "0,0": 1, "0,10": 2, "0,20": 3 }),
+      onDescribe: () => current,
+      onPerform: (command) => {
+        if (command.kind === "remove" && command.id === 2) {
+          current = { next_id: 4, shapes: [BOX_ONE, BOX_THREE] };
+          return 2;
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => session} />);
+
+    clickCell(0, 10);
+    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
+    clickCell(0, 0);
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
+  });
+
+  it("cancels an endpoint pick whose connector is no longer present after a recorded step", () => {
+    let current: Description = BOX_LINE_CONNECTOR;
+    const session = new FakeSession({
+      description: current,
+      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+      onDescribe: () => current,
+      onPerform: (command) => {
+        if (command.kind === "remove" && command.id === 3) {
+          current = {
+            next_id: 4,
+            shapes: BOX_LINE_CONNECTOR.shapes.filter((shape) => shape.id !== 3),
+          };
+          return 3;
+        }
+        return null;
+      },
+    });
+    render(<App openSession={() => session} />);
+
+    clickCell(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Attach From endpoint" }));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(session.commands).toEqual([{ kind: "remove", id: 3 }]);
+  });
+
+  it("cancels an endpoint pick after a recorded whole-diagram step", () => {
+    const session = new FakeSession({
+      description: BOX_LINE_CONNECTOR,
+      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+      onPerform: (command) => (command.kind === "remove" ? "whole" : null),
+    });
+    render(<App openSession={() => session} />);
+
+    clickCell(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Attach From endpoint" }));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+  });
+});
+
+describe("endpoint pick characterization", () => {
+  it("shows the error and does not start a pick when describe() throws from the toggle", () => {
+    const session = new FlakyDescribeSession({
+      description: BOX_LINE_CONNECTOR,
+      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+    });
+    render(<App openSession={() => session} />);
+    clickCell(0, 5);
+    session.failNextDescribe = true;
+
+    fireEvent.click(screen.getByRole("button", { name: "Attach From endpoint" }));
+    expect(screen.getByRole("alert").textContent).toContain("describe failed for test");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("cancels pick mode without commands when the picked connector no longer exists", () => {
+    let current: Description = BOX_LINE_CONNECTOR;
+    const session = new FakeSession({
+      description: current,
+      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+      onDescribe: () => current,
+    });
+    render(<App openSession={() => session} />);
+    clickCell(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Attach From endpoint" }));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    current = { next_id: 4, shapes: [BOX_ONE, LINE_TWO] };
+    clickCell(0, 0);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(session.commands).toEqual([]);
+  });
+
+  it("cancels pick mode without commands when the picked endpoint changed kind", () => {
+    const current: Description = BOX_LINE_CONNECTOR;
+    const session = new FakeSession({
+      description: current,
+      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+      onDescribe: () => current,
+    });
+    render(<App openSession={() => session} />);
+    clickCell(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Attach From endpoint" }));
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    const connector = current.shapes.find((shape) => shape.id === 3);
+    if (connector === undefined || connector.kind !== "connector") {
+      throw new Error("connector fixture missing");
+    }
+    connector.from = {
+      at: { kind: "reference", shape: 1, anchor: "right" },
+      terminal: { kind: "arm" },
+    };
+    clickCell(0, 15);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(session.commands).toEqual([]);
+  });
+});
+
+describe("handleDuplicate characterization", () => {
+  it("performs no command when the selected shape is a connector that cannot be duplicated", () => {
+    const session = new FakeSession({
+      description: BOX_LINE_CONNECTOR,
+      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+    });
+    render(<App openSession={() => session} />);
+    clickCell(0, 5);
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Duplicate" }).disabled).toBe(
+      true,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(session.commands).toEqual([]);
+  });
+
+  it("performs no command while mutations are locked by a generation flight", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const session = new FakeSession({
+      description: { next_id: 3, shapes: [BOX_ONE, BOX_TWO] },
+      owners: ownersByCell({ "0,0": 1, "0,10": 2 }),
+    });
+    render(<App openSession={() => session} />);
+    clickCell(0, 0);
+    fireEvent.change(
+      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
+      { target: { value: "draw a box" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Generate diagram" }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Duplicate" }).disabled).toBe(
+      true,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(session.commands).toEqual([]);
   });
 });
