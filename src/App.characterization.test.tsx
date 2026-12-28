@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { EMPTY_DESCRIPTION } from "./session/diagram-session.ts";
@@ -103,6 +103,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.history.replaceState(null, "", "/");
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -169,7 +170,6 @@ describe("save error and draft fallback characterization", () => {
       expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
     });
     expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
-    window.history.replaceState(null, "", "/");
   });
 
   it("removes a draft that opens but fails to render during invalid-hash fallback and keeps the link error", async () => {
@@ -192,7 +192,6 @@ describe("save error and draft fallback characterization", () => {
       expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
     });
     expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
-    window.history.replaceState(null, "", "/");
   });
 });
 
@@ -434,7 +433,7 @@ describe("endpoint pick characterization", () => {
   });
 
   it("cancels pick mode without commands when the picked endpoint changed kind", () => {
-    const current: Description = BOX_LINE_CONNECTOR;
+    const current = structuredClone(BOX_LINE_CONNECTOR);
     const session = new FakeSession({
       description: current,
       owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
@@ -459,24 +458,62 @@ describe("endpoint pick characterization", () => {
   });
 });
 
+/** Reads the click handler React attached to a button, bypassing a disabled DOM prop. */
+function reactClickHandler(element: Element): () => void {
+  const propsKey = Object.keys(element).find((key) => key.startsWith("__reactProps$"));
+  if (propsKey === undefined) {
+    throw new Error("React props missing for test element");
+  }
+  const props = (element as unknown as Record<string, { onClick?: () => void }>)[propsKey];
+  const onClick = props?.onClick;
+  if (onClick === undefined) {
+    throw new Error("click handler missing for test element");
+  }
+  return onClick;
+}
+
+const ATTACHED_CONNECTOR: Description = {
+  next_id: 2,
+  shapes: [
+    {
+      kind: "connector",
+      id: 1,
+      from: {
+        at: { kind: "reference", shape: 2, anchor: "right" },
+        terminal: { kind: "arm" },
+      },
+      to: {
+        at: { kind: "point", x: 10, y: 2 },
+        leaving: "left",
+        terminal: { kind: "symbol", style: "solid" },
+      },
+      stroke: "light",
+    },
+  ],
+};
+
 describe("handleDuplicate characterization", () => {
-  it("performs no command when the selected shape is a connector that cannot be duplicated", () => {
+  it("performs no command when the cached selection is a box but describe now holds an attached connector", () => {
+    let current: Description = { next_id: 2, shapes: [BOX_ONE] };
     const session = new FakeSession({
-      description: BOX_LINE_CONNECTOR,
-      owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
+      description: current,
+      owners: ownersByCell({ "0,0": 1 }),
+      onDescribe: () => current,
     });
     render(<App openSession={() => session} />);
-    clickCell(0, 5);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Duplicate" }).disabled).toBe(
-      true,
-    );
+    clickCell(0, 0);
+    const button = duplicateButton();
+    expect(button.disabled).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    current = structuredClone(ATTACHED_CONNECTOR);
+    session.describeCalls = 0;
+    fireEvent.click(button);
+
+    expect(session.describeCalls).toBeGreaterThan(0);
     expect(session.commands).toEqual([]);
   });
 
-  it("performs no command while mutations are locked by a generation flight", async () => {
+  it("performs no command when mutations lock in the same tick while the button is still enabled", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => new Promise<Response>(() => {})),
@@ -491,13 +528,51 @@ describe("handleDuplicate characterization", () => {
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
       { target: { value: "draw a box" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Generate diagram" }));
-    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Duplicate" }).disabled).toBe(
-      true,
-    );
+    const button = duplicateButton();
+    expect(button.disabled).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Generate diagram" }));
+      fireEvent.click(button);
+    });
+
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expect(button.disabled).toBe(true);
+    expect(session.commands).toEqual([]);
+  });
+
+  it("performs no command and skips describe when the selection has been cleared", () => {
+    const session = new FakeSession({
+      description: { next_id: 2, shapes: [BOX_ONE] },
+      owners: ownersByCell({ "0,0": 1 }),
+    });
+    render(<App openSession={() => session} />);
+    clickCell(0, 0);
+    clickCell(0, 30);
+    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    const button = duplicateButton();
+    expect(button.disabled).toBe(true);
+
+    session.describeCalls = 0;
+    act(() => {
+      reactClickHandler(button)();
+    });
+
+    expect(session.describeCalls).toBe(0);
+    expect(session.commands).toEqual([]);
+  });
+
+  it("performs no command when invoked after the session is gone", () => {
+    const session = new FakeSession({
+      description: { next_id: 2, shapes: [BOX_ONE] },
+      owners: ownersByCell({ "0,0": 1 }),
+    });
+    const { unmount } = render(<App openSession={() => session} />);
+    clickCell(0, 0);
+    const handler = reactClickHandler(duplicateButton());
+    unmount();
+
+    expect(() => handler()).not.toThrow();
     expect(session.commands).toEqual([]);
   });
 });
