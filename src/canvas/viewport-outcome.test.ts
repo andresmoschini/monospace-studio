@@ -58,7 +58,9 @@ describe("viewport outcome equality", () => {
     expect(sameFootprint(null, footprint)).toBe(false);
     expect(sameFootprint(footprint, footprint)).toBe(true);
     expect(sameFootprint(footprint, { ...footprint, max: { x: 10, y: 4 } })).toBe(false);
+    expect(sameFootprint(footprint, { ...footprint, max: { x: 9, y: 5 } })).toBe(false);
     expect(sameFootprint(footprint, { ...footprint, min: { x: 1, y: 0 } })).toBe(false);
+    expect(sameFootprint(footprint, { ...footprint, min: { x: 0, y: 1 } })).toBe(false);
 
     const window = { x: 1, y: 2, width: 3, height: 4 };
     expect(sameWindow(null, null)).toBe(true);

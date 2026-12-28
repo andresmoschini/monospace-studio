@@ -1,4 +1,4 @@
-import { cleanup, renderHook } from "@testing-library/react";
+import { cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RefObject } from "react";
 import type { DiagramSession } from "../session/diagram-session.ts";
@@ -154,5 +154,96 @@ describe("useFrameScheduler", () => {
 
     result.current.scheduleRender("resize", false);
     expect(raf.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("removes listeners, disconnects the observer and cancels a pending frame on unmount", () => {
+    const raf = installRafHarness();
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+    class FakeResizeObserver {
+      observe = observe;
+      unobserve = vi.fn();
+      disconnect = disconnect;
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    const { options, viewport, renderCurrentWindow } = makeOptions();
+    const addListener = vi.spyOn(viewport, "addEventListener");
+    const removeListener = vi.spyOn(viewport, "removeEventListener");
+    const { result, unmount } = renderHook(() => useFrameScheduler(options));
+
+    expect(observe).toHaveBeenCalledWith(viewport);
+    expect(addListener).toHaveBeenCalledWith("scroll", expect.any(Function), { passive: true });
+    result.current.scheduleRender("scroll", false);
+    const pendingId = raf.request.mock.results[0]?.value as number;
+    unmount();
+    expect(removeListener).toHaveBeenCalledWith("scroll", expect.any(Function));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(raf.cancel).toHaveBeenCalledWith(pendingId);
+    expect(renderCurrentWindow).not.toHaveBeenCalled();
+  });
+
+  it("clears a pending timeout on unmount when requestAnimationFrame is unavailable", () => {
+    vi.stubGlobal("requestAnimationFrame", undefined);
+    const timeoutSpy = vi
+      .spyOn(window, "setTimeout")
+      .mockReturnValue(42 as unknown as ReturnType<typeof window.setTimeout>);
+    const clearSpy = vi.spyOn(window, "clearTimeout");
+    const { options } = makeOptions();
+    const { result, unmount } = renderHook(() => useFrameScheduler(options));
+
+    result.current.scheduleRender("scroll", false);
+    unmount();
+    expect(clearSpy).toHaveBeenCalledWith(42);
+    const run = timeoutSpy.mock.calls[0]?.[0];
+    run();
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("schedules a resize render when zoom, grid or roadmap options change", () => {
+    const raf = installRafHarness();
+    const { options, renderCurrentWindow } = makeOptions();
+    const { rerender } = renderHook(
+      (props: { zoomScale: number; showGrid: boolean; roadmapOpen: boolean }) =>
+        useFrameScheduler({ ...options, ...props }),
+      { initialProps: { zoomScale: 1, showGrid: true, roadmapOpen: true } },
+    );
+    expect(raf.request).not.toHaveBeenCalled();
+
+    const changes = [
+      { zoomScale: 2, showGrid: true, roadmapOpen: true },
+      { zoomScale: 2, showGrid: false, roadmapOpen: true },
+      { zoomScale: 2, showGrid: false, roadmapOpen: false },
+    ];
+    changes.forEach((next, index) => {
+      rerender(next);
+      raf.flush();
+      expect(renderCurrentWindow).toHaveBeenCalledTimes(index + 1);
+    });
+    expect(renderCurrentWindow).toHaveBeenLastCalledWith(expect.anything(), {
+      source: "resize",
+      resetOrigin: false,
+      scrollObserved: false,
+    });
+  });
+
+  it("suppresses the scroll event matching a programmatic scroll position", () => {
+    const raf = installRafHarness();
+    const { options, viewport, takeProgrammaticScroll, renderCurrentWindow } = makeOptions();
+    takeProgrammaticScroll.mockReturnValueOnce({ left: 80, top: 40 });
+    viewport.scrollLeft = 80;
+    viewport.scrollTop = 40;
+    renderHook(() => useFrameScheduler(options));
+
+    fireEvent.scroll(viewport);
+    expect(takeProgrammaticScroll).toHaveBeenCalledTimes(1);
+    expect(raf.request).not.toHaveBeenCalled();
+    expect(renderCurrentWindow).not.toHaveBeenCalled();
+
+    takeProgrammaticScroll.mockReturnValueOnce({ left: 80, top: 40 });
+    viewport.scrollLeft = 100;
+    fireEvent.scroll(viewport);
+    expect(raf.request).toHaveBeenCalledTimes(1);
+    raf.flush();
+    expect(renderCurrentWindow).toHaveBeenCalledTimes(1);
   });
 });
