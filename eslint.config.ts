@@ -12,6 +12,7 @@ const PURE_MODULES = [
   "src/canvas/geometry.ts",
   "src/canvas/rulers.ts",
   "src/canvas/selection.ts",
+  "src/canvas/viewport-outcome.ts",
   "src/editing/connector-commands.ts",
   "src/editing/connector-endpoint.ts",
   "src/editing/create-shape.ts",

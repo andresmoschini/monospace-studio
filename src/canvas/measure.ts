@@ -1,15 +1,6 @@
-import type { CellMetrics } from "./geometry.ts";
+import type { CellMetrics, ViewportMeasurement } from "./geometry.ts";
 
-export interface ViewportMeasurement {
-  viewportWidth: number;
-  viewportHeight: number;
-  charWidth: number;
-  lineHeight: number;
-  paddingX: number;
-  paddingY: number;
-  rulerHeight: number;
-  rootFontSize: number;
-}
+export type { ViewportMeasurement } from "./geometry.ts";
 
 export interface MeasureViewportInput {
   viewportEl: HTMLElement;
