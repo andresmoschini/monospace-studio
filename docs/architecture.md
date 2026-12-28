@@ -108,7 +108,10 @@ flowchart TD
     ConnectorOptions --> ConnectorEndpoint
     ViewModel --> CreateShape["src/editing/create-shape.ts"]
     ViewModel --> ConnectorEndpoint
+    ViewModel --> Rulers
     ViewModel -.-> ViewportOutcome
+    ViewModel -.-> Port
+    ViewModel -.-> Shared
 
     ChromeHook --> TimedFeedback["src/ui/use-timed-feedback.ts"]
     ChromeHook --> Config
@@ -129,15 +132,15 @@ flowchart TD
     DocIo --> Clipboard["src/ui/clipboard.ts"]
     DocIo --> Download["src/ui/download.ts"]
     DocIo --> TimedFeedback
-    DocIo -.-> Port
+    DocIo --> Port
     EditTextHook -.-> Port
 
     ViewportHook --> SessionHook
     ViewportHook --> FrameScheduler["src/canvas/use-frame-scheduler.ts"]
     ViewportHook --> Measure["src/canvas/measure.ts"]
     ViewportHook --> ViewportOutcome
+    ViewportHook --> Port
     ViewportHook -.-> Geometry
-    ViewportHook -.-> Port
     FrameScheduler -.-> ViewportOutcome
     FrameScheduler -.-> Port
 
@@ -147,6 +150,7 @@ flowchart TD
     ConnectorCommands["src/editing/connector-commands.ts<br/>single + detach/hang dispatcher"] --> ConnectorEndpoint
     ConnectorCommands -.-> Port
     PickMode["src/editing/pick-mode.ts"] --> ConnectorEndpoint
+    PickMode -.-> Port
     ConnectorEndpoint -.-> Port
     ConnectorHook --> CreateShape
     ConnectorHook --> ConnectorCommands
@@ -174,6 +178,7 @@ flowchart TD
     Selection["canvas/selection.ts"] -.-> Port
     ViewportOutcome["src/canvas/viewport-outcome.ts<br/>pure render state"] --> Geometry
     ViewportOutcome --> Rulers
+    ViewportOutcome -.-> Port
     CanvasViewport --> Geometry
     CanvasViewport --> Selection
     CanvasViewport -.-> Rulers
@@ -221,8 +226,8 @@ flowchart TD
     Adapter -.-> Port
     SessionHook --> Port
     Storage -.-> Port
-    App --> SessionHook
     App --> Adapter
+    App -.-> Port
   end
 
   subgraph Worker["Worker (worker/)"]
