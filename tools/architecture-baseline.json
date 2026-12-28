@@ -10,10 +10,8 @@
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
   "fanOut": {
-    "src/App.tsx": 31
+    "src/App.tsx": 27
   },
-  "hooks": {
-    "src/App.tsx": 16
-  },
+  "hooks": {},
   "layerViolations": []
 }

@@ -1,28 +1,15 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
-import type {
-  DescriptionShape,
-  DiagramSession,
-  Footprint,
-  OpenSession,
-} from "./session/diagram-session.ts";
+import type { DescriptionShape, OpenSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
-import { persistSessionDraft, removeDiagramDraft } from "./session/diagram-storage.ts";
-import type {
-  GenerationMode,
-  GenerationProfile,
-  OccupiedRect,
-} from "../shared/generate-contract.ts";
-import { useGeneration } from "./generation/use-generation.ts";
+import { removeDiagramDraft } from "./session/diagram-storage.ts";
+import type { GenerationMode, OccupiedRect } from "../shared/generate-contract.ts";
 import { canDuplicateShape } from "./editing/create-shape.ts";
 import { isAttachableTargetShape } from "./editing/connector-endpoint.ts";
 import { useConnectorEditing } from "./editing/use-connector-editing.ts";
 import { useShapeEditing } from "./editing/use-shape-editing.ts";
 import { useGlobalShortcuts } from "./workspace/use-global-shortcuts.ts";
 import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
-import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
-import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
-import type { CellOrigin } from "./canvas/geometry.ts";
 import { buildColumnRuler, buildRowRulerForRange } from "./canvas/rulers.ts";
 import { useViewportRenderer } from "./canvas/use-viewport-renderer.ts";
 import { ZOOM_LEVELS } from "./config.ts";
@@ -31,7 +18,7 @@ import { StatusBar } from "./workspace/StatusBar.tsx";
 import { TopBar } from "./workspace/TopBar.tsx";
 import { useTimedFeedback } from "./ui/use-timed-feedback.ts";
 import { PromptBar } from "./workspace/PromptBar.tsx";
-import { clearDiagramHash } from "./share/diagram-hash.ts";
+import { useGenerationBridge } from "./generation/use-generation-bridge.ts";
 import { resolveStartupDraft, useDocumentIo } from "./workspace/use-document-io.ts";
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
@@ -41,14 +28,6 @@ import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
 import { EditTextDialog } from "./workspace/EditTextDialog.tsx";
 import { useEditTextDialog } from "./workspace/use-edit-text-dialog.ts";
 
-interface ReplacementOptions {
-  clearHash: boolean;
-  clearAlert: boolean;
-  persist: boolean;
-}
-
-const browserFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
-
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
   // instead of mocking the monospace-wasm package module.
@@ -56,11 +35,6 @@ export interface AppProps {
 }
 
 export default function App({ openSession = openWasmSession }: AppProps = {}): ReactElement {
-  const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
-  const mutationsLockedRef = useRef<boolean>(false);
-  const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
-  const starterReplacePendingRef = useRef<boolean>(false);
-  const [generationProfile, setGenerationProfile] = useState<GenerationProfile>("luna-medium");
   const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
   const [zoomIndex, setZoomIndex] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -70,9 +44,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
+  const mutationsLockedRef = useRef<boolean>(false);
+  const clearStarterReplacePendingRef = useRef<() => void>(() => {});
 
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
   const zoomScale = zoomPercent / 100;
+
+  // Spec 0029: one central gate for every user-initiated mutation. The synchronous ref blocks
+  // same-tick events before React re-renders; the state lives in the generation bridge.
+  const runUserMutation = useCallback((action?: () => void): boolean => {
+    if (mutationsLockedRef.current) {
+      return false;
+    }
+    action?.();
+    return true;
+  }, []);
 
   const {
     viewportRef,
@@ -100,22 +86,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     onInitialRejected: removeDiagramDraft,
   });
 
-  // Spec 0029: one central gate for every user-initiated mutation. The synchronous ref blocks
-  // same-tick events before React re-renders; the state drives native disabled props.
-  const runUserMutation = useCallback((action?: () => void): boolean => {
-    if (mutationsLockedRef.current) {
-      return false;
-    }
-    action?.();
-    return true;
-  }, []);
-
-  const clearStarterReplacePending = useCallback((): void => {
-    if (starterReplacePendingRef.current) {
-      starterReplacePendingRef.current = false;
-      setGenerationMode("modify");
-    }
-  }, []);
+  function showSessionActionError(error: unknown): void {
+    applyOutcome({ ...getOutcome(), error: String(error) });
+  }
 
   const {
     selectedShapeId,
@@ -143,7 +116,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow: (session, options) => renderCurrentWindow(session, options),
     snapBack: () => applyOutcome({ ...getOutcome() }),
     showSessionActionError,
-    clearStarterReplacePending,
+    clearStarterReplacePending: () => clearStarterReplacePendingRef.current(),
     getBridge: () => shapeBridgeRef.current,
   });
 
@@ -201,184 +174,37 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
-  const handleGenerationFlightChange = useCallback(
-    (locked: boolean): void => {
-      mutationsLockedRef.current = locked;
-      setMutationsLocked(locked);
-      if (locked) {
-        cancelConnectorPickMode();
-        cancelEndpointPickMode();
-      }
-    },
-    [cancelConnectorPickMode, cancelEndpointPickMode],
-  );
-
-  // Session replacement resets session-scoped UI state (spec 0003): a successful
-  // adoption clears the selection and closes any open editor, beside the
-  // generation funnel's badge clearing.
-  const replaceSessionAndClearSelection = useCallback(
-    (next: DiagramSession, options: ReplacementOptions): boolean => {
-      const previousError = getOutcome().error;
-      const adopted = replaceDiagramSession(next);
-      if (adopted) {
-        setSelectedShapeId(null);
-        resetTextEditor();
-        cancelConnectorPickMode();
-        cancelEndpointPickMode();
-        clearStarterReplacePending();
-        if (options.clearHash) {
-          clearDiagramHash();
-        }
-        if (options.persist) {
-          persistSessionDraft(next);
-        }
-        if (!options.clearAlert && previousError !== null) {
-          applyOutcome({ ...getOutcome(), error: previousError });
-        }
-      }
-      return adopted;
-    },
-    [
-      applyOutcome,
-      cancelConnectorPickMode,
-      cancelEndpointPickMode,
-      clearStarterReplacePending,
-      getOutcome,
-      replaceDiagramSession,
-      resetTextEditor,
-      setSelectedShapeId,
-    ],
-  );
-
-  // 0031-A4: when there is no live session, compute the auto-scroll target from the
-  // candidate's footprint and the current viewport/window before replacing the session, so the
-  // first render already uses the target origin (no intermediate origin-zero render).
-  const autoScrollTargetForAdoption = useCallback(
-    (session: DiagramSession): CellOrigin | null => {
-      let footprint: Footprint | null;
-      try {
-        footprint = session.footprint();
-      } catch {
-        return null;
-      }
-      if (footprint === null) {
-        return null;
-      }
-      const origin = currentOriginForAutoScroll();
-      return autoScrollOriginFor({
-        footprint,
-        window: windowSizeForFootprint(footprint),
-        origin,
-      });
-    },
-    [currentOriginForAutoScroll, windowSizeForFootprint],
-  );
-
-  // Spec 0013: a validated candidate mutates the live session as undoable steps
-  // (clear then import), keeping the render window origin and scroll position;
-  // spec 0031 auto-scrolls to the minimal target when triggered.
-  // With no active session it is adopted through the replacement path instead.
-  const applyCandidate = useCallback(
-    (candidate: DiagramSession, options: { mode: GenerationMode }): boolean => {
-      const session = getSession();
-      if (session === null) {
-        const shouldResetStarterMode = starterReplacePendingRef.current;
-        setPendingAdoptionOrigin(autoScrollTargetForAdoption(candidate));
-        try {
-          const adopted = replaceSessionAndClearSelection(candidate, {
-            clearHash: true,
-            clearAlert: true,
-            persist: true,
-          });
-          if (adopted && shouldResetStarterMode) {
-            setGenerationMode("modify");
-          }
-          return adopted;
-        } finally {
-          setPendingAdoptionOrigin(null);
-        }
-      }
-      // 0031: capture the accepted candidate's footprint before import consumes it. The
-      // candidate block drives the trigger and the minimal target; the resulting session
-      // footprint only clamps the target to the content bounds.
-      let candidateFootprint: Footprint | null;
-      try {
-        candidateFootprint = candidate.footprint();
-      } catch {
-        candidateFootprint = null;
-      }
-      try {
-        if (options.mode === "add") {
-          importCandidate(session, candidate);
-        } else {
-          replaceWithCandidate(session, candidate);
-        }
-      } catch (error) {
-        // In replace mode the rollback already undid the clear; in keep mode
-        // no clear ran. Render whatever the session holds now and show the
-        // error as an alert.
-        renderCurrentWindow(session, { source: "session", resetOrigin: false });
-        applyOutcome({ ...getOutcome(), error: String(error) });
-        return false;
-      }
-      let targetOrigin: CellOrigin | undefined;
-      try {
-        const resultFootprint = session.footprint();
-        const currentWindow = getOutcome().window;
-        if (candidateFootprint !== null && resultFootprint !== null && currentWindow !== null) {
-          targetOrigin = autoScrollOriginFor({
-            footprint: candidateFootprint,
-            clampFootprint: resultFootprint,
-            window: windowSizeForFootprint(resultFootprint),
-            origin: { x: currentWindow.x, y: currentWindow.y },
-          });
-        }
-      } catch {
-        targetOrigin = undefined;
-      }
-      if (
-        !renderCurrentWindow(session, {
-          source: "session",
-          resetOrigin: false,
-          ...(targetOrigin !== undefined ? { targetOrigin } : {}),
-        })
-      ) {
-        return false;
-      }
-      persistSessionDraft(session);
-      clearDiagramHash();
-      setSelectedShapeId(null);
-      resetTextEditor();
-      cancelConnectorPickMode();
-      cancelEndpointPickMode();
-      if (starterReplacePendingRef.current) {
-        starterReplacePendingRef.current = false;
-        setGenerationMode("modify");
-      }
-      return true;
-    },
-    [
-      applyOutcome,
-      autoScrollTargetForAdoption,
-      cancelConnectorPickMode,
-      cancelEndpointPickMode,
-      getOutcome,
-      getSession,
-      renderCurrentWindow,
-      replaceSessionAndClearSelection,
-      resetTextEditor,
-      setPendingAdoptionOrigin,
-      setSelectedShapeId,
-      windowSizeForFootprint,
-    ],
-  );
-
-  const generation = useGeneration({
-    applyCandidate,
+  const {
+    mutationsLocked,
+    generationMode,
+    generationProfile,
+    setGenerationProfile,
+    handleGenerationModeChange,
+    clearStarterReplacePending,
+    handleStarterReplace,
+    replaceSessionAndClearSelection,
+    generation,
+  } = useGenerationBridge({
+    getSession,
+    replaceSession: replaceDiagramSession,
     isMounted,
     openSession,
-    fetchFn: browserFetch,
-    onFlightChange: handleGenerationFlightChange,
+    getOutcome,
+    applyOutcome,
+    setError,
+    renderCurrentWindow,
+    windowSizeForFootprint,
+    currentOriginForAutoScroll,
+    setPendingAdoptionOrigin,
+    selectedShapeId,
+    setSelectedShapeId,
+    resetTextEditor,
+    cancelConnectorPickMode,
+    cancelEndpointPickMode,
+    mutationsLockedRef,
+  });
+  useLayoutEffect(() => {
+    clearStarterReplacePendingRef.current = clearStarterReplacePending;
   });
 
   useLayoutEffect(() => {
@@ -433,23 +259,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
   }
 
-  function handleGenerationModeChange(mode: GenerationMode): void {
-    starterReplacePendingRef.current = false;
-    setGenerationMode(mode);
-  }
-
-  function handleStarterReplace(): void {
-    starterReplacePendingRef.current = true;
-    setGenerationMode("replace");
-  }
-
   function handleGhostToolClick(horizon: "next" | "later"): void {
     setRoadmapOpen(true);
     highlightFeedback.activate(horizon);
-  }
-
-  function showSessionActionError(error: unknown): void {
-    applyOutcome({ ...getOutcome(), error: String(error) });
   }
 
   const canvasStyle = {
