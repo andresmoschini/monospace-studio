@@ -1,7 +1,6 @@
 {
   "ceiling": 30,
   "functions": {
-    "src/App.tsx::App": 42,
-    "src/App.tsx::renderCurrentWindow": 37
+    "src/App.tsx::App": 40
   }
 }

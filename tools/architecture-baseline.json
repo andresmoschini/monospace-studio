@@ -5,16 +5,15 @@
     "hooks": 12
   },
   "complexity": {
-    "src/App.tsx::App": 42,
-    "src/App.tsx::renderCurrentWindow": 37,
+    "src/App.tsx::App": 40,
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
   "fanOut": {
-    "src/App.tsx": 32
+    "src/App.tsx": 31
   },
   "hooks": {
-    "src/App.tsx": 44
+    "src/App.tsx": 20
   },
   "layerViolations": []
 }
