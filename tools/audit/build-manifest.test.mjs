@@ -254,6 +254,8 @@ test("buildManifest discovers files, partitions windows, and covers every eligib
   const pilotBatches = manifest.batches.filter((batch) => batch.phase === "pilot");
   assert.equal(pilotBatches.length, 2);
   assert.equal(new Set(pilotBatches.map((batch) => batch.area)).size, 2);
+  const phases = manifest.batches.map((batch) => batch.phase);
+  assert.deepEqual(phases, ["pilot", "pilot", "campaign", "campaign", "campaign", "campaign"]);
 
   const inventoryPath = path.join(outDir, "inventory.csv");
   const inventoryRows = parseCsv(fs.readFileSync(inventoryPath, "utf8"));

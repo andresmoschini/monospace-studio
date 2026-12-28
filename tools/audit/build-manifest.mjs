@@ -678,6 +678,8 @@ export function buildManifest(options) {
       promoted.add(targetFile);
     }
   }
+  // Put calibration pilots first while keeping path order stable inside each phase.
+  units.sort((a, b) => Number(a.phase !== "pilot") - Number(b.phase !== "pilot"));
 
   const coveredFiles = new Set(
     units.flatMap((batch) => batch.targets.map((target) => target.split(":")[0])),
