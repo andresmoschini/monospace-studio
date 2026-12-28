@@ -171,6 +171,19 @@ function readNonNegativeNumber(raw, flag) {
 }
 
 /**
+ * @param {string} raw Raw value.
+ * @param {string} flag Flag name for the error message.
+ * @returns {number} A non-negative integer.
+ */
+function readNonNegativeInt(raw, flag) {
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`${flag} expects an integer >= 0, got ${raw}`);
+  }
+  return value;
+}
+
+/**
  * Parses the command line.
  *
  * @param {string[]} argv Arguments after the script name.
@@ -218,7 +231,7 @@ export function parseArgs(argv) {
       options.timeoutSec = readPositiveInt(readValue(argv, index, argument), argument);
       index += 1;
     } else if (argument === "--pilot-max") {
-      options.pilotMax = readNonNegativeNumber(readValue(argv, index, argument), argument);
+      options.pilotMax = readNonNegativeInt(readValue(argv, index, argument), argument);
       index += 1;
     } else if (argument === "--budget-hours") {
       options.budgetHours = readNonNegativeNumber(readValue(argv, index, argument), argument);

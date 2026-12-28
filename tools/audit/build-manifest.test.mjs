@@ -145,6 +145,10 @@ test("parseArgs applies defaults and validates flags", () => {
   assert.throws(() => parseArgs([]), /--out <dir> is required/u);
   assert.throws(() => parseArgs(["--out", "x", "--nope"]), /Unknown flag: --nope/u);
   assert.throws(() => parseArgs(["--out", "x", "--window-lines", "0"]), /positive integer/u);
+  assert.throws(
+    () => parseArgs(["--out", "x", "--pilot-max", "1.5"]),
+    /--pilot-max expects an integer >= 0/u,
+  );
   assert.throws(() => parseArgs(["--out", "x", "--budget-hours"]), /Missing value/u);
 });
 
