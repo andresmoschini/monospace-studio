@@ -535,7 +535,8 @@ export async function executeQueue(options, deps) {
     const attempts = Array.isArray(batch.attempts) ? batch.attempts : [];
     const attemptNum = attempts.length + 1;
     const baseTimeoutMs = Math.round((batch.timeoutSeconds || 900) * 1000 * timeoutScale);
-    const effectiveTimeoutMs = Math.min(baseTimeoutMs, Math.max(60000, remainingMs - 60000));
+    const budgetForBatch = remainingMs > 60000 ? remainingMs - 60000 : Math.max(1000, remainingMs);
+    const effectiveTimeoutMs = Math.min(baseTimeoutMs, budgetForBatch);
 
     const startedAt = new Date(now()).toISOString();
     batch.status = "running";

@@ -469,3 +469,34 @@ test("executeQueue records a non-completed outcome and stops at the deadline", a
   );
   assert.match(deadlineStatus.stopReason, /^deadline-reached/u);
 });
+
+test("executeQueue caps the batch timeout to a tight remaining budget", async (t) => {
+  const { manifestPath } = setup(t, [makeBatch("tight")]);
+  /** @type {CallRecord[]} */
+  const calls = [];
+  const fixedNow = 1_800_000_000_000;
+  await executeQueue(
+    {
+      manifestPath,
+      deadline: new Date(fixedNow + 30000).toISOString(),
+      minRemainingSec: 0,
+    },
+    {
+      readHeadSha: () => "abc123def456",
+      now: () => fixedNow,
+      runBatch: (_worktree, batch, _outDir, attemptNum, timeoutMs) => {
+        calls.push({ id: batch.id, attemptNum, timeoutMs });
+        return Promise.resolve({
+          status: "completed",
+          exitCode: 0,
+          durationMs: 1,
+          logFile: "x",
+          reportJson: null,
+          errorMsg: null,
+        });
+      },
+    },
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].timeoutMs, 30000);
+});
