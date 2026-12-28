@@ -109,14 +109,16 @@ writes the table to the step summary; it is advisory and never blocks a merge wh
 calibrated.
 
 Full audit snapshots live in `docs/test-audits/<date>.md` with structured CSVs under
-`docs/test-audits/<date>/` (`summary.csv` and `inventory.csv`, English headers). After a full run,
-the reusable scripts in `tools/audit/` produce the next snapshot: `build-manifest.mjs --out <dir>`
-discovers eligible files from `git ls-files` and writes the manifest and coverage summary;
-`run-queue.mjs --manifest <dir>/manifest.json` runs pending batches with resume, timeouts, and an
-injectable batch executor for tests; and `consolidate.mjs --out <dir>` writes `summary.csv`,
-`mutants.csv`, and `consolidated-metrics.json` and updates `inventory.csv`. All three accept
-`--help`. Large artifacts such as `mutants.csv` and raw per-batch reports stay local or in CI and
-are never committed; only the report and the two CSVs join the repository snapshot.
+`docs/test-audits/<date>/` (`summary.csv` and `inventory.csv`, English headers). To produce the next
+snapshot, run `npm run test:coverage`, then optionally run `node tools/checks/crap.mjs --json` and
+save its output to `<dir>/evidence/suites/crap.json` for CRAP scores. Then use the reusable scripts
+in `tools/audit/`: `build-manifest.mjs --out <dir>` discovers eligible files from `git ls-files` and
+writes the manifest and coverage summary; `run-queue.mjs --manifest <dir>/manifest.json` runs
+pending batches with resume, timeouts, and an injectable batch executor for tests; and
+`consolidate.mjs --out <dir>` writes `summary.csv`, `mutants.csv`, and `consolidated-metrics.json`
+and updates `inventory.csv`. All three accept `--help`. Large artifacts such as `mutants.csv` and
+raw per-batch reports stay local or in CI and are never committed; only the report and the two CSVs
+join the repository snapshot.
 
 The orchestrator uses Node built-ins only (`tools/gate.mjs` and `tools/lib/`). Each tool is spawned
 directly from its package `bin` entry via `tools/lib/npm-tool.mjs`, never through
