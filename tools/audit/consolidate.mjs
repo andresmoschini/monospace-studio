@@ -34,7 +34,7 @@ import {
  * @typedef {import("./shared.mjs").MutantCounts} MutantCounts
  * @typedef {import("./shared.mjs").CsvValue} CsvValue
  * @typedef {{path: string, area: string, lines: number, cov: FileCoverage,
- *   maxCrap: number}} CoverageFile
+ *   maxCrap: number | null}} CoverageFile
  * @typedef {{file: string, area: string, startLine: number, startCol: number,
  *   endLine: number, endCol: number, mutatorName: string, status: string,
  *   statusReason: string, replacement: string, batchId: string, evidenceRef: string,
@@ -42,7 +42,7 @@ import {
  * @typedef {MutantCounts & {detected: number, denom: number, scorePct: number | null,
  *   wilsonLowPct: number | null, wilsonHighPct: number | null}} ScoreObject
  * @typedef {{path: string, area: string, lines: number, cov: FileCoverage,
- *   maxCrap: number, mutStatus: string, mutation: ScoreObject}} FileRow
+ *   maxCrap: number | null, mutStatus: string, mutation: ScoreObject}} FileRow
  * @typedef {{out: string | null, manifest: string | null, worktree: string | null,
  *   help: boolean}} ConsolidateOptions
  * @typedef {{path: string, name: string, cc: number, coverage: number,
@@ -428,7 +428,7 @@ export function consolidate(options) {
         file.cov.brPct,
         file.cov.fnPct,
         file.cov.linePct,
-        Number(file.maxCrap).toFixed(1),
+        file.maxCrap === null ? "" : Number(file.maxCrap).toFixed(1),
         file.mutStatus,
         mutation.Killed,
         mutation.Timeout,

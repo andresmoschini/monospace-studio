@@ -223,7 +223,7 @@ function setup(t) {
         lineTotal: 7,
         linePct: "100.0",
       },
-      maxCrap: 2.0,
+      maxCrap: null,
     },
   ]);
 
@@ -400,6 +400,7 @@ test("consolidate deduplicates, excludes replaced and non-denominator mutants, a
 
   const rowC = byFile.get("src/c.ts");
   assert.ok(rowC);
+  assert.equal(rowC[7], "");
   assert.equal(rowC[8], "pending");
   assert.equal(rowC[17], "0");
   assert.equal(rowC[18], "");

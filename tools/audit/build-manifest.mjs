@@ -91,7 +91,8 @@ export const EXTERNAL_BOUNDARIES = [
 /**
  * @typedef {import("./shared.mjs").FileCoverage} FileCoverage
  * @typedef {import("./shared.mjs").CsvValue} CsvValue
- * @typedef {{path: string, area: string, lines: number, cov: FileCoverage, maxCrap: number}} CoverageFile
+ * @typedef {{path: string, area: string, lines: number, cov: FileCoverage,
+ *   maxCrap: number | null}} CoverageFile
  * @typedef {{worktree: string, out: string | null, coverageJson: string | null,
  *   crapJson: string | null, windowLines: number, timeoutSec: number, pilotMax: number,
  *   budgetHours: number, reserveMinutes: number, deadline: string | null,
@@ -471,17 +472,18 @@ function loadCoverageMap(coveragePath, worktree) {
  * Loads the maximum CRAP score per file from a CRAP JSON report when it exists.
  *
  * @param {string} crapPath Path to `crap.json`.
- * @returns {Map<string, number>} Highest CRAP per workspace-relative POSIX path.
+ * @returns {{loaded: boolean, byPath: Map<string, number>}} Loaded flag and highest CRAP per
+ *   workspace-relative POSIX path.
  */
 function loadCrapMap(crapPath) {
   /** @type {Map<string, number>} */
   const byPath = new Map();
   if (!fs.existsSync(crapPath)) {
-    return byPath;
+    return { loaded: false, byPath };
   }
   const raw = parseJson(fs.readFileSync(crapPath, "utf8"));
   if (!isRecord(raw) || !Array.isArray(raw.scores)) {
-    return byPath;
+    return { loaded: false, byPath };
   }
   for (const score of raw.scores) {
     if (!isRecord(score) || typeof score.path !== "string" || typeof score.crap !== "number") {
@@ -490,7 +492,7 @@ function loadCrapMap(crapPath) {
     const relative = toPosix(score.path);
     byPath.set(relative, Math.max(byPath.get(relative) ?? 0, score.crap));
   }
-  return byPath;
+  return { loaded: true, byPath };
 }
 
 /**
@@ -579,7 +581,7 @@ export function buildManifest(options) {
       `Coverage report not found: ${coveragePath}. Run npm run test:coverage or pass --allow-missing-coverage.`,
     );
   }
-  const crapMap = loadCrapMap(crapPath);
+  const crap = loadCrapMap(crapPath);
   const tracked = collectTrackedFiles(worktree);
 
   /** @type {CoverageFile[]} */
@@ -592,7 +594,7 @@ export function buildManifest(options) {
     if (classification.kind === "source" && isEligibleSource(relative)) {
       const lines = realLineCount(worktree, relative);
       const cov = summarizeFileCov(coverageMap.get(relative));
-      const maxCrap = crapMap.get(relative) ?? 0;
+      const maxCrap = crap.loaded ? (crap.byPath.get(relative) ?? 0) : null;
       const area = areaOf(relative);
       eligible.push({ path: relative, area, lines, cov, maxCrap });
       inventoryRows.push([
@@ -607,7 +609,7 @@ export function buildManifest(options) {
         cov.brPct,
         cov.fnPct,
         cov.linePct,
-        maxCrap.toFixed(1),
+        maxCrap === null ? "" : maxCrap.toFixed(1),
       ]);
     } else {
       inventoryRows.push([

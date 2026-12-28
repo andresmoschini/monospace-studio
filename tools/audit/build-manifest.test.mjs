@@ -11,7 +11,8 @@ import { buildManifest, parseArgs, summarizeFileCov, windowsFor } from "./build-
 import { INVENTORY_HEADERS, parseCsv, parseJson } from "./shared.mjs";
 
 /**
- * @typedef {{path: string, lines: number, cov: {present: boolean, stmtPct: string}}} CoverageRow
+ * @typedef {{path: string, lines: number, maxCrap: number | null,
+ *   cov: {present: boolean, stmtPct: string}}} CoverageRow
  * @typedef {{schemaVersion: number, batches: unknown[]}} WrittenManifest
  */
 
@@ -262,6 +263,7 @@ test("buildManifest discovers files, partitions windows, and covers every eligib
   assert.equal(byFile.get("worker/handler.ts")?.[4], "uncovered");
   assert.equal(byFile.get("src/small.ts")?.[4], "vitest-v8");
   assert.equal(byFile.get("src/small.ts")?.[11], "12.3");
+  assert.equal(byFile.get("src/App.tsx")?.[11], "0.0");
   assert.equal(byFile.get("src/index.css")?.[1], "style");
   assert.equal(byFile.get("tools/tool.mjs")?.[4], "node-coverage");
   assert.equal(byFile.get("src/test/support/fake.ts")?.[1], "test-support");
@@ -281,6 +283,7 @@ test("buildManifest discovers files, partitions windows, and covers every eligib
   assert.ok(appEntry);
   assert.equal(appEntry.lines, 600);
   assert.equal(appEntry.cov.stmtPct, "100.0");
+  assert.equal(appEntry.maxCrap, 0);
 
   const manifestPath = path.join(outDir, "manifest.json");
   const written = /** @type {WrittenManifest} */ (parseJson(fs.readFileSync(manifestPath, "utf8")));
@@ -318,4 +321,11 @@ test("buildManifest fails on missing coverage unless allowed", (t) => {
   const rows = parseCsv(fs.readFileSync(path.join(outDir, "inventory.csv"), "utf8"));
   const sourceRow = rows.find((row) => row[0] === "src/only.ts");
   assert.equal(sourceRow?.[4], "uncovered");
+  assert.equal(sourceRow?.[11], "");
+  const coverageRows = /** @type {CoverageRow[]} */ (
+    parseJson(
+      fs.readFileSync(path.join(outDir, "evidence", "suites", "coverage-by-file.json"), "utf8"),
+    )
+  );
+  assert.equal(coverageRows[0].maxCrap, null);
 });
