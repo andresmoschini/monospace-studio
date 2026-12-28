@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { EMPTY_DESCRIPTION } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import App from "./App.tsx";
-import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 
@@ -102,6 +103,94 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+function stubDownloads(): { blobs: Blob[] } {
+  const blobs: Blob[] = [];
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: vi.fn((blob: Blob): string => {
+      blobs.push(blob);
+      return "blob:diagram";
+    }),
+  });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  return { blobs };
+}
+
+const SAVE_BOX: Description = { next_id: 2, shapes: [BOX] };
+
+describe("save error and draft fallback characterization", () => {
+  it("shows the error and downloads nothing when save JSON serialize throws, then clears the alert on a later success", () => {
+    const { blobs } = stubDownloads();
+    const session = new FakeSession({ description: SAVE_BOX, owners: ownersWithBox() });
+    vi.spyOn(session, "serialize").mockImplementationOnce(() => {
+      throw new Error("serialize failed for test");
+    });
+    render(<App openSession={() => session} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    expect(screen.getByRole("alert").textContent).toContain("serialize failed for test");
+    expect(blobs).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(blobs).toHaveLength(1);
+    expect(blobs[0]?.type).toBe("application/json");
+  });
+
+  it("shows the error and downloads nothing when complete text rendering fails, then clears the alert on a later success", () => {
+    const { blobs } = stubDownloads();
+    const session = new FakeSession({ description: SAVE_BOX, owners: ownersWithBox() });
+    render(<App openSession={() => session} />);
+    vi.spyOn(session, "footprint").mockImplementationOnce(() => {
+      throw new Error("footprint failed for test");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    expect(screen.getByRole("alert").textContent).toContain("footprint failed for test");
+    expect(blobs).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(blobs).toHaveLength(1);
+    expect(blobs[0]?.type).toBe("text/plain");
+  });
+
+  it("removes an unopenable draft during invalid-hash fallback and keeps the link error", async () => {
+    window.history.replaceState(null, "", "#d=v1.not-base64!");
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, "not json");
+    render(<App />);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("removes a draft that opens but fails to render during invalid-hash fallback and keeps the link error", async () => {
+    window.history.replaceState(null, "", "#d=v1.not-base64!");
+    window.localStorage.setItem(DIAGRAM_STORAGE_KEY, JSON.stringify(SAVE_BOX));
+    const openSession: OpenSession = (input) => {
+      if (input === EMPTY_DESCRIPTION) {
+        return new FakeSession({ description: SAVE_BOX, owners: ownersWithBox() });
+      }
+      return new FakeSession({
+        description: SAVE_BOX,
+        owners: ownersWithBox(),
+        onRender: () => {
+          throw new Error("render failed for test");
+        },
+      });
+    };
+    render(<App openSession={openSession} />);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
+    window.history.replaceState(null, "", "/");
+  });
 });
 
 describe("findShape characterization", () => {
