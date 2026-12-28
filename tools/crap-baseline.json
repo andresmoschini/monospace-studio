@@ -1,6 +1,4 @@
 {
   "ceiling": 30,
-  "functions": {
-    "src/App.tsx::App": 40
-  }
+  "functions": {}
 }

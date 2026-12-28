@@ -5,13 +5,10 @@
     "hooks": 12
   },
   "complexity": {
-    "src/App.tsx::App": 39,
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
-  "fanOut": {
-    "src/App.tsx": 26
-  },
+  "fanOut": {},
   "hooks": {},
   "layerViolations": []
 }

@@ -24,6 +24,7 @@ const PURE_MODULES = [
   "src/generation/diagnostics.ts",
   "src/share/url-codec.ts",
   "src/workspace/connector-endpoint-options.ts",
+  "src/workspace/workspace-view-model.ts",
 ];
 
 export default tseslint.config(
