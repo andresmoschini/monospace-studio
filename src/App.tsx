@@ -7,7 +7,7 @@ import type {
   OpenSession,
 } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
-import { persistSessionDraft } from "./session/diagram-storage.ts";
+import { persistSessionDraft, removeDiagramDraft } from "./session/diagram-storage.ts";
 import type {
   GenerationMode,
   GenerationProfile,
@@ -69,16 +69,16 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [startupDraft] = useState<string | null>(resolveStartupDraft);
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
-  const viewportRef = useRef<HTMLElement | null>(null);
-  const probeRef = useRef<HTMLDivElement | null>(null);
-  const rulerXRef = useRef<HTMLDivElement | null>(null);
-  const rulerYRef = useRef<HTMLDivElement | null>(null);
   const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
 
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
   const zoomScale = zoomPercent / 100;
 
   const {
+    viewportRef,
+    probeRef,
+    rulerXRef,
+    rulerYRef,
     outcome,
     shapesById,
     getSession,
@@ -97,9 +97,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     zoomScale,
     showGrid,
     roadmapOpen,
-    viewportRef,
-    probeRef,
-    rulerXRef,
+    onInitialRejected: removeDiagramDraft,
   });
 
   // Spec 0029: one central gate for every user-initiated mutation. The synchronous ref blocks

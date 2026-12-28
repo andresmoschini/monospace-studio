@@ -9,7 +9,6 @@ import type {
 } from "../session/diagram-session.ts";
 import { EMPTY_DESCRIPTION } from "../session/diagram-session.ts";
 import { useDiagramSession } from "../session/use-diagram-session.ts";
-import { removeDiagramDraft } from "../session/diagram-storage.ts";
 import type { CellExtent, CellOrigin, ViewportMeasurement, WindowSize } from "./geometry.ts";
 import { measureViewport } from "./measure.ts";
 import {
@@ -30,17 +29,19 @@ export interface ViewportRendererRefs {
   viewportRef: RefObject<HTMLElement | null>;
   probeRef: RefObject<HTMLDivElement | null>;
   rulerXRef: RefObject<HTMLDivElement | null>;
+  rulerYRef: RefObject<HTMLDivElement | null>;
 }
 
-export interface ViewportRendererOptions extends ViewportRendererRefs {
+export interface ViewportRendererOptions {
   openSession: OpenSession;
   startupDraft: string | null;
   zoomScale: number;
   showGrid: boolean;
   roadmapOpen: boolean;
+  onInitialRejected?: () => void;
 }
 
-export interface ViewportRenderer {
+export interface ViewportRenderer extends ViewportRendererRefs {
   outcome: RenderOutcome;
   shapesById: ReadonlyMap<number, DescriptionShape>;
   getSession: () => DiagramSession | null;
@@ -64,6 +65,7 @@ interface ViewportPipeline {
   origin: CellOrigin;
   pendingAdoptionOrigin: CellOrigin | null;
   pendingScrollSync: ScrollSync | null;
+  programmaticScroll: ScrollSync | null;
 }
 
 const EMPTY_SHAPES_BY_ID: ReadonlyMap<number, DescriptionShape> = new Map();
@@ -81,22 +83,57 @@ function fallbackMeasurement(zoomScale: number): ViewportMeasurement {
   };
 }
 
-export function useViewportRenderer(options: ViewportRendererOptions): ViewportRenderer {
-  const {
-    openSession,
-    startupDraft,
-    zoomScale,
+export function measureCurrentViewport(
+  viewportRef: RefObject<HTMLElement | null>,
+  probeRef: RefObject<HTMLDivElement | null>,
+  rulerXRef: RefObject<HTMLDivElement | null>,
+  showGrid: boolean,
+  zoomScale: number,
+): ViewportMeasurement {
+  const viewportEl = viewportRef.current;
+  if (viewportEl === null) {
+    return fallbackMeasurement(zoomScale);
+  }
+  return measureViewport({
+    viewportEl,
+    probeEl: probeRef.current,
+    rulerXEl: rulerXRef.current,
     showGrid,
-    roadmapOpen,
-    viewportRef,
-    probeRef,
-    rulerXRef,
-  } = options;
+    zoomScale,
+  });
+}
+
+export function applyScrollSyncNow(
+  sync: ScrollSync | null,
+  viewportRef: RefObject<HTMLElement | null>,
+  pipeline: { programmaticScroll: ScrollSync | null },
+): void {
+  if (sync === null) {
+    return;
+  }
+  const viewport = viewportRef.current;
+  if (viewport === null) {
+    return;
+  }
+  const changed = viewport.scrollLeft !== sync.left || viewport.scrollTop !== sync.top;
+  viewport.scrollLeft = sync.left;
+  viewport.scrollTop = sync.top;
+  // Browsers may round fractional scroll offsets; ignore the scroll event this write causes so
+  // the next scroll-derived origin does not land one cell off.
+  pipeline.programmaticScroll = changed ? sync : null;
+}
+
+export function useViewportRenderer(options: ViewportRendererOptions): ViewportRenderer {
+  const { openSession, startupDraft, zoomScale, showGrid, roadmapOpen, onInitialRejected } =
+    options;
 
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
-  const programmaticScrollRef = useRef<ScrollSync | null>(null);
+  const viewportRef = useRef<HTMLElement | null>(null);
+  const probeRef = useRef<HTMLDivElement | null>(null);
+  const rulerXRef = useRef<HTMLDivElement | null>(null);
+  const rulerYRef = useRef<HTMLDivElement | null>(null);
   const pipelineRef = useRef<ViewportPipeline>({
     outcome: emptyOutcome(),
     zoomScale,
@@ -106,6 +143,7 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     origin: { x: 0, y: 0 },
     pendingAdoptionOrigin: null,
     pendingScrollSync: null,
+    programmaticScroll: null,
   });
 
   const applyOutcome = useCallback((next: RenderOutcome): void => {
@@ -113,59 +151,31 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     dispatchOutcome(next);
   }, []);
 
-  const setError = useCallback(
-    (error: string | null): void => {
-      applyOutcome({ ...pipelineRef.current.outcome, error });
-    },
-    [applyOutcome],
-  );
+  function setError(error: string | null): void {
+    applyOutcome({ ...pipelineRef.current.outcome, error });
+  }
 
-  const getOutcome = useCallback((): RenderOutcome => pipelineRef.current.outcome, []);
+  function getOutcome(): RenderOutcome {
+    return pipelineRef.current.outcome;
+  }
 
   function setPendingAdoptionOrigin(origin: CellOrigin | null): void {
     pipelineRef.current.pendingAdoptionOrigin = origin;
   }
 
-  const currentOriginForAutoScroll = useCallback((): CellOrigin => {
+  function currentOriginForAutoScroll(): CellOrigin {
     const currentWindow = pipelineRef.current.outcome.window;
     return currentWindow !== null
       ? { x: currentWindow.x, y: currentWindow.y }
       : pipelineRef.current.origin;
+  }
+
+  const takeProgrammaticScroll = useCallback((): ScrollSync | null => {
+    const pipeline = pipelineRef.current;
+    const expected = pipeline.programmaticScroll;
+    pipeline.programmaticScroll = null;
+    return expected;
   }, []);
-
-  const measureCurrentViewport = useCallback((): ViewportMeasurement => {
-    const viewportEl = viewportRef.current;
-    const state = pipelineRef.current;
-    if (viewportEl === null) {
-      return fallbackMeasurement(state.zoomScale);
-    }
-    return measureViewport({
-      viewportEl,
-      probeEl: probeRef.current,
-      rulerXEl: rulerXRef.current,
-      showGrid: state.showGrid,
-      zoomScale: state.zoomScale,
-    });
-  }, [probeRef, rulerXRef, viewportRef]);
-
-  const applyScrollSyncNow = useCallback(
-    (sync: ScrollSync | null): void => {
-      if (sync === null) {
-        return;
-      }
-      const viewport = viewportRef.current;
-      if (viewport === null) {
-        return;
-      }
-      const changed = viewport.scrollLeft !== sync.left || viewport.scrollTop !== sync.top;
-      viewport.scrollLeft = sync.left;
-      viewport.scrollTop = sync.top;
-      // Browsers may round fractional scroll offsets; ignore the scroll event this write causes so
-      // the next scroll-derived origin does not land one cell off.
-      programmaticScrollRef.current = changed ? sync : null;
-    },
-    [viewportRef],
-  );
 
   function updateShapesFromSession(session: DiagramSession): void {
     try {
@@ -184,8 +194,14 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
   const renderCurrentWindow = useCallback(
     (session: DiagramSession, renderOptions: RenderOptions): boolean => {
       const { source, resetOrigin, scrollObserved = false } = renderOptions;
-      const measurement = measureCurrentViewport();
       const pipeline = pipelineRef.current;
+      const measurement = measureCurrentViewport(
+        viewportRef,
+        probeRef,
+        rulerXRef,
+        pipeline.showGrid,
+        pipeline.zoomScale,
+      );
       pipeline.lastMeasurement = measurement;
 
       let footprint: Footprint | null;
@@ -289,11 +305,11 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
         }
         applyOutcome(nextOutcome);
       } else if (scrollSync !== null) {
-        applyScrollSyncNow(scrollSync);
+        applyScrollSyncNow(scrollSync, viewportRef, pipeline);
       }
       return true;
     },
-    [applyOutcome, applyScrollSyncNow, measureCurrentViewport, viewportRef],
+    [applyOutcome, probeRef, rulerXRef, viewportRef],
   );
 
   const { getSession, replaceSession, isMounted } = useDiagramSession({
@@ -313,16 +329,13 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
       setShapesById(EMPTY_SHAPES_BY_ID);
       applyOutcome({ ...emptyOutcome(), error: message });
     },
-    onInitialRejected: () => {
-      removeDiagramDraft();
-    },
+    onInitialRejected,
     onCleanup: () => {
       const pipeline = pipelineRef.current;
       pipeline.lastRender = null;
       pipeline.pendingScrollSync = null;
       pipeline.pendingAdoptionOrigin = null;
-      pipeline.origin = { x: 0, y: 0 };
-      programmaticScrollRef.current = null;
+      pipeline.programmaticScroll = null;
     },
   });
 
@@ -330,20 +343,28 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     getSession,
     renderCurrentWindow,
     viewportRef,
-    programmaticScrollRef,
+    takeProgrammaticScroll,
     zoomScale,
     showGrid,
     roadmapOpen,
   });
 
   const windowSizeForFootprint = useCallback(
-    (footprint: Footprint): WindowSize =>
-      measureWindowSizeForFootprint(
+    (footprint: Footprint): WindowSize => {
+      const pipeline = pipelineRef.current;
+      return measureWindowSizeForFootprint(
         footprint,
-        measureCurrentViewport(),
-        pipelineRef.current.showGrid,
-      ),
-    [measureCurrentViewport],
+        measureCurrentViewport(
+          viewportRef,
+          probeRef,
+          rulerXRef,
+          pipeline.showGrid,
+          pipeline.zoomScale,
+        ),
+        pipeline.showGrid,
+      );
+    },
+    [probeRef, rulerXRef, viewportRef],
   );
 
   useLayoutEffect(() => {
@@ -359,7 +380,7 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
       return;
     }
     pipelineRef.current.pendingScrollSync = null;
-    applyScrollSyncNow(pending);
+    applyScrollSyncNow(pending, viewportRef, pipelineRef.current);
   });
 
   // On the first commit with a picture the rulers mount after the initial measure; re-settle the
@@ -373,15 +394,26 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     if (session === null) {
       return;
     }
-    const measurement = measureCurrentViewport();
-    const last = pipelineRef.current.lastMeasurement;
+    const pipeline = pipelineRef.current;
+    const measurement = measureCurrentViewport(
+      viewportRef,
+      probeRef,
+      rulerXRef,
+      pipeline.showGrid,
+      pipeline.zoomScale,
+    );
+    const last = pipeline.lastMeasurement;
     if (last !== null && sameMeasurement(last, measurement)) {
       return;
     }
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
-  }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
+  }, [getSession, hasPicture, probeRef, renderCurrentWindow, rulerXRef, viewportRef]);
 
   return {
+    viewportRef,
+    probeRef,
+    rulerXRef,
+    rulerYRef,
     outcome,
     shapesById,
     getSession,

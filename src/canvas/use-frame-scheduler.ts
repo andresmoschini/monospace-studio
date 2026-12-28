@@ -7,7 +7,7 @@ export interface FrameSchedulerOptions {
   getSession: () => DiagramSession | null;
   renderCurrentWindow: (session: DiagramSession, options: RenderOptions) => boolean;
   viewportRef: RefObject<HTMLElement | null>;
-  programmaticScrollRef: RefObject<ScrollSync | null>;
+  takeProgrammaticScroll: () => ScrollSync | null;
   zoomScale: number;
   showGrid: boolean;
   roadmapOpen: boolean;
@@ -23,7 +23,7 @@ export function useFrameScheduler(options: FrameSchedulerOptions): FrameSchedule
     getSession,
     renderCurrentWindow,
     viewportRef,
-    programmaticScrollRef,
+    takeProgrammaticScroll,
     zoomScale,
     showGrid,
     roadmapOpen,
@@ -107,9 +107,8 @@ export function useFrameScheduler(options: FrameSchedulerOptions): FrameSchedule
       return;
     }
     const onScroll = (): void => {
-      const expected = programmaticScrollRef.current;
+      const expected = takeProgrammaticScroll();
       if (expected !== null) {
-        programmaticScrollRef.current = null;
         if (
           Math.abs(viewport.scrollLeft - expected.left) < 1 &&
           Math.abs(viewport.scrollTop - expected.top) < 1
@@ -132,7 +131,7 @@ export function useFrameScheduler(options: FrameSchedulerOptions): FrameSchedule
       observer?.disconnect();
       cancelScheduledRender();
     };
-  }, [cancelScheduledRender, programmaticScrollRef, scheduleRender, viewportRef]);
+  }, [cancelScheduledRender, scheduleRender, takeProgrammaticScroll, viewportRef]);
 
   useEffect(() => {
     const previous = resizeTriggerRef.current;

@@ -43,20 +43,20 @@ function installRafHarness(): RafHarness {
 function makeOptions(overrides: { getSession?: () => DiagramSession | null } = {}) {
   const viewport = document.createElement("div");
   const viewportRef = { current: viewport } as RefObject<HTMLElement | null>;
-  const programmaticScrollRef = { current: null } as RefObject<ScrollSync | null>;
+  const takeProgrammaticScroll = vi.fn((): ScrollSync | null => null);
   const renderCurrentWindow = vi.fn(() => true);
   const getSession = overrides.getSession ?? vi.fn(() => ({}) as DiagramSession);
   return {
     viewport,
     viewportRef,
-    programmaticScrollRef,
+    takeProgrammaticScroll,
     renderCurrentWindow,
     getSession,
     options: {
       getSession,
       renderCurrentWindow,
       viewportRef,
-      programmaticScrollRef,
+      takeProgrammaticScroll,
       zoomScale: 1,
       showGrid: true,
       roadmapOpen: true,
