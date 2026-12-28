@@ -7,15 +7,14 @@
   "complexity": {
     "src/App.tsx::App": 42,
     "src/App.tsx::renderCurrentWindow": 37,
-    "src/App.tsx::handleGlobalKeyDown": 93,
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
     "src/workspace/Toolbar.tsx::Toolbar": 30
   },
   "fanOut": {
-    "src/App.tsx": 34
+    "src/App.tsx": 32
   },
   "hooks": {
-    "src/App.tsx": 46
+    "src/App.tsx": 44
   },
   "layerViolations": []
 }
