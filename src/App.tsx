@@ -6,7 +6,6 @@ import type {
   Footprint,
   OpenSession,
   RenderedPicture,
-  ShapeInput,
   WindowRect,
 } from "./session/diagram-session.ts";
 import { EMPTY_DESCRIPTION } from "./session/diagram-session.ts";
@@ -20,20 +19,13 @@ import type {
 } from "../shared/generate-contract.ts";
 import { useGeneration } from "./generation/use-generation.ts";
 import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "./shortcuts.ts";
-import {
-  buildAnchoredBox,
-  buildCenteredBox,
-  buildCenteredLine,
-  buildDuplicateShape,
-  canDuplicateShape,
-} from "./editing/create-shape.ts";
+import { canDuplicateShape } from "./editing/create-shape.ts";
 import { isAttachableTargetShape } from "./editing/connector-endpoint.ts";
-import { reconcileAddConnectorMode, reconcileEndpointPick } from "./editing/pick-mode.ts";
 import { useConnectorEditing } from "./editing/use-connector-editing.ts";
-import { buildResizeCommand, resizeDeltaForKey } from "./editing/resize-shape.ts";
-import type { ResizeDelta } from "./editing/resize-shape.ts";
-import { buildZOrderCommand, zOrderActionForKey } from "./editing/z-order.ts";
-import type { ZOrderAction } from "./editing/z-order.ts";
+import { useShapeEditing } from "./editing/use-shape-editing.ts";
+import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
+import { resizeDeltaForKey } from "./editing/resize-shape.ts";
+import { zOrderActionForKey } from "./editing/z-order.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
 import {
@@ -61,7 +53,6 @@ import {
 } from "./canvas/rulers.ts";
 import { measureViewport } from "./canvas/measure.ts";
 import type { ViewportMeasurement } from "./canvas/measure.ts";
-import { shapeIdAtCell } from "./canvas/selection.ts";
 import { ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
@@ -73,7 +64,6 @@ import { resolveStartupDraft, useDocumentIo } from "./workspace/use-document-io.
 import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
-import type { MoveBy } from "./workspace/Toolbar.tsx";
 import { NewDiagramDialog } from "./workspace/NewDiagramDialog.tsx";
 import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
 import { EditTextDialog } from "./workspace/EditTextDialog.tsx";
@@ -208,7 +198,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // comment); App only renders through the session it exposes.
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
-  const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
@@ -235,6 +224,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const lastMeasurementRef = useRef<ViewportMeasurement | null>(null);
   const pendingScrollSyncRef = useRef<ScrollSync | null>(null);
   const programmaticScrollRef = useRef<ScrollSync | null>(null);
+  const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
   const pendingRenderRef = useRef<PendingRender | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const rafIsTimeoutRef = useRef<boolean>(false);
@@ -535,6 +525,43 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
+  const clearStarterReplacePending = useCallback((): void => {
+    if (starterReplacePendingRef.current) {
+      starterReplacePendingRef.current = false;
+      setGenerationMode("modify");
+    }
+  }, []);
+
+  const {
+    selectedShapeId,
+    setSelectedShapeId,
+    handleCellPress,
+    settleRecordedStep,
+    findShape,
+    performAddShape,
+    handleMoveShape,
+    handleResizeShape,
+    handleZOrder,
+    handleStrokeChange,
+    handleDeleteShape,
+    handleCellDoubleClick,
+    handleAddBox,
+    handleAddLine,
+    handleRotateLine,
+    handleDuplicate,
+    handleHistoryStep,
+    handleClear,
+  } = useShapeEditing({
+    runUserMutation,
+    getSession,
+    getOutcome: () => lastOutcomeRef.current,
+    renderCurrentWindow: (session, options) => renderCurrentWindow(session, options),
+    snapBack: () => applyOutcome({ ...lastOutcomeRef.current }),
+    showSessionActionError,
+    clearStarterReplacePending,
+    getBridge: () => shapeBridgeRef.current,
+  });
+
   const {
     editingShapeId,
     editingText,
@@ -601,13 +628,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     [cancelConnectorPickMode, cancelEndpointPickMode],
   );
 
-  const clearStarterReplacePending = useCallback((): void => {
-    if (starterReplacePendingRef.current) {
-      starterReplacePendingRef.current = false;
-      setGenerationMode("modify");
-    }
-  }, []);
-
   // Session replacement resets session-scoped UI state (spec 0003): a successful
   // adoption clears the selection and closes any open editor, beside the
   // generation funnel's badge clearing.
@@ -640,6 +660,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       clearStarterReplacePending,
       replaceDiagramSession,
       resetTextEditor,
+      setSelectedShapeId,
     ],
   );
 
@@ -796,6 +817,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       renderCurrentWindow,
       replaceSessionAndClearSelection,
       resetTextEditor,
+      setSelectedShapeId,
       windowSizeForFootprint,
     ],
   );
@@ -806,6 +828,24 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     openSession,
     fetchFn: browserFetch,
     onFlightChange: handleGenerationFlightChange,
+  });
+
+  useLayoutEffect(() => {
+    shapeBridgeRef.current = {
+      resetTextEditor,
+      openTextEditorForBox,
+      clearTelemetryBadge: generation.clearTelemetryBadge,
+      clearGenerationState: generation.clearGenerationState,
+      addConnectorMode,
+      endpointPick,
+      connectorSourceId,
+      setConnectorSourceId,
+      activeEndpointPick,
+      cancelConnectorPickMode,
+      cancelEndpointPickMode,
+      handleConnectorPick,
+      handleEndpointPick,
+    };
   });
 
   const cancelScheduledRender = useCallback((): void => {
@@ -870,10 +910,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
     [getSession, renderCurrentWindow],
   );
-
-  useLayoutEffect(() => {
-    keyDownHandlerRef.current = handleGlobalKeyDown;
-  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1015,316 +1051,92 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     highlightFeedback.activate(horizon);
   }
 
-  // Spec 0008 selection: the press arrives in absolute window coordinates and
-  // the lookup reads the owners of the current rendered window.
-  function handleCellPress(cell: { row: number; column: number }): void {
-    if (addConnectorMode) {
-      handleConnectorPick(cell);
-      return;
-    }
-    if (activeEndpointPick !== null) {
-      handleEndpointPick(cell);
-      return;
-    }
-    const current = lastOutcomeRef.current;
-    setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
-  }
-
   function showSessionActionError(error: unknown): void {
     applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
   }
 
-  // Shared tail of every recorded session mutation: re-render the session into
-  // the current window (origin and scroll preserved), clear the generation
-  // badge, and settle the selection. `"whole"` names no single shape, so the
-  // selection clears; `"follow"` looks up a returned shape id, while `"keep"`
-  // leaves the current selection alone.
-  function describeShapesSafe(session: DiagramSession): readonly DescriptionShape[] | null {
-    try {
-      return session.describe().shapes;
-    } catch {
-      return null;
-    }
-  }
+  const canvasStyle = {
+    "--zoom": String(zoomScale),
+  } as CSSProperties;
+  const renderedWindow = outcome.window;
+  const originX = renderedWindow?.x ?? 0;
+  const originY = renderedWindow?.y ?? 0;
+  const contentMinX = outcome.contentMin.x;
+  const contentMinY = outcome.contentMin.y;
+  const rowCount = outcome.owners.length || renderedWindow?.height || 0;
+  const colCount = outcome.owners[0]?.length ?? renderedWindow?.width ?? 0;
+  const charWidth = outcome.metrics.charWidth;
+  const lineHeight = outcome.metrics.lineHeight;
+  const columnRuler =
+    renderedWindow === null ? null : buildColumnRuler(originX, renderedWindow.width);
+  const rowRuler =
+    renderedWindow === null
+      ? ""
+      : buildRowRulerForRange(
+          originY,
+          renderedWindow.height,
+          contentMinY,
+          contentMinY + outcome.extentCells.height,
+        );
 
-  function settleRecordedStep(
-    session: DiagramSession,
-    touched: number | "whole",
-    selection: "keep" | "follow",
-  ): boolean {
-    if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
-      return false;
-    }
-    persistSessionDraft(session);
-    clearDiagramHash();
-    generation.clearTelemetryBadge();
-    if (addConnectorMode) {
-      const action = reconcileAddConnectorMode(describeShapesSafe(session), connectorSourceId);
-      if (action === "cancel") {
-        cancelConnectorPickMode();
-      } else if (action === "clearSource") {
-        setConnectorSourceId(null);
+  // Undo/redo availability is read from the active session on every render, so
+  // the buttons are disabled exactly when the session reports no history step.
+  // Clear availability, `boxCount`, and selected-shape metadata are derived from
+  // `shapesById` (cached on session-sourced renders) instead of calling
+  // `describe()` in render.
+  const activeSession = getSession();
+  const hasShapes = activeSession !== null && shapesById.size > 0;
+  const clearDisabled = !hasShapes;
+  const copyDisabled = !hasShapes || outcome.picture === null;
+  const deleteDisabled = activeSession === null || selectedShapeId === null;
+  const selectedShape: DescriptionShape | null =
+    activeSession !== null && selectedShapeId !== null
+      ? (shapesById.get(selectedShapeId) ?? null)
+      : null;
+  let boxCount = 0;
+  const attachableTargetIds: number[] = [];
+  if (activeSession !== null) {
+    for (const shape of shapesById.values()) {
+      if (shape.kind === "box") {
+        boxCount += 1;
+      }
+      if (isAttachableTargetShape(shape)) {
+        attachableTargetIds.push(shape.id);
       }
     }
-    if (
-      endpointPick !== null &&
-      reconcileEndpointPick(endpointPick, touched, selection, () => describeShapesSafe(session))
-    ) {
-      cancelEndpointPickMode();
-    }
-    if (touched === "whole") {
-      setSelectedShapeId(null);
-      return true;
-    }
-    if (selection === "keep") {
-      return true;
+  }
+  const editTextDisabled = selectedShape?.kind !== "box";
+  const rotateLineDisabled = selectedShape?.kind !== "line";
+  const addBoxDisabled = activeSession === null;
+  const addLineDisabled = activeSession === null;
+  const addConnectorDisabled = activeSession === null || boxCount < 2;
+  const duplicateDisabled =
+    activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
+  const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
+  let canUndo = false;
+  let canRedo = false;
+  if (activeSession !== null) {
+    try {
+      canUndo = activeSession.canUndo();
+    } catch {
+      canUndo = false;
     }
     try {
-      const present = session.describe().shapes.some((shape) => shape.id === touched);
-      setSelectedShapeId(present ? touched : null);
-    } catch (error) {
-      // The mutation already changed the picture; without a readable
-      // description the returned id cannot be confirmed present, so the
-      // selection clears instead of pointing at a possibly stale shape.
-      setSelectedShapeId(null);
-      showSessionActionError(error);
-    }
-    return true;
-  }
-
-  // A recorded move re-renders the same session into the current window (its
-  // origin and scroll preserved) and clears the generation badge. A `null`
-  // return changed nothing: no re-render, no alert, nothing cleared.
-  function handleMoveShape(by: MoveBy): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "move", id: selectedShapeId, by });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      return;
-    }
-    settleRecordedStep(session, touched, "keep");
-  }
-
-  // A recorded resize re-renders the same session into the current window
-  // (origin and scroll preserved) and clears the generation badge. A `null`
-  // return (e.g. at minimum box or line size) changed nothing: no re-render,
-  // no alert, nothing cleared.
-  function handleResizeShape(by: ResizeDelta): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform(buildResizeCommand(selectedShapeId, by));
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      return;
-    }
-    settleRecordedStep(session, touched, "keep");
-  }
-
-  // A recorded Z-order step re-renders the current window (origin and scroll
-  // preserved), clears the telemetry badge, and keeps the shape selected.
-  // Boundary `null` responses (already at front or back) are silent no-ops.
-  function handleZOrder(action: ZOrderAction): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform(buildZOrderCommand(selectedShapeId, action));
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      return;
-    }
-    settleRecordedStep(session, touched, "keep");
-  }
-
-  function handleStrokeChange(stroke: string): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "setStroke", id: selectedShapeId, stroke });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      // Silent no-op: force a render so the controlled select snaps back to the session value.
-      applyOutcome({ ...lastOutcomeRef.current });
-      return;
-    }
-    settleRecordedStep(session, touched, "keep");
-  }
-
-  function handleDeleteShape(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "remove", id: selectedShapeId });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      return;
-    }
-    resetTextEditor();
-    settleRecordedStep(session, touched, "follow");
-  }
-
-  function findShape(session: DiagramSession, id: number): DescriptionShape | null {
-    try {
-      return session.describe().shapes.find((shape) => shape.id === id) ?? null;
-    } catch (error) {
-      showSessionActionError(error);
-      return null;
+      canRedo = activeSession.canRedo();
+    } catch {
+      canRedo = false;
     }
   }
 
-  function handleCellDoubleClick(cell: { row: number; column: number }): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (addConnectorMode || activeEndpointPick !== null) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const current = lastOutcomeRef.current;
-    const shapeId = shapeIdAtCell(current.owners, current.window, cell);
-    if (shapeId === null) {
-      return;
-    }
-    const shape = findShape(session, shapeId);
-    if (shape === null || shape.kind !== "box") {
-      return;
-    }
-    setSelectedShapeId(shapeId);
-    openTextEditorForBox(shape);
-  }
-
-  function performAddShape(session: DiagramSession, shape: ShapeInput): boolean {
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "add", shape });
-    } catch (error) {
-      showSessionActionError(error);
-      return false;
-    }
-    if (touched === null) {
-      return false;
-    }
-    settleRecordedStep(session, touched, "follow");
-    return true;
-  }
-
-  function handleAddBox(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const window = lastOutcomeRef.current.window ?? { x: 0, y: 0, width: 0, height: 0 };
-    const selected = selectedShapeId === null ? null : findShape(session, selectedShapeId);
-    const shape = selected?.kind === "box" ? buildAnchoredBox(selected) : buildCenteredBox(window);
-    performAddShape(session, shape);
-  }
-
-  function handleAddLine(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    cancelConnectorPickMode();
-    cancelEndpointPickMode();
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const window = lastOutcomeRef.current.window ?? { x: 0, y: 0, width: 0, height: 0 };
-    performAddShape(session, buildCenteredLine(window));
-  }
-
-  function handleRotateLine(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    const shape = findShape(session, selectedShapeId);
-    if (shape === null || shape.kind !== "line") {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "rotateLine", id: selectedShapeId });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      return;
-    }
-    settleRecordedStep(session, touched, "keep");
-  }
-
-  function handleDuplicate(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    const shape = findShape(session, selectedShapeId);
-    if (shape === null || !canDuplicateShape(shape)) {
-      return;
-    }
-    performAddShape(session, buildDuplicateShape(shape));
-  }
+  const ownersSummary =
+    outcome.picture !== null && renderedWindow !== null
+      ? {
+          rows: outcome.owners.length,
+          columns: outcome.owners[0]?.length ?? 0,
+          originX: renderedWindow.x,
+          originY: renderedWindow.y,
+        }
+      : null;
 
   function handleGlobalKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
@@ -1511,146 +1323,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
     }
   }
-
-  function handleHistoryStep(kind: "undo" | "redo"): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = kind === "undo" ? session.undo() : session.redo();
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      setSelectedShapeId(null);
-      resetTextEditor();
-      cancelEndpointPickMode();
-      return;
-    }
-    resetTextEditor();
-    settleRecordedStep(session, touched, "follow");
-  }
-
-  // Clear is one recorded whole-diagram step: a successful answer re-renders
-  // the emptied session in the current window, clears the selection, badge and
-  // alert; `null` (empty diagram) and a throw change nothing.
-  function handleClear(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "clear" });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (touched === null) {
-      return;
-    }
-    resetTextEditor();
-    settleRecordedStep(session, touched, "follow");
-    cancelConnectorPickMode();
-    cancelEndpointPickMode();
-    clearStarterReplacePending();
-    // A successful clear clears the generation badge and alert even when the
-    // post-clear re-render fails and surfaces its own error.
-    generation.clearGenerationState();
-  }
-
-  const canvasStyle = {
-    "--zoom": String(zoomScale),
-  } as CSSProperties;
-  const renderedWindow = outcome.window;
-  const originX = renderedWindow?.x ?? 0;
-  const originY = renderedWindow?.y ?? 0;
-  const contentMinX = outcome.contentMin.x;
-  const contentMinY = outcome.contentMin.y;
-  const rowCount = outcome.owners.length || renderedWindow?.height || 0;
-  const colCount = outcome.owners[0]?.length ?? renderedWindow?.width ?? 0;
-  const charWidth = outcome.metrics.charWidth;
-  const lineHeight = outcome.metrics.lineHeight;
-  const columnRuler =
-    renderedWindow === null ? null : buildColumnRuler(originX, renderedWindow.width);
-  const rowRuler =
-    renderedWindow === null
-      ? ""
-      : buildRowRulerForRange(
-          originY,
-          renderedWindow.height,
-          contentMinY,
-          contentMinY + outcome.extentCells.height,
-        );
-
-  // Undo/redo availability is read from the active session on every render, so
-  // the buttons are disabled exactly when the session reports no history step.
-  // Clear availability, `boxCount`, and selected-shape metadata are derived from
-  // `shapesById` (cached on session-sourced renders) instead of calling
-  // `describe()` in render.
-  const activeSession = getSession();
-  const hasShapes = activeSession !== null && shapesById.size > 0;
-  const clearDisabled = !hasShapes;
-  const copyDisabled = !hasShapes || outcome.picture === null;
-  const deleteDisabled = activeSession === null || selectedShapeId === null;
-  const selectedShape: DescriptionShape | null =
-    activeSession !== null && selectedShapeId !== null
-      ? (shapesById.get(selectedShapeId) ?? null)
-      : null;
-  let boxCount = 0;
-  const attachableTargetIds: number[] = [];
-  if (activeSession !== null) {
-    for (const shape of shapesById.values()) {
-      if (shape.kind === "box") {
-        boxCount += 1;
-      }
-      if (isAttachableTargetShape(shape)) {
-        attachableTargetIds.push(shape.id);
-      }
-    }
-  }
-  const editTextDisabled = selectedShape?.kind !== "box";
-  const rotateLineDisabled = selectedShape?.kind !== "line";
-  const addBoxDisabled = activeSession === null;
-  const addLineDisabled = activeSession === null;
-  const addConnectorDisabled = activeSession === null || boxCount < 2;
-  const duplicateDisabled =
-    activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
-  const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
-  let canUndo = false;
-  let canRedo = false;
-  if (activeSession !== null) {
-    try {
-      canUndo = activeSession.canUndo();
-    } catch {
-      canUndo = false;
-    }
-    try {
-      canRedo = activeSession.canRedo();
-    } catch {
-      canRedo = false;
-    }
-  }
-
-  const ownersSummary =
-    outcome.picture !== null && renderedWindow !== null
-      ? {
-          rows: outcome.owners.length,
-          columns: outcome.owners[0]?.length ?? 0,
-          originX: renderedWindow.x,
-          originY: renderedWindow.y,
-        }
-      : null;
-
+  useLayoutEffect(() => {
+    keyDownHandlerRef.current = handleGlobalKeyDown;
+  });
   return (
     <>
       <div className="studio-shell" inert={newDiagramModalOpen ? true : undefined}>
