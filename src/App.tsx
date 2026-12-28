@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import type {
   DescriptionShape,
   DiagramSession,
   Footprint,
   OpenSession,
-  RenderedPicture,
-  WindowRect,
 } from "./session/diagram-session.ts";
-import { EMPTY_DESCRIPTION } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
-import { useDiagramSession } from "./session/use-diagram-session.ts";
 import { persistSessionDraft, removeDiagramDraft } from "./session/diagram-storage.ts";
 import type {
   GenerationMode,
@@ -26,31 +22,9 @@ import { useGlobalShortcuts } from "./workspace/use-global-shortcuts.ts";
 import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
 import { importCandidate, replaceWithCandidate } from "./generation/apply.ts";
 import { autoScrollOriginFor } from "./generation/auto-scroll.ts";
-import {
-  clampOrigin,
-  contentMinFor,
-  extentCellsFor,
-  farFor,
-  originForScroll,
-  scrollForOrigin,
-  scrollableSizePxFor,
-  windowSizeFor,
-} from "./canvas/geometry.ts";
-import type {
-  CellExtent,
-  CellMetrics,
-  CellOrigin,
-  ScrollableSizePx,
-  WindowSize,
-} from "./canvas/geometry.ts";
-import {
-  buildColumnRuler,
-  buildRowRulerForRange,
-  rowRulerDigitsForRange,
-  rulerYWidthForDigits,
-} from "./canvas/rulers.ts";
-import { measureViewport } from "./canvas/measure.ts";
-import type { ViewportMeasurement } from "./canvas/measure.ts";
+import type { CellOrigin } from "./canvas/geometry.ts";
+import { buildColumnRuler, buildRowRulerForRange } from "./canvas/rulers.ts";
+import { useViewportRenderer } from "./canvas/use-viewport-renderer.ts";
 import { ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
 import { StatusBar } from "./workspace/StatusBar.tsx";
@@ -67,112 +41,10 @@ import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
 import { EditTextDialog } from "./workspace/EditTextDialog.tsx";
 import { useEditTextDialog } from "./workspace/use-edit-text-dialog.ts";
 
-type RenderSource = "scroll" | "resize" | "session";
-
-const EMPTY_SHAPES_BY_ID: ReadonlyMap<number, DescriptionShape> = new Map();
-
-interface RenderOutcome {
-  picture: RenderedPicture | null;
-  error: string | null;
-  // `owners[row][column]` is the id of the shape that decided that cell of the current window,
-  // kept as delivered for the increments that interact with the drawing. Empty cells are `null`.
-  owners: RenderedPicture["owners"];
-  window: WindowRect | null;
-  contentMin: CellOrigin;
-  extentCells: CellExtent;
-  scrollableSizePx: ScrollableSizePx;
-  metrics: CellMetrics;
-  rulerWidth: number;
-}
-
-interface LastRender {
-  session: DiagramSession;
-  window: WindowRect;
-  extentCells: CellExtent;
-  footprint: Footprint | null;
-}
-
-function sameFootprint(a: Footprint | null, b: Footprint | null): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (a === null || b === null) {
-    return false;
-  }
-  return a.min.x === b.min.x && a.min.y === b.min.y && a.max.x === b.max.x && a.max.y === b.max.y;
-}
-
-interface PendingRender {
-  source: RenderSource;
-  resetOrigin: boolean;
-  scrollObserved: boolean;
-}
-
 interface ReplacementOptions {
   clearHash: boolean;
   clearAlert: boolean;
   persist: boolean;
-}
-
-interface ScrollSync {
-  left: number;
-  top: number;
-}
-
-function emptyOutcome(): RenderOutcome {
-  return {
-    picture: null,
-    error: null,
-    owners: [],
-    window: null,
-    contentMin: { x: 0, y: 0 },
-    extentCells: { width: 0, height: 0 },
-    scrollableSizePx: { width: 0, height: 0 },
-    metrics: { charWidth: 0, lineHeight: 0 },
-    rulerWidth: 0,
-  };
-}
-
-function outcomeReducer(_current: RenderOutcome, next: RenderOutcome): RenderOutcome {
-  return next;
-}
-
-function sameWindow(a: WindowRect | null, b: WindowRect | null): boolean {
-  if (a === null || b === null) {
-    return a === b;
-  }
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-}
-
-function sameMeasurement(a: ViewportMeasurement, b: ViewportMeasurement): boolean {
-  return (
-    a.viewportWidth === b.viewportWidth &&
-    a.viewportHeight === b.viewportHeight &&
-    a.charWidth === b.charWidth &&
-    a.lineHeight === b.lineHeight &&
-    a.paddingX === b.paddingX &&
-    a.paddingY === b.paddingY &&
-    a.rulerHeight === b.rulerHeight &&
-    a.rootFontSize === b.rootFontSize
-  );
-}
-
-function outcomeDiffers(a: RenderOutcome, b: RenderOutcome): boolean {
-  return (
-    a.picture !== b.picture ||
-    a.error !== b.error ||
-    a.owners !== b.owners ||
-    !sameWindow(a.window, b.window) ||
-    a.contentMin.x !== b.contentMin.x ||
-    a.contentMin.y !== b.contentMin.y ||
-    a.extentCells.width !== b.extentCells.width ||
-    a.extentCells.height !== b.extentCells.height ||
-    a.scrollableSizePx.width !== b.scrollableSizePx.width ||
-    a.scrollableSizePx.height !== b.scrollableSizePx.height ||
-    a.metrics.charWidth !== b.metrics.charWidth ||
-    a.metrics.lineHeight !== b.metrics.lineHeight ||
-    a.rulerWidth !== b.rulerWidth
-  );
 }
 
 const browserFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
@@ -184,12 +56,6 @@ export interface AppProps {
 }
 
 export default function App({ openSession = openWasmSession }: AppProps = {}): ReactElement {
-  // The session lifecycle itself is owned by useDiagramSession below (see its module
-  // comment); App only renders through the session it exposes.
-  const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
-  const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
-  const [shapesById, setShapesById] =
-    useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
@@ -203,29 +69,35 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [startupDraft] = useState<string | null>(resolveStartupDraft);
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
-  const viewportRef = useRef<HTMLElement | null>(null);
-  const probeRef = useRef<HTMLDivElement | null>(null);
-  const rulerXRef = useRef<HTMLDivElement | null>(null);
-  const rulerYRef = useRef<HTMLDivElement | null>(null);
-  const originRef = useRef<CellOrigin>({ x: 0, y: 0 });
-  const pendingAdoptionOriginRef = useRef<CellOrigin | null>(null);
-  const lastRenderRef = useRef<LastRender | null>(null);
-  const lastMeasurementRef = useRef<ViewportMeasurement | null>(null);
-  const pendingScrollSyncRef = useRef<ScrollSync | null>(null);
-  const programmaticScrollRef = useRef<ScrollSync | null>(null);
   const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
-  const pendingRenderRef = useRef<PendingRender | null>(null);
-  const rafIdRef = useRef<number | null>(null);
-  const rafIsTimeoutRef = useRef<boolean>(false);
 
   const zoomPercent = ZOOM_LEVELS[zoomIndex] ?? 100;
   const zoomScale = zoomPercent / 100;
-  const zoomScaleRef = useRef<number>(zoomScale);
-  const showGridRef = useRef<boolean>(showGrid);
-  const resizeTriggerRef = useRef<{ zoomScale: number; showGrid: boolean; roadmapOpen: boolean }>({
+
+  const {
+    viewportRef,
+    probeRef,
+    rulerXRef,
+    rulerYRef,
+    outcome,
+    shapesById,
+    getSession,
+    replaceSession: replaceDiagramSession,
+    isMounted,
+    getOutcome,
+    applyOutcome,
+    setError,
+    renderCurrentWindow,
+    windowSizeForFootprint,
+    currentOriginForAutoScroll,
+    setPendingAdoptionOrigin,
+  } = useViewportRenderer({
+    openSession,
+    startupDraft,
     zoomScale,
     showGrid,
     roadmapOpen,
+    onInitialRejected: removeDiagramDraft,
   });
 
   // Spec 0029: one central gate for every user-initiated mutation. The synchronous ref blocks
@@ -237,282 +109,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     action?.();
     return true;
   }, []);
-
-  const applyOutcome = useCallback((next: RenderOutcome): void => {
-    lastOutcomeRef.current = next;
-    dispatchOutcome(next);
-  }, []);
-
-  function setError(error: string | null): void {
-    applyOutcome({ ...lastOutcomeRef.current, error });
-  }
-
-  const measureCurrentViewport = useCallback((): ViewportMeasurement => {
-    const viewportEl = viewportRef.current;
-    if (viewportEl === null) {
-      return {
-        viewportWidth: 0,
-        viewportHeight: 0,
-        charWidth: 13 * zoomScaleRef.current * 0.6,
-        lineHeight: 13 * zoomScaleRef.current * 1.15,
-        paddingX: 0,
-        paddingY: 0,
-        rulerHeight: 0,
-        rootFontSize: 16,
-      };
-    }
-    return measureViewport({
-      viewportEl,
-      probeEl: probeRef.current,
-      rulerXEl: rulerXRef.current,
-      showGrid: showGridRef.current,
-      zoomScale: zoomScaleRef.current,
-    });
-  }, []);
-
-  const applyScrollSyncNow = useCallback((sync: ScrollSync | null): void => {
-    if (sync === null) {
-      return;
-    }
-    const viewport = viewportRef.current;
-    if (viewport === null) {
-      return;
-    }
-    const changed = viewport.scrollLeft !== sync.left || viewport.scrollTop !== sync.top;
-    viewport.scrollLeft = sync.left;
-    viewport.scrollTop = sync.top;
-    // Browsers may round fractional scroll offsets; ignore the scroll event this write causes so
-    // the next scroll-derived origin does not land one cell off.
-    programmaticScrollRef.current = changed ? sync : null;
-  }, []);
-
-  // Single internal entry point for every render flow: opening, session replacement, generation,
-  // scroll, resize, zoom, drawer and grid/rulers toggle all go through it.
-  const renderCurrentWindow = useCallback(
-    (
-      session: DiagramSession,
-      options: {
-        source: RenderSource;
-        resetOrigin: boolean;
-        scrollObserved?: boolean;
-        targetOrigin?: CellOrigin;
-      },
-    ): boolean => {
-      const { source, resetOrigin, scrollObserved = false } = options;
-      const measurement = measureCurrentViewport();
-      lastMeasurementRef.current = measurement;
-      const {
-        viewportWidth,
-        viewportHeight,
-        charWidth,
-        lineHeight,
-        paddingX,
-        paddingY,
-        rulerHeight,
-        rootFontSize,
-      } = measurement;
-
-      let footprint: Footprint | null;
-      try {
-        footprint = session.footprint();
-      } catch (error) {
-        applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
-        return false;
-      }
-
-      const contentMin = contentMinFor(footprint);
-      // The row-ruler width only affects the available width; derive it from the signed row
-      // range and the current cell metrics so the measurement never reads the previous painted
-      // ruler width.
-      const provisionalWindowSize = windowSizeFor({
-        viewportWidth,
-        viewportHeight,
-        charWidth,
-        lineHeight,
-        paddingX,
-        paddingY,
-        rulerWidth: 0,
-        rulerHeight,
-      });
-      const provisionalFar = farFor(footprint, provisionalWindowSize);
-      const provisionalDigits = rowRulerDigitsForRange(contentMin.y, provisionalFar.height);
-      const rulerWidth = showGridRef.current
-        ? rulerYWidthForDigits(provisionalDigits, charWidth, rootFontSize)
-        : 0;
-      const windowSize = windowSizeFor({
-        viewportWidth,
-        viewportHeight,
-        charWidth,
-        lineHeight,
-        paddingX,
-        paddingY,
-        rulerWidth,
-        rulerHeight,
-      });
-      const extentCells = extentCellsFor(footprint, windowSize);
-      const scrollableSizePx = scrollableSizePxFor({
-        viewportWidth,
-        viewportHeight,
-        rulerWidth,
-        rulerHeight,
-        paddingX,
-        paddingY,
-        charWidth,
-        lineHeight,
-        footprint,
-      });
-      const viewport = viewportRef.current;
-      const scrollLeft = viewport?.scrollLeft ?? 0;
-      const scrollTop = viewport?.scrollTop ?? 0;
-      const previousOrigin = originRef.current;
-
-      let origin: CellOrigin;
-      if (source === "scroll" || (source === "resize" && scrollObserved)) {
-        origin = originForScroll({
-          scrollLeft,
-          scrollTop,
-          charWidth,
-          lineHeight,
-          extentCells,
-          windowSize,
-          contentMin,
-        });
-      } else if (options.targetOrigin !== undefined) {
-        origin = clampOrigin(options.targetOrigin, extentCells, windowSize, contentMin);
-      } else if (source === "session" && resetOrigin) {
-        origin = { x: 0, y: 0 };
-      } else {
-        origin = clampOrigin(originRef.current, extentCells, windowSize, contentMin);
-      }
-
-      const windowRect: WindowRect = {
-        x: origin.x,
-        y: origin.y,
-        width: windowSize.width,
-        height: windowSize.height,
-      };
-      const metrics: CellMetrics = { charWidth, lineHeight };
-      const previous = lastOutcomeRef.current;
-      const lastRender = lastRenderRef.current;
-      const sameLastWindow =
-        lastRender !== null &&
-        lastRender.session === session &&
-        lastRender.window.x === windowRect.x &&
-        lastRender.window.y === windowRect.y &&
-        lastRender.window.width === windowRect.width &&
-        lastRender.window.height === windowRect.height &&
-        lastRender.extentCells.width === extentCells.width &&
-        lastRender.extentCells.height === extentCells.height &&
-        sameFootprint(lastRender.footprint, footprint);
-      // A session-sourced render follows a session replacement or, in spec 0008, a mutation of the
-      // same session. Never deduplicate it even when its footprint and window are unchanged.
-      const canDeduplicate = source !== "session" && sameLastWindow && previous.error === null;
-
-      let nextOutcome: RenderOutcome;
-      if (canDeduplicate) {
-        nextOutcome = {
-          picture: previous.picture,
-          owners: previous.owners,
-          error: null,
-          window: windowRect,
-          contentMin,
-          extentCells,
-          scrollableSizePx,
-          metrics,
-          rulerWidth,
-        };
-      } else {
-        let picture: RenderedPicture;
-        try {
-          picture = session.render(windowRect);
-        } catch (error) {
-          applyOutcome({ ...previous, error: String(error) });
-          return false;
-        }
-        nextOutcome = {
-          picture,
-          owners: picture.owners,
-          error: null,
-          window: windowRect,
-          contentMin,
-          extentCells,
-          scrollableSizePx,
-          metrics,
-          rulerWidth,
-        };
-        lastRenderRef.current = { session, window: windowRect, extentCells, footprint };
-      }
-
-      let scrollSync: ScrollSync | null = null;
-      if (source === "session" && resetOrigin) {
-        scrollSync = scrollForOrigin(origin, contentMin, metrics);
-      } else if (source === "resize") {
-        scrollSync = scrollForOrigin(origin, contentMin, metrics);
-      } else if (source === "session") {
-        const contentMinChanged =
-          previous.contentMin.x !== contentMin.x || previous.contentMin.y !== contentMin.y;
-        if (origin.x !== previousOrigin.x || origin.y !== previousOrigin.y || contentMinChanged) {
-          scrollSync = scrollForOrigin(origin, contentMin, metrics);
-        }
-      }
-
-      originRef.current = origin;
-      if (source === "session") {
-        try {
-          const nextShapes = new Map<number, DescriptionShape>();
-          for (const shape of session.describe().shapes) {
-            nextShapes.set(shape.id, shape);
-          }
-          setShapesById(nextShapes);
-        } catch {
-          setShapesById(EMPTY_SHAPES_BY_ID);
-        }
-      }
-      const changed = outcomeDiffers(previous, nextOutcome);
-      if (changed) {
-        if (scrollSync !== null) {
-          pendingScrollSyncRef.current = scrollSync;
-        }
-        applyOutcome(nextOutcome);
-      } else if (scrollSync !== null) {
-        applyScrollSyncNow(scrollSync);
-      }
-      return true;
-    },
-    [applyOutcome, applyScrollSyncNow, measureCurrentViewport],
-  );
-
-  const {
-    getSession,
-    replaceSession: replaceDiagramSession,
-    isMounted,
-  } = useDiagramSession({
-    initial: startupDraft ?? EMPTY_DESCRIPTION,
-    initialFallback: startupDraft !== null ? EMPTY_DESCRIPTION : undefined,
-    openSession,
-    renderSession: (session) => {
-      const targetOrigin = pendingAdoptionOriginRef.current;
-      pendingAdoptionOriginRef.current = null;
-      return renderCurrentWindow(session, {
-        source: "session",
-        resetOrigin: true,
-        ...(targetOrigin !== null ? { targetOrigin } : {}),
-      });
-    },
-    onOpenError: (message) => {
-      setShapesById(EMPTY_SHAPES_BY_ID);
-      applyOutcome({ ...emptyOutcome(), error: message });
-    },
-    onInitialRejected: () => {
-      removeDiagramDraft();
-    },
-    onCleanup: () => {
-      lastRenderRef.current = null;
-      pendingScrollSyncRef.current = null;
-      programmaticScrollRef.current = null;
-      pendingAdoptionOriginRef.current = null;
-    },
-  });
 
   const clearStarterReplacePending = useCallback((): void => {
     if (starterReplacePendingRef.current) {
@@ -543,9 +139,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   } = useShapeEditing({
     runUserMutation,
     getSession,
-    getOutcome: () => lastOutcomeRef.current,
+    getOutcome,
     renderCurrentWindow: (session, options) => renderCurrentWindow(session, options),
-    snapBack: () => applyOutcome({ ...lastOutcomeRef.current }),
+    snapBack: () => applyOutcome({ ...getOutcome() }),
     showSessionActionError,
     clearStarterReplacePending,
     getBridge: () => shapeBridgeRef.current,
@@ -594,12 +190,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     runUserMutation,
     getSession,
     selectedShapeId,
-    getOutcome: () => lastOutcomeRef.current,
+    getOutcome,
     findShape,
     performAddShape,
     settleRecordedStep,
     showSessionActionError,
-    snapBack: () => applyOutcome({ ...lastOutcomeRef.current }),
+    snapBack: () => applyOutcome({ ...getOutcome() }),
     resyncSession: (session) => {
       renderCurrentWindow(session, { source: "session", resetOrigin: false });
     },
@@ -622,7 +218,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // generation funnel's badge clearing.
   const replaceSessionAndClearSelection = useCallback(
     (next: DiagramSession, options: ReplacementOptions): boolean => {
-      const previousError = lastOutcomeRef.current.error;
+      const previousError = getOutcome().error;
       const adopted = replaceDiagramSession(next);
       if (adopted) {
         setSelectedShapeId(null);
@@ -637,7 +233,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           persistSessionDraft(next);
         }
         if (!options.clearAlert && previousError !== null) {
-          applyOutcome({ ...lastOutcomeRef.current, error: previousError });
+          applyOutcome({ ...getOutcome(), error: previousError });
         }
       }
       return adopted;
@@ -647,45 +243,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       cancelConnectorPickMode,
       cancelEndpointPickMode,
       clearStarterReplacePending,
+      getOutcome,
       replaceDiagramSession,
       resetTextEditor,
       setSelectedShapeId,
     ],
-  );
-
-  // 0031: derive the visible window size for a footprint the same way renderCurrentWindow does,
-  // including the ruler width implied by that footprint's signed row range.
-  const windowSizeForFootprint = useCallback(
-    (footprint: Footprint): WindowSize => {
-      const measurement = measureCurrentViewport();
-      const contentMin = contentMinFor(footprint);
-      const provisionalWindowSize = windowSizeFor({
-        viewportWidth: measurement.viewportWidth,
-        viewportHeight: measurement.viewportHeight,
-        charWidth: measurement.charWidth,
-        lineHeight: measurement.lineHeight,
-        paddingX: measurement.paddingX,
-        paddingY: measurement.paddingY,
-        rulerWidth: 0,
-        rulerHeight: measurement.rulerHeight,
-      });
-      const provisionalFar = farFor(footprint, provisionalWindowSize);
-      const digits = rowRulerDigitsForRange(contentMin.y, provisionalFar.height);
-      const rulerWidth = showGridRef.current
-        ? rulerYWidthForDigits(digits, measurement.charWidth, measurement.rootFontSize)
-        : 0;
-      return windowSizeFor({
-        viewportWidth: measurement.viewportWidth,
-        viewportHeight: measurement.viewportHeight,
-        charWidth: measurement.charWidth,
-        lineHeight: measurement.lineHeight,
-        paddingX: measurement.paddingX,
-        paddingY: measurement.paddingY,
-        rulerWidth,
-        rulerHeight: measurement.rulerHeight,
-      });
-    },
-    [measureCurrentViewport],
   );
 
   // 0031-A4: when there is no live session, compute the auto-scroll target from the
@@ -702,16 +264,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       if (footprint === null) {
         return null;
       }
-      const currentWindow = lastOutcomeRef.current.window;
-      const origin: CellOrigin =
-        currentWindow !== null ? { x: currentWindow.x, y: currentWindow.y } : originRef.current;
+      const origin = currentOriginForAutoScroll();
       return autoScrollOriginFor({
         footprint,
         window: windowSizeForFootprint(footprint),
         origin,
       });
     },
-    [windowSizeForFootprint],
+    [currentOriginForAutoScroll, windowSizeForFootprint],
   );
 
   // Spec 0013: a validated candidate mutates the live session as undoable steps
@@ -723,7 +283,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       const session = getSession();
       if (session === null) {
         const shouldResetStarterMode = starterReplacePendingRef.current;
-        pendingAdoptionOriginRef.current = autoScrollTargetForAdoption(candidate);
+        setPendingAdoptionOrigin(autoScrollTargetForAdoption(candidate));
         try {
           const adopted = replaceSessionAndClearSelection(candidate, {
             clearHash: true,
@@ -735,7 +295,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           }
           return adopted;
         } finally {
-          pendingAdoptionOriginRef.current = null;
+          setPendingAdoptionOrigin(null);
         }
       }
       // 0031: capture the accepted candidate's footprint before import consumes it. The
@@ -758,13 +318,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         // no clear ran. Render whatever the session holds now and show the
         // error as an alert.
         renderCurrentWindow(session, { source: "session", resetOrigin: false });
-        applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+        applyOutcome({ ...getOutcome(), error: String(error) });
         return false;
       }
       let targetOrigin: CellOrigin | undefined;
       try {
         const resultFootprint = session.footprint();
-        const currentWindow = lastOutcomeRef.current.window;
+        const currentWindow = getOutcome().window;
         if (candidateFootprint !== null && resultFootprint !== null && currentWindow !== null) {
           targetOrigin = autoScrollOriginFor({
             footprint: candidateFootprint,
@@ -802,10 +362,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       autoScrollTargetForAdoption,
       cancelConnectorPickMode,
       cancelEndpointPickMode,
+      getOutcome,
       getSession,
       renderCurrentWindow,
       replaceSessionAndClearSelection,
       resetTextEditor,
+      setPendingAdoptionOrigin,
       setSelectedShapeId,
       windowSizeForFootprint,
     ],
@@ -837,150 +399,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     };
   });
 
-  const cancelScheduledRender = useCallback((): void => {
-    if (rafIdRef.current === null) {
-      return;
-    }
-    if (rafIsTimeoutRef.current) {
-      window.clearTimeout(rafIdRef.current);
-    } else if (typeof cancelAnimationFrame === "function") {
-      cancelAnimationFrame(rafIdRef.current);
-    }
-    rafIdRef.current = null;
-    rafIsTimeoutRef.current = false;
-    pendingRenderRef.current = null;
-  }, []);
-
-  const scheduleRender = useCallback(
-    (source: RenderSource, resetOrigin: boolean): void => {
-      const existing = pendingRenderRef.current;
-      if (source === "scroll") {
-        // Remember that a scroll happened in this frame; a pending resize keeps priority but
-        // derives its preserved origin cell from the scroll position instead of a stale cell.
-        pendingRenderRef.current =
-          existing === null
-            ? { source: "scroll", resetOrigin: false, scrollObserved: true }
-            : { ...existing, scrollObserved: true };
-      } else {
-        pendingRenderRef.current = {
-          source,
-          resetOrigin,
-          scrollObserved: existing?.scrollObserved ?? false,
-        };
-      }
-      if (rafIdRef.current !== null) {
-        return;
-      }
-      const run = (): void => {
-        rafIdRef.current = null;
-        rafIsTimeoutRef.current = false;
-        const pending = pendingRenderRef.current;
-        pendingRenderRef.current = null;
-        if (pending === null) {
-          return;
-        }
-        const session = getSession();
-        if (session === null) {
-          return;
-        }
-        renderCurrentWindow(session, {
-          source: pending.source,
-          resetOrigin: pending.resetOrigin,
-          scrollObserved: pending.scrollObserved,
-        });
-      };
-      if (typeof requestAnimationFrame === "function") {
-        rafIdRef.current = requestAnimationFrame(run);
-        rafIsTimeoutRef.current = false;
-      } else {
-        rafIdRef.current = window.setTimeout(run, 0);
-        rafIsTimeoutRef.current = true;
-      }
-    },
-    [getSession, renderCurrentWindow],
-  );
-
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (viewport === null) {
-      return;
-    }
-    const onScroll = (): void => {
-      const expected = programmaticScrollRef.current;
-      if (expected !== null) {
-        programmaticScrollRef.current = null;
-        if (
-          Math.abs(viewport.scrollLeft - expected.left) < 1 &&
-          Math.abs(viewport.scrollTop - expected.top) < 1
-        ) {
-          return;
-        }
-      }
-      scheduleRender("scroll", false);
-    };
-    viewport.addEventListener("scroll", onScroll, { passive: true });
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      observer = new ResizeObserver(() => {
-        scheduleRender("resize", false);
-      });
-      observer.observe(viewport);
-    }
-    return () => {
-      viewport.removeEventListener("scroll", onScroll);
-      observer?.disconnect();
-      cancelScheduledRender();
-    };
-  }, [cancelScheduledRender, scheduleRender]);
-
-  useLayoutEffect(() => {
-    zoomScaleRef.current = zoomScale;
-    showGridRef.current = showGrid;
-  }, [zoomScale, showGrid]);
-
-  useEffect(() => {
-    const previous = resizeTriggerRef.current;
-    if (
-      previous.zoomScale === zoomScale &&
-      previous.showGrid === showGrid &&
-      previous.roadmapOpen === roadmapOpen
-    ) {
-      return;
-    }
-    resizeTriggerRef.current = { zoomScale, showGrid, roadmapOpen };
-    scheduleRender("resize", false);
-  }, [zoomScale, showGrid, roadmapOpen, scheduleRender]);
-
-  // Applies the pixel scroll after React commits the new scrollable content size, so the browser
-  // cannot clamp the position against the previous, smaller spacer while zooming in.
-  useLayoutEffect(() => {
-    const pending = pendingScrollSyncRef.current;
-    if (pending === null) {
-      return;
-    }
-    pendingScrollSyncRef.current = null;
-    applyScrollSyncNow(pending);
-  });
-
-  // On the first commit with a picture the rulers mount after the initial measure; re-settle the
-  // measurement once (`useLayoutEffect`) when that changes the measured rect.
-  const hasPicture = outcome.picture !== null;
-  useLayoutEffect(() => {
-    if (!hasPicture) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const measurement = measureCurrentViewport();
-    const last = lastMeasurementRef.current;
-    if (last !== null && sameMeasurement(last, measurement)) {
-      return;
-    }
-    renderCurrentWindow(session, { source: "resize", resetOrigin: false });
-  }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
-
   const {
     open: newDiagramModalOpen,
     cancelRef: newDiagramCancelRef,
@@ -1001,7 +419,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     isMounted,
     runUserMutation,
     replaceSessionAndClearSelection,
-    getLastError: () => lastOutcomeRef.current.error,
+    getLastError: () => getOutcome().error,
     setError,
     clearGenerationState: generation.clearGenerationState,
     onCloseNewDiagramModal: () => {
@@ -1031,7 +449,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   }
 
   function showSessionActionError(error: unknown): void {
-    applyOutcome({ ...lastOutcomeRef.current, error: String(error) });
+    applyOutcome({ ...getOutcome(), error: String(error) });
   }
 
   const canvasStyle = {

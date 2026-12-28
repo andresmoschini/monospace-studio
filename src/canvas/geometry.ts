@@ -25,6 +25,17 @@ export interface CellMetrics {
   lineHeight: number;
 }
 
+export interface ViewportMeasurement {
+  viewportWidth: number;
+  viewportHeight: number;
+  charWidth: number;
+  lineHeight: number;
+  paddingX: number;
+  paddingY: number;
+  rulerHeight: number;
+  rootFontSize: number;
+}
+
 export interface WindowSizeInput {
   viewportWidth: number;
   viewportHeight: number;
