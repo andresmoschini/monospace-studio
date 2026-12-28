@@ -25,6 +25,7 @@ safecrlf
 Shipmas
 submode
 submodes
+taskkill
 undoable
 unopenable
 unparseable
