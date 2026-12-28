@@ -15,6 +15,7 @@ const PURE_MODULES = [
   "src/editing/connector-commands.ts",
   "src/editing/connector-endpoint.ts",
   "src/editing/create-shape.ts",
+  "src/editing/pick-mode.ts",
   "src/editing/resize-shape.ts",
   "src/editing/z-order.ts",
   "src/generation/auto-scroll.ts",

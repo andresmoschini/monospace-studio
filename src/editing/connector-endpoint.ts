@@ -14,6 +14,13 @@ import type {
 // live in `workspace/connector-endpoint-options.ts`, which imports down from here; nothing in
 // `editing/` imports `workspace/`.
 
+export type EndpointPickMode = "attach" | "retarget";
+
+export interface ActiveEndpointPick {
+  end: ConnectorEnd;
+  mode: EndpointPickMode;
+}
+
 export type ConnectorEndpoint = DescriptionConnectorShape["from"];
 export type ConnectorAnchor = Anchor;
 export type ConnectorDelta = Delta;

@@ -7,11 +7,13 @@ import {
   endpointOffset,
   endpointOut,
   isSingleGrapheme,
+  type ActiveEndpointPick,
   type ConnectorAnchor,
   type ConnectorDelta,
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
+  type EndpointPickMode,
 } from "../editing/connector-endpoint.ts";
 import {
   ANCHOR_OPTIONS,
@@ -21,12 +23,7 @@ import {
   tipValueForTerminal,
 } from "./connector-endpoint-options.ts";
 
-export type EndpointPickMode = "attach" | "retarget";
-
-export interface ActiveEndpointPick {
-  end: ConnectorEnd;
-  mode: EndpointPickMode;
-}
+export type { ActiveEndpointPick, EndpointPickMode } from "../editing/connector-endpoint.ts";
 
 export interface ConnectorEndpointEditorProps {
   shape: DescriptionConnectorShape;
