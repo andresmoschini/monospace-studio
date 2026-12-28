@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactElement } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import type {
   DescriptionShape,
   DiagramSession,
@@ -91,6 +91,10 @@ import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
 import type { MoveBy } from "./workspace/Toolbar.tsx";
+import { NewDiagramDialog } from "./workspace/NewDiagramDialog.tsx";
+import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
+import { EditTextDialog } from "./workspace/EditTextDialog.tsx";
+import { useEditTextDialog } from "./workspace/use-edit-text-dialog.ts";
 
 type RenderSource = "scroll" | "resize" | "session";
 
@@ -228,9 +232,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const lastOutcomeRef = useRef<RenderOutcome>(emptyOutcome());
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
-  const [editingShapeId, setEditingShapeId] = useState<number | null>(null);
-  const [editingText, setEditingText] = useState<string>("");
-  const [editingError, setEditingError] = useState<string | null>(null);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
@@ -239,7 +240,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     endpointPick !== null && endpointPick.connectorId === selectedShapeId
       ? { end: endpointPick.end, mode: endpointPick.mode }
       : null;
-  const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
@@ -255,12 +255,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
 
   const viewportRef = useRef<HTMLElement | null>(null);
-  const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
-  const newDiagramCancelRef = useRef<HTMLButtonElement | null>(null);
-  const newDiagramDialogRef = useRef<HTMLDivElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const shouldRestoreFocusRef = useRef<boolean>(false);
-  const shouldRestoreNewDiagramFocusRef = useRef<boolean>(false);
   const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
@@ -581,13 +575,25 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     },
   });
 
-  const resetTextEditor = useCallback((): void => {
-    shouldRestoreFocusRef.current = false;
-    previousFocusRef.current = null;
-    setEditingShapeId(null);
-    setEditingText("");
-    setEditingError(null);
-  }, []);
+  const {
+    editingShapeId,
+    editingText,
+    editingError,
+    textEditorRef,
+    setEditingText,
+    resetTextEditor,
+    openTextEditorForBox,
+    handleEditText,
+    handleSaveTextEdit,
+    handleCancelTextEdit,
+    handleTextEditorKeyDown,
+  } = useEditTextDialog({
+    runUserMutation,
+    getSession,
+    selectedShapeId,
+    findShape,
+    settleRecordedStep,
+  });
 
   const clearStarterReplacePending = useCallback((): void => {
     if (starterReplacePendingRef.current) {
@@ -852,38 +858,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     [getSession, renderCurrentWindow],
   );
 
-  useEffect(() => {
-    if (newDiagramModalOpen) {
-      newDiagramCancelRef.current?.focus();
-      return;
-    }
-    // The shell is inert while the modal is open; restore focus only after the commit that
-    // removes inert, or the browser ignores the focus call.
-    if (shouldRestoreNewDiagramFocusRef.current) {
-      shouldRestoreNewDiagramFocusRef.current = false;
-      const previousFocus = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (previousFocus !== null && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    }
-  }, [newDiagramModalOpen]);
-
-  useEffect(() => {
-    if (editingShapeId !== null) {
-      textEditorRef.current?.focus();
-      return;
-    }
-    if (shouldRestoreFocusRef.current) {
-      shouldRestoreFocusRef.current = false;
-      const previousFocus = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (previousFocus !== null && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    }
-  }, [editingShapeId]);
-
   useLayoutEffect(() => {
     keyDownHandlerRef.current = handleGlobalKeyDown;
   });
@@ -979,6 +953,20 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
+  const {
+    open: newDiagramModalOpen,
+    cancelRef: newDiagramCancelRef,
+    dialogRef: newDiagramDialogRef,
+    closeNewDiagramModal,
+    handleNewDiagramClick,
+    handleCancelNewDiagram,
+    handleConfirmNewDiagram,
+  } = useNewDiagramDialog({
+    runUserMutation,
+    hasShapes: shapesById.size > 0,
+    startNewDiagram: () => documentIo.startNewDiagram(),
+  });
+
   const documentIo = useDocumentIo({
     openSession,
     getSession,
@@ -994,38 +982,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
     },
   });
-
-  function closeNewDiagramModal(restoreFocus: boolean): void {
-    shouldRestoreNewDiagramFocusRef.current = restoreFocus;
-    if (!restoreFocus) {
-      previousFocusRef.current = null;
-    }
-    setNewDiagramModalOpen(false);
-  }
-
-  function handleNewDiagramClick(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (shapesById.size > 0) {
-      previousFocusRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setNewDiagramModalOpen(true);
-      return;
-    }
-    documentIo.startNewDiagram();
-  }
-
-  function handleCancelNewDiagram(): void {
-    closeNewDiagramModal(true);
-  }
-
-  function handleConfirmNewDiagram(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    documentIo.startNewDiagram();
-  }
 
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
@@ -1462,41 +1418,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
   }
 
-  function openTextEditorForBox(shape: DescriptionShape): void {
-    if (shape.kind !== "box") {
-      return;
-    }
-    if (editingShapeId === null) {
-      previousFocusRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
-    shouldRestoreFocusRef.current = false;
-    setEditingShapeId(shape.id);
-    setEditingText(shape.text ?? "");
-    setEditingError(null);
-  }
-
-  function closeTextEditor(): void {
-    shouldRestoreFocusRef.current = true;
-    setEditingShapeId(null);
-    setEditingText("");
-    setEditingError(null);
-  }
-
-  function handleEditText(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || selectedShapeId === null) {
-      return;
-    }
-    const shape = findShape(session, selectedShapeId);
-    if (shape !== null) {
-      openTextEditorForBox(shape);
-    }
-  }
-
   function handleCellDoubleClick(cell: { row: number; column: number }): void {
     if (!runUserMutation()) {
       return;
@@ -1519,47 +1440,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     }
     setSelectedShapeId(shapeId);
     openTextEditorForBox(shape);
-  }
-
-  function handleCancelTextEdit(): void {
-    closeTextEditor();
-  }
-
-  function handleSaveTextEdit(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null || editingShapeId === null) {
-      return;
-    }
-    const text = editingText === "" ? null : editingText;
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "setText", id: editingShapeId, text });
-    } catch (error) {
-      setEditingError(String(error));
-      return;
-    }
-    closeTextEditor();
-    if (touched === null) {
-      return;
-    }
-    settleRecordedStep(session, touched, "keep");
-  }
-
-  function handleTextEditorKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
-    if (
-      event.key === "Enter" &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      !event.nativeEvent.isComposing &&
-      event.keyCode !== 229
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      handleSaveTextEdit();
-    }
   }
 
   function performAddShape(session: DiagramSession, shape: ShapeInput): boolean {
@@ -2203,40 +2083,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           />
         </div>
 
-        {editingShapeId !== null ? (
-          <div className="text-editor-backdrop">
-            <div
-              className="text-editor-dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="text-editor-title"
-              onKeyDown={handleTextEditorKeyDown}
-            >
-              <h2 id="text-editor-title">Edit box text</h2>
-              <textarea
-                ref={textEditorRef}
-                className="text-editor-input"
-                aria-label="Box text"
-                rows={5}
-                value={editingText}
-                onChange={(event) => setEditingText(event.target.value)}
-              />
-              {editingError !== null ? (
-                <p className="text-editor-error" role="alert">
-                  {editingError}
-                </p>
-              ) : null}
-              <div className="text-editor-actions">
-                <button type="button" disabled={mutationsLocked} onClick={handleSaveTextEdit}>
-                  Save
-                </button>
-                <button type="button" onClick={handleCancelTextEdit}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
+        <EditTextDialog
+          open={editingShapeId !== null}
+          text={editingText}
+          error={editingError}
+          textEditorRef={textEditorRef}
+          mutationsLocked={mutationsLocked}
+          onTextChange={setEditingText}
+          onKeyDown={handleTextEditorKeyDown}
+          onSave={handleSaveTextEdit}
+          onCancel={handleCancelTextEdit}
+        />
 
         <StatusBar
           ownersSummary={ownersSummary}
@@ -2248,31 +2105,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         />
       </div>
 
-      {newDiagramModalOpen ? (
-        <div className="text-editor-backdrop">
-          <div
-            ref={newDiagramDialogRef}
-            className="text-editor-dialog new-diagram-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="new-diagram-title"
-          >
-            <h2 id="new-diagram-title">New empty diagram</h2>
-            <p>
-              Replace the current diagram with an empty canvas? This discards the current drawing
-              and its undo history.
-            </p>
-            <div className="text-editor-actions">
-              <button ref={newDiagramCancelRef} type="button" onClick={handleCancelNewDiagram}>
-                Cancel
-              </button>
-              <button type="button" disabled={mutationsLocked} onClick={handleConfirmNewDiagram}>
-                Start empty diagram
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <NewDiagramDialog
+        open={newDiagramModalOpen}
+        cancelRef={newDiagramCancelRef}
+        dialogRef={newDiagramDialogRef}
+        mutationsLocked={mutationsLocked}
+        onCancel={handleCancelNewDiagram}
+        onConfirm={handleConfirmNewDiagram}
+      />
     </>
   );
 }
