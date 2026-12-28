@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DIAGRAM_STORAGE_KEY,
+  persistSessionDraft,
   readDiagramDraft,
   removeDiagramDraft,
   writeDiagramDraft,
 } from "./diagram-storage.ts";
+import { FakeSession } from "../test/support/fake-session.ts";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -50,5 +52,20 @@ describe("diagram storage (spec 0027)", () => {
     });
     expect(() => removeDiagramDraft()).not.toThrow();
     removeItem.mockRestore();
+  });
+
+  it("persists exactly session.serialize() and stays silent when serialize throws", () => {
+    const serialized = JSON.stringify({ next_id: 2, shapes: [] });
+    const session = new FakeSession({ description: serialized });
+    persistSessionDraft(session);
+    expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(serialized);
+
+    window.localStorage.clear();
+    const failing = new FakeSession({ description: serialized });
+    vi.spyOn(failing, "serialize").mockImplementation(() => {
+      throw new Error("serialize failed for test");
+    });
+    expect(() => persistSessionDraft(failing)).not.toThrow();
+    expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBeNull();
   });
 });
