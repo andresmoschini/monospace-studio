@@ -91,6 +91,8 @@ import { CanvasViewport } from "./canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./workspace/RoadmapDrawer.tsx";
 import { Toolbar } from "./workspace/Toolbar.tsx";
 import type { MoveBy } from "./workspace/Toolbar.tsx";
+import { NewDiagramDialog } from "./workspace/NewDiagramDialog.tsx";
+import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
 
 type RenderSource = "scroll" | "resize" | "session";
 
@@ -239,7 +241,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     endpointPick !== null && endpointPick.connectorId === selectedShapeId
       ? { end: endpointPick.end, mode: endpointPick.mode }
       : null;
-  const [newDiagramModalOpen, setNewDiagramModalOpen] = useState<boolean>(false);
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
   const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
@@ -256,11 +257,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   const viewportRef = useRef<HTMLElement | null>(null);
   const textEditorRef = useRef<HTMLTextAreaElement | null>(null);
-  const newDiagramCancelRef = useRef<HTMLButtonElement | null>(null);
-  const newDiagramDialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef<boolean>(false);
-  const shouldRestoreNewDiagramFocusRef = useRef<boolean>(false);
   const keyDownHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
   const probeRef = useRef<HTMLDivElement | null>(null);
   const rulerXRef = useRef<HTMLDivElement | null>(null);
@@ -853,23 +851,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   );
 
   useEffect(() => {
-    if (newDiagramModalOpen) {
-      newDiagramCancelRef.current?.focus();
-      return;
-    }
-    // The shell is inert while the modal is open; restore focus only after the commit that
-    // removes inert, or the browser ignores the focus call.
-    if (shouldRestoreNewDiagramFocusRef.current) {
-      shouldRestoreNewDiagramFocusRef.current = false;
-      const previousFocus = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (previousFocus !== null && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    }
-  }, [newDiagramModalOpen]);
-
-  useEffect(() => {
     if (editingShapeId !== null) {
       textEditorRef.current?.focus();
       return;
@@ -979,6 +960,20 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderCurrentWindow(session, { source: "resize", resetOrigin: false });
   }, [getSession, hasPicture, measureCurrentViewport, renderCurrentWindow]);
 
+  const {
+    open: newDiagramModalOpen,
+    cancelRef: newDiagramCancelRef,
+    dialogRef: newDiagramDialogRef,
+    closeNewDiagramModal,
+    handleNewDiagramClick,
+    handleCancelNewDiagram,
+    handleConfirmNewDiagram,
+  } = useNewDiagramDialog({
+    runUserMutation,
+    hasShapes: shapesById.size > 0,
+    startNewDiagram: () => documentIo.startNewDiagram(),
+  });
+
   const documentIo = useDocumentIo({
     openSession,
     getSession,
@@ -994,38 +989,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }
     },
   });
-
-  function closeNewDiagramModal(restoreFocus: boolean): void {
-    shouldRestoreNewDiagramFocusRef.current = restoreFocus;
-    if (!restoreFocus) {
-      previousFocusRef.current = null;
-    }
-    setNewDiagramModalOpen(false);
-  }
-
-  function handleNewDiagramClick(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (shapesById.size > 0) {
-      previousFocusRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setNewDiagramModalOpen(true);
-      return;
-    }
-    documentIo.startNewDiagram();
-  }
-
-  function handleCancelNewDiagram(): void {
-    closeNewDiagramModal(true);
-  }
-
-  function handleConfirmNewDiagram(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    documentIo.startNewDiagram();
-  }
 
   function handleCycleZoom(): void {
     setZoomIndex((current) => (current + 1) % ZOOM_LEVELS.length);
@@ -2248,31 +2211,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         />
       </div>
 
-      {newDiagramModalOpen ? (
-        <div className="text-editor-backdrop">
-          <div
-            ref={newDiagramDialogRef}
-            className="text-editor-dialog new-diagram-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="new-diagram-title"
-          >
-            <h2 id="new-diagram-title">New empty diagram</h2>
-            <p>
-              Replace the current diagram with an empty canvas? This discards the current drawing
-              and its undo history.
-            </p>
-            <div className="text-editor-actions">
-              <button ref={newDiagramCancelRef} type="button" onClick={handleCancelNewDiagram}>
-                Cancel
-              </button>
-              <button type="button" disabled={mutationsLocked} onClick={handleConfirmNewDiagram}>
-                Start empty diagram
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <NewDiagramDialog
+        open={newDiagramModalOpen}
+        cancelRef={newDiagramCancelRef}
+        dialogRef={newDiagramDialogRef}
+        mutationsLocked={mutationsLocked}
+        onCancel={handleCancelNewDiagram}
+        onConfirm={handleConfirmNewDiagram}
+      />
     </>
   );
 }
