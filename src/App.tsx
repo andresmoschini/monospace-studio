@@ -1,15 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
-import type { DescriptionShape, OpenSession } from "./session/diagram-session.ts";
+import type { OpenSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { removeDiagramDraft } from "./session/diagram-storage.ts";
-import { canDuplicateShape } from "./editing/create-shape.ts";
-import { isAttachableTargetShape } from "./editing/connector-endpoint.ts";
 import { useConnectorEditing } from "./editing/use-connector-editing.ts";
 import { useShapeEditing } from "./editing/use-shape-editing.ts";
 import { useGlobalShortcuts } from "./workspace/use-global-shortcuts.ts";
 import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
-import { buildColumnRuler, buildRowRulerForRange } from "./canvas/rulers.ts";
 import { useViewportRenderer } from "./canvas/use-viewport-renderer.ts";
 import { ZOOM_LEVELS } from "./config.ts";
 import { isMobileViewport } from "./ui/media.ts";
@@ -27,6 +24,13 @@ import { NewDiagramDialog } from "./workspace/NewDiagramDialog.tsx";
 import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
 import { EditTextDialog } from "./workspace/EditTextDialog.tsx";
 import { useEditTextDialog } from "./workspace/use-edit-text-dialog.ts";
+import {
+  deriveOwnersSummary,
+  derivePickModeBanner,
+  deriveSelectionFlags,
+  deriveViewportDisplay,
+  readHistoryAvailability,
+} from "./workspace/workspace-view-model.ts";
 
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
@@ -262,82 +266,22 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const canvasStyle = {
     "--zoom": String(zoomScale),
   } as CSSProperties;
-  const renderedWindow = outcome.window;
-  const originX = renderedWindow?.x ?? 0;
-  const originY = renderedWindow?.y ?? 0;
-  const contentMinX = outcome.contentMin.x;
-  const contentMinY = outcome.contentMin.y;
-  const rowCount = outcome.owners.length || renderedWindow?.height || 0;
-  const colCount = outcome.owners[0]?.length ?? renderedWindow?.width ?? 0;
-  const charWidth = outcome.metrics.charWidth;
-  const lineHeight = outcome.metrics.lineHeight;
-  const columnRuler =
-    renderedWindow === null ? null : buildColumnRuler(originX, renderedWindow.width);
-  const rowRuler =
-    renderedWindow === null
-      ? ""
-      : buildRowRulerForRange(
-          originY,
-          renderedWindow.height,
-          contentMinY,
-          contentMinY + outcome.extentCells.height,
-        );
-
-  // Undo/redo availability is read from the active session on every render, so
-  // the buttons are disabled exactly when the session reports no history step.
-  // Clear availability, `boxCount`, and selected-shape metadata are derived from
-  // `shapesById` (cached on session-sourced renders) instead of calling
-  // `describe()` in render.
-  const clearDisabled = !hasShapes;
-  const copyDisabled = !hasShapes || outcome.picture === null;
-  const deleteDisabled = activeSession === null || selectedShapeId === null;
-  const selectedShape: DescriptionShape | null =
-    activeSession !== null && selectedShapeId !== null
-      ? (shapesById.get(selectedShapeId) ?? null)
-      : null;
-  let boxCount = 0;
-  const attachableTargetIds: number[] = [];
-  if (activeSession !== null) {
-    for (const shape of shapesById.values()) {
-      if (shape.kind === "box") {
-        boxCount += 1;
-      }
-      if (isAttachableTargetShape(shape)) {
-        attachableTargetIds.push(shape.id);
-      }
-    }
-  }
-  const editTextDisabled = selectedShape?.kind !== "box";
-  const rotateLineDisabled = selectedShape?.kind !== "line";
-  const addBoxDisabled = activeSession === null;
-  const addLineDisabled = activeSession === null;
-  const addConnectorDisabled = activeSession === null || boxCount < 2;
-  const duplicateDisabled =
-    activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
-  let canUndo = false;
-  let canRedo = false;
-  if (activeSession !== null) {
-    try {
-      canUndo = activeSession.canUndo();
-    } catch {
-      canUndo = false;
-    }
-    try {
-      canRedo = activeSession.canRedo();
-    } catch {
-      canRedo = false;
-    }
-  }
-
-  const ownersSummary =
-    outcome.picture !== null && renderedWindow !== null
-      ? {
-          rows: outcome.owners.length,
-          columns: outcome.owners[0]?.length ?? 0,
-          originX: renderedWindow.x,
-          originY: renderedWindow.y,
-        }
-      : null;
+  const display = deriveViewportDisplay(outcome);
+  const flags = deriveSelectionFlags({
+    shapesById,
+    selectedShapeId,
+    activeSession,
+    outcome,
+    generationMode: effectiveGenerationMode,
+    isGenerating: generation.isGenerating,
+  });
+  const { canUndo, canRedo } = readHistoryAvailability(activeSession);
+  const ownersSummary = deriveOwnersSummary(outcome, display.renderedWindow);
+  const pickModeBanner = derivePickModeBanner({
+    addConnectorMode,
+    connectorSourceId,
+    activeEndpointPick,
+  });
 
   useGlobalShortcuts({
     newDiagramModalOpen,
@@ -358,8 +302,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     findShape,
     canUndo,
     canRedo,
-    editTextDisabled,
-    rotateLineDisabled,
+    editTextDisabled: flags.editTextDisabled,
+    rotateLineDisabled: flags.rotateLineDisabled,
     handleResizeShape,
     handleMoveShape,
     handleDeleteShape,
@@ -387,19 +331,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
           <Toolbar
             diagramCopied={documentIo.diagramCopied}
             diagramDisabled={outcome.picture === null}
-            copyDisabled={copyDisabled}
+            copyDisabled={flags.copyDisabled}
             onCopyDiagram={documentIo.handleCopyDiagram}
             zoomPercent={zoomPercent}
             onCycleZoom={handleCycleZoom}
             showGrid={showGrid}
             onToggleGrid={() => setShowGrid((visible) => !visible)}
             selectedShapeId={selectedShapeId}
-            selectedShape={selectedShape}
-            strokeDisabled={
-              activeSession === null || selectedShape === null || generation.isGenerating
-            }
+            selectedShape={flags.selectedShape}
+            strokeDisabled={flags.strokeDisabled}
             onStrokeChange={handleStrokeChange}
-            attachableTargetIds={attachableTargetIds}
+            attachableTargetIds={flags.attachableTargetIds}
             endpointPick={activeEndpointPick}
             onToggleEndpointPick={handleToggleEndpointPick}
             onConnectorAnchorChange={handleConnectorAnchorChange}
@@ -409,17 +351,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
             onConnectorResetEndpoint={handleConnectorResetEndpoint}
             onConnectorTerminalChange={handleConnectorTerminalChange}
             onConnectorSwapEnds={handleConnectorSwapEnds}
-            deleteDisabled={deleteDisabled}
-            editTextDisabled={editTextDisabled}
-            rotateLineDisabled={rotateLineDisabled}
-            addBoxDisabled={addBoxDisabled}
-            addLineDisabled={addLineDisabled}
-            addConnectorDisabled={addConnectorDisabled}
+            deleteDisabled={flags.deleteDisabled}
+            editTextDisabled={flags.editTextDisabled}
+            rotateLineDisabled={flags.rotateLineDisabled}
+            addBoxDisabled={flags.addBoxDisabled}
+            addLineDisabled={flags.addLineDisabled}
+            addConnectorDisabled={flags.addConnectorDisabled}
             addConnectorActive={addConnectorMode}
-            duplicateDisabled={duplicateDisabled}
+            duplicateDisabled={flags.duplicateDisabled}
             canUndo={canUndo}
             canRedo={canRedo}
-            clearDisabled={clearDisabled}
+            clearDisabled={flags.clearDisabled}
             onMove={handleMoveShape}
             onResize={handleResizeShape}
             onDelete={handleDeleteShape}
@@ -449,9 +391,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               isGenerating={generation.isGenerating}
               generationError={generation.generationError}
               telemetry={generation.telemetry}
-              mode={effectiveGenerationMode}
+              mode={flags.effectiveGenerationMode}
               profile={generationProfile}
-              hasShapes={hasShapes}
+              hasShapes={flags.hasShapes}
               onPromptChange={generation.setPrompt}
               onModeChange={handleGenerationModeChange}
               onStarterReplace={handleStarterReplace}
@@ -461,17 +403,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               }}
             />
 
-            {addConnectorMode ? (
+            {pickModeBanner !== null ? (
               <p className="connector-status" role="status">
-                {connectorSourceId === null
-                  ? "Click source box (Esc to cancel)"
-                  : "Click target box (Esc to cancel)"}
-              </p>
-            ) : activeEndpointPick !== null ? (
-              <p className="connector-status" role="status">
-                {activeEndpointPick.mode === "attach"
-                  ? `Click a box or line to attach ${activeEndpointPick.end === "from" ? "From" : "To"} (Esc to cancel)`
-                  : `Click a different box or line for ${activeEndpointPick.end === "from" ? "From" : "To"} target (Esc to cancel)`}
+                {pickModeBanner}
               </p>
             ) : null}
 
@@ -486,17 +420,17 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
               pictureText={outcome.picture?.text ?? null}
               owners={outcome.owners}
               selectedShapeId={selectedShapeId}
-              renderedWindow={renderedWindow}
-              originX={originX}
-              originY={originY}
-              contentMinX={contentMinX}
-              contentMinY={contentMinY}
+              renderedWindow={display.renderedWindow}
+              originX={display.originX}
+              originY={display.originY}
+              contentMinX={display.contentMinX}
+              contentMinY={display.contentMinY}
               scrollableSizePx={outcome.scrollableSizePx}
               rulerWidth={outcome.rulerWidth}
-              charWidth={charWidth}
-              lineHeight={lineHeight}
-              columnRuler={columnRuler}
-              rowRuler={rowRuler}
+              charWidth={display.charWidth}
+              lineHeight={display.lineHeight}
+              columnRuler={display.columnRuler}
+              rowRuler={display.rowRuler}
               onCellPress={handleCellPress}
               onCellDoubleClick={handleCellDoubleClick}
             />
@@ -523,10 +457,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
         <StatusBar
           ownersSummary={ownersSummary}
-          rowCount={rowCount}
-          colCount={colCount}
-          originX={originX}
-          originY={originY}
+          rowCount={display.rowCount}
+          colCount={display.colCount}
+          originX={display.originX}
+          originY={display.originY}
           hasError={outcome.error !== null}
         />
       </div>
