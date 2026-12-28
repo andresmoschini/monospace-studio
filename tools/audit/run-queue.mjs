@@ -268,6 +268,9 @@ function writeQueueSummary(manifest, manifestPath, stopReason) {
   const rows = [];
 
   for (const batch of manifest.batches) {
+    if (batch.replacedBy) {
+      continue;
+    }
     byStatus[batch.status] = (byStatus[batch.status] ?? 0) + 1;
     if (typeof batch.durationMs === "number") {
       totalDurationMs += batch.durationMs;
@@ -495,6 +498,9 @@ export async function executeQueue(options, deps) {
       continue;
     }
     if (only !== null && !only.has(batch.id)) {
+      continue;
+    }
+    if (batch.replacedBy) {
       continue;
     }
 

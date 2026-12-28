@@ -273,6 +273,46 @@ test("executeQueue skips completed with evidence, requeues missing evidence, and
   assert.equal(status.aggMutantsRaw.Survived, 1);
 });
 
+test("executeQueue skips replaced batches and excludes them from summaries", async (t) => {
+  const { outDir, manifestPath, worktree } = setup(t, [
+    makeBatch("replaced", {
+      status: "timeout",
+      replacedBy: "replacement",
+      reportJson: "evidence/mutation/replaced.json",
+    }),
+    makeBatch("replacement", {
+      status: "completed",
+      reportJson: "evidence/mutation/replacement.json",
+      durationMs: 10,
+    }),
+  ]);
+  writeJson(path.join(outDir, "evidence/mutation/replaced.json"), {
+    files: { [path.join(worktree, "src/x.ts")]: { mutants: [{ status: "Killed" }] } },
+  });
+  writeJson(path.join(outDir, "evidence/mutation/replacement.json"), {
+    files: { [path.join(worktree, "src/x.ts")]: { mutants: [{ status: "Survived" }] } },
+  });
+  writeText(path.join(outDir, "evidence/mutation/replacement-summary.md"), "# summary\n");
+
+  const record = makeRecord();
+  const result = await executeQueue({ manifestPath, retryFailed: true }, makeDeps(record));
+  assert.equal(result.ranCount, 0);
+  assert.equal(record.calls.length, 0);
+
+  const status =
+    /** @type {{byStatus: Record<string, number>,
+     *   aggMutantsRaw: {Killed: number, Survived: number}}} */ (
+      parseJson(fs.readFileSync(path.join(outDir, "evidence/execution/queue-status.json"), "utf8"))
+    );
+  assert.equal(status.byStatus.completed, 1);
+  assert.equal(status.byStatus.timeout, undefined);
+  assert.equal(status.aggMutantsRaw.Killed, 0);
+  assert.equal(status.aggMutantsRaw.Survived, 1);
+  const summary = fs.readFileSync(path.join(outDir, "evidence/execution/queue-summary.md"), "utf8");
+  assert.doesNotMatch(summary, /\| replaced \|/u);
+  assert.match(summary, /\| replacement \|/u);
+});
+
 test("executeQueue runs only the requested phase and batch ids", async (t) => {
   const pilotSetup = setup(t, [
     makeBatch("p1", { phase: "pilot" }),
