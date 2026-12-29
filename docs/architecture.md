@@ -226,9 +226,16 @@ flowchart TD
     CanvasOverlay -.-> Port
     PointerHook --> PointerMachine
     PointerHook --> PointerOverlay
+    PointerHook --> Selection
+    PointerHook --> Camera
+    PointerHook -.-> ViewportOutcome
+    PointerHook -.-> CameraHook
     PointerHook -.-> Port
+    PointerMachine --> Camera
+    PointerMachine --> PointerOverlay
     PointerMachine --> ConnectorSnap
     PointerMachine -.-> Port
+    PointerOverlay --> Camera
     PointerOverlay -.-> Port
     ConnectorSnap -.-> Port
   end
@@ -363,11 +370,11 @@ free connectors through a screen-space SVG overlay:
 - `src/canvas/pointer-overlay.ts` is a pure module (listed in `PURE_MODULES`) for pointer-to-stage
   clamping, resize-handle hit testing, overlay frames, connector terminal handles (`filled` for
   attached endpoints, `hollow` for free points), anchor rings, nearby-anchor highlights, and badge
-  text (`(dx, dy)`, `W × H`, `len N`, `from → #id anchor`, `from (x, y)`, `(+dx, +dy)`).
+  text (`(x, y)`, `W × H`, `len N`, `from → #id anchor`, `from (x, y)`, `(+dx, +dy)`).
 - `src/canvas/connector-snap.ts` is a pure module (listed in `PURE_MODULES`) for nearby box/line
-  anchor detection within 3 cells, deterministic snap priority (exact anchor > adjacent leaving cell
-  > higher Z-order > `top > right > bottom > left`), original-reference detection, and `hang` /
-  > `setEndpointPoint` command planning.
+  anchor detection within 3 cells, deterministic snap priority (exact `anchor.cell` before adjacent
+  `anchor.cell + leaving`, higher Z-order, then `top > right > bottom > left`), original-reference
+  detection, and `hang` / `setEndpointPoint` command planning.
 - `src/canvas/pointer-machine.ts` is a pure module (listed in `PURE_MODULES`) implementing the
   pointer interaction state machine: `idle`, pending move, move, resize, and terminal drag states;
   threshold gating, preview application, commit/cancel transitions, and connection of terminal drags
@@ -586,9 +593,9 @@ Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands
 - `dispatchGlobalKeyDown` in `workspace/shortcut-dispatch.ts` (registered by `useGlobalShortcuts`)
   enforces spec `0021`/`0029` guards (`isEditableTarget`, `runUserMutation()`,
   `roadmapBlocksCanvas`, `pickModeActive`, and `isInteractiveControlTarget` for `Enter`) and handles
-  `Escape` in strict precedence: `newDiagramModalOpen` modal -> text edit dialog (`editingShapeId`)
-  -> `addConnectorMode` -> `activeEndpointPick` -> `roadmapOpen` drawer -> `selectedShapeId`
-  deselection.
+  `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) -> `newDiagramModalOpen`
+  modal -> text edit dialog (`editingShapeId`) -> `addConnectorMode` -> `activeEndpointPick` ->
+  `roadmapOpen` drawer -> `selectedShapeId` deselection.
 
 ```mermaid
 flowchart TD
