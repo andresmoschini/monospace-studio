@@ -1,0 +1,432 @@
+import { describe, expect, it } from "vitest";
+import type { Bounds } from "../session/diagram-session.ts";
+import { I16_MAX, I16_MIN } from "./camera.ts";
+import {
+  buildMoveCommand,
+  buildResizeCommand,
+  clampPointerToStage,
+  formatBoxResizeBadge,
+  formatLineResizeBadge,
+  formatMoveBadge,
+  hitTestBoxHandle,
+  hitTestLineHandle,
+  hitTestResizeHandle,
+  isBoxHandle,
+  normalizeZero,
+  overlayDragFrame,
+  placeBadge,
+  pointerOverlaySelection,
+  resizeDeltaFromCommand,
+  resizedBounds,
+} from "./pointer-overlay.ts";
+import type { PointerOverlaySelection } from "./pointer-overlay.ts";
+
+const BOX: Bounds = { x: 10, y: 5, width: 4, height: 3 };
+const BOX_SELECTION: PointerOverlaySelection = {
+  kind: "box",
+  bounds: BOX,
+  orientation: null,
+};
+
+function horizontalLine(bounds: Bounds): PointerOverlaySelection {
+  return { kind: "line", bounds, orientation: "horizontal" };
+}
+
+function verticalLine(bounds: Bounds): PointerOverlaySelection {
+  return { kind: "line", bounds, orientation: "vertical" };
+}
+
+describe("pointer overlay geometry (spec 0043)", () => {
+  it("0043-A6: clamps the pointer to the visible stage rectangle, exclusive of the far edge", () => {
+    expect(clampPointerToStage({ x: 50, y: 40 }, { width: 100, height: 80 })).toEqual({
+      x: 50,
+      y: 40,
+    });
+    const clamped = clampPointerToStage({ x: -10, y: 500 }, { width: 100, height: 80 });
+    expect(clamped.x).toBe(0);
+    expect(clamped.y).toBeLessThan(80);
+    expect(clamped.y).toBeGreaterThan(79.99);
+    const far = clampPointerToStage({ x: 100.5, y: 80 }, { width: 100, height: 80 });
+    expect(far.x).toBeLessThan(100);
+    expect(far.y).toBeLessThan(80);
+    expect(clampPointerToStage({ x: Number.NaN, y: Infinity }, { width: 0, height: 0 })).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it("0043-A1: selects only boxes and lines, exposing bounds and orientation", () => {
+    expect(pointerOverlaySelection(null)).toBeNull();
+    expect(
+      pointerOverlaySelection({
+        id: 1,
+        kind: "box",
+        bounds: BOX,
+        anchors: [] as never,
+      }),
+    ).toEqual({ kind: "box", bounds: BOX, orientation: null });
+    expect(
+      pointerOverlaySelection({
+        id: 2,
+        kind: "line",
+        bounds: { x: 1, y: 2, width: 5, height: 1 },
+        orientation: "horizontal",
+        anchors: [] as never,
+      }),
+    ).toEqual({
+      kind: "line",
+      bounds: { x: 1, y: 2, width: 5, height: 1 },
+      orientation: "horizontal",
+    });
+    expect(pointerOverlaySelection({ id: 3, kind: "connector", from: null, to: null })).toBeNull();
+  });
+
+  it("0043-A1: hit-tests box corners before edges in nw > ne > sw > se > n > e > s > w order", () => {
+    const bounds: Bounds = { x: 2, y: 1, width: 4, height: 3 };
+    expect(hitTestBoxHandle(bounds, { x: 2, y: 1 })).toBe("nw");
+    expect(hitTestBoxHandle(bounds, { x: 5, y: 1 })).toBe("ne");
+    expect(hitTestBoxHandle(bounds, { x: 2, y: 3 })).toBe("sw");
+    expect(hitTestBoxHandle(bounds, { x: 5, y: 3 })).toBe("se");
+    expect(hitTestBoxHandle(bounds, { x: 3, y: 1 })).toBe("n");
+    expect(hitTestBoxHandle(bounds, { x: 5, y: 2 })).toBe("e");
+    expect(hitTestBoxHandle(bounds, { x: 3, y: 3 })).toBe("s");
+    expect(hitTestBoxHandle(bounds, { x: 2, y: 2 })).toBe("w");
+    expect(hitTestBoxHandle(bounds, { x: 3, y: 2 })).toBeNull();
+    expect(hitTestBoxHandle(bounds, { x: 0, y: 0 })).toBeNull();
+  });
+
+  it("0043-A1: hit-tests line endpoints along the active axis and prioritizes the far end on len 1", () => {
+    const horizontal: Bounds = { x: 3, y: 2, width: 5, height: 1 };
+    expect(hitTestLineHandle("horizontal", horizontal, { x: 3, y: 2 })).toBe("w");
+    expect(hitTestLineHandle("horizontal", horizontal, { x: 7, y: 2 })).toBe("e");
+    expect(hitTestLineHandle("horizontal", horizontal, { x: 5, y: 2 })).toBeNull();
+    expect(hitTestLineHandle("horizontal", horizontal, { x: 3, y: 3 })).toBeNull();
+    expect(
+      hitTestLineHandle("horizontal", { x: 3, y: 2, width: 1, height: 1 }, { x: 3, y: 2 }),
+    ).toBe("e");
+    expect(
+      hitTestLineHandle("horizontal", { x: 3, y: 2, width: 1, height: 1 }, { x: 4, y: 2 }),
+    ).toBeNull();
+
+    const vertical: Bounds = { x: 2, y: 4, width: 1, height: 4 };
+    expect(hitTestLineHandle("vertical", vertical, { x: 2, y: 4 })).toBe("n");
+    expect(hitTestLineHandle("vertical", vertical, { x: 2, y: 7 })).toBe("s");
+    expect(hitTestLineHandle("vertical", vertical, { x: 2, y: 5 })).toBeNull();
+    expect(hitTestLineHandle("vertical", vertical, { x: 3, y: 4 })).toBeNull();
+    expect(hitTestLineHandle("vertical", { x: 2, y: 4, width: 1, height: 1 }, { x: 2, y: 4 })).toBe(
+      "s",
+    );
+  });
+
+  it("0043-A1: delegates resize handle hit-testing to the selected shape kind", () => {
+    expect(hitTestResizeHandle(BOX_SELECTION, { x: 10, y: 5 })).toBe("nw");
+    expect(
+      hitTestResizeHandle(horizontalLine({ x: 3, y: 2, width: 4, height: 1 }), { x: 6, y: 2 }),
+    ).toBe("e");
+    expect(
+      hitTestResizeHandle(horizontalLine({ x: 3, y: 2, width: 4, height: 1 }), { x: 4, y: 2 }),
+    ).toBeNull();
+    expect(isBoxHandle("nw")).toBe(true);
+    expect(isBoxHandle("w")).toBe(true);
+    expect(isBoxHandle("e")).toBe(true);
+  });
+
+  it("0043-A4: builds four corner handles over the corner cells for a box and two endpoints for a line", () => {
+    expect(overlayDragFrame(BOX_SELECTION).handles).toEqual([
+      { id: "nw", cell: { x: 10, y: 5 } },
+      { id: "ne", cell: { x: 13, y: 5 } },
+      { id: "sw", cell: { x: 10, y: 7 } },
+      { id: "se", cell: { x: 13, y: 7 } },
+    ]);
+    expect(overlayDragFrame(horizontalLine({ x: 3, y: 2, width: 5, height: 1 })).handles).toEqual([
+      { id: "w", cell: { x: 3, y: 2 } },
+      { id: "e", cell: { x: 7, y: 2 } },
+    ]);
+    expect(overlayDragFrame(verticalLine({ x: 2, y: 4, width: 1, height: 4 })).handles).toEqual([
+      { id: "n", cell: { x: 2, y: 4 } },
+      { id: "s", cell: { x: 2, y: 7 } },
+    ]);
+  });
+
+  it("0043-A1 0043-A4: falls back to horizontal for a line selection without orientation", () => {
+    const bounds: Bounds = { x: 3, y: 2, width: 5, height: 1 };
+    const selection: PointerOverlaySelection = { kind: "line", bounds, orientation: null };
+    expect(overlayDragFrame(selection).handles).toEqual([
+      { id: "w", cell: { x: 3, y: 2 } },
+      { id: "e", cell: { x: 7, y: 2 } },
+    ]);
+    expect(hitTestResizeHandle(selection, { x: 3, y: 2 })).toBe("w");
+    expect(hitTestResizeHandle(selection, { x: 7, y: 2 })).toBe("e");
+    expect(buildResizeCommand(4, selection, "e", { dx: 2, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 4,
+      by: { dx: 2, dy: 0 },
+    });
+  });
+
+  it("0043-A4 0043-A5: emits resize from e/s/se and one batch([move, resize]) from origin-moving edges", () => {
+    expect(buildResizeCommand(7, BOX_SELECTION, "e", { dx: 1, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 7,
+      by: { dx: 1, dy: 0 },
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "s", { dx: 0, dy: 2 })).toEqual({
+      kind: "resize",
+      id: 7,
+      by: { dx: 0, dy: 2 },
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "se", { dx: 1, dy: 1 })).toEqual({
+      kind: "resize",
+      id: 7,
+      by: { dx: 1, dy: 1 },
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "w", { dx: -2, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: -2, dy: 0 } },
+        { kind: "resize", id: 7, by: { dx: 2, dy: 0 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "n", { dx: 0, dy: -1 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: 0, dy: -1 } },
+        { kind: "resize", id: 7, by: { dx: 0, dy: 1 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "nw", { dx: -1, dy: -2 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: -1, dy: -2 } },
+        { kind: "resize", id: 7, by: { dx: 1, dy: 2 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "ne", { dx: 2, dy: -1 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: 0, dy: -1 } },
+        { kind: "resize", id: 7, by: { dx: 2, dy: 1 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "sw", { dx: -1, dy: 3 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: -1, dy: 0 } },
+        { kind: "resize", id: 7, by: { dx: 1, dy: 3 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "nw", { dx: 0, dy: 0 })).toBeNull();
+    expect(buildResizeCommand(7, BOX_SELECTION, "e", { dx: -4, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 7,
+      by: { dx: -2, dy: 0 },
+    });
+  });
+
+  it("0043-A5: clamps box edges against minWidth 2, minHeight 2, and keeps the opposite edge fixed", () => {
+    expect(buildResizeCommand(7, BOX_SELECTION, "w", { dx: 10, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: 2, dy: 0 } },
+        { kind: "resize", id: 7, by: { dx: -2, dy: 0 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "n", { dx: 0, dy: 9 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: 0, dy: 1 } },
+        { kind: "resize", id: 7, by: { dx: 0, dy: -1 } },
+      ],
+    });
+    expect(buildResizeCommand(7, BOX_SELECTION, "sw", { dx: 8, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 7, by: { dx: 2, dy: 0 } },
+        { kind: "resize", id: 7, by: { dx: -2, dy: 0 } },
+      ],
+    });
+  });
+
+  it("0043-A5: clamps box and line coordinates to signed/unsigned 16-bit limits and normalizes -0", () => {
+    const nearMin: Bounds = { x: I16_MIN + 1, y: I16_MIN + 1, width: 4, height: 4 };
+    expect(
+      buildResizeCommand(1, { kind: "box", bounds: nearMin, orientation: null }, "nw", {
+        dx: -10,
+        dy: -10,
+      }),
+    ).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 1, by: { dx: -1, dy: -1 } },
+        { kind: "resize", id: 1, by: { dx: 1, dy: 1 } },
+      ],
+    });
+
+    const nearMax: Bounds = { x: I16_MAX - 3, y: I16_MAX - 3, width: 4, height: 4 };
+    expect(
+      buildResizeCommand(1, { kind: "box", bounds: nearMax, orientation: null }, "se", {
+        dx: 10,
+        dy: 10,
+      }),
+    ).toBeNull();
+
+    const wide: Bounds = { x: 0, y: 0, width: 4, height: 4 };
+    expect(buildResizeCommand(1, BOX_SELECTION, "e", { dx: 1e6, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 1,
+      by: { dx: 32754, dy: 0 },
+    });
+    const wideLine = horizontalLine({ x: 0, y: 0, width: 2, height: 1 });
+    expect(buildResizeCommand(1, wideLine, "e", { dx: 1e6, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 1,
+      by: { dx: 32766, dy: 0 },
+    });
+    const tinyLine = horizontalLine({ x: 2, y: 0, width: 1, height: 1 });
+    expect(buildResizeCommand(1, tinyLine, "w", { dx: -I16_MAX * 4, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 1, by: { dx: -I16_MAX, dy: 0 } },
+        { kind: "resize", id: 1, by: { dx: I16_MAX, dy: 0 } },
+      ],
+    });
+    const negativeOriginLine = horizontalLine({ x: -100, y: 0, width: 4, height: 1 });
+    expect(buildResizeCommand(1, negativeOriginLine, "e", { dx: 1e6, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 1,
+      by: { dx: I16_MAX, dy: 0 },
+    });
+    expect(buildMoveCommand(1, { x: -I16_MAX, y: I16_MAX }, { x: I16_MAX, y: -I16_MAX })).toEqual({
+      kind: "move",
+      id: 1,
+      by: { dx: I16_MAX, dy: I16_MIN },
+    });
+    expect(wide.width).toBe(4);
+    expect(normalizeZero(-0)).toBe(0);
+  });
+
+  it("0043-A4 0043-A5: clamps line endpoints along the active axis with minLen 1", () => {
+    const horizontal = horizontalLine({ x: 3, y: 2, width: 5, height: 1 });
+    expect(buildResizeCommand(4, horizontal, "e", { dx: 2, dy: 9 })).toEqual({
+      kind: "resize",
+      id: 4,
+      by: { dx: 2, dy: 0 },
+    });
+    expect(buildResizeCommand(4, horizontal, "e", { dx: -9, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 4,
+      by: { dx: -4, dy: 0 },
+    });
+    expect(buildResizeCommand(4, horizontal, "w", { dx: 9, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 4, by: { dx: 4, dy: 0 } },
+        { kind: "resize", id: 4, by: { dx: -4, dy: 0 } },
+      ],
+    });
+    expect(buildResizeCommand(4, horizontal, "w", { dx: -2, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 4, by: { dx: -2, dy: 0 } },
+        { kind: "resize", id: 4, by: { dx: 2, dy: 0 } },
+      ],
+    });
+    expect(buildResizeCommand(4, horizontal, "n", { dx: 0, dy: 3 })).toBeNull();
+
+    const vertical = verticalLine({ x: 2, y: 4, width: 1, height: 5 });
+    expect(buildResizeCommand(5, vertical, "s", { dx: 3, dy: 2 })).toEqual({
+      kind: "resize",
+      id: 5,
+      by: { dx: 0, dy: 2 },
+    });
+    expect(buildResizeCommand(5, vertical, "s", { dx: 0, dy: -9 })).toEqual({
+      kind: "resize",
+      id: 5,
+      by: { dx: 0, dy: -4 },
+    });
+    expect(buildResizeCommand(5, vertical, "n", { dx: 0, dy: -2 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 5, by: { dx: 0, dy: -2 } },
+        { kind: "resize", id: 5, by: { dx: 0, dy: 2 } },
+      ],
+    });
+    expect(buildResizeCommand(5, vertical, "n", { dx: 0, dy: 9 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 5, by: { dx: 0, dy: 4 } },
+        { kind: "resize", id: 5, by: { dx: 0, dy: -4 } },
+      ],
+    });
+    expect(buildResizeCommand(5, vertical, "e", { dx: 1, dy: 0 })).toBeNull();
+  });
+
+  it("0043-A2: builds move commands from start and target cells and returns null for zero delta", () => {
+    expect(buildMoveCommand(6, { x: 2, y: 3 }, { x: 2, y: 3 })).toBeNull();
+    expect(buildMoveCommand(6, { x: 2, y: 3 }, { x: 5, y: 1 })).toEqual({
+      kind: "move",
+      id: 6,
+      by: { dx: 3, dy: -2 },
+    });
+  });
+
+  it("0043-A4: reads resize deltas and resulting dimensions from resize and batch commands", () => {
+    expect(resizeDeltaFromCommand(null)).toBeNull();
+    expect(resizeDeltaFromCommand({ kind: "move", id: 1, by: { dx: 1, dy: 0 } })).toBeNull();
+    expect(resizeDeltaFromCommand({ kind: "resize", id: 1, by: { dx: 2, dy: 1 } })).toEqual({
+      dx: 2,
+      dy: 1,
+    });
+    expect(
+      resizeDeltaFromCommand({
+        kind: "batch",
+        commands: [{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }],
+      }),
+    ).toBeNull();
+    expect(
+      resizeDeltaFromCommand({
+        kind: "batch",
+        commands: [
+          { kind: "move", id: 1, by: { dx: 1, dy: 0 } },
+          { kind: "resize", id: 1, by: { dx: -1, dy: 2 } },
+        ],
+      }),
+    ).toEqual({ dx: -1, dy: 2 });
+    expect(resizedBounds(BOX_SELECTION, null)).toEqual(BOX);
+    expect(
+      resizedBounds(BOX_SELECTION, {
+        kind: "batch",
+        commands: [
+          { kind: "move", id: 1, by: { dx: 1, dy: 0 } },
+          { kind: "resize", id: 1, by: { dx: -1, dy: 2 } },
+        ],
+      }),
+    ).toEqual({ x: 10, y: 5, width: 3, height: 5 });
+  });
+
+  it("0043-A2 0043-A4: formats compact badges and flips near stage edges", () => {
+    expect(formatMoveBadge({ x: 12, y: 4 })).toBe("(12, 4)");
+    expect(formatBoxResizeBadge({ x: 0, y: 0, width: 14, height: 5 })).toBe("14 × 5");
+    expect(formatLineResizeBadge("horizontal", { x: 0, y: 0, width: 8, height: 1 })).toBe("len 8");
+    expect(formatLineResizeBadge("vertical", { x: 0, y: 0, width: 1, height: 8 })).toBe("len 8");
+
+    expect(placeBadge({ x: 10, y: 10 }, { width: 1000, height: 600 })).toEqual({
+      x: 22,
+      y: 24,
+      flipX: false,
+      flipY: false,
+    });
+    expect(placeBadge({ x: 980, y: 590 }, { width: 1000, height: 600 })).toEqual({
+      x: 896,
+      y: 554,
+      flipX: true,
+      flipY: true,
+    });
+    expect(placeBadge({ x: 5, y: 5 }, { width: 20, height: 20 })).toEqual({
+      x: 0,
+      y: 0,
+      flipX: true,
+      flipY: true,
+    });
+  });
+});
