@@ -48,7 +48,9 @@ align the session port, adapter, mutation call sites, and test doubles with the 
     via `showSessionActionError` (same alert channel as thrown wire errors).
   - Controlled-input mutations (`handleStrokeChange` in `use-shape-editing.ts` and
     `runConnectorCommand` in `src/editing/connector-commands.ts`): `applied` settles with `"keep"`;
-    `noop` performs a silent `snapBack()`; `invalid` shows `result.reason` and calls `snapBack()`.
+    `noop` performs a silent `snapBack()`; `invalid` shows `result.reason` and calls `snapBack()`;
+    thrown errors surface the error and also call `snapBack()` so controlled inputs stay
+    synchronized with the session.
   - Text edit dialog (`handleSaveTextEdit` in `src/workspace/use-edit-text-dialog.ts`): `applied`
     closes the editor and settles with `"keep"`; `noop` closes the editor silently; `invalid` keeps
     the editor open and sets `editingError = result.reason`.
@@ -90,9 +92,10 @@ align the session port, adapter, mutation call sites, and test doubles with the 
   leaves the cached committed geometry intact.
 - A5: Mutation call sites handle `applied`, `noop`, and `invalid` distinctly: standard mutations
   surface `invalid.reason` without mutating, `handleStrokeChange` and `runConnectorCommand` snap
-  back on `noop` and show `invalid.reason` plus snap back on `invalid`, `handleSaveTextEdit` keeps
-  the text dialog open with `invalid.reason` on `invalid` and closes silently on `noop`, and
-  `applyCandidate` treats `invalid` as a failed adoption while allowing an empty-on-empty `noop`.
+  back on `noop`, show `invalid.reason` plus snap back on `invalid`, and show the error plus snap
+  back on thrown errors, `handleSaveTextEdit` keeps the text dialog open with `invalid.reason` on
+  `invalid` and closes silently on `noop`, and `applyCandidate` treats `invalid` as a failed
+  adoption while allowing an empty-on-empty `noop`.
 - A6: `replaceWithCandidate` (used by AI `replace` and `modify` modes) executes a single
   `batch([clear, import])` command, records one atomic Undo/Redo step on a non-empty canvas, frees
   the candidate session on all paths, and leaves the prior diagram untouched if `batch` returns
