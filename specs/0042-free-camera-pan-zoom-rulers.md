@@ -1,7 +1,7 @@
 ---
 id: 0042
 title: Free camera, discrete cursor-centered zoom, synchronized rulers, and AI/keyboard navigation
-status: draft
+status: implemented
 ---
 
 # 0042 — Free camera, discrete cursor-centered zoom, synchronized rulers, and AI/keyboard navigation
