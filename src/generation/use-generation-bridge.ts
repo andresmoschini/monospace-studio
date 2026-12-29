@@ -8,7 +8,6 @@ import type {
   PerformResult,
 } from "../session/diagram-session.ts";
 import { importCandidate, replaceWithCandidate } from "./apply.ts";
-import { autoScrollOriginFor } from "./auto-scroll.ts";
 import { persistSessionDraft } from "../session/diagram-storage.ts";
 import { clearDiagramHash } from "../share/diagram-hash.ts";
 import type {
@@ -16,8 +15,7 @@ import type {
   GenerationProfile,
   OccupiedRect,
 } from "../../shared/generate-contract.ts";
-import type { CellOrigin, WindowSize } from "../canvas/geometry.ts";
-import type { RenderOutcome, RenderOptions } from "../canvas/viewport-outcome.ts";
+import type { RenderOptions, RenderOutcome } from "../canvas/viewport-outcome.ts";
 
 const browserFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
 
@@ -42,9 +40,12 @@ export interface GenerationBridgeOptions {
   getOutcome: () => RenderOutcome;
   applyOutcome: (next: RenderOutcome) => void;
   renderCurrentWindow: (session: DiagramSession, options: RenderOptions) => boolean;
-  windowSizeForFootprint: (footprint: Footprint) => WindowSize;
-  currentOriginForAutoScroll: () => CellOrigin;
-  setPendingAdoptionOrigin: (origin: CellOrigin | null) => void;
+  renderAfterAiCandidate: (
+    session: DiagramSession,
+    mode: GenerationMode,
+    candidateFootprint: Footprint | null,
+    resultFootprint: Footprint | null,
+  ) => boolean;
   hasShapes: boolean;
   editingActionsRef: RefObject<GenerationEditingActions | null>;
 }
@@ -72,9 +73,7 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     getOutcome,
     applyOutcome,
     renderCurrentWindow,
-    windowSizeForFootprint,
-    currentOriginForAutoScroll,
-    setPendingAdoptionOrigin,
+    renderAfterAiCandidate,
     hasShapes,
     editingActionsRef,
   } = options;
@@ -140,57 +139,26 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     [clearStarterReplacePending, applyOutcome, editingActionsRef, getOutcome, replaceSession],
   );
 
-  // 0031-A4: when there is no live session, compute the auto-scroll target from the
-  // candidate's footprint and the current viewport/window before replacing the session, so the
-  // first render already uses the target origin (no intermediate origin-zero render).
-  const autoScrollTargetForAdoption = useCallback(
-    (session: DiagramSession): CellOrigin | null => {
-      let footprint: Footprint | null;
-      try {
-        footprint = session.footprint();
-      } catch {
-        return null;
-      }
-      if (footprint === null) {
-        return null;
-      }
-      const origin = currentOriginForAutoScroll();
-      return autoScrollOriginFor({
-        footprint,
-        window: windowSizeForFootprint(footprint),
-        origin,
-      });
-    },
-    [currentOriginForAutoScroll, windowSizeForFootprint],
-  );
-
-  // Spec 0013 / 0041: a validated candidate mutates the live session as one atomic
-  // step (`batch([clear, import])` or `import`), keeping the render window origin
-  // and scroll position; spec 0031 auto-scrolls to the minimal target when triggered.
-  // With no active session it is adopted through the replacement path instead.
+  // Spec 0013 / 0041 / 0042: a validated candidate mutates the live session as one atomic
+  // step (`batch([clear, import])` or `import`) and positions the free camera via
+  // `cameraForAiCandidate` (`replace` centers, `modify`/`add` keep steady if visible). With no
+  // active session it is adopted through replacement, which centers on the candidate footprint.
   const applyCandidate = useCallback(
     (candidate: DiagramSession, candidateOptions: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
         const shouldResetStarterMode = starterReplacePendingRef.current;
-        setPendingAdoptionOrigin(autoScrollTargetForAdoption(candidate));
-        try {
-          const adopted = replaceSessionAndClearSelection(candidate, {
-            clearHash: true,
-            clearAlert: true,
-            persist: true,
-          });
-          if (adopted && shouldResetStarterMode) {
-            setGenerationMode("modify");
-          }
-          return adopted;
-        } finally {
-          setPendingAdoptionOrigin(null);
+        const adopted = replaceSessionAndClearSelection(candidate, {
+          clearHash: true,
+          clearAlert: true,
+          persist: true,
+        });
+        if (adopted && shouldResetStarterMode) {
+          setGenerationMode("modify");
         }
+        return adopted;
       }
-      // 0031: capture the accepted candidate's footprint before import consumes it. The
-      // candidate block drives the trigger and the minimal target; the resulting session
-      // footprint only clamps the target to the content bounds.
+
       let candidateFootprint: Footprint | null;
       try {
         candidateFootprint = candidate.footprint();
@@ -206,36 +174,23 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       } catch (error) {
         // Atomic batch (replace/modify) and import (add) leave the prior diagram
         // untouched on failure; render whatever the session holds now and alert.
-        renderCurrentWindow(session, { source: "session", resetOrigin: false });
+        renderCurrentWindow(session, { source: "session" });
         applyOutcome({ ...getOutcome(), error: String(error) });
         return false;
       }
       if (result.kind === "invalid") {
-        renderCurrentWindow(session, { source: "session", resetOrigin: false });
+        renderCurrentWindow(session, { source: "session" });
         applyOutcome({ ...getOutcome(), error: result.reason });
         return false;
       }
-      let targetOrigin: CellOrigin | undefined;
+      let resultFootprint: Footprint | null;
       try {
-        const resultFootprint = session.footprint();
-        const currentWindow = getOutcome().window;
-        if (candidateFootprint !== null && resultFootprint !== null && currentWindow !== null) {
-          targetOrigin = autoScrollOriginFor({
-            footprint: candidateFootprint,
-            clampFootprint: resultFootprint,
-            window: windowSizeForFootprint(resultFootprint),
-            origin: { x: currentWindow.x, y: currentWindow.y },
-          });
-        }
+        resultFootprint = session.footprint();
       } catch {
-        targetOrigin = undefined;
+        resultFootprint = null;
       }
       if (
-        !renderCurrentWindow(session, {
-          source: "session",
-          resetOrigin: false,
-          ...(targetOrigin !== undefined ? { targetOrigin } : {}),
-        })
+        !renderAfterAiCandidate(session, candidateOptions.mode, candidateFootprint, resultFootprint)
       ) {
         return false;
       }
@@ -253,14 +208,12 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       return true;
     },
     [
-      autoScrollTargetForAdoption,
       applyOutcome,
       editingActionsRef,
       getOutcome,
-      renderCurrentWindow,
-      setPendingAdoptionOrigin,
       getSession,
-      windowSizeForFootprint,
+      renderAfterAiCandidate,
+      renderCurrentWindow,
       replaceSessionAndClearSelection,
     ],
   );

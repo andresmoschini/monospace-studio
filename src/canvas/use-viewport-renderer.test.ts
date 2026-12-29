@@ -1,57 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { RefObject } from "react";
-import { applyScrollSyncNow, measureCurrentViewport } from "./use-viewport-renderer.ts";
-import type { ScrollSync } from "./viewport-outcome.ts";
+import { computeRulerWidth } from "./use-viewport-renderer.ts";
+import { rulerYWidthForDigits } from "./rulers.ts";
 
-const noViewport = { current: null } as RefObject<HTMLElement | null>;
-const noProbe = { current: null } as RefObject<HTMLDivElement | null>;
-const noRuler = { current: null } as RefObject<HTMLDivElement | null>;
+describe("computeRulerWidth", () => {
+  it("returns 0 when rulers are hidden and derives pixel width from root font size when visible", () => {
+    expect(computeRulerWidth(false, 2, 10, null)).toBe(0);
+    expect(computeRulerWidth(true, 3, 10, null)).toBe(rulerYWidthForDigits(3, 10, 16));
 
-describe("measureCurrentViewport", () => {
-  it("falls back to zoom-scaled zero geometry when the viewport is not mounted", () => {
-    const measurement = measureCurrentViewport(noViewport, noProbe, noRuler, true, 2);
-    expect(measurement).toEqual({
-      viewportWidth: 0,
-      viewportHeight: 0,
-      charWidth: 15.6,
-      lineHeight: 29.9,
-      paddingX: 0,
-      paddingY: 0,
-      rulerHeight: 0,
-      rootFontSize: 16,
-    });
-  });
-});
-
-describe("applyScrollSyncNow", () => {
-  it("records the expected scroll only when it moves the viewport", () => {
-    const viewport = document.createElement("div");
-    viewport.scrollLeft = 5;
-    viewport.scrollTop = 10;
-    const viewportRef = { current: viewport };
-    const pipeline = { programmaticScroll: null as ScrollSync | null };
-    const first: ScrollSync = { left: 80, top: 40 };
-    applyScrollSyncNow(first, viewportRef, pipeline);
-    expect(viewport.scrollLeft).toBe(80);
-    expect(viewport.scrollTop).toBe(40);
-    expect(pipeline.programmaticScroll).toEqual(first);
-
-    applyScrollSyncNow({ left: 80, top: 40 }, viewportRef, pipeline);
-    expect(pipeline.programmaticScroll).toBeNull();
-
-    const second: ScrollSync = { left: 120, top: 60 };
-    applyScrollSyncNow(second, viewportRef, pipeline);
-    expect(viewport.scrollLeft).toBe(120);
-    expect(viewport.scrollTop).toBe(60);
-    expect(pipeline.programmaticScroll).toEqual(second);
-  });
-
-  it("ignores a null sync and a detached viewport", () => {
-    const pipeline = { programmaticScroll: null as ScrollSync | null };
-    applyScrollSyncNow(null, noViewport, pipeline);
-    expect(pipeline.programmaticScroll).toBeNull();
-
-    applyScrollSyncNow({ left: 80, top: 40 }, noViewport, pipeline);
-    expect(pipeline.programmaticScroll).toBeNull();
+    const previous = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = "14px";
+    const viewport = document.createElement("main");
+    document.body.append(viewport);
+    try {
+      expect(computeRulerWidth(true, 2, 8, viewport)).toBe(rulerYWidthForDigits(2, 8, 14));
+    } finally {
+      document.documentElement.style.fontSize = previous;
+      viewport.remove();
+    }
   });
 });

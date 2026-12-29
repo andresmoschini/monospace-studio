@@ -2,6 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import type { OpenSession } from "./session/diagram-session.ts";
 
@@ -21,20 +26,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 function button(name: string): HTMLButtonElement {
@@ -177,7 +169,10 @@ describe("App generation mutation guard (spec 0029)", () => {
 
     expectMutatingControlsDisabled(true);
     expect(button("Copy as Markdown").disabled).toBe(false);
-    expect(button("Zoom (100%)").disabled).toBe(false);
+    expect(button("Zoom out").disabled).toBe(false);
+    expect(button("Reset zoom (100%)").disabled).toBe(false);
+    expect(button("Zoom in").disabled).toBe(false);
+    expect(button("Center view").disabled).toBe(false);
     expect(button("Grid & Rulers").disabled).toBe(false);
     expect(button("Save diagram as JSON").disabled).toBe(false);
     expect(button("Save diagram as text").disabled).toBe(false);
@@ -314,7 +309,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     expect(button("Add box").disabled).toBe(false);
   });
 
-  it("0029-A3: non-mutating actions stay usable during flight", async () => {
+  it("0029-A3 0042-A8: non-mutating actions including pan, zoom, Center view, Grid & Rulers, and selection stay usable during flight", async () => {
     const pending = stubDeferredFetch();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -342,8 +337,29 @@ describe("App generation mutation guard (spec 0029)", () => {
     clickCell(0, 0);
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
 
-    fireEvent.click(button("Zoom (100%)"));
-    expect(screen.getByRole("button", { name: /Zoom \(125%\)/i })).toBeTruthy();
+    // Panning via wheel and centering via Center view stay active during flight.
+    const viewport = screen.getByRole("main", { name: "Diagram canvas" });
+    const centeredOrigin = readRenderedOrigin();
+    act(() => {
+      panViewportByWheel(viewport, 120, 80);
+    });
+    expect(readRenderedOrigin()).not.toEqual(centeredOrigin);
+    fireEvent.click(button("Center view"));
+    expect(readRenderedOrigin()).toEqual(centeredOrigin);
+
+    // Discrete zoom controls (+ / reset / - / Ctrl+wheel) stay active during flight.
+    fireEvent.click(button("Zoom in"));
+    expect(screen.getByRole("button", { name: "Reset zoom (115%)" })).toBeTruthy();
+    fireEvent.click(button("Zoom out"));
+    expect(screen.getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
+    act(() => {
+      viewport.dispatchEvent(
+        new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -100 }),
+      );
+    });
+    expect(screen.getByRole("button", { name: "Reset zoom (115%)" })).toBeTruthy();
+    fireEvent.click(button("Reset zoom (115%)"));
+    expect(screen.getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
 
     const grid = button("Grid & Rulers");
     expect(grid.getAttribute("aria-pressed")).toBe("true");

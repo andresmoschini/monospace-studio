@@ -2,9 +2,11 @@ import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type {
   Affected,
+  Bounds,
   Command,
   DescriptionShape,
   DiagramSession,
+  Footprint,
   PerformResult,
   RenderedPicture,
   ShapeInput,
@@ -54,10 +56,9 @@ export interface ShapeEditingOptions {
   runUserMutation: (action?: () => void) => boolean;
   getSession: () => DiagramSession | null;
   getOutcome: () => ShapeOutcome;
-  renderCurrentWindow: (
-    session: DiagramSession,
-    options: { source: "session"; resetOrigin: boolean },
-  ) => boolean;
+  renderCurrentWindow: (session: DiagramSession, options: { source: "session" }) => boolean;
+  ensureBoundsVisible: (bounds: Bounds | null) => void;
+  centerOnFootprint: (footprint: Footprint | null) => void;
   snapBack: () => void;
   showSessionActionError: (error: unknown) => void;
   clearStarterReplacePending: () => void;
@@ -98,6 +99,8 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     getSession,
     getOutcome,
     renderCurrentWindow,
+    ensureBoundsVisible,
+    centerOnFootprint,
     snapBack,
     showSessionActionError,
     clearStarterReplacePending,
@@ -146,7 +149,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (bridge === null) {
       return false;
     }
-    if (!renderCurrentWindow(session, { source: "session", resetOrigin: false })) {
+    if (!renderCurrentWindow(session, { source: "session" })) {
       return false;
     }
     persistSessionDraft(session);
@@ -209,9 +212,19 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     return result.affected;
   }
 
-  // A recorded move re-renders the same session into the current window (its
-  // origin and scroll preserved) and clears the generation badge. A `noop`
-  // return changed nothing: no re-render, no alert, nothing cleared.
+  function ensureShapeVisible(session: DiagramSession, id: number | "whole"): void {
+    if (typeof id !== "number") {
+      return;
+    }
+    try {
+      ensureBoundsVisible(session.geometry().boundsOf(id));
+    } catch {
+      // Ignore if geometry inspection fails on a synthetic session.
+    }
+  }
+
+  // A recorded move re-renders the same session and pans minimally if the moved shape leaves
+  // the visible stage (`0042-A7`). A `noop` return changed nothing.
   function handleMoveShape(by: MoveBy): void {
     if (!runUserMutation()) {
       return;
@@ -224,13 +237,13 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (touched === null) {
       return;
     }
-    settleRecordedStep(session, touched, "keep");
+    if (settleRecordedStep(session, touched, "keep")) {
+      ensureShapeVisible(session, selectedShapeId);
+    }
   }
 
-  // A recorded resize re-renders the same session into the current window
-  // (origin and scroll preserved) and clears the generation badge. A `noop`
-  // return (e.g. at minimum box or line size) changed nothing: no re-render,
-  // no alert, nothing cleared.
+  // A recorded resize re-renders the same session and pans minimally if the resized shape
+  // extends past the visible stage (`0042-A7`). A `noop` return changed nothing.
   function handleResizeShape(by: ResizeDelta): void {
     if (!runUserMutation()) {
       return;
@@ -243,7 +256,9 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (touched === null) {
       return;
     }
-    settleRecordedStep(session, touched, "keep");
+    if (settleRecordedStep(session, touched, "keep")) {
+      ensureShapeVisible(session, selectedShapeId);
+    }
   }
 
   // A recorded Z-order step re-renders the current window (origin and scroll
@@ -351,7 +366,9 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (touched === null) {
       return false;
     }
-    settleRecordedStep(session, touched, "follow");
+    if (settleRecordedStep(session, touched, "follow")) {
+      ensureShapeVisible(session, touched);
+    }
     return true;
   }
 
@@ -403,7 +420,9 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (touched === null) {
       return;
     }
-    settleRecordedStep(session, touched, "keep");
+    if (settleRecordedStep(session, touched, "keep")) {
+      ensureShapeVisible(session, selectedShapeId);
+    }
   }
 
   function handleDuplicate(): void {
@@ -467,7 +486,9 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
       return;
     }
     bridge.resetTextEditor();
-    settleRecordedStep(session, touched, "follow");
+    if (settleRecordedStep(session, touched, "follow")) {
+      centerOnFootprint(null);
+    }
     bridge.cancelConnectorPickMode();
     bridge.cancelEndpointPickMode();
     clearStarterReplacePending();

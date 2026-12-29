@@ -1,7 +1,7 @@
 ---
 id: 0030
 title: Scroll the canvas below and left of the origin (negative coordinates)
-status: implemented
+status: superseded
 ---
 
 # 0030 — Scroll the canvas below and left of the origin (negative coordinates)

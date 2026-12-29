@@ -1,7 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import {
+  clickDiagramCell,
+  doubleClickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
@@ -20,34 +27,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function stubRect(): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-}
-
-function pointer(row: number, column: number): { clientX: number; clientY: number } {
-  return { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 };
-}
-
 function clickCell(row: number, column: number): void {
-  stubRect();
-  fireEvent.click(screen.getByTestId("diagram-output"), pointer(row, column));
+  clickDiagramCell(row, column);
 }
 
 function doubleClickCell(row: number, column: number): void {
-  stubRect();
-  fireEvent.doubleClick(screen.getByTestId("diagram-output"), pointer(row, column));
+  doubleClickDiagramCell(row, column);
 }
 
 function selectedText(): string {
@@ -74,9 +59,11 @@ function ownersWith(
       Array.from({ length: window.width }, () => null),
     );
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localColumn = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localColumn >= 0 && localColumn < window.width) {
+        cells[localColumn] = id;
       }
     }
     return owners;
@@ -251,21 +238,17 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     clickCell(0, 0);
     const viewport = container.querySelector("main.canvas-viewport");
-    if (viewport === null) {
+    if (!(viewport instanceof HTMLElement)) {
       throw new Error("canvas viewport not found");
     }
-    viewport.scrollLeft = 40;
-    viewport.scrollTop = 30;
-    fireEvent.scroll(viewport);
-    await waitFor(() => {
-      const latest = fake.renderCalls[fake.renderCalls.length - 1];
-      expect(latest?.x ?? 0).toBeGreaterThan(0);
-      expect(latest?.y ?? 0).toBeGreaterThan(0);
+    act(() => {
+      panViewportByWheel(viewport, 80, 90);
     });
 
-    const beforeWindow = fake.renderCalls[fake.renderCalls.length - 1];
-    expect(beforeWindow?.x).toBeGreaterThan(0);
-    expect(beforeWindow?.y).toBeGreaterThan(0);
+    const beforeOrigin = readRenderedOrigin();
+    const beforeOffset = readRenderedOffsetPx();
+    expect(beforeOrigin.x).toBeGreaterThan(0);
+    expect(beforeOrigin.y).toBeGreaterThan(0);
 
     fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "after" } });
@@ -273,11 +256,8 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     expect(pictureText()).toContain("after");
     expect(selectedText()).toBe("Selected shape: 1");
-    const afterWindow = fake.renderCalls[fake.renderCalls.length - 1];
-    expect(afterWindow?.x).toBe(beforeWindow?.x);
-    expect(afterWindow?.y).toBe(beforeWindow?.y);
-    expect(viewport.scrollLeft).toBe(40);
-    expect(viewport.scrollTop).toBe(30);
+    expect(readRenderedOrigin()).toEqual(beforeOrigin);
+    expect(readRenderedOffsetPx()).toEqual(beforeOffset);
 
     const fetchFn = vi.fn().mockResolvedValue(
       jsonResponse({

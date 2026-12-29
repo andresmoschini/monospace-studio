@@ -92,16 +92,12 @@ describe("deriveViewportDisplay", () => {
     const display = deriveViewportDisplay(
       outcome({
         window: { x: 2, y: 3, width: 10, height: 4 },
-        contentMin: { x: -1, y: 2 },
-        extentCells: { width: 20, height: 12 },
         metrics: { charWidth: 8, lineHeight: 16 },
       }),
     );
     expect(display.renderedWindow).toEqual({ x: 2, y: 3, width: 10, height: 4 });
     expect(display.originX).toBe(2);
     expect(display.originY).toBe(3);
-    expect(display.contentMinX).toBe(-1);
-    expect(display.contentMinY).toBe(2);
     expect(display.rowCount).toBe(4);
     expect(display.colCount).toBe(10);
     expect(display.columnRuler).not.toBeNull();

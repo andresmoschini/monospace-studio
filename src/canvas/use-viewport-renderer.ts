@@ -1,150 +1,133 @@
 import { useCallback, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { RefObject } from "react";
+import type { GenerationMode } from "../../shared/generate-contract.ts";
 import type {
+  Bounds,
   DescriptionShape,
   DiagramSession,
   Footprint,
   OpenSession,
-  WindowRect,
+  Pos,
 } from "../session/diagram-session.ts";
 import { EMPTY_DESCRIPTION } from "../session/diagram-session.ts";
 import { useDiagramSession } from "../session/use-diagram-session.ts";
-import type { CellExtent, CellOrigin, ViewportMeasurement, WindowSize } from "./geometry.ts";
-import { measureViewport } from "./measure.ts";
+import {
+  cameraForAiCandidate,
+  centerCameraOnFootprint,
+  rowRulerDigitsForWindow,
+  windowRectForCamera,
+} from "./camera.ts";
+import type { Camera } from "./camera.ts";
+import { measureRootFontSize } from "./measure.ts";
+import { rulerYWidthForDigits } from "./rulers.ts";
+import { shapeIdAtCell } from "./selection.ts";
+import { useCanvasCamera } from "./use-canvas-camera.ts";
+import type { CanvasCamera } from "./use-canvas-camera.ts";
 import {
   canReuseLastPicture,
-  computeRenderWindowGeometry,
   emptyOutcome,
-  measureWindowSizeForFootprint,
   outcomeDiffers,
   outcomeReducer,
-  resolveRenderOrigin,
-  sameMeasurement,
-  scrollSyncForRender,
+  sameWindow,
 } from "./viewport-outcome.ts";
-import type { LastRender, RenderOptions, RenderOutcome, ScrollSync } from "./viewport-outcome.ts";
-import { useFrameScheduler } from "./use-frame-scheduler.ts";
+import type { LastRender, RenderOptions, RenderOutcome } from "./viewport-outcome.ts";
+
+export interface ViewportBridge {
+  isModalOpen: boolean;
+  onCellPress: (cell: { row: number; column: number }) => void;
+}
 
 export interface ViewportRendererRefs {
   viewportRef: RefObject<HTMLElement | null>;
+  stageRef: RefObject<HTMLDivElement | null>;
   probeRef: RefObject<HTMLDivElement | null>;
-  rulerXRef: RefObject<HTMLDivElement | null>;
-  rulerYRef: RefObject<HTMLDivElement | null>;
 }
 
 export interface ViewportRendererOptions {
   openSession: OpenSession;
   startupDraft: string | null;
-  zoomScale: number;
   showGrid: boolean;
-  roadmapOpen: boolean;
+  viewportBridgeRef?: RefObject<ViewportBridge | null>;
   onInitialRejected?: () => void;
 }
 
 export interface ViewportRenderer extends ViewportRendererRefs {
   outcome: RenderOutcome;
   shapesById: ReadonlyMap<number, DescriptionShape>;
+  camera: CanvasCamera;
   getSession: () => DiagramSession | null;
   replaceSession: (next: DiagramSession) => boolean;
   isMounted: () => boolean;
   getOutcome: () => RenderOutcome;
   applyOutcome: (next: RenderOutcome) => void;
   setError: (error: string | null) => void;
-  renderCurrentWindow: (session: DiagramSession, options: RenderOptions) => boolean;
-  windowSizeForFootprint: (footprint: Footprint) => WindowSize;
-  currentOriginForAutoScroll: () => CellOrigin;
-  setPendingAdoptionOrigin: (origin: CellOrigin | null) => void;
+  renderCurrentWindow: (
+    session: DiagramSession,
+    options: RenderOptions & { nextCamera?: Camera },
+  ) => boolean;
+  renderAfterAiCandidate: (
+    session: DiagramSession,
+    mode: GenerationMode,
+    candidateFootprint: Footprint | null,
+    resultFootprint: Footprint | null,
+  ) => boolean;
+  centerView: () => void;
+  centerOnFootprint: (footprint: Footprint | null) => void;
+  ensureBoundsVisible: (bounds: Bounds | null, marginCells?: number) => void;
 }
 
 interface ViewportPipeline {
   outcome: RenderOutcome;
-  zoomScale: number;
   showGrid: boolean;
   lastRender: LastRender | null;
-  lastMeasurement: ViewportMeasurement | null;
-  origin: CellOrigin;
-  pendingAdoptionOrigin: CellOrigin | null;
-  pendingScrollSync: ScrollSync | null;
-  programmaticScroll: ScrollSync | null;
 }
 
 const EMPTY_SHAPES_BY_ID: ReadonlyMap<number, DescriptionShape> = new Map();
 
-function fallbackMeasurement(zoomScale: number): ViewportMeasurement {
-  return {
-    viewportWidth: 0,
-    viewportHeight: 0,
-    charWidth: 13 * zoomScale * 0.6,
-    lineHeight: 13 * zoomScale * 1.15,
-    paddingX: 0,
-    paddingY: 0,
-    rulerHeight: 0,
-    rootFontSize: 16,
-  };
-}
-
-export function measureCurrentViewport(
-  viewportRef: RefObject<HTMLElement | null>,
-  probeRef: RefObject<HTMLDivElement | null>,
-  rulerXRef: RefObject<HTMLDivElement | null>,
+export function computeRulerWidth(
   showGrid: boolean,
-  zoomScale: number,
-): ViewportMeasurement {
-  const viewportEl = viewportRef.current;
-  if (viewportEl === null) {
-    return fallbackMeasurement(zoomScale);
+  digits: number,
+  charWidth: number,
+  viewportEl: HTMLElement | null,
+): number {
+  if (!showGrid) {
+    return 0;
   }
-  return measureViewport({
-    viewportEl,
-    probeEl: probeRef.current,
-    rulerXEl: rulerXRef.current,
-    showGrid,
-    zoomScale,
-  });
-}
-
-export function applyScrollSyncNow(
-  sync: ScrollSync | null,
-  viewportRef: RefObject<HTMLElement | null>,
-  pipeline: { programmaticScroll: ScrollSync | null },
-): void {
-  if (sync === null) {
-    return;
-  }
-  const viewport = viewportRef.current;
-  if (viewport === null) {
-    return;
-  }
-  const changed = viewport.scrollLeft !== sync.left || viewport.scrollTop !== sync.top;
-  viewport.scrollLeft = sync.left;
-  viewport.scrollTop = sync.top;
-  // Browsers may round fractional scroll offsets; ignore the scroll event this write causes so
-  // the next scroll-derived origin does not land one cell off.
-  pipeline.programmaticScroll = changed ? sync : null;
+  const rootFontSize = viewportEl === null ? 16 : measureRootFontSize(viewportEl.ownerDocument);
+  return rulerYWidthForDigits(digits, charWidth, rootFontSize);
 }
 
 export function useViewportRenderer(options: ViewportRendererOptions): ViewportRenderer {
-  const { openSession, startupDraft, zoomScale, showGrid, roadmapOpen, onInitialRejected } =
-    options;
+  const { openSession, startupDraft, showGrid, viewportBridgeRef, onInitialRejected } = options;
 
   const [outcome, dispatchOutcome] = useReducer(outcomeReducer, undefined, emptyOutcome);
   const [shapesById, setShapesById] =
     useState<ReadonlyMap<number, DescriptionShape>>(EMPTY_SHAPES_BY_ID);
   const viewportRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const probeRef = useRef<HTMLDivElement | null>(null);
-  const rulerXRef = useRef<HTMLDivElement | null>(null);
-  const rulerYRef = useRef<HTMLDivElement | null>(null);
   const pipelineRef = useRef<ViewportPipeline>({
     outcome: emptyOutcome(),
-    zoomScale,
     showGrid,
     lastRender: null,
-    lastMeasurement: null,
-    origin: { x: 0, y: 0 },
-    pendingAdoptionOrigin: null,
-    pendingScrollSync: null,
-    programmaticScroll: null,
   });
+
+  const isPointOverShape = useCallback((cell: Pos): boolean => {
+    const current = pipelineRef.current.outcome;
+    return shapeIdAtCell(current.owners, current.window, { row: cell.y, column: cell.x }) !== null;
+  }, []);
+
+  const canvasCamera = useCanvasCamera({
+    viewportRef,
+    stageRef,
+    probeRef,
+    getIsModalOpen: () => viewportBridgeRef?.current?.isModalOpen ?? false,
+    isPointOverShape,
+    onCellPress: (cell) => {
+      viewportBridgeRef?.current?.onCellPress(cell);
+    },
+  });
+  const { getCameraSnapshot, commitCamera, centerOnFootprint, ensureBoundsVisible } = canvasCamera;
 
   const applyOutcome = useCallback((next: RenderOutcome): void => {
     pipelineRef.current.outcome = next;
@@ -159,24 +142,6 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     return pipelineRef.current.outcome;
   }
 
-  function setPendingAdoptionOrigin(origin: CellOrigin | null): void {
-    pipelineRef.current.pendingAdoptionOrigin = origin;
-  }
-
-  function currentOriginForAutoScroll(): CellOrigin {
-    const currentWindow = pipelineRef.current.outcome.window;
-    return currentWindow !== null
-      ? { x: currentWindow.x, y: currentWindow.y }
-      : pipelineRef.current.origin;
-  }
-
-  const takeProgrammaticScroll = useCallback((): ScrollSync | null => {
-    const pipeline = pipelineRef.current;
-    const expected = pipeline.programmaticScroll;
-    pipeline.programmaticScroll = null;
-    return expected;
-  }, []);
-
   function updateShapesFromSession(session: DiagramSession): void {
     try {
       const nextShapes = new Map<number, DescriptionShape>();
@@ -189,79 +154,54 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     }
   }
 
-  // Single internal entry point for every render flow: opening, session replacement, generation,
-  // scroll, resize, zoom, drawer and grid/rulers toggle all go through it.
+  // Single internal entry point for every render flow: startup, session replacement, AI
+  // generation, manual mutations, camera pan/zoom, stage resize, and grid/rulers toggle.
   const renderCurrentWindow = useCallback(
-    (session: DiagramSession, renderOptions: RenderOptions): boolean => {
-      const { source, resetOrigin, scrollObserved = false } = renderOptions;
+    (session: DiagramSession, renderOptions: RenderOptions & { nextCamera?: Camera }): boolean => {
+      const { source, nextCamera } = renderOptions;
       const pipeline = pipelineRef.current;
-      const measurement = measureCurrentViewport(
-        viewportRef,
-        probeRef,
-        rulerXRef,
-        pipeline.showGrid,
-        pipeline.zoomScale,
-      );
-      pipeline.lastMeasurement = measurement;
+      const previous = pipeline.outcome;
+      const snapshot = getCameraSnapshot();
+      const activeCamera = nextCamera ?? snapshot.camera;
 
       let footprint: Footprint | null;
       try {
         footprint = session.footprint();
       } catch (error) {
-        applyOutcome({ ...pipeline.outcome, error: String(error) });
+        applyOutcome({ ...previous, error: String(error) });
         return false;
       }
 
-      const geometry = computeRenderWindowGeometry({
-        footprint,
-        measurement,
-        showGrid: pipeline.showGrid,
-      });
-      const viewport = viewportRef.current;
-      const previous = pipeline.outcome;
-      const previousOrigin = pipeline.origin;
-      const origin = resolveRenderOrigin({
-        source,
-        scrollObserved,
-        targetOrigin: renderOptions.targetOrigin,
-        resetOrigin,
-        scrollLeft: viewport?.scrollLeft ?? 0,
-        scrollTop: viewport?.scrollTop ?? 0,
-        measurement,
-        contentMin: geometry.contentMin,
-        extentCells: geometry.extentCells,
-        windowSize: geometry.windowSize,
-        previousOrigin,
-      });
-      const windowRect: WindowRect = {
-        x: origin.x,
-        y: origin.y,
-        width: geometry.windowSize.width,
-        height: geometry.windowSize.height,
-      };
-      const extentCells: CellExtent = geometry.extentCells;
+      const { window: windowRect } = windowRectForCamera(
+        activeCamera,
+        snapshot.stageSize,
+        snapshot.metrics,
+      );
+      const rulerWidth = computeRulerWidth(
+        pipeline.showGrid,
+        rowRulerDigitsForWindow(windowRect),
+        snapshot.metrics.charWidth,
+        viewportRef.current,
+      );
       const canDeduplicate = canReuseLastPicture({
         source,
         previousError: previous.error,
         lastRender: pipeline.lastRender,
         session,
         window: windowRect,
-        extentCells,
         footprint,
       });
 
       let nextOutcome: RenderOutcome;
+      const nextError = source === "camera" ? previous.error : null;
       if (canDeduplicate) {
         nextOutcome = {
           picture: previous.picture,
           owners: previous.owners,
-          error: null,
+          error: nextError,
           window: windowRect,
-          contentMin: geometry.contentMin,
-          extentCells,
-          scrollableSizePx: geometry.scrollableSizePx,
-          metrics: geometry.metrics,
-          rulerWidth: geometry.rulerWidth,
+          metrics: snapshot.metrics,
+          rulerWidth,
         };
       } else {
         let picture;
@@ -274,42 +214,26 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
         nextOutcome = {
           picture,
           owners: picture.owners,
-          error: null,
+          error: nextError,
           window: windowRect,
-          contentMin: geometry.contentMin,
-          extentCells,
-          scrollableSizePx: geometry.scrollableSizePx,
-          metrics: geometry.metrics,
-          rulerWidth: geometry.rulerWidth,
+          metrics: snapshot.metrics,
+          rulerWidth,
         };
-        pipeline.lastRender = { session, window: windowRect, extentCells, footprint };
+        pipeline.lastRender = { session, window: windowRect, footprint };
       }
 
-      const scrollSync = scrollSyncForRender({
-        source,
-        resetOrigin,
-        origin,
-        contentMin: geometry.contentMin,
-        metrics: geometry.metrics,
-        previousOrigin,
-        previousContentMin: previous.contentMin,
-      });
-      pipeline.origin = origin;
+      if (nextCamera !== undefined) {
+        commitCamera(activeCamera);
+      }
       if (source === "session") {
         updateShapesFromSession(session);
       }
-      const changed = outcomeDiffers(previous, nextOutcome);
-      if (changed) {
-        if (scrollSync !== null) {
-          pipeline.pendingScrollSync = scrollSync;
-        }
+      if (outcomeDiffers(previous, nextOutcome)) {
         applyOutcome(nextOutcome);
-      } else if (scrollSync !== null) {
-        applyScrollSyncNow(scrollSync, viewportRef, pipeline);
       }
       return true;
     },
-    [applyOutcome, probeRef, rulerXRef, viewportRef],
+    [applyOutcome, commitCamera, getCameraSnapshot],
   );
 
   const { getSession, replaceSession, isMounted } = useDiagramSession({
@@ -317,13 +241,21 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     initialFallback: startupDraft !== null ? EMPTY_DESCRIPTION : undefined,
     openSession,
     renderSession: (session) => {
-      const targetOrigin = pipelineRef.current.pendingAdoptionOrigin;
-      pipelineRef.current.pendingAdoptionOrigin = null;
-      return renderCurrentWindow(session, {
-        source: "session",
-        resetOrigin: true,
-        ...(targetOrigin !== null ? { targetOrigin } : {}),
-      });
+      let footprint: Footprint | null;
+      try {
+        footprint = session.footprint();
+      } catch (error) {
+        applyOutcome({ ...pipelineRef.current.outcome, error: String(error) });
+        return false;
+      }
+      const { camera: currentCam, stageSize, metrics } = getCameraSnapshot();
+      const nextCamera = centerCameraOnFootprint(
+        footprint,
+        stageSize,
+        metrics,
+        currentCam.zoomIndex,
+      );
+      return renderCurrentWindow(session, { source: "session", nextCamera });
     },
     onOpenError: (message) => {
       setShapesById(EMPTY_SHAPES_BY_ID);
@@ -331,91 +263,86 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     },
     onInitialRejected,
     onCleanup: () => {
-      const pipeline = pipelineRef.current;
-      pipeline.lastRender = null;
-      pipeline.pendingScrollSync = null;
-      pipeline.pendingAdoptionOrigin = null;
-      pipeline.programmaticScroll = null;
+      pipelineRef.current.lastRender = null;
     },
   });
 
-  useFrameScheduler({
-    getSession,
-    renderCurrentWindow,
-    viewportRef,
-    takeProgrammaticScroll,
-    zoomScale,
-    showGrid,
-    roadmapOpen,
-  });
-
-  const windowSizeForFootprint = useCallback(
-    (footprint: Footprint): WindowSize => {
-      const pipeline = pipelineRef.current;
-      return measureWindowSizeForFootprint(
-        footprint,
-        measureCurrentViewport(
-          viewportRef,
-          probeRef,
-          rulerXRef,
-          pipeline.showGrid,
-          pipeline.zoomScale,
-        ),
-        pipeline.showGrid,
+  const renderAfterAiCandidate = useCallback(
+    (
+      session: DiagramSession,
+      mode: GenerationMode,
+      candidateFootprint: Footprint | null,
+      resultFootprint: Footprint | null,
+    ): boolean => {
+      const { camera: currentCam, stageSize, metrics } = getCameraSnapshot();
+      const nextCamera = cameraForAiCandidate(
+        mode,
+        currentCam,
+        candidateFootprint,
+        resultFootprint,
+        stageSize,
+        metrics,
       );
+      return renderCurrentWindow(session, { source: "session", nextCamera });
     },
-    [probeRef, rulerXRef, viewportRef],
+    [getCameraSnapshot, renderCurrentWindow],
   );
 
-  useLayoutEffect(() => {
-    pipelineRef.current.zoomScale = zoomScale;
-    pipelineRef.current.showGrid = showGrid;
-  }, [zoomScale, showGrid]);
-
-  // Applies the pixel scroll after React commits the new scrollable content size, so the browser
-  // cannot clamp the position against the previous, smaller spacer while zooming in.
-  useLayoutEffect(() => {
-    const pending = pipelineRef.current.pendingScrollSync;
-    if (pending === null) {
-      return;
-    }
-    pipelineRef.current.pendingScrollSync = null;
-    applyScrollSyncNow(pending, viewportRef, pipelineRef.current);
-  });
-
-  // On the first commit with a picture the rulers mount after the initial measure; re-settle the
-  // measurement once (`useLayoutEffect`) when that changes the measured rect.
-  const hasPicture = outcome.picture !== null;
-  useLayoutEffect(() => {
-    if (!hasPicture) {
-      return;
-    }
+  function centerView(): void {
     const session = getSession();
     if (session === null) {
       return;
     }
-    const pipeline = pipelineRef.current;
-    const measurement = measureCurrentViewport(
-      viewportRef,
-      probeRef,
-      rulerXRef,
-      pipeline.showGrid,
-      pipeline.zoomScale,
-    );
-    const last = pipeline.lastMeasurement;
-    if (last !== null && sameMeasurement(last, measurement)) {
+    let footprint: Footprint | null;
+    try {
+      footprint = session.footprint();
+    } catch (error) {
+      setError(String(error));
       return;
     }
-    renderCurrentWindow(session, { source: "resize", resetOrigin: false });
-  }, [getSession, hasPicture, probeRef, renderCurrentWindow, rulerXRef, viewportRef]);
+    centerOnFootprint(footprint);
+  }
+
+  // Re-render synchronously before paint whenever the camera window, measured cell metrics, or
+  // ruler visibility changes. Sub-cell panning keeps the same window and never calls WASM.
+  useLayoutEffect(() => {
+    pipelineRef.current.showGrid = showGrid;
+    const session = getSession();
+    if (session === null) {
+      return;
+    }
+    const previous = pipelineRef.current.outcome;
+    const nextRulerWidth = computeRulerWidth(
+      showGrid,
+      rowRulerDigitsForWindow(canvasCamera.window),
+      canvasCamera.metrics.charWidth,
+      viewportRef.current,
+    );
+    if (
+      sameWindow(previous.window, canvasCamera.window) &&
+      previous.metrics.charWidth === canvasCamera.metrics.charWidth &&
+      previous.metrics.lineHeight === canvasCamera.metrics.lineHeight &&
+      previous.rulerWidth === nextRulerWidth
+    ) {
+      return;
+    }
+    renderCurrentWindow(session, { source: "camera" });
+  }, [
+    canvasCamera.metrics.charWidth,
+    canvasCamera.metrics.lineHeight,
+    canvasCamera.window,
+    getSession,
+    renderCurrentWindow,
+    showGrid,
+  ]);
 
   return {
     viewportRef,
+    stageRef,
     probeRef,
-    rulerXRef,
-    rulerYRef,
     outcome,
     shapesById,
+    camera: canvasCamera,
     getSession,
     replaceSession,
     isMounted,
@@ -423,8 +350,9 @@ export function useViewportRenderer(options: ViewportRendererOptions): ViewportR
     applyOutcome,
     setError,
     renderCurrentWindow,
-    windowSizeForFootprint,
-    currentOriginForAutoScroll,
-    setPendingAdoptionOrigin,
+    renderAfterAiCandidate,
+    centerView,
+    centerOnFootprint,
+    ensureBoundsVisible,
   };
 }

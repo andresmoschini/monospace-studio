@@ -5,6 +5,7 @@ import type { Command, Description, OpenSession } from "./session/diagram-sessio
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -23,23 +24,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, {
-    clientX: 100 + (column + 0.5) * (16 * 0.6),
-    clientY: 100 + (row + 0.5) * (16 * 1.15),
-  });
+  clickDiagramCell(row, column);
 }
 
 async function flushStartup(): Promise<void> {
@@ -747,7 +732,9 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(screen.queryByRole("status")).toBeNull();
 
     // Candidate application leaves endpoint pick mode cancelled and clears selection.
-    // Re-selecting connector 3 also confirms endpointPick was cleared, not merely hidden.
+    // Undo the newly centered box so connector 3 is uncovered, then re-select connector 3 to
+    // confirm endpointPick was cleared, not merely hidden.
+    fireEvent.click(namedButton("Undo"));
     selectShape(3, BOX_LINE_AND_CONNECTOR);
     expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("status")).toBeNull();

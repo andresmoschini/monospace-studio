@@ -1,9 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, DiagramSession, WindowRect } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { encodeDiagramHash } from "./share/url-codec.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import App from "./App.tsx";
 
@@ -23,20 +29,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 function selectedText(): string {
@@ -59,9 +52,11 @@ function ownersWith(
       Array.from({ length: window.width }, () => null),
     );
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localColumn = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localColumn >= 0 && localColumn < window.width) {
+        cells[localColumn] = id;
       }
     }
     return owners;
@@ -217,11 +212,14 @@ describe("App resize controls (spec 0036)", () => {
     expect(screen.queryByRole("button", { name: "Decrease length (Len−)" })).toBeNull();
 
     const viewport = container.querySelector(".canvas-viewport");
-    expect(viewport).not.toBeNull();
-    if (viewport !== null) {
-      viewport.scrollLeft = 40;
-      viewport.scrollTop = 20;
+    if (!(viewport instanceof HTMLElement)) {
+      throw new Error("canvas viewport not found");
     }
+    act(() => {
+      panViewportByWheel(viewport, 40, 20);
+    });
+    const originBefore = readRenderedOrigin();
+    const offsetBefore = readRenderedOffsetPx();
 
     fireEvent.click(namedButton("Decrease width (W−)"));
     fireEvent.click(namedButton("Increase width (W+)"));
@@ -235,8 +233,8 @@ describe("App resize controls (spec 0036)", () => {
       { kind: "resize", id: 1, by: { dx: 0, dy: 1 } },
     ]);
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(viewport?.scrollLeft).toBe(40);
-    expect(viewport?.scrollTop).toBe(20);
+    expect(readRenderedOrigin()).toEqual(originBefore);
+    expect(readRenderedOffsetPx()).toEqual(offsetBefore);
 
     cleanup();
 

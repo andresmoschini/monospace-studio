@@ -1,14 +1,4 @@
-import type { CellMetrics, ViewportMeasurement } from "./geometry.ts";
-
-export type { ViewportMeasurement } from "./geometry.ts";
-
-export interface MeasureViewportInput {
-  viewportEl: HTMLElement;
-  probeEl: HTMLElement | null;
-  rulerXEl: HTMLElement | null;
-  showGrid: boolean;
-  zoomScale: number;
-}
+import type { CellMetrics } from "./geometry.ts";
 
 function parsePixelValue(value: string): number {
   const parsed = Number.parseFloat(value);
@@ -83,46 +73,7 @@ export function measureCellMetrics(probeEl: HTMLElement, zoomScale: number): Cel
   };
 }
 
-function measureRulerHeight(rulerEl: HTMLElement | null): number {
-  if (rulerEl === null) {
-    return 0;
-  }
-  const rect = rulerEl.getBoundingClientRect();
-  if (rect.height > 0) {
-    return Math.ceil(rect.height);
-  }
-  return Math.ceil(rulerEl.offsetHeight);
-}
-
-// Exported so component tests under jsdom can drive the window math with deterministic
-// measurements instead of depending on missing layout.
-export function measureViewport(input: MeasureViewportInput): ViewportMeasurement {
-  const probeStyle = input.probeEl === null ? null : getComputedStyle(input.probeEl);
-  const paddingX =
-    probeStyle === null
-      ? 0
-      : parsePixelValue(probeStyle.paddingLeft) + parsePixelValue(probeStyle.paddingRight);
-  const paddingY =
-    probeStyle === null
-      ? 0
-      : parsePixelValue(probeStyle.paddingTop) + parsePixelValue(probeStyle.paddingBottom);
-  const metrics =
-    input.probeEl === null
-      ? fallbackMetrics(null, input.zoomScale)
-      : measureCellMetrics(input.probeEl, input.zoomScale);
-  const rulerHeight = input.showGrid ? measureRulerHeight(input.rulerXEl) : 0;
-  const rootElement = input.viewportEl.ownerDocument.documentElement;
-  const measuredRootFontSize = parsePixelValue(getComputedStyle(rootElement).fontSize);
-  const rootFontSize = measuredRootFontSize > 0 ? measuredRootFontSize : 16;
-
-  return {
-    viewportWidth: input.viewportEl.clientWidth,
-    viewportHeight: input.viewportEl.clientHeight,
-    charWidth: metrics.charWidth,
-    lineHeight: metrics.lineHeight,
-    paddingX,
-    paddingY,
-    rulerHeight,
-    rootFontSize,
-  };
+export function measureRootFontSize(doc: Document): number {
+  const measured = parsePixelValue(getComputedStyle(doc.documentElement).fontSize);
+  return measured > 0 ? measured : 16;
 }

@@ -1,18 +1,23 @@
 import { Fragment, useMemo, useState } from "react";
-import type { CSSProperties, MouseEvent, ReactElement, RefObject } from "react";
-import type { WindowRect } from "../session/diagram-session.ts";
-import { cellAtPoint } from "./geometry.ts";
-import type { ScrollableSizePx } from "./geometry.ts";
+import type {
+  CSSProperties,
+  MouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactElement,
+  RefObject,
+} from "react";
+import type { Pos, WindowRect } from "../session/diagram-session.ts";
+import type { GridBackgroundStyle, ScreenPoint } from "./camera.ts";
 import type { ColumnRuler } from "./rulers.ts";
 import { selectionLines, shapeIdAtCell } from "./selection.ts";
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
+  stageRef: RefObject<HTMLDivElement | null>;
   probeRef: RefObject<HTMLDivElement | null>;
-  rulerXRef: RefObject<HTMLDivElement | null>;
-  rulerYRef: RefObject<HTMLDivElement | null>;
   showGrid: boolean;
   canvasStyle: CSSProperties;
+  gridBackgroundStyle: GridBackgroundStyle;
   error: string | null;
   pictureText: string | null;
   owners: (number | null)[][];
@@ -20,25 +25,54 @@ export interface CanvasViewportProps {
   renderedWindow: WindowRect | null;
   originX: number;
   originY: number;
-  contentMinX: number;
-  contentMinY: number;
-  scrollableSizePx: ScrollableSizePx;
+  offsetPx: ScreenPoint;
   rulerWidth: number;
-  charWidth: number;
-  lineHeight: number;
   columnRuler: ColumnRuler | null;
   rowRuler: string;
+  isPanning: boolean;
+  isSpacePressed: boolean;
+  projectClientPoint: (clientX: number, clientY: number) => Pos | null;
+  consumeSuppressedClick: (clientX: number, clientY: number) => boolean;
+  onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
   onCellPress?: (cell: { row: number; column: number }) => void;
   onCellDoubleClick?: (cell: { row: number; column: number }) => void;
 }
 
+function viewportClassName(isPanning: boolean, isSpacePressed: boolean): string {
+  if (isPanning) {
+    return "canvas-viewport is-panning";
+  }
+  if (isSpacePressed) {
+    return "canvas-viewport is-space-pan";
+  }
+  return "canvas-viewport";
+}
+
+function cellWithinWindow(
+  pos: Pos | null,
+  window: WindowRect | null,
+): { row: number; column: number } | null {
+  if (pos === null || window === null) {
+    return null;
+  }
+  const localColumn = pos.x - window.x;
+  const localRow = pos.y - window.y;
+  if (localColumn < 0 || localRow < 0 || localColumn >= window.width || localRow >= window.height) {
+    return null;
+  }
+  return { row: pos.y, column: pos.x };
+}
+
 export function CanvasViewport({
   viewportRef,
+  stageRef,
   probeRef,
-  rulerXRef,
-  rulerYRef,
   showGrid,
   canvasStyle,
+  gridBackgroundStyle,
   error,
   pictureText,
   owners,
@@ -46,14 +80,18 @@ export function CanvasViewport({
   renderedWindow,
   originX,
   originY,
-  contentMinX,
-  contentMinY,
-  scrollableSizePx,
+  offsetPx,
   rulerWidth,
-  charWidth,
-  lineHeight,
   columnRuler,
   rowRuler,
+  isPanning,
+  isSpacePressed,
+  projectClientPoint,
+  consumeSuppressedClick,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
   onCellPress,
   onCellDoubleClick,
 }: CanvasViewportProps): ReactElement {
@@ -72,29 +110,15 @@ export function CanvasViewport({
     hoveredTarget.window === renderedWindow;
 
   function cellFromMouseEvent(
-    event: MouseEvent<HTMLPreElement>,
+    event: MouseEvent<HTMLElement>,
   ): { row: number; column: number } | null {
-    if (renderedWindow === null) {
-      return null;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const computed = getComputedStyle(event.currentTarget);
-    const paddingLeft = Number.parseFloat(computed.paddingLeft);
-    const paddingTop = Number.parseFloat(computed.paddingTop);
-    const contentLeft = rect.left + (Number.isFinite(paddingLeft) ? paddingLeft : 0);
-    const contentTop = rect.top + (Number.isFinite(paddingTop) ? paddingTop : 0);
-    return cellAtPoint({
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      contentLeft,
-      contentTop,
-      charWidth,
-      lineHeight,
-      window: renderedWindow,
-    });
+    return cellWithinWindow(projectClientPoint(event.clientX, event.clientY), renderedWindow);
   }
 
-  function handlePress(event: MouseEvent<HTMLPreElement>): void {
+  function handleClick(event: MouseEvent<HTMLElement>): void {
+    if (consumeSuppressedClick(event.clientX, event.clientY)) {
+      return;
+    }
     if (onCellPress === undefined) {
       return;
     }
@@ -104,7 +128,7 @@ export function CanvasViewport({
     }
   }
 
-  function handleDoubleClick(event: MouseEvent<HTMLPreElement>): void {
+  function handleDoubleClick(event: MouseEvent<HTMLElement>): void {
     if (onCellDoubleClick === undefined) {
       return;
     }
@@ -114,7 +138,7 @@ export function CanvasViewport({
     }
   }
 
-  function handleMouseMove(event: MouseEvent<HTMLPreElement>): void {
+  function handleMouseMove(event: MouseEvent<HTMLElement>): void {
     if (onCellPress === undefined || renderedWindow === null) {
       setHoveredTarget((current) => (current === null ? current : null));
       return;
@@ -136,6 +160,8 @@ export function CanvasViewport({
     setHoveredTarget((current) => (current === null ? current : null));
   }
 
+  const hasPicture = pictureText !== null && renderedWindow !== null;
+
   return (
     <>
       <div className="canvas-metrics-probe" aria-hidden="true" ref={probeRef} style={canvasStyle}>
@@ -152,70 +178,59 @@ export function CanvasViewport({
 
       <main
         aria-label="Diagram canvas"
-        className={`canvas-viewport ${showGrid ? "has-grid" : ""}`}
+        className={viewportClassName(isPanning, isSpacePressed)}
         ref={viewportRef}
         tabIndex={0}
       >
-        {pictureText !== null && renderedWindow !== null ? (
-          <div
-            className={`canvas-grid ${showGrid ? "show-rulers" : "hide-rulers"}`}
-            style={canvasStyle}
-          >
-            {showGrid ? (
-              <>
-                <div className="ruler-corner" aria-hidden="true">
-                  {contentMinX},{contentMinY}
-                </div>
+        <div
+          className={`canvas-grid ${showGrid && hasPicture ? "show-rulers" : "hide-rulers"}`}
+          style={canvasStyle}
+        >
+          {showGrid && hasPicture ? (
+            <>
+              <div className="ruler-corner" aria-hidden="true">
+                {originX},{originY}
+              </div>
+              <div className="ruler-x" aria-hidden="true">
                 <div
-                  className="ruler-x"
-                  aria-hidden="true"
-                  ref={rulerXRef}
-                  style={{ width: scrollableSizePx.width }}
+                  className="ruler-x-slice"
+                  style={{ transform: `translate3d(${offsetPx.x}px, 0, 0)` }}
                 >
-                  <div
-                    className="ruler-x-slice"
-                    style={{ left: (originX - contentMinX) * charWidth }}
-                  >
-                    <div>{columnRuler?.labels ?? ""}</div>
-                    <div className="ruler-x-ticks">{columnRuler?.ticks ?? ""}</div>
-                  </div>
+                  <div>{columnRuler?.labels ?? ""}</div>
+                  <div className="ruler-x-ticks">{columnRuler?.ticks ?? ""}</div>
                 </div>
+              </div>
+              <div className="ruler-y" aria-hidden="true" style={{ width: rulerWidth }}>
                 <div
-                  className="ruler-y"
-                  aria-hidden="true"
-                  ref={rulerYRef}
-                  style={{
-                    width: rulerWidth,
-                    height: scrollableSizePx.height,
-                  }}
+                  className="ruler-y-slice"
+                  style={{ transform: `translate3d(0, ${offsetPx.y}px, 0)` }}
                 >
-                  <div
-                    className="ruler-y-slice"
-                    style={{ top: (originY - contentMinY) * lineHeight }}
-                  >
-                    {rowRuler}
-                  </div>
+                  {rowRuler}
                 </div>
-              </>
-            ) : null}
+              </div>
+            </>
+          ) : null}
 
-            <div
-              className="diagram-surface"
-              style={{
-                width: scrollableSizePx.width,
-                height: scrollableSizePx.height,
-              }}
-            >
+          <div
+            className={`diagram-stage ${showGrid ? "has-grid" : ""}`}
+            data-testid="diagram-stage"
+            ref={stageRef}
+            style={showGrid ? gridBackgroundStyle : undefined}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onClick={handleClick}
+            onDoubleClick={handleDoubleClick}
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+          >
+            {hasPicture ? (
               <pre
                 className={isOverShape ? "diagram-canvas has-clickable-cell" : "diagram-canvas"}
                 data-testid="diagram-output"
-                onClick={handlePress}
-                onDoubleClick={handleDoubleClick}
-                onMouseMove={handleMouseMove}
-                onMouseLeave={handleMouseLeave}
                 style={{
-                  left: (originX - contentMinX) * charWidth,
-                  top: (originY - contentMinY) * lineHeight,
+                  transform: `translate3d(${offsetPx.x}px, ${offsetPx.y}px, 0)`,
                 }}
               >
                 {selection === null
@@ -235,9 +250,9 @@ export function CanvasViewport({
                       </Fragment>
                     ))}
               </pre>
-            </div>
+            ) : null}
           </div>
-        ) : null}
+        </div>
       </main>
     </>
   );

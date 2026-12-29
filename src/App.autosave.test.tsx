@@ -2,6 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
+import {
+  clickDiagramCell,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+  readStageCellMetrics,
+} from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage, DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
@@ -35,20 +41,20 @@ function storedShape(id: number): Description["shapes"][number] | undefined {
 }
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
+}
+
+// The 9x3 draft box at (0, 0) has its footprint center at cell (4.5, 1.5).
+function expectDraftCenteredInStage(): void {
+  const origin = readRenderedOrigin();
+  const offset = readRenderedOffsetPx();
+  const metrics = readStageCellMetrics();
+  const panX = offset.x - origin.x * metrics.charWidth;
+  const panY = offset.y - origin.y * metrics.lineHeight;
+  const centerX = panX + 4.5 * metrics.charWidth;
+  const centerY = panY + 1.5 * metrics.lineHeight;
+  expect(Math.abs(centerX - 500)).toBeLessThanOrEqual(1);
+  expect(Math.abs(centerY - 300)).toBeLessThanOrEqual(1);
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -86,7 +92,9 @@ function oneBox(): Description {
 function ownersAtOrigin(): (window: WindowRect) => (number | null)[][] {
   return (window) =>
     Array.from({ length: window.height }, (_, row) =>
-      Array.from({ length: window.width }, (_, column) => (row === 0 && column === 0 ? 1 : null)),
+      Array.from({ length: window.width }, (_, column) =>
+        window.y + row === 0 && window.x + column === 0 ? 1 : null,
+      ),
     );
 }
 
@@ -112,7 +120,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
 
     // Selection, zoom and grid toggles do not write.
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /Zoom \(100%\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     fireEvent.click(screen.getByRole("button", { name: /Grid & Rulers/i }));
     expect(stored()).toBeNull();
 
@@ -297,7 +305,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(screen.getByTestId("diagram-output").textContent?.trim()).toBe("");
   });
 
-  it("0027-A3: startup opens a valid saved draft with empty history, no selection and origin (0,0)", async () => {
+  it("0027-A3 0042-A6: startup opens a valid saved draft with empty history, no selection, and centered camera", async () => {
     const draft = JSON.stringify({
       next_id: 2,
       shapes: [
@@ -319,11 +327,15 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    // D6: non-empty draft recovery centers the footprint inside the 1000x600 stage.
+    const origin = readRenderedOrigin();
+    expect(origin.x).toBeLessThan(0);
+    expect(origin.y).toBeLessThan(0);
+    expectDraftCenteredInStage();
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(draft);
   });
 
-  it("0027-A3: a valid saved draft is rendered on the first paint without an empty frame", () => {
+  it("0027-A3 0042-A6: a valid saved draft is rendered centered on the first paint without an empty frame", () => {
     const draft = JSON.stringify({
       next_id: 2,
       shapes: [
@@ -343,7 +355,10 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(screen.getByTestId("diagram-output").textContent).toContain("Draft");
     expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    const origin = readRenderedOrigin();
+    expect(origin.x).toBeLessThan(0);
+    expect(origin.y).toBeLessThan(0);
+    expectDraftCenteredInStage();
   });
 
   it("0027-A3 0027-A5: malformed or unopenable drafts fall back to empty without alert and are removed", async () => {

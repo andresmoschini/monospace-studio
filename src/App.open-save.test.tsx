@@ -7,6 +7,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { drawing } from "./drawing.ts";
 import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
@@ -48,23 +49,8 @@ function namedButton(name: string): HTMLButtonElement {
   return screen.getByRole("button", { name });
 }
 
-// Same jsdom geometry stub as the selection tests: the <pre> rect sits at
-// (100, 100) with zero padding under fallback 16px-font metrics.
 function clickFirstCell(): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 104, clientY: 109 });
+  clickDiagramCell(0, 0);
 }
 
 function chooseJsonFile(contents: string): HTMLInputElement {

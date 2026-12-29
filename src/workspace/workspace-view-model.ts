@@ -4,15 +4,14 @@ import type { GenerationMode } from "../../shared/generate-contract.ts";
 import { canDuplicateShape } from "../editing/create-shape.ts";
 import { isAttachableTargetShape } from "../editing/connector-endpoint.ts";
 import type { ActiveEndpointPick } from "../editing/connector-endpoint.ts";
+import { rowRulerDigitsForWindow } from "../canvas/camera.ts";
 import type { ColumnRuler } from "../canvas/rulers.ts";
-import { buildColumnRuler, buildRowRulerForRange } from "../canvas/rulers.ts";
+import { buildColumnRuler, buildRowRulerForDigits } from "../canvas/rulers.ts";
 
 export interface ViewportDisplay {
   renderedWindow: RenderOutcome["window"];
   originX: number;
   originY: number;
-  contentMinX: number;
-  contentMinY: number;
   rowCount: number;
   colCount: number;
   charWidth: number;
@@ -25,8 +24,6 @@ export function deriveViewportDisplay(outcome: RenderOutcome): ViewportDisplay {
   const renderedWindow = outcome.window;
   const originX = renderedWindow?.x ?? 0;
   const originY = renderedWindow?.y ?? 0;
-  const contentMinX = outcome.contentMin.x;
-  const contentMinY = outcome.contentMin.y;
   const rowCount = outcome.owners.length || renderedWindow?.height || 0;
   const colCount = outcome.owners[0]?.length ?? renderedWindow?.width ?? 0;
   const charWidth = outcome.metrics.charWidth;
@@ -36,18 +33,15 @@ export function deriveViewportDisplay(outcome: RenderOutcome): ViewportDisplay {
   const rowRuler =
     renderedWindow === null
       ? ""
-      : buildRowRulerForRange(
+      : buildRowRulerForDigits(
           originY,
           renderedWindow.height,
-          contentMinY,
-          contentMinY + outcome.extentCells.height,
+          rowRulerDigitsForWindow(renderedWindow),
         );
   return {
     renderedWindow,
     originX,
     originY,
-    contentMinX,
-    contentMinY,
     rowCount,
     colCount,
     charWidth,

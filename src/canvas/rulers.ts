@@ -3,9 +3,8 @@ export interface ColumnRuler {
   ticks: string;
 }
 
-// A7: the rulers label absolute diagram coordinates for the visible window, so scrolled
-// windows show the cells actually on screen.
-// 0030-A3: negative origins label the absolute columns actually on screen, and -0 normalizes to 0.
+// 0042-A3: labels absolute diagram columns for the visible window, including negative origins
+// with -0 normalized to 0.
 export function buildColumnRuler(originX: number, windowWidth: number): ColumnRuler {
   const normalizedOriginX = originX === 0 ? 0 : originX;
   const labelChars = Array.from({ length: windowWidth }, () => " ");
@@ -35,30 +34,8 @@ export function buildColumnRuler(originX: number, windowWidth: number): ColumnRu
   return { labels: labelChars.join(""), ticks: tickChars.join("") };
 }
 
-export function rowRulerDigitsFor(extentHeight: number): number {
-  return Math.max(2, String(extentHeight).length);
-}
-
-// 0030-A3: the row ruler is sized for the widest signed label in [contentMinY, farY - 1], keeping
-// the two-digit minimum and a stable width across zero while scrolling.
-export function rowRulerDigitsForRange(contentMinY: number, farYExclusive: number): number {
-  const minLabel = String(contentMinY === 0 ? 0 : contentMinY);
-  const lastRow = farYExclusive - 1;
-  const maxLabel = String(lastRow === 0 ? 0 : lastRow);
-  return Math.max(2, minLabel.length, maxLabel.length);
-}
-
-// The row ruler's width is derived from the same inputs as its CSS: fixed digit count, the
-// current cell width, the horizontal padding of `.ruler-y-slice` and its 1px right border under
-// border-box sizing. Deriving it avoids a feedback loop through the previous DOM width.
-export function rulerYWidthFor(
-  extentHeight: number,
-  charWidth: number,
-  rootFontSize: number,
-): number {
-  return rulerYWidthForDigits(rowRulerDigitsFor(extentHeight), charWidth, rootFontSize);
-}
-
+// The row ruler's width is derived from the same inputs as its CSS: digit count, current cell
+// width, horizontal padding of `.ruler-y-slice` (0.42rem * 2 = 0.84rem), and its 1px right border.
 export function rulerYWidthForDigits(
   digits: number,
   charWidth: number,
@@ -68,7 +45,12 @@ export function rulerYWidthForDigits(
   return characters * charWidth + 0.84 * rootFontSize + 1;
 }
 
-function buildRowRulerWithDigits(originY: number, windowHeight: number, digits: number): string {
+// 0042-A3: builds signed row-ruler lines for the visible window with fixed digit padding.
+export function buildRowRulerForDigits(
+  originY: number,
+  windowHeight: number,
+  digits: number,
+): string {
   const lines: string[] = [];
   for (let offset = 0; offset < windowHeight; offset += 1) {
     const rawRow = originY + offset;
@@ -80,24 +62,4 @@ function buildRowRulerWithDigits(originY: number, windowHeight: number, digits: 
     }
   }
   return lines.join("\n");
-}
-
-// A7: the row-ruler width is fixed by the scrollable extent's digit count, so crossing a
-// digit boundary (99 to 100) while scrolling never shifts the canvas width.
-export function buildRowRuler(originY: number, windowHeight: number, extentHeight: number): string {
-  return buildRowRulerWithDigits(originY, windowHeight, rowRulerDigitsFor(extentHeight));
-}
-
-// 0030-A3: signed row ruler sized by the whole coordinate range rather than extentCells.height.
-export function buildRowRulerForRange(
-  originY: number,
-  windowHeight: number,
-  contentMinY: number,
-  farYExclusive: number,
-): string {
-  return buildRowRulerWithDigits(
-    originY,
-    windowHeight,
-    rowRulerDigitsForRange(contentMinY, farYExclusive),
-  );
 }

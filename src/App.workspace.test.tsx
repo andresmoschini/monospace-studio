@@ -40,14 +40,17 @@ describe("App editor workspace", () => {
     expect(toggleButton.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("supports zoom and grid controls while keeping ghost tools planned", () => {
+  it("0042-A4: supports discrete zoom controls, Center view, and grid controls while keeping ghost tools planned", () => {
     render(<App openSession={openSampleSession} />);
 
     expect(screen.queryByRole("button", { name: /Hand \/ Pan/i })).toBeNull();
 
-    const zoomButton = screen.getByRole("button", { name: /Zoom \(100%\)/i });
-    fireEvent.click(zoomButton);
-    expect(screen.getByRole("button", { name: /Zoom \(125%\)/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByRole("button", { name: "Reset zoom (115%)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reset zoom (115%)" }));
+    expect(screen.getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Center view/i })).toBeTruthy();
 
     const gridButton = screen.getByRole("button", { name: /Grid & Rulers/i });
     expect(gridButton.getAttribute("aria-pressed")).toBe("true");

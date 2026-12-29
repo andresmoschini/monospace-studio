@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
@@ -21,20 +22,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 function strokeSelect(): HTMLSelectElement {
@@ -54,7 +42,9 @@ function optionSummary(
 function ownersAtOrigin(): (window: WindowRect) => (number | null)[][] {
   return (window) =>
     Array.from({ length: window.height }, (_, row) =>
-      Array.from({ length: window.width }, (_, column) => (row === 0 && column === 0 ? 1 : null)),
+      Array.from({ length: window.width }, (_, column) =>
+        window.y + row === 0 && window.x + column === 0 ? 1 : null,
+      ),
     );
 }
 

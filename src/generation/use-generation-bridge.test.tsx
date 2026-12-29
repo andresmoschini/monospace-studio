@@ -30,9 +30,7 @@ function setup(overrides: SetupOptions = {}) {
   const getOutcome = vi.fn(() => emptyOutcome());
   const applyOutcome = vi.fn();
   const renderCurrentWindow = vi.fn(() => true);
-  const windowSizeForFootprint = vi.fn(() => ({ width: 80, height: 24 }));
-  const currentOriginForAutoScroll = vi.fn(() => ({ x: 0, y: 0 }));
-  const setPendingAdoptionOrigin = vi.fn();
+  const renderAfterAiCandidate = vi.fn(() => true);
   const replaceSession = overrides.replaceSession ?? vi.fn(() => true);
   const getSession = overrides.getSession ?? vi.fn(() => null);
   const isMounted = vi.fn(() => true);
@@ -55,9 +53,7 @@ function setup(overrides: SetupOptions = {}) {
       getOutcome,
       applyOutcome,
       renderCurrentWindow,
-      windowSizeForFootprint,
-      currentOriginForAutoScroll,
-      setPendingAdoptionOrigin,
+      renderAfterAiCandidate,
       hasShapes: overrides.hasShapes ?? false,
       editingActionsRef,
     }),
@@ -68,9 +64,9 @@ function setup(overrides: SetupOptions = {}) {
     editingActions,
     getOutcome,
     applyOutcome,
+    renderAfterAiCandidate,
     replaceSession,
     openSession,
-    setPendingAdoptionOrigin,
   };
 }
 
@@ -153,8 +149,6 @@ describe("useGenerationBridge", () => {
     expect(bridge.editingActions.resetTextEditor).toHaveBeenCalledTimes(1);
     expect(bridge.editingActions.cancelConnectorPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
-    expect(bridge.setPendingAdoptionOrigin).toHaveBeenCalledTimes(2);
-    expect(bridge.setPendingAdoptionOrigin).toHaveBeenLastCalledWith(null);
   });
 
   it("reports a serialize failure in modify mode without calling the generation service", async () => {

@@ -2,31 +2,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
-
-const mock = vi.hoisted(() => ({
-  viewport: {
-    width: 1000,
-    height: 600,
-    paddingX: 20,
-    paddingY: 20,
-    rulerWidth: 40,
-    rulerHeight: 30,
-  },
-}));
+import { clickDiagramCell, panViewportByWheel } from "./test/support/stage-hit-test.ts";
 
 vi.mock("./canvas/measure.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./canvas/measure.ts")>();
   return {
     ...actual,
-    measureViewport: (input: { showGrid: boolean; zoomScale: number }) => ({
-      viewportWidth: mock.viewport.width,
-      viewportHeight: mock.viewport.height,
-      charWidth: 10 * input.zoomScale,
-      lineHeight: 20 * input.zoomScale,
-      paddingX: mock.viewport.paddingX,
-      paddingY: mock.viewport.paddingY,
-      rulerHeight: input.showGrid ? mock.viewport.rulerHeight : 0,
-      rootFontSize: 16,
+    measureCellMetrics: (_probeEl: HTMLElement, zoomScale: number) => ({
+      charWidth: 10 * zoomScale,
+      lineHeight: 20 * zoomScale,
     }),
   };
 });
@@ -36,35 +20,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 
-let rafCallbacks: Map<number, FrameRequestCallback>;
-let nextRafId: number;
-
-function installAnimationFrame(): void {
-  rafCallbacks = new Map();
-  nextRafId = 1;
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    const id = nextRafId;
-    nextRafId += 1;
-    rafCallbacks.set(id, callback);
-    return id;
-  });
-  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
-    rafCallbacks.delete(id);
-  });
-}
-
-function flushFrames(): void {
-  const callbacks = Array.from(rafCallbacks.values());
-  rafCallbacks.clear();
-  act(() => {
-    for (const callback of callbacks) {
-      callback(0);
-    }
-  });
-}
-
 beforeEach(() => {
-  installAnimationFrame();
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
 });
@@ -76,20 +32,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 function selectedText(): string {
@@ -119,13 +62,35 @@ function ownersWith(
   return (window) => {
     const owners = emptyGrid(window);
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localCol = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localCol >= 0 && localCol < window.width) {
+        cells[localCol] = id;
       }
     }
     return owners;
   };
+}
+
+function renderLinesAtOrigin(window: WindowRect, lines: string[]): string {
+  const rows = Array.from({ length: window.height }, () => " ".repeat(window.width));
+  for (let rowIndex = 0; rowIndex < lines.length; rowIndex += 1) {
+    const localRow = rowIndex - window.y;
+    if (localRow < 0 || localRow >= window.height) {
+      continue;
+    }
+    const chars = Array.from(rows[localRow] ?? "");
+    const source = lines[rowIndex] ?? "";
+    for (let colIndex = 0; colIndex < source.length; colIndex += 1) {
+      const localCol = colIndex - window.x;
+      if (localCol >= 0 && localCol < window.width) {
+        chars[localCol] = source[colIndex] ?? " ";
+      }
+    }
+    rows[localRow] = chars.join("");
+  }
+  return rows.join("\n");
 }
 
 const TWO_BOXES: Description = {
@@ -168,8 +133,7 @@ describe("App selection highlight (spec 0016)", () => {
         [1, 0, 1],
         [1, 1, 1],
       ]),
-      renderText: (window) =>
-        ["AB..", "CD.."].map((line) => line.padEnd(window.width, " ")).join("\n"),
+      renderText: (window) => renderLinesAtOrigin(window, ["AB..", "CD.."]),
     });
     render(<App openSession={() => fake} />);
     const before = pictureText();
@@ -191,24 +155,17 @@ describe("App selection highlight (spec 0016)", () => {
     let phase = "initial";
     let undoCount = 0;
     const ownersForPhase = (window: WindowRect): (number | null)[][] => {
-      const owners = emptyGrid(window);
-      const row = owners[0];
-      if (row === undefined) {
-        return owners;
-      }
+      const assignments: [number, number, number][] = [];
       if (phase === "initial" || phase === "redo") {
-        row[0] = 1;
-        row[1] = 1;
+        assignments.push([0, 0, 1], [0, 1, 1]);
       }
       if (phase === "initial" || phase === "moved" || phase === "undo") {
-        row[4] = 2;
-        row[5] = 2;
+        assignments.push([0, 4, 2], [0, 5, 2]);
       }
       if (phase === "moved") {
-        row[1] = 1;
-        row[2] = 1;
+        assignments.push([0, 1, 1], [0, 2, 1]);
       }
-      return owners;
+      return ownersWith(assignments)(window);
     };
     const textForPhase = (): string => {
       if (phase === "initial") return "AB..CD";
@@ -220,7 +177,7 @@ describe("App selection highlight (spec 0016)", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
       owners: ownersForPhase,
-      renderText: (window) => textForPhase().padEnd(window.width, " "),
+      renderText: (window) => renderLinesAtOrigin(window, [textForPhase()]),
       canUndo: true,
       canRedo: true,
       onPerform: (command) => {
@@ -265,47 +222,32 @@ describe("App selection highlight (spec 0016)", () => {
     expect(marks()).toEqual([]);
   });
 
-  it("0016-A3: scrolling away removes the highlight and scrolling back restores it", () => {
+  it("0016-A3: panning away removes the highlight and panning back restores it", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
       footprint: () => ({ min: { x: 0, y: 0 }, max: { x: 199, y: 99 } }),
-      owners: (window) => {
-        const owners = emptyGrid(window);
-        if (window.x === 0 && window.y === 0) {
-          const row = owners[0];
-          if (row !== undefined) {
-            row[0] = 1;
-            row[1] = 1;
-          }
-        }
-        return owners;
-      },
-      renderText: (window) => {
-        const lines = Array.from({ length: window.height }, () => " ".repeat(window.width));
-        if (window.x === 0 && window.y === 0) {
-          lines[0] = "AB" + " ".repeat(Math.max(0, window.width - 2));
-        }
-        return lines.join("\n");
-      },
+      owners: ownersWith([
+        [0, 0, 1],
+        [0, 1, 1],
+      ]),
+      renderText: (window) => renderLinesAtOrigin(window, ["AB"]),
     });
     const { container } = render(<App openSession={() => fake} />);
     clickCell(0, 0);
     expect(marks()).toEqual(["AB"]);
 
     const viewport = container.querySelector("main.canvas-viewport");
-    if (viewport === null) {
+    if (!(viewport instanceof HTMLElement)) {
       throw new Error("canvas viewport not found");
     }
-    viewport.scrollLeft = 10 * 10;
-    viewport.scrollTop = 5 * 20;
-    fireEvent.scroll(viewport);
-    flushFrames();
+    act(() => {
+      panViewportByWheel(viewport, 500, 300);
+    });
     expect(marks()).toEqual([]);
 
-    viewport.scrollLeft = 0;
-    viewport.scrollTop = 0;
-    fireEvent.scroll(viewport);
-    flushFrames();
+    act(() => {
+      panViewportByWheel(viewport, -500, -300);
+    });
     expect(marks()).toEqual(["AB"]);
   });
 
@@ -320,7 +262,7 @@ describe("App selection highlight (spec 0016)", () => {
           [0, 1, 1],
         ])(window);
       },
-      renderText: (window) => (cleared ? "" : "AB").padEnd(window.width, " "),
+      renderText: (window) => renderLinesAtOrigin(window, [cleared ? "" : "AB"]),
       canUndo: true,
       onPerform: (command) => {
         if (command.kind === "clear") {
@@ -365,7 +307,7 @@ describe("App selection highlight (spec 0016)", () => {
         [0, 0, 1],
         [0, 1, 1],
       ]),
-      renderText: (window) => "AB".padEnd(window.width, " "),
+      renderText: (window) => renderLinesAtOrigin(window, ["AB"]),
       onPerform: (command) =>
         command.kind === "clear" || command.kind === "import" || command.kind === "batch"
           ? { kind: "applied", affected: "whole" }
@@ -374,7 +316,7 @@ describe("App selection highlight (spec 0016)", () => {
     const candidate = new FakeSession({
       description: JSON.parse(validCandidate()) as Description,
       owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => "Login".padEnd(window.width, " "),
+      renderText: (window) => renderLinesAtOrigin(window, ["Login"]),
     });
     const queue: FakeSession[] = [initial, candidate];
     const { container } = render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
@@ -403,7 +345,7 @@ describe("App selection highlight (spec 0016)", () => {
         [0, 0, 1],
         [0, 1, 1],
       ]),
-      renderText: (window) => "AB".padEnd(window.width, " "),
+      renderText: (window) => renderLinesAtOrigin(window, ["AB"]),
     });
     const replacement = new FakeSession({
       description: { next_id: 1, shapes: [] },

@@ -2,20 +2,15 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import { moveMouseToDiagramCell } from "./test/support/stage-hit-test.ts";
 
 vi.mock("./canvas/measure.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./canvas/measure.ts")>();
   return {
     ...actual,
-    measureViewport: (input: { showGrid: boolean; zoomScale: number }) => ({
-      viewportWidth: 1000,
-      viewportHeight: 600,
-      charWidth: 10 * input.zoomScale,
-      lineHeight: 20 * input.zoomScale,
-      paddingX: 20,
-      paddingY: 20,
-      rulerHeight: input.showGrid ? 30 : 0,
-      rootFontSize: 16,
+    measureCellMetrics: (_probeEl: HTMLElement, zoomScale: number) => ({
+      charWidth: 10 * zoomScale,
+      lineHeight: 20 * zoomScale,
     }),
   };
 });
@@ -42,23 +37,6 @@ function emptyGrid(window: WindowRect): (number | null)[][] {
   );
 }
 
-function stubPreGeometry(): HTMLElement {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  return pre;
-}
-
 const TWO_BOXES: Description = {
   next_id: 2,
   shapes: [
@@ -74,9 +52,11 @@ describe("App pointer cursor (spec 0017)", () => {
       owners: (window) => {
         const owners = emptyGrid(window);
         if (!cleared) {
-          const row = owners[0];
-          if (row !== undefined) {
-            row[0] = 1;
+          const localRow = 0 - window.y;
+          const localCol = 0 - window.x;
+          const row = owners[localRow];
+          if (row !== undefined && localCol >= 0 && localCol < window.width) {
+            row[localCol] = 1;
           }
         }
         return owners;
@@ -92,19 +72,19 @@ describe("App pointer cursor (spec 0017)", () => {
       },
     });
     render(<App openSession={() => fake} />);
-    const pre = stubPreGeometry();
+    const pre = screen.getByTestId("diagram-output");
     const before = pre.textContent;
 
-    fireEvent.mouseMove(pre, { clientX: 104, clientY: 109 });
+    moveMouseToDiagramCell(0, 0);
     expect(pre.classList.contains("has-clickable-cell")).toBe(true);
     expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
     expect(fake.commands).toEqual([]);
     expect(pre.textContent).toBe(before);
 
-    fireEvent.mouseMove(pre, { clientX: 154, clientY: 109 });
+    moveMouseToDiagramCell(0, 5);
     expect(pre.classList.contains("has-clickable-cell")).toBe(false);
 
-    fireEvent.mouseMove(pre, { clientX: 104, clientY: 109 });
+    moveMouseToDiagramCell(0, 0);
     expect(pre.classList.contains("has-clickable-cell")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(pre.classList.contains("has-clickable-cell")).toBe(false);

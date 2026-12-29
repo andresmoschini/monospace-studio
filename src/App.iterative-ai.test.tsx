@@ -1,7 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { validCandidate } from "./test/support/generation-fixtures.ts";
 import App from "./App.tsx";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
@@ -71,9 +77,11 @@ function ownersWith(
       Array.from({ length: window.width }, () => null),
     );
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localColumn = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localColumn >= 0 && localColumn < window.width) {
+        cells[localColumn] = id;
       }
     }
     return owners;
@@ -97,20 +105,7 @@ const ACTIVE_DESCRIPTION: Description = {
 const CANDIDATE_DESCRIPTION: Description = JSON.parse(validCandidate()) as Description;
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 describe("App iterative AI editing (spec 0023)", () => {
@@ -204,21 +199,16 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
 
     const viewport = container.querySelector("main.canvas-viewport");
-    if (viewport === null) {
+    if (!(viewport instanceof HTMLElement)) {
       throw new Error("canvas viewport not found");
     }
-    viewport.scrollLeft = 80;
-    viewport.scrollTop = 60;
-    fireEvent.scroll(viewport);
-    await waitFor(() => {
-      const latest = active.renderCalls[active.renderCalls.length - 1];
-      expect(latest?.x).toBeGreaterThan(0);
-      expect(latest?.y).toBeGreaterThan(0);
+    act(() => {
+      panViewportByWheel(viewport, 80, 60);
     });
     const rectBefore = active.renderCalls[active.renderCalls.length - 1];
     const summaryBefore = screen.getByTestId("owners-summary").textContent;
-    const scrollLeftBefore = viewport.scrollLeft;
-    const scrollTopBefore = viewport.scrollTop;
+    const originBefore = readRenderedOrigin();
+    const offsetBefore = readRenderedOffsetPx();
     const rendersBefore = active.renderCalls.length;
 
     submitPrompt(container, "rename Old to New");
@@ -240,8 +230,8 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
     expect(active.renderCalls.length).toBeGreaterThan(rendersBefore);
     expect(active.renderCalls[active.renderCalls.length - 1]).toEqual(rectBefore);
-    expect(viewport.scrollLeft).toBe(scrollLeftBefore);
-    expect(viewport.scrollTop).toBe(scrollTopBefore);
+    expect(readRenderedOrigin()).toEqual(originBefore);
+    expect(readRenderedOffsetPx()).toEqual(offsetBefore);
     expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
   });
 

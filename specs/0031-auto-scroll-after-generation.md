@@ -1,7 +1,7 @@
 ---
 id: 0031
 title: Auto-scroll by the minimum needed to reveal generated shapes
-status: implemented
+status: superseded
 ---
 
 # 0031 — Auto-scroll by the minimum needed to reveal generated shapes
