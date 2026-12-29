@@ -346,6 +346,8 @@ test("buildManifest fails on missing coverage unless allowed", (t) => {
 
 test("buildManifest and fixture helpers stay isolated from inherited GIT_DIR and GIT_INDEX_FILE", (t) => {
   const otherRepo = makeRepo(t);
+  runGit(["-C", otherRepo, "config", "user.name", "Sentinel User"]);
+  runGit(["-C", otherRepo, "config", "user.email", "sentinel@example.com"]);
   const previous = {
     GIT_DIR: process.env.GIT_DIR,
     GIT_INDEX_FILE: process.env.GIT_INDEX_FILE,
@@ -385,4 +387,10 @@ test("buildManifest and fixture helpers stay isolated from inherited GIT_DIR and
   assert.equal(manifest.commitSha, sha);
   assert.equal(manifest.inventoryCounts.eligibleFiles, 1);
   assert.equal(runGit(["-C", otherRepo, "ls-files"]).trim(), "");
+  assert.equal(runGit(["-C", otherRepo, "config", "--get", "core.bare"]).trim(), "false");
+  assert.equal(runGit(["-C", otherRepo, "config", "--get", "user.name"]).trim(), "Sentinel User");
+  assert.equal(
+    runGit(["-C", otherRepo, "config", "--get", "user.email"]).trim(),
+    "sentinel@example.com",
+  );
 });
