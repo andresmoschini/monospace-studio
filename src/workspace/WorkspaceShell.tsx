@@ -119,6 +119,16 @@ export interface WorkspaceViewport {
   showGrid: boolean;
   camera: CanvasCamera;
   onCenterView: () => void;
+  preview: {
+    picture: { text: string; owners: (number | null)[][] };
+  } | null;
+  pointerState: CanvasViewportProps["pointerState"];
+  overlayGeometry: CanvasViewportProps["overlayGeometry"];
+  onPointerDown: CanvasViewportProps["onPointerDown"];
+  onPointerMove: CanvasViewportProps["onPointerMove"];
+  onPointerUp: CanvasViewportProps["onPointerUp"];
+  onPointerCancel: CanvasViewportProps["onPointerCancel"];
+  consumeSuppressedClick: CanvasViewportProps["consumeSuppressedClick"];
 }
 
 export interface WorkspaceShellProps {
@@ -143,6 +153,9 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const flags = deriveSelectionFlags(view);
   const { canUndo, canRedo } = readHistoryAvailability(view.activeSession);
   const ownersSummary = deriveOwnersSummary(outcome, display.renderedWindow);
+  const preview = viewport.preview;
+  const pictureText = preview?.picture.text ?? outcome.picture?.text ?? null;
+  const owners = preview?.picture.owners ?? outcome.owners;
   const banner = derivePickModeBanner({
     addConnectorMode: connectorEditing.addConnectorMode,
     connectorSourceId: connectorEditing.connectorSourceId,
@@ -256,9 +269,14 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               canvasStyle={canvasStyle}
               gridBackgroundStyle={gridBackgroundStyle}
               error={outcome.error}
-              pictureText={outcome.picture?.text ?? null}
-              owners={outcome.owners}
+              pictureText={pictureText}
+              owners={owners}
               selectedShapeId={view.selectedShapeId}
+              pointerState={viewport.pointerState}
+              overlayGeometry={viewport.overlayGeometry}
+              overlayCamera={camera.camera}
+              overlayMetrics={camera.metrics}
+              overlayStageSize={camera.stageSize}
               renderedWindow={display.renderedWindow}
               originX={display.originX}
               originY={display.originY}
@@ -269,11 +287,11 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               isPanning={camera.isPanning}
               isSpacePressed={camera.isSpacePressed}
               projectClientPoint={camera.projectClientPoint}
-              consumeSuppressedClick={camera.consumeSuppressedClick}
-              onPointerDown={camera.handlePointerDown}
-              onPointerMove={camera.handlePointerMove}
-              onPointerUp={camera.handlePointerUp}
-              onPointerCancel={camera.handlePointerCancel}
+              consumeSuppressedClick={viewport.consumeSuppressedClick}
+              onPointerDown={viewport.onPointerDown}
+              onPointerMove={viewport.onPointerMove}
+              onPointerUp={viewport.onPointerUp}
+              onPointerCancel={viewport.onPointerCancel}
               onCellPress={shapeEditing.handleCellPress}
               onCellDoubleClick={shapeEditing.handleCellDoubleClick}
             />

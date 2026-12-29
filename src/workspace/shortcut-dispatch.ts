@@ -18,6 +18,7 @@ export interface ShortcutHost {
   cancelConnectorPickMode: () => void;
   activeEndpointPick: ActiveEndpointPick | null;
   cancelEndpointPickMode: () => void;
+  cancelPointerDrag?: () => boolean;
   roadmapOpen: boolean;
   closeRoadmap: () => void;
   selectedShapeId: number | null;
@@ -287,6 +288,10 @@ function handleCanvasKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
 
 export function dispatchGlobalKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  if (event.key === "Escape" && host.cancelPointerDrag?.() === true) {
+    event.preventDefault();
     return;
   }
   if (host.newDiagramModalOpen) {

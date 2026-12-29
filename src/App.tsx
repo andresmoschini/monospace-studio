@@ -8,6 +8,7 @@ import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
 import { useGlobalShortcuts } from "./workspace/use-global-shortcuts.ts";
 import { useViewportRenderer } from "./canvas/use-viewport-renderer.ts";
 import type { ViewportBridge } from "./canvas/use-viewport-renderer.ts";
+import { useCanvasPointer } from "./canvas/use-canvas-pointer.ts";
 import { WorkspaceShell } from "./workspace/WorkspaceShell.tsx";
 import { useWorkspaceChrome } from "./workspace/use-workspace-chrome.ts";
 import { useGenerationBridge } from "./generation/use-generation-bridge.ts";
@@ -95,6 +96,21 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
   });
 
+  const pointer = useCanvasPointer({
+    camera: renderer.camera,
+    stageRef: renderer.stageRef,
+    getSession: renderer.getSession,
+    getOutcome: renderer.getOutcome,
+    selectedShapeId: shapeEditing.selectedShapeId,
+    setSelectedShapeId: shapeEditing.setSelectedShapeId,
+    runUserMutation: bridge.runUserMutation,
+    settleRecordedStep: shapeEditing.settleRecordedStep,
+    showSessionActionError,
+    mutationsLocked: bridge.mutationsLocked,
+    pickModeActive:
+      connectorEditing.addConnectorMode || connectorEditing.activeEndpointPick !== null,
+  });
+
   const newDiagram = useNewDiagramDialog({
     runUserMutation: bridge.runUserMutation,
     hasShapes: renderer.shapesById.size > 0,
@@ -130,6 +146,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       resetTextEditor: editText.resetTextEditor,
       cancelConnectorPickMode: connectorEditing.cancelConnectorPickMode,
       cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
+      cancelPointerInteraction: pointer.cancelPointerDrag,
     };
   });
 
@@ -165,6 +182,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     cancelConnectorPickMode: connectorEditing.cancelConnectorPickMode,
     activeEndpointPick: connectorEditing.activeEndpointPick,
     cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
+    cancelPointerDrag: pointer.cancelPointerDrag,
     roadmapOpen: chrome.roadmapOpen,
     closeRoadmap: () => chrome.setRoadmapOpen(false),
     selectedShapeId: shapeEditing.selectedShapeId,
@@ -183,6 +201,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     handleHistoryStep: shapeEditing.handleHistoryStep,
   });
 
+  function consumeSuppressedClick(clientX: number, clientY: number): boolean {
+    return (
+      pointer.consumeSuppressedClick(clientX, clientY) ||
+      renderer.camera.consumeSuppressedClick(clientX, clientY)
+    );
+  }
+
   return (
     <WorkspaceShell
       view={{
@@ -200,6 +225,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         showGrid: chrome.showGrid,
         camera: renderer.camera,
         onCenterView: renderer.centerView,
+        preview: pointer.activePreview,
+        pointerState: pointer.pointerState,
+        overlayGeometry: pointer.effectiveGeometry,
+        onPointerDown: pointer.handlers.onPointerDown,
+        onPointerMove: pointer.handlers.onPointerMove,
+        onPointerUp: pointer.handlers.onPointerUp,
+        onPointerCancel: pointer.handlers.onPointerCancel,
+        consumeSuppressedClick,
       }}
       chrome={chrome}
       shapeEditing={shapeEditing}

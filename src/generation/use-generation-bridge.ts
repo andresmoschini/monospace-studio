@@ -30,6 +30,7 @@ export interface GenerationEditingActions {
   resetTextEditor: () => void;
   cancelConnectorPickMode: () => void;
   cancelEndpointPickMode: () => void;
+  cancelPointerInteraction?: () => void;
 }
 
 export interface GenerationBridgeOptions {
@@ -101,6 +102,7 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       if (locked) {
         editingActionsRef.current?.cancelConnectorPickMode();
         editingActionsRef.current?.cancelEndpointPickMode();
+        editingActionsRef.current?.cancelPointerInteraction?.();
       }
     },
     [editingActionsRef],
@@ -123,6 +125,7 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
         editing?.resetTextEditor();
         editing?.cancelConnectorPickMode();
         editing?.cancelEndpointPickMode();
+        editing?.cancelPointerInteraction?.();
         clearStarterReplacePending();
         if (replacementOptions.clearHash) {
           clearDiagramHash();

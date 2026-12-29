@@ -193,6 +193,38 @@ describe("Escape cascade outside the modal", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(host.setSelectedShapeId).toHaveBeenCalledWith(null);
   });
+
+  it("0043-A8: cancels an active pointer drag with maximum precedence, above modals, text edit, pick modes, and deselection", () => {
+    const cancelPointerDrag = vi.fn(() => true);
+    const host = makeHost({
+      newDiagramModalOpen: true,
+      editingShapeId: 1,
+      addConnectorMode: true,
+      activeEndpointPick: { end: "from", mode: "attach" },
+      roadmapOpen: true,
+      selectedShapeId: 7,
+      cancelPointerDrag,
+    });
+
+    const event = dispatchOn(document.body, { key: "Escape" }, host);
+    expect(event.defaultPrevented).toBe(true);
+    expect(cancelPointerDrag).toHaveBeenCalledTimes(1);
+    expect(host.handleCancelNewDiagram).not.toHaveBeenCalled();
+    expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
+    expect(host.cancelConnectorPickMode).not.toHaveBeenCalled();
+    expect(host.cancelEndpointPickMode).not.toHaveBeenCalled();
+    expect(host.closeRoadmap).not.toHaveBeenCalled();
+    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
+  });
+
+  it("0043-A8: without an active drag, Escape keeps the existing precedence cascade", () => {
+    const cancelPointerDrag = vi.fn(() => false);
+    const host = makeHost({ selectedShapeId: 7, cancelPointerDrag });
+    const event = dispatchOn(document.body, { key: "Escape" }, host);
+    expect(event.defaultPrevented).toBe(true);
+    expect(cancelPointerDrag).toHaveBeenCalledTimes(1);
+    expect(host.setSelectedShapeId).toHaveBeenCalledWith(null);
+  });
 });
 
 describe("history and canvas shortcut guards", () => {
