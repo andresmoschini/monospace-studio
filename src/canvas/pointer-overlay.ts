@@ -230,6 +230,18 @@ interface ResizeDeltas {
   resize: Delta;
 }
 
+function clampOriginDelta(origin: number, size: number, minSize: number, raw: number): number {
+  const low = Math.max(-I16_MAX, I16_MIN - origin, size - U16_MAX);
+  const high = Math.min(I16_MAX, size - minSize);
+  return clampToRange(Math.trunc(raw), low, high);
+}
+
+function clampFarDelta(origin: number, size: number, minSize: number, raw: number): number {
+  const low = Math.max(I16_MIN, minSize - size);
+  const high = Math.min(I16_MAX, Math.min(U16_MAX, I16_MAX - origin + 1) - size);
+  return clampToRange(Math.trunc(raw), low, high);
+}
+
 function boxResizeDeltas(bounds: Bounds, handle: BoxHandle, raw: Delta): ResizeDeltas {
   let moveX = 0;
   let moveY = 0;
@@ -239,23 +251,19 @@ function boxResizeDeltas(bounds: Bounds, handle: BoxHandle, raw: Delta): ResizeD
   const rawDy = finiteOrZero(raw.dy);
 
   if (handle === "nw" || handle === "sw" || handle === "w") {
-    const low = Math.max(I16_MIN - bounds.x, bounds.width - U16_MAX);
-    const dx = clampToRange(Math.trunc(rawDx), low, bounds.width - MIN_BOX_WIDTH);
+    const dx = clampOriginDelta(bounds.x, bounds.width, MIN_BOX_WIDTH, rawDx);
     moveX = dx;
     resizeW = -dx;
   } else if (handle === "ne" || handle === "se" || handle === "e") {
-    const maxWidth = Math.min(U16_MAX, I16_MAX - bounds.x + 1) - bounds.width;
-    resizeW = clampToRange(Math.trunc(rawDx), MIN_BOX_WIDTH - bounds.width, maxWidth);
+    resizeW = clampFarDelta(bounds.x, bounds.width, MIN_BOX_WIDTH, rawDx);
   }
 
   if (handle === "nw" || handle === "ne" || handle === "n") {
-    const low = Math.max(I16_MIN - bounds.y, bounds.height - U16_MAX);
-    const dy = clampToRange(Math.trunc(rawDy), low, bounds.height - MIN_BOX_HEIGHT);
+    const dy = clampOriginDelta(bounds.y, bounds.height, MIN_BOX_HEIGHT, rawDy);
     moveY = dy;
     resizeH = -dy;
   } else if (handle === "sw" || handle === "se" || handle === "s") {
-    const maxHeight = Math.min(U16_MAX, I16_MAX - bounds.y + 1) - bounds.height;
-    resizeH = clampToRange(Math.trunc(rawDy), MIN_BOX_HEIGHT - bounds.height, maxHeight);
+    resizeH = clampFarDelta(bounds.y, bounds.height, MIN_BOX_HEIGHT, rawDy);
   }
 
   return {
@@ -279,22 +287,18 @@ function lineResizeDeltas(
 
   if (orientation === "horizontal") {
     if (handle === "w") {
-      const low = Math.max(I16_MIN - bounds.x, bounds.width - U16_MAX);
-      const dx = clampToRange(Math.trunc(rawDx), low, bounds.width - MIN_LINE_LEN);
+      const dx = clampOriginDelta(bounds.x, bounds.width, MIN_LINE_LEN, rawDx);
       moveX = dx;
       resizeW = -dx;
     } else if (handle === "e") {
-      const maxWidth = Math.min(U16_MAX, I16_MAX - bounds.x + 1) - bounds.width;
-      resizeW = clampToRange(Math.trunc(rawDx), MIN_LINE_LEN - bounds.width, maxWidth);
+      resizeW = clampFarDelta(bounds.x, bounds.width, MIN_LINE_LEN, rawDx);
     }
   } else if (handle === "n") {
-    const low = Math.max(I16_MIN - bounds.y, bounds.height - U16_MAX);
-    const dy = clampToRange(Math.trunc(rawDy), low, bounds.height - MIN_LINE_LEN);
+    const dy = clampOriginDelta(bounds.y, bounds.height, MIN_LINE_LEN, rawDy);
     moveY = dy;
     resizeH = -dy;
   } else if (handle === "s") {
-    const maxHeight = Math.min(U16_MAX, I16_MAX - bounds.y + 1) - bounds.height;
-    resizeH = clampToRange(Math.trunc(rawDy), MIN_LINE_LEN - bounds.height, maxHeight);
+    resizeH = clampFarDelta(bounds.y, bounds.height, MIN_LINE_LEN, rawDy);
   }
 
   return {
@@ -344,10 +348,10 @@ function resizeOrBatchCommand(id: number, deltas: ResizeDeltas): Command | null 
   };
 }
 
-// 0043-A2: building a move command from the drag's start and target cells; zero delta is null.
+// 0043-A2 0043-A5: building a move command clamped to signed 16-bit deltas; zero delta is null.
 export function buildMoveCommand(id: number, startCell: Pos, targetCell: Pos): Command | null {
-  const dx = normalizeZero(Math.trunc(targetCell.x - startCell.x));
-  const dy = normalizeZero(Math.trunc(targetCell.y - startCell.y));
+  const dx = normalizeZero(clampToRange(Math.trunc(targetCell.x - startCell.x), I16_MIN, I16_MAX));
+  const dy = normalizeZero(clampToRange(Math.trunc(targetCell.y - startCell.y), I16_MIN, I16_MAX));
   if (dx === 0 && dy === 0) {
     return null;
   }

@@ -286,9 +286,20 @@ describe("pointer overlay geometry (spec 0043)", () => {
     expect(buildResizeCommand(1, tinyLine, "w", { dx: -I16_MAX * 4, dy: 0 })).toEqual({
       kind: "batch",
       commands: [
-        { kind: "move", id: 1, by: { dx: -32770, dy: 0 } },
-        { kind: "resize", id: 1, by: { dx: 32770, dy: 0 } },
+        { kind: "move", id: 1, by: { dx: -I16_MAX, dy: 0 } },
+        { kind: "resize", id: 1, by: { dx: I16_MAX, dy: 0 } },
       ],
+    });
+    const negativeOriginLine = horizontalLine({ x: -100, y: 0, width: 4, height: 1 });
+    expect(buildResizeCommand(1, negativeOriginLine, "e", { dx: 1e6, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 1,
+      by: { dx: I16_MAX, dy: 0 },
+    });
+    expect(buildMoveCommand(1, { x: -I16_MAX, y: I16_MAX }, { x: I16_MAX, y: -I16_MAX })).toEqual({
+      kind: "move",
+      id: 1,
+      by: { dx: I16_MAX, dy: I16_MIN },
     });
     expect(wide.width).toBe(4);
     expect(normalizeZero(-0)).toBe(0);
