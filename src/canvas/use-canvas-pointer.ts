@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import type {
   Command,
+  DescriptionShape,
   DiagramSession,
   PictureGeometry,
   Pos,
@@ -32,6 +33,7 @@ export interface CanvasPointerOptions {
   getSession: () => DiagramSession | null;
   getOutcome: () => RenderOutcome;
   selectedShapeId: number | null;
+  shapesById: ReadonlyMap<number, DescriptionShape>;
   setSelectedShapeId: (id: number | null) => void;
   runUserMutation: (action?: () => void) => boolean;
   settleRecordedStep: (
@@ -66,6 +68,7 @@ interface PointerRuntime {
   getSession: () => DiagramSession | null;
   getOutcome: () => RenderOutcome;
   selectedShapeId: number | null;
+  shapesById: ReadonlyMap<number, DescriptionShape>;
   setSelectedShapeId: (id: number | null) => void;
   runUserMutation: (action?: () => void) => boolean;
   settleRecordedStep: CanvasPointerOptions["settleRecordedStep"];
@@ -146,7 +149,7 @@ function previewOutcome(
 // middle button) delegates to `useCanvasCamera`; shape drags and resize handles run through
 // the pure pointer machine with live `session.preview` and one recorded commit on release.
 export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
-  const { camera, stageRef, selectedShapeId, getSession, mutationsLocked } = options;
+  const { camera, stageRef, selectedShapeId, shapesById, getSession, mutationsLocked } = options;
   const [pointerState, setPointerState] = useState<PointerState>(IDLE_POINTER_STATE);
   const stateRef = useRef<PointerState>(IDLE_POINTER_STATE);
   const previewedCommandRef = useRef<Command | null>(null);
@@ -160,6 +163,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     getSession,
     getOutcome: options.getOutcome,
     selectedShapeId,
+    shapesById,
     setSelectedShapeId: options.setSelectedShapeId,
     runUserMutation: options.runUserMutation,
     settleRecordedStep: options.settleRecordedStep,
@@ -175,6 +179,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       getSession,
       getOutcome: options.getOutcome,
       selectedShapeId,
+      shapesById,
       setSelectedShapeId: options.setSelectedShapeId,
       runUserMutation: options.runUserMutation,
       settleRecordedStep: options.settleRecordedStep,
@@ -239,11 +244,13 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     };
     const point = clampPointerToStage(local, snapshot.stageSize);
     const cell: Pos = screenToCell(point, snapshot.camera, snapshot.metrics);
+    const geometry = state.kind === "draggingTerminal" ? readGeometry(runtime.getSession()) : null;
     const result = movePointerInteraction(state, {
       pointerId: event.pointerId,
       client: { x: event.clientX, y: event.clientY },
       point,
       cell,
+      geometry,
     });
     if (result.capture) {
       tryCapture(runtime.stageRef.current, event.pointerId);
@@ -348,6 +355,10 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       mutationsLocked: runtime.mutationsLocked,
       pickModeActive: runtime.pickModeActive,
       selectedShapeId: runtime.selectedShapeId,
+      selectedDescription:
+        runtime.selectedShapeId === null
+          ? null
+          : (runtime.shapesById.get(runtime.selectedShapeId) ?? null),
       ownerShapeId,
       geometry,
     });

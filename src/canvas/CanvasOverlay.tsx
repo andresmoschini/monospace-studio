@@ -5,6 +5,8 @@ import { cellToScreen } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
 import {
   HANDLE_SIZE_PX,
+  connectorAnchorRings,
+  connectorTerminalHandles,
   overlayDragFrame,
   placeBadge,
   pointerOverlaySelection,
@@ -97,6 +99,43 @@ interface BadgeView {
   placement: { x: number; y: number; flipX: boolean; flipY: boolean };
 }
 
+function cellCenter(
+  cell: { x: number; y: number },
+  camera: Camera,
+  metrics: CellMetrics,
+): ScreenPoint {
+  const origin = cellToScreen(cell, camera, metrics);
+  return { x: origin.x + metrics.charWidth / 2, y: origin.y + metrics.lineHeight / 2 };
+}
+
+interface NearbyAnchorView {
+  key: string;
+  cx: number;
+  cy: number;
+  snap: boolean;
+}
+
+function nearbyAnchorViews(
+  pointerState: PointerState,
+  camera: Camera,
+  metrics: CellMetrics,
+): NearbyAnchorView[] {
+  if (pointerState.kind !== "draggingTerminal") {
+    return [];
+  }
+  const invalid = pointerState.status === "invalid";
+  const snap = invalid ? null : pointerState.snap;
+  return pointerState.nearby.map((anchor) => {
+    const center = cellCenter(anchor.cell, camera, metrics);
+    return {
+      key: `${anchor.targetId}-${anchor.anchor}`,
+      cx: center.x,
+      cy: center.y,
+      snap: snap !== null && snap.targetId === anchor.targetId && snap.anchor === anchor.anchor,
+    };
+  });
+}
+
 function badgeView(pointerState: PointerState, stageSize: StageSize): BadgeView | null {
   const badge = dragBadgeForState(pointerState);
   const point: ScreenPoint | null = pointerPointForState(pointerState);
@@ -128,6 +167,9 @@ export function CanvasOverlay({
   const selection = pointerOverlaySelection(selectedGeometry);
   const frame = selection === null ? null : overlayDragFrame(selection);
   const badge = badgeView(pointerState, stageSize);
+  const terminals = connectorTerminalHandles(selectedGeometry);
+  const anchorRings = connectorAnchorRings(selectedGeometry);
+  const nearbyAnchors = nearbyAnchorViews(pointerState, camera, metrics);
 
   return (
     <>
@@ -182,6 +224,52 @@ export function CanvasOverlay({
             })}
           </>
         ) : null}
+        {terminals.map((terminal) => {
+          const center = cellCenter(terminal.cell, camera, metrics);
+          return (
+            <circle
+              key={terminal.end}
+              className={
+                terminal.filled
+                  ? "canvas-overlay-terminal is-filled"
+                  : "canvas-overlay-terminal is-hollow"
+              }
+              data-terminal={terminal.end}
+              data-filled={terminal.filled ? "true" : "false"}
+              cx={center.x}
+              cy={center.y}
+              r={5}
+            />
+          );
+        })}
+        {anchorRings.map((ring) => {
+          const center = cellCenter(ring.anchorCell, camera, metrics);
+          return (
+            <circle
+              key={`ring-${ring.end}`}
+              className="canvas-overlay-anchor-ring"
+              data-anchor-ring={ring.end}
+              cx={center.x}
+              cy={center.y}
+              r={7}
+            />
+          );
+        })}
+        {nearbyAnchors.map((anchor) => (
+          <circle
+            key={anchor.key}
+            className={
+              anchor.snap
+                ? "canvas-overlay-anchor is-near is-snap"
+                : "canvas-overlay-anchor is-near"
+            }
+            data-near-anchor={anchor.key}
+            data-snap-anchor={anchor.snap ? anchor.key : undefined}
+            cx={anchor.cx}
+            cy={anchor.cy}
+            r={anchor.snap ? 5 : 3}
+          />
+        ))}
       </svg>
       {badge !== null ? (
         <div

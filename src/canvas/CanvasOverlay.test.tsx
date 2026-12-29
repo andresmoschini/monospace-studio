@@ -138,6 +138,7 @@ describe("CanvasOverlay (spec 0043)", () => {
       kind: "draggingMove",
       pointerId: 1,
       shapeId: 1,
+      moveKind: "shape",
       startBounds: { x: 2, y: 1, width: 4, height: 3 },
       startCell: { x: 2, y: 1 },
       currentCell: { x: 12, y: 4 },

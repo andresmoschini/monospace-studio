@@ -1,4 +1,11 @@
-import type { Bounds, Command, Delta, Pos, ShapeGeometry } from "../session/diagram-session.ts";
+import type {
+  Bounds,
+  Command,
+  Delta,
+  End,
+  Pos,
+  ShapeGeometry,
+} from "../session/diagram-session.ts";
 import { I16_MAX, I16_MIN, U16_MAX } from "./camera.ts";
 import type { ScreenPoint, StageSize } from "./camera.ts";
 
@@ -48,6 +55,120 @@ export interface PointerOverlaySelection {
   kind: "box" | "line";
   bounds: Bounds;
   orientation: "horizontal" | "vertical" | null;
+}
+
+export interface ConnectorTerminalHandle {
+  end: End;
+  cell: Pos;
+  anchorCell: Pos | null;
+  filled: boolean;
+}
+
+export interface ConnectorAnchorRing {
+  end: End;
+  anchorCell: Pos;
+  terminalCell: Pos;
+}
+
+export interface TerminalBadge {
+  text: string;
+  invalid: boolean;
+}
+
+function sameCell(a: Pos, b: Pos): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+// 0044-A1: resolved connector endpoints expose terminal handles; broken references (`null`) render
+// nothing and never throw. A filled handle marks an attached reference, hollow a free point.
+export function connectorTerminalHandles(
+  geometry: ShapeGeometry | null,
+): ConnectorTerminalHandle[] {
+  if (geometry === null || geometry.kind !== "connector") {
+    return [];
+  }
+  const handles: ConnectorTerminalHandle[] = [];
+  if (geometry.from !== null) {
+    handles.push({
+      end: "from",
+      cell: { x: geometry.from.terminalCell.x, y: geometry.from.terminalCell.y },
+      anchorCell:
+        geometry.from.anchorCell === null
+          ? null
+          : { x: geometry.from.anchorCell.x, y: geometry.from.anchorCell.y },
+      filled: geometry.from.anchorCell !== null,
+    });
+  }
+  if (geometry.to !== null) {
+    handles.push({
+      end: "to",
+      cell: { x: geometry.to.terminalCell.x, y: geometry.to.terminalCell.y },
+      anchorCell:
+        geometry.to.anchorCell === null
+          ? null
+          : { x: geometry.to.anchorCell.x, y: geometry.to.anchorCell.y },
+      filled: geometry.to.anchorCell !== null,
+    });
+  }
+  return handles;
+}
+
+// 0044-A1: when both terminals resolve to the same cell, `to` wins deterministically.
+export function hitTestConnectorTerminal(geometry: ShapeGeometry | null, cell: Pos): End | null {
+  const handles = connectorTerminalHandles(geometry);
+  const to = handles.find((handle) => handle.end === "to" && sameCell(handle.cell, cell));
+  if (to !== undefined) {
+    return "to";
+  }
+  const from = handles.find((handle) => handle.end === "from" && sameCell(handle.cell, cell));
+  return from === undefined ? null : "from";
+}
+
+// 0044-A1: highlights the base anchor cell whenever it differs from the terminal cell, covering
+// non-zero `out`, `offset`, and the effective `out` of symbol/glyph terminals.
+export function connectorAnchorRings(geometry: ShapeGeometry | null): ConnectorAnchorRing[] {
+  if (geometry === null || geometry.kind !== "connector") {
+    return [];
+  }
+  const rings: ConnectorAnchorRing[] = [];
+  for (const handle of connectorTerminalHandles(geometry)) {
+    if (handle.anchorCell === null || sameCell(handle.anchorCell, handle.cell)) {
+      continue;
+    }
+    rings.push({
+      end: handle.end,
+      anchorCell: handle.anchorCell,
+      terminalCell: handle.cell,
+    });
+  }
+  return rings;
+}
+
+// 0044-A5 0044-A6: badge text while dragging a connector terminal.
+export function formatTerminalBadge(
+  end: End,
+  cell: Pos,
+  snap: { targetId: number; anchor: string } | null,
+  invalid: boolean,
+): TerminalBadge {
+  if (invalid) {
+    return { text: `${end} · invalid`, invalid: true };
+  }
+  if (snap !== null) {
+    return { text: `${end} → #${snap.targetId} ${snap.anchor}`, invalid: false };
+  }
+  return { text: `${end} (${cell.x}, ${cell.y})`, invalid: false };
+}
+
+// 0044-A7: signed delta badge for dragging a free connector body, e.g. (+3, -1) or (0, +2).
+export function formatSignedDeltaBadge(delta: Delta): string {
+  const format = (value: number): string => {
+    if (value > 0) {
+      return `+${value}`;
+    }
+    return String(value);
+  };
+  return `(${format(delta.dx)}, ${format(delta.dy)})`;
 }
 
 export function normalizeZero(value: number): number {

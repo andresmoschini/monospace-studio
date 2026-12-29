@@ -231,3 +231,34 @@ pre.diagram-canvas.has-clickable-cell {
 .diagram-stage[data-pointer-state="draggingResize"] pre.diagram-canvas.has-clickable-cell {
   cursor: crosshair;
 }
+
+/* Spec 0044: connector terminal handles, anchor rings, and snap highlights. */
+.canvas-overlay-terminal.is-filled {
+  fill: #7dd3fc;
+  stroke: #0b1220;
+  stroke-width: 1;
+}
+
+.canvas-overlay-terminal.is-hollow {
+  fill: #0b1220;
+  stroke: #7dd3fc;
+  stroke-width: 1.5;
+}
+
+.canvas-overlay-anchor-ring {
+  fill: none;
+  stroke: rgba(251, 191, 36, 0.85);
+  stroke-width: 1.5;
+}
+
+.canvas-overlay-anchor.is-near {
+  fill: rgba(148, 163, 184, 0.55);
+  stroke: rgba(148, 163, 184, 0.85);
+  stroke-width: 0.75;
+}
+
+.canvas-overlay-anchor.is-snap {
+  fill: rgba(251, 191, 36, 0.9);
+  stroke: #fde68a;
+  stroke-width: 1.25;
+}

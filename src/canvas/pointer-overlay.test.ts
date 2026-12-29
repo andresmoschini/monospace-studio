@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Bounds } from "../session/diagram-session.ts";
+import type { Bounds, ResolvedEndpoint, ShapeGeometry } from "../session/diagram-session.ts";
 import { I16_MAX, I16_MIN } from "./camera.ts";
 import {
   buildMoveCommand,
   buildResizeCommand,
   clampPointerToStage,
+  connectorAnchorRings,
+  connectorTerminalHandles,
+  formatSignedDeltaBadge,
+  formatTerminalBadge,
+  hitTestConnectorTerminal,
   formatBoxResizeBadge,
   formatLineResizeBadge,
   formatMoveBadge,
@@ -402,6 +407,96 @@ describe("pointer overlay geometry (spec 0043)", () => {
         ],
       }),
     ).toEqual({ x: 10, y: 5, width: 3, height: 5 });
+  });
+
+  it("0044-A1: exposes connector terminal handles for resolved endpoints and tolerates broken references", () => {
+    const connector = (
+      from: ResolvedEndpoint | null,
+      to: ResolvedEndpoint | null,
+    ): ShapeGeometry => ({
+      id: 9,
+      kind: "connector",
+      from,
+      to,
+    });
+    const attached = {
+      terminalCell: { x: 5, y: 1 },
+      anchorCell: { x: 5, y: 1 },
+      leaving: "right",
+    } as const;
+    const hollow = { terminalCell: { x: 12, y: 4 }, anchorCell: null, leaving: "left" } as const;
+
+    const handles = connectorTerminalHandles(connector(attached, hollow));
+    expect(handles).toEqual([
+      { end: "from", cell: { x: 5, y: 1 }, anchorCell: { x: 5, y: 1 }, filled: true },
+      { end: "to", cell: { x: 12, y: 4 }, anchorCell: null, filled: false },
+    ]);
+    expect(connectorTerminalHandles(connector(null, hollow))).toEqual([
+      { end: "to", cell: { x: 12, y: 4 }, anchorCell: null, filled: false },
+    ]);
+    expect(connectorTerminalHandles(connector(attached, null))).toHaveLength(1);
+    expect(connectorTerminalHandles(connector(null, null))).toEqual([]);
+    expect(
+      connectorTerminalHandles({
+        id: 1,
+        kind: "box",
+        bounds: BOX,
+        anchors: [] as never,
+      }),
+    ).toEqual([]);
+    expect(connectorTerminalHandles(null)).toEqual([]);
+
+    expect(hitTestConnectorTerminal(connector(attached, hollow), { x: 5, y: 1 })).toBe("from");
+    expect(hitTestConnectorTerminal(connector(attached, hollow), { x: 12, y: 4 })).toBe("to");
+    expect(hitTestConnectorTerminal(connector(attached, hollow), { x: 0, y: 0 })).toBeNull();
+    const overlapping = {
+      terminalCell: { x: 5, y: 1 },
+      anchorCell: null,
+      leaving: "left",
+    } as const;
+    expect(hitTestConnectorTerminal(connector(attached, overlapping), { x: 5, y: 1 })).toBe("to");
+  });
+
+  it("0044-A1: highlights the anchor cell whenever it differs from the terminal cell", () => {
+    const offset = {
+      terminalCell: { x: 6, y: 1 },
+      anchorCell: { x: 5, y: 1 },
+      leaving: "right",
+    } as const;
+    const same = {
+      terminalCell: { x: 5, y: 1 },
+      anchorCell: { x: 5, y: 1 },
+      leaving: "right",
+    } as const;
+    const free = { terminalCell: { x: 9, y: 2 }, anchorCell: null, leaving: "down" } as const;
+    const connector = {
+      id: 9,
+      kind: "connector" as const,
+      from: offset,
+      to: free,
+    };
+    expect(connectorAnchorRings(connector)).toEqual([
+      { end: "from", anchorCell: { x: 5, y: 1 }, terminalCell: { x: 6, y: 1 } },
+    ]);
+    expect(connectorAnchorRings({ id: 9, kind: "connector", from: same, to: null })).toEqual([]);
+    expect(connectorAnchorRings(null)).toEqual([]);
+  });
+
+  it("0044-A5 0044-A6 0044-A7: formats terminal and connector body badges", () => {
+    expect(formatTerminalBadge("from", { x: 18, y: 4 }, null, false)).toEqual({
+      text: "from (18, 4)",
+      invalid: false,
+    });
+    expect(
+      formatTerminalBadge("to", { x: 5, y: 1 }, { targetId: 2, anchor: "top" }, false),
+    ).toEqual({ text: "to → #2 top", invalid: false });
+    expect(formatTerminalBadge("from", { x: 5, y: 1 }, null, true)).toEqual({
+      text: "from · invalid",
+      invalid: true,
+    });
+    expect(formatSignedDeltaBadge({ dx: 3, dy: -1 })).toBe("(+3, -1)");
+    expect(formatSignedDeltaBadge({ dx: 0, dy: 2 })).toBe("(0, +2)");
+    expect(formatSignedDeltaBadge({ dx: 0, dy: 0 })).toBe("(0, 0)");
   });
 
   it("0043-A2 0043-A4: formats compact badges and flips near stage edges", () => {
