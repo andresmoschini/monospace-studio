@@ -1,7 +1,7 @@
 ---
 id: 0043
 title: Screen-space SVG overlay, direct pointer move, and resize
-status: draft
+status: implemented
 ---
 
 # 0043 — Screen-space SVG overlay, direct pointer move, and resize
