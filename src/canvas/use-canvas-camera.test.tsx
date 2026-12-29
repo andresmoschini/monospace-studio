@@ -456,6 +456,91 @@ describe("useCanvasCamera", () => {
     expect(latest.isSpacePressed).toBe(false);
   });
 
+  it("0042-A5: pointerdown only claims gestures that can pan and starts panning at once for Space or middle button", () => {
+    let latest!: CanvasCamera;
+    let overShape = true;
+    const { getByTestId } = render(
+      <CameraHarness
+        onCamera={(cam) => {
+          latest = cam;
+        }}
+        isPointOverShape={() => overShape}
+        measureMetrics={deterministicMetrics}
+      />,
+    );
+    const stage = getByTestId("stage");
+    const viewport = getByTestId("viewport");
+    const setPointerCapture = vi.fn();
+    stage.setPointerCapture = setPointerCapture;
+
+    const press = (pointerId: number, button: number): PointerEvent => {
+      const event = createPointerEvent("pointerdown", {
+        pointerId,
+        button,
+        clientX: 85,
+        clientY: 65,
+      });
+      act(() => {
+        stage.dispatchEvent(event);
+      });
+      return event;
+    };
+    const release = (pointerId: number, button: number): void => {
+      act(() => {
+        stage.dispatchEvent(
+          createPointerEvent("pointerup", { pointerId, button, clientX: 85, clientY: 65 }),
+        );
+      });
+    };
+
+    const nudge = (pointerId: number, button: number): void => {
+      act(() => {
+        stage.dispatchEvent(
+          createPointerEvent("pointermove", { pointerId, button, clientX: 87, clientY: 65 }),
+        );
+      });
+    };
+    // A left press over a shape without Space is left to the shape: no claim, no capture, no pan.
+    const overShapePress = press(1, 0);
+    expect(overShapePress.defaultPrevented).toBe(false);
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(latest.isPanning).toBe(false);
+    release(1, 0);
+
+    // A left press on empty space claims the gesture and captures the pointer, but only starts
+    // panning after the drag threshold, so it is not panning yet.
+    overShape = false;
+    const emptyPress = press(2, 0);
+    expect(emptyPress.defaultPrevented).toBe(true);
+    expect(setPointerCapture).toHaveBeenCalledTimes(1);
+    expect(setPointerCapture).toHaveBeenLastCalledWith(2);
+    expect(latest.isPanning).toBe(false);
+    nudge(2, 0);
+    expect(latest.camera.panX).toBe(0);
+    release(2, 0);
+
+    // A middle press pans immediately, even over a shape.
+    overShape = true;
+    const middlePress = press(3, 1);
+    expect(middlePress.defaultPrevented).toBe(true);
+    expect(setPointerCapture).toHaveBeenCalledTimes(2);
+    expect(setPointerCapture).toHaveBeenLastCalledWith(3);
+    expect(latest.isPanning).toBe(true);
+    nudge(3, 1);
+    expect(latest.camera.panX).not.toBe(0);
+    release(3, 1);
+    expect(latest.isPanning).toBe(false);
+
+    // Space + left press pans immediately, even over a shape.
+    fireEvent.keyDown(viewport, { code: "Space", key: " " });
+    const spacePress = press(4, 0);
+    expect(spacePress.defaultPrevented).toBe(true);
+    expect(setPointerCapture).toHaveBeenCalledTimes(3);
+    expect(latest.isPanning).toBe(true);
+    release(4, 0);
+    expect(latest.isPanning).toBe(false);
+  });
+
   it("exposes centerOnFootprint, ensureBoundsVisible, and applyAiCamera actions", () => {
     let latest!: CanvasCamera;
     render(
