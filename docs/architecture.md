@@ -105,7 +105,7 @@ flowchart TD
     Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
     Shell --> ViewModel["src/workspace/workspace-view-model.ts"]
     Shell --> Camera
-    Shell --> CameraHook
+    Shell -.-> CameraHook
     Components --> Config["src/config.ts"]
     Components --> ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
     Components --> ConnectorEndpoint["src/editing/connector-endpoint.ts"]
