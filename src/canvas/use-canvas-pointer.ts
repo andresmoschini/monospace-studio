@@ -152,6 +152,8 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   const previewedCommandRef = useRef<Command | null>(null);
   const suppressedClickRef = useRef<{ x: number; y: number } | null>(null);
   const cancelRef = useRef<() => boolean>(() => false);
+  const moveRef = useRef<(event: PointerEventLike, runtime: PointerRuntime) => void>(() => {});
+  const finishRef = useRef<(event: PointerEventLike, runtime: PointerRuntime) => void>(() => {});
   const runtimeRef = useRef<PointerRuntime>({
     camera,
     stageRef,
@@ -181,6 +183,8 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       pickModeActive: options.pickModeActive,
     };
     cancelRef.current = cancelDrag;
+    moveRef.current = handleMove;
+    finishRef.current = finishDrag;
   });
 
   function updateState(next: PointerState): void {
@@ -389,24 +393,24 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   useEffect(() => {
     const onNativeMove = (event: PointerEvent): void => {
       if (hasActivePointerDrag(stateRef.current)) {
-        handleMove(event, runtimeRef.current);
+        moveRef.current(event, runtimeRef.current);
       }
     };
     const onNativeUp = (event: PointerEvent): void => {
       if (hasActivePointerDrag(stateRef.current)) {
-        finishDrag(event, runtimeRef.current);
+        finishRef.current(event, runtimeRef.current);
       }
     };
     const onNativeCancel = (): void => {
-      cancelDrag();
+      cancelRef.current();
     };
     const onBlur = (): void => {
-      cancelDrag();
+      cancelRef.current();
     };
     const onContextMenu = (event: Event): void => {
       if (hasActivePointerDrag(stateRef.current)) {
         event.preventDefault();
-        cancelDrag();
+        cancelRef.current();
       }
     };
     window.addEventListener("pointermove", onNativeMove);
@@ -421,7 +425,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("contextmenu", onContextMenu);
     };
-  });
+  }, []);
 
   // Risk #6: a camera or metric change mid-drag invalidates the preview window; cancel cleanly.
   useEffect(() => {
