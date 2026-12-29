@@ -6,10 +6,14 @@ import type {
   ReactElement,
   RefObject,
 } from "react";
-import type { Pos, WindowRect } from "../session/diagram-session.ts";
-import type { GridBackgroundStyle, ScreenPoint } from "./camera.ts";
+import type { PictureGeometry, Pos, WindowRect } from "../session/diagram-session.ts";
+import type { GridBackgroundStyle, ScreenPoint, StageSize } from "./camera.ts";
+import type { Camera } from "./camera.ts";
+import type { CellMetrics } from "./geometry.ts";
 import type { ColumnRuler } from "./rulers.ts";
 import { selectionLines, shapeIdAtCell } from "./selection.ts";
+import { CanvasOverlay } from "./CanvasOverlay.tsx";
+import type { PointerState } from "./pointer-machine.ts";
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
@@ -39,6 +43,11 @@ export interface CanvasViewportProps {
   onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
   onCellPress?: (cell: { row: number; column: number }) => void;
   onCellDoubleClick?: (cell: { row: number; column: number }) => void;
+  pointerState?: PointerState;
+  overlayGeometry?: PictureGeometry | null;
+  overlayCamera?: Camera;
+  overlayMetrics?: CellMetrics;
+  overlayStageSize?: StageSize;
 }
 
 function viewportClassName(isPanning: boolean, isSpacePressed: boolean): string {
@@ -94,6 +103,11 @@ export function CanvasViewport({
   onPointerCancel,
   onCellPress,
   onCellDoubleClick,
+  pointerState = { kind: "idle" },
+  overlayGeometry = null,
+  overlayCamera = { panX: 0, panY: 0, zoomIndex: 0 },
+  overlayMetrics = { charWidth: 10, lineHeight: 20 },
+  overlayStageSize = { width: 0, height: 0 },
 }: CanvasViewportProps): ReactElement {
   const selection = useMemo(
     () => (pictureText === null ? null : selectionLines(pictureText, owners, selectedShapeId)),
@@ -213,6 +227,7 @@ export function CanvasViewport({
 
           <div
             className={`diagram-stage ${showGrid ? "has-grid" : ""}`}
+            data-pointer-state={pointerState.kind}
             data-testid="diagram-stage"
             ref={stageRef}
             style={showGrid ? gridBackgroundStyle : undefined}
@@ -250,6 +265,16 @@ export function CanvasViewport({
                       </Fragment>
                     ))}
               </pre>
+            ) : null}
+            {hasPicture ? (
+              <CanvasOverlay
+                camera={overlayCamera}
+                metrics={overlayMetrics}
+                stageSize={overlayStageSize}
+                geometry={overlayGeometry}
+                selectedShapeId={selectedShapeId}
+                pointerState={pointerState}
+              />
             ) : null}
           </div>
         </div>

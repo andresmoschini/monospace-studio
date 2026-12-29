@@ -220,3 +220,14 @@ pre.diagram-canvas.has-clickable-cell {
   border-color: rgba(248, 113, 113, 0.75);
   color: #fecaca;
 }
+
+/* Spec 0043: pointer drag state cursors on the stage. */
+.diagram-stage[data-pointer-state="draggingMove"] pre.diagram-canvas,
+.diagram-stage[data-pointer-state="draggingMove"] pre.diagram-canvas.has-clickable-cell {
+  cursor: move;
+}
+
+.diagram-stage[data-pointer-state="draggingResize"] pre.diagram-canvas,
+.diagram-stage[data-pointer-state="draggingResize"] pre.diagram-canvas.has-clickable-cell {
+  cursor: crosshair;
+}

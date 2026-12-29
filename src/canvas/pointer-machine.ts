@@ -1,4 +1,5 @@
 import type {
+  Bounds,
   Command,
   PictureGeometry,
   Pos,
@@ -39,12 +40,14 @@ export interface PendingMoveState {
   startClient: ScreenPoint;
   startCell: Pos;
   currentCell: Pos;
+  startBounds: Bounds;
 }
 
 export interface DraggingMoveState {
   kind: "draggingMove";
   pointerId: number;
   shapeId: number;
+  startBounds: Bounds;
   startCell: Pos;
   currentCell: Pos;
   pointerPoint: ScreenPoint;
@@ -217,7 +220,8 @@ function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartRes
     }
   }
   const ownerShapeId = bodyShapeFor(input.geometry, input.ownerShapeId);
-  if (ownerShapeId === null) {
+  const ownerShape = ownerShapeId === null ? undefined : input.geometry?.get(ownerShapeId);
+  if (ownerShapeId === null || ownerShape === undefined || ownerShape.kind === "connector") {
     return { kind: "started", state: IDLE_POINTER_STATE };
   }
   return {
@@ -229,6 +233,7 @@ function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartRes
       startClient: input.client,
       startCell: cell,
       currentCell: cell,
+      startBounds: { ...ownerShape.bounds },
     },
   };
 }
@@ -245,6 +250,7 @@ function advancePendingMove(state: PendingMoveState, input: PointerMoveInput): P
     kind: "draggingMove",
     pointerId: state.pointerId,
     shapeId: state.shapeId,
+    startBounds: state.startBounds,
     startCell: state.startCell,
     currentCell: targetCell,
     pointerPoint: input.point,
@@ -405,12 +411,22 @@ export function cancelPointerInteraction(state: PointerState): PointerCancelResu
 // 0043-A2 0043-A4: compact badge text during an active drag.
 export function dragBadgeForState(state: PointerState): DragBadge | null {
   if (state.kind === "draggingMove") {
-    return { text: formatMoveBadge(state.currentCell), invalid: false };
+    return {
+      text: formatMoveBadge(moveBadgeTarget(state)),
+      invalid: state.status === "invalid",
+    };
   }
   if (state.kind === "draggingResize") {
     return resizeBadge(state);
   }
   return null;
+}
+
+function moveBadgeTarget(state: DraggingMoveState): Pos {
+  return {
+    x: state.startBounds.x + (state.currentCell.x - state.startCell.x),
+    y: state.startBounds.y + (state.currentCell.y - state.startCell.y),
+  };
 }
 
 function resizeBadge(state: DraggingResizeState): DragBadge {

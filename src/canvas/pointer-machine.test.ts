@@ -135,6 +135,7 @@ describe("pointer interaction state machine (spec 0043)", () => {
       startClient: { x: 100, y: 100 },
       startCell: { x: 11, y: 6 },
       currentCell: { x: 11, y: 6 },
+      startBounds: { x: 10, y: 5, width: 4, height: 3 },
     });
     const lineBody = started({ cell: { x: 2, y: 0 }, ownerShapeId: 2 });
     expect(lineBody).toMatchObject({ kind: "pendingMove", shapeId: 2 });
@@ -414,7 +415,7 @@ describe("pointer interaction state machine (spec 0043)", () => {
       started(),
       moveInput({ client: { x: 130, y: 100 }, cell: { x: 13, y: 6 } }),
     ).state;
-    expect(dragBadgeForState(moving)).toEqual({ text: "(13, 6)", invalid: false });
+    expect(dragBadgeForState(moving)).toEqual({ text: "(12, 5)", invalid: false });
 
     const resizing = started({ selectedShapeId: 1, cell: { x: 13, y: 7 } });
     const movedResize = movePointerInteraction(resizing, moveInput({ cell: { x: 15, y: 8 } }));
