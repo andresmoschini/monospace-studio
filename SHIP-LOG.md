@@ -1,9 +1,7 @@
 # Ship Log (`SHIP-LOG.md`)
 
 Public build history (may be summarized for Wrapped). Log every deployed version that real users can
-try. Keep entries factual and concise. Never include raw PII, external links from peer feedback, or
-private sponsor tech bugs (Linq, Fetch.ai/Agentverse/ASI:One, Nebius Token Factory, Shelled AI bugs
-go only in private `sponsor_feedback`).
+try. Keep entries factual and concise. Never include raw PII or external links from peer feedback.
 
 Correction (2026-12-15): the render-window dimensions quoted in the v1 entry below describe that
 ship. The render window is not a fixed cell size: it covers the canvas space available on screen
@@ -28,9 +26,7 @@ ship. The render window is not a fixed cell size: it covers the canvas space ava
 - **Verification:** PR #94 checks green in CI (gate, conventional commits, Workers preview build);
   `npm run fix` and `npm run check` pass all 11 gate steps (437 tests, 19 gate tests, production
   build). After merge `10b071c`, production `GET /` returns HTTP 200 with the deployed bundle
-  `/assets/index-CZ-_KkJA.js` and the `/u.js` tracking tag in `<head>`.
-- **Telemetry check:** `/u.js` tracking tag verified in production `<head>` on 2026-12-19; 28 real
-  users recorded by Merry Shipmas at ship time.
+  `/assets/index-CZ-_KkJA.js`.
 - **Journey note (optional, for Wrapped):** Both changes answer real builder notes: examples now
   start clean instead of merging into old work, and manual boxes appear next to the shape in focus.
 
@@ -63,7 +59,6 @@ ship. The render window is not a fixed cell size: it covers the canvas space ava
   boxes, `next_id: 4`) and telemetry
   `{ "model": "gpt-5.4-mini-2026-03-17", "latencyMs": 4683, "tokensPerSec": 83.92, "profile": "mini-low", "effort": "low" }`.
   The local worker process was stopped after the check. No production deploy was performed.
-- **Telemetry check:** Pending production deploy; `/u.js` was not rechecked for v6.
 - **Merge, deploy and live verification remain pending for the maintainer:** the stacked pull
   requests are not merged, no merge hashes or smoke results are claimed here, and production live
   verification (including a deployed profile check) is still pending.
@@ -84,13 +79,11 @@ ship. The render window is not a fixed cell size: it covers the canvas space ava
     undoable session steps with rollback on failure (Spec 0013), and optionally keep the current
     drawing while sending its occupied area to the model (Specs 0014 and 0015).
   - Updated the Roadmap drawer, `README.md`, and `PLAN.md` to reflect these capabilities in `Now`.
-- **User or peer signal:** Fifth ship of build week (recorded as v5 in Merry Shipmas). Completes all
-  `NEXT` tools from the v1 roadmap so a visitor can generate, edit, clear, and save diagrams in one
-  session.
+- **User or peer signal:** Fifth ship. Completes all `NEXT` tools from the v1 roadmap so a visitor
+  can generate, edit, clear, and save diagrams in one session.
 - **Verification:** `npm run check` passed all 11 gate steps (216 Vitest tests, 19 gate tests,
   production build) on `fbe230a`, and `https://monospace-studio.andresmoschini.workers.dev/`
-  returned HTTP 200 with the `/u.js` tracking tag active in `<head>`.
-- **Telemetry check:** `/u.js` tracking tag verified live in production `<head>`.
+  returned HTTP 200.
 - **Journey note (optional, for Wrapped):** Turning prompt generation and canvas clear into undoable
   session commands lets builders iterate and combine drawings without losing prior work.
 
@@ -107,14 +100,13 @@ ship. The render window is not a fixed cell size: it covers the canvas space ava
     for an empty diagram), independent of scroll, viewport size, and zoom; candidate validation uses
     a bounded proof window. The scrollable canvas is keyboard-focusable, and render alerts stay
     outside the scrollable canvas.
-- **User or peer signal:** Third ship of build week. The viewport window was the next milestone
-  after v2 in `PLAN.md`, and the project counts 20 real users.
+- **User or peer signal:** Third ship. The viewport window was the next milestone after v2 in
+  `PLAN.md`.
 - **Verification:** PR #26 checks green in CI (gate, conventional commits, Workers preview build);
   `npm run fix` and `npm run check` pass all 11 gate steps (92 tests) before the merge, and CI on
   the `main` merge commit passes, including the Workers production build. Production `GET /` returns
   HTTP 200 on 2026-12-15. The interactive browser checklist (scroll, scrollbar drag, zoom, resize,
   mobile width) is still pending, so Spec 0009 remains in `draft`.
-- **Telemetry check:** 20 real users recorded by Merry Shipmas at ship time.
 - **Journey note (optional, for Wrapped):** Two parallel reviews caught a clipped partial edge cell
   and an unbounded validation render before the merge; both fixes shipped with this version.
 
@@ -133,19 +125,18 @@ ship. The render window is not a fixed cell size: it covers the canvas space ava
     refused with deterministic diagnostics and sent back once for repair instead of rendering broken
     output.
   - The `AI Prompt Generator` ghost tool is gone; the page roadmap now points at Open/Save as next.
-- **User or peer signal:** Second ship of build week. Prompt generation was the first `Next` horizon
-  shown since v1, and the project already counts 18 real users.
+- **User or peer signal:** Second ship. Prompt generation was the first `Next` horizon shown since
+  v1.
 - **Verification:** PR #13 checks green in CI (gate, conventional commits, Workers preview build);
   `npm run fix` and `npm run check` pass all 11 gate steps on `main` after the merge. Live
   production check on 2026-12-14: `GET /` returns HTTP 200, an invalid `POST /api/generate` body
   returns 400, and a real prompt ("Three boxes in a row labeled Start, Process, End, connected with
   arrows") returned HTTP 200 with a valid candidate (`gpt-5.4-mini-2026-03-17`, 1645 ms, 153.8
   tokens/s).
-- **Telemetry check:** 18 real users recorded by Merry Shipmas at ship time.
 - **Journey note (optional, for Wrapped):** The browser refuses invalid model output and asks for
   one repair round, so a bad generation never replaces a good drawing.
 
-## v1 (2026-12-13) — Editor UI Overhaul & Interactive Roadmap for Merry Shipmas
+## v1 (2026-12-13) — Editor UI Overhaul & Interactive Roadmap
 
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
 - **What shipped:** Transformed the initial viewer into a full-viewport (`100dvh`) drafting studio
@@ -172,7 +163,6 @@ ship. The render window is not a fixed cell size: it covers the canvas space ava
 - **Verification:** `npm run fix` and `npm run check` passing all 11 gate steps (22 Vitest tests
   including existing `0002` and `0004` acceptance criteria plus workspace interaction tests), plus
   visual verification on desktop and mobile screens.
-- **Telemetry check:** Pending Rung 2 connection (`/u.js` in `<head>` via `/ms/build`).
 - **Journey note (optional, for Wrapped):** Keeping exact `1ch` monospace rulers aligned with the
   WASM `<pre>` canvas across zoom levels gave the viewer a real drafting-tool feel with zero extra
   UI libraries.
