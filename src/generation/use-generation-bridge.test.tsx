@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { FormEvent, RefObject } from "react";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyOutcome } from "../canvas/viewport-outcome.ts";
@@ -6,7 +6,7 @@ import type { Description, DiagramSession, OpenSession } from "../session/diagra
 import { FakeSession } from "../test/support/fake-session.ts";
 import { jsonResponse, validCandidate } from "../test/support/generation-fixtures.ts";
 import { useGenerationBridge } from "./use-generation-bridge.ts";
-import type { GenerationBridgeOptions } from "./use-generation-bridge.ts";
+import type { GenerationBridgeOptions, GenerationEditingActions } from "./use-generation-bridge.ts";
 
 function submitEvent(): {
   event: FormEvent<HTMLFormElement>;
@@ -42,8 +42,11 @@ function setup(overrides: SetupOptions = {}) {
     resetTextEditor: vi.fn(),
     cancelConnectorPickMode: vi.fn(),
     cancelEndpointPickMode: vi.fn(),
+    cancelPointerInteraction: vi.fn(),
   };
-  const editingActionsRef = { current: editingActions };
+  const editingActionsRef: RefObject<GenerationEditingActions | null> = {
+    current: editingActions,
+  };
   const { result, unmount } = renderHook(() =>
     useGenerationBridge({
       getSession,
@@ -62,6 +65,7 @@ function setup(overrides: SetupOptions = {}) {
     result,
     unmount,
     editingActions,
+    editingActionsRef,
     getOutcome,
     applyOutcome,
     renderAfterAiCandidate,
@@ -110,6 +114,36 @@ describe("useGenerationBridge", () => {
     expect(bridge.result.current.mutationsLocked).toBe(false);
     expect(bridge.result.current.runUserMutation(action)).toBe(true);
     expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts a generation flight when pointer editing actions are not registered yet", async () => {
+    let resolveFetch: ((response: Response) => void) | null = null;
+    const fetchSpy = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const bridge = setup();
+    bridge.editingActionsRef.current = null;
+    act(() => {
+      bridge.result.current.generation.setPrompt("draw a login box");
+    });
+    const { event } = submitEvent();
+    let submission!: Promise<void>;
+    act(() => {
+      submission = bridge.result.current.handlePromptSubmit(event);
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(bridge.result.current.mutationsLocked).toBe(true);
+
+    await act(async () => {
+      resolveFetch?.(jsonResponse({ error: "upstream failed" }, 500));
+      await submission;
+    });
+    expect(bridge.result.current.mutationsLocked).toBe(false);
   });
 
   it("adopts a generated candidate through replacement when no session is active", async () => {
