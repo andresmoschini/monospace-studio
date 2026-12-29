@@ -221,6 +221,21 @@ pre.diagram-canvas.has-clickable-cell {
   color: #fecaca;
 }
 
+/* Spec 0045: creation tools render a crosshair unless pan gestures take priority. */
+.canvas-viewport:not(.is-space-pan):not(.is-panning)
+  .diagram-stage:not([data-active-tool="select"]) {
+  cursor: crosshair;
+}
+
+.canvas-viewport:not(.is-space-pan):not(.is-panning)
+  .diagram-stage:not([data-active-tool="select"])
+  pre.diagram-canvas,
+.canvas-viewport:not(.is-space-pan):not(.is-panning)
+  .diagram-stage:not([data-active-tool="select"])
+  pre.diagram-canvas.has-clickable-cell {
+  cursor: crosshair;
+}
+
 /* Spec 0043: pointer drag state cursors on the stage. */
 .diagram-stage[data-pointer-state="draggingMove"] pre.diagram-canvas,
 .diagram-stage[data-pointer-state="draggingMove"] pre.diagram-canvas.has-clickable-cell {

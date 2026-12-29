@@ -182,6 +182,23 @@ function pointEndpoint(
   };
 }
 
+function creationNearbyAnchors(
+  geometry: PictureGeometry,
+  fromCell: Pos,
+  toCell: Pos,
+): NearbyAnchor[] {
+  const seen = new Set<string>();
+  const combined: NearbyAnchor[] = [];
+  for (const anchor of [...nearbyAnchors(geometry, fromCell), ...nearbyAnchors(geometry, toCell)]) {
+    const key = `${String(anchor.targetId)}:${anchor.anchor}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      combined.push(anchor);
+    }
+  }
+  return combined;
+}
+
 // Spec 0045: one Connector creation plan resolves both endpoints against the S2 snap
 // precedence, infers `leaving` from the effective drag vector, and applies default terminals.
 export function buildConnectorCreationPlan(
@@ -228,7 +245,7 @@ export function buildConnectorCreationPlan(
     to: endpointTo,
     fromSnap,
     toSnap,
-    nearby: geometry === null ? [] : nearbyAnchors(geometry, toCell),
+    nearby: geometry === null ? [] : creationNearbyAnchors(geometry, fromCell, toCell),
     invalid: sameReference,
   };
 }

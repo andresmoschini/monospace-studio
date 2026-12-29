@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import type {
+  Bounds,
   Command,
   DescriptionShape,
   DiagramSession,
@@ -13,11 +14,12 @@ import { shapeIdAtCell } from "./selection.ts";
 import { clampPointerToStage } from "./pointer-overlay.ts";
 import { screenToCell } from "./camera.ts";
 import type { CanvasCamera } from "./use-canvas-camera.ts";
+import type { CreationTool } from "./pointer-creation.ts";
 import {
   IDLE_POINTER_STATE,
   activePreviewForState,
   applyPreviewToPointer,
-  cancelPointerInteraction,
+  cancelPointerInteraction as cancelPointerState,
   finishPointerInteraction,
   hasActivePointerDrag,
   isDraggingPointer,
@@ -44,6 +46,9 @@ export interface CanvasPointerOptions {
   showSessionActionError: (error: unknown) => void;
   mutationsLocked: boolean;
   pickModeActive: boolean;
+  activeTool?: CreationTool;
+  onToolChange?: (tool: CreationTool) => void;
+  ensureBoundsVisible?: (bounds: Bounds | null) => void;
 }
 
 export interface CanvasPointerHandlers {
@@ -58,6 +63,7 @@ export interface CanvasPointer {
   activePreview: ActivePreview | null;
   effectiveGeometry: PictureGeometry | null;
   cancelPointerDrag: () => boolean;
+  cancelPointerInteraction: () => boolean;
   consumeSuppressedClick: (clientX: number, clientY: number) => boolean;
   handlers: CanvasPointerHandlers;
 }
@@ -75,6 +81,9 @@ interface PointerRuntime {
   showSessionActionError: (error: unknown) => void;
   mutationsLocked: boolean;
   pickModeActive: boolean;
+  activeTool: CreationTool;
+  onToolChange: (tool: CreationTool) => void;
+  ensureBoundsVisible: (bounds: Bounds | null) => void;
 }
 
 interface PointerEventLike {
@@ -155,6 +164,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   const previewedCommandRef = useRef<Command | null>(null);
   const suppressedClickRef = useRef<{ x: number; y: number } | null>(null);
   const cancelRef = useRef<() => boolean>(() => false);
+  const cancelInteractionRef = useRef<() => boolean>(() => false);
   const moveRef = useRef<(event: PointerEventLike, runtime: PointerRuntime) => void>(() => {});
   const finishRef = useRef<(event: PointerEventLike, runtime: PointerRuntime) => void>(() => {});
   const runtimeRef = useRef<PointerRuntime>({
@@ -170,6 +180,9 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     showSessionActionError: options.showSessionActionError,
     mutationsLocked,
     pickModeActive: options.pickModeActive,
+    activeTool: options.activeTool ?? "select",
+    onToolChange: options.onToolChange ?? (() => {}),
+    ensureBoundsVisible: options.ensureBoundsVisible ?? (() => {}),
   });
 
   useLayoutEffect(() => {
@@ -186,8 +199,12 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       showSessionActionError: options.showSessionActionError,
       mutationsLocked,
       pickModeActive: options.pickModeActive,
+      activeTool: options.activeTool ?? "select",
+      onToolChange: options.onToolChange ?? (() => {}),
+      ensureBoundsVisible: options.ensureBoundsVisible ?? (() => {}),
     };
     cancelRef.current = cancelDrag;
+    cancelInteractionRef.current = () => cancelInteraction(runtimeRef.current);
     moveRef.current = handleMove;
     finishRef.current = finishDrag;
   });
@@ -207,7 +224,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     if (!hasActivePointerDrag(stateRef.current)) {
       return false;
     }
-    const result = cancelPointerInteraction(stateRef.current);
+    const result = cancelPointerState(stateRef.current);
     releaseCaptureFor(stateRef.current, result.release);
     previewedCommandRef.current = null;
     updateState(IDLE_POINTER_STATE);
@@ -216,6 +233,19 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
 
   function cancelPointerDrag(): boolean {
     return cancelDrag();
+  }
+
+  function cancelInteraction(runtime: PointerRuntime): boolean {
+    const cancelledDrag = cancelDrag();
+    if (runtime.activeTool === "select") {
+      return cancelledDrag;
+    }
+    runtime.onToolChange("select");
+    return true;
+  }
+
+  function cancelPointerInteraction(): boolean {
+    return cancelInteraction(runtimeRef.current);
   }
 
   function evaluatePreview(
@@ -244,7 +274,12 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     };
     const point = clampPointerToStage(local, snapshot.stageSize);
     const cell: Pos = screenToCell(point, snapshot.camera, snapshot.metrics);
-    const geometry = state.kind === "draggingTerminal" ? readGeometry(runtime.getSession()) : null;
+    const geometry =
+      state.kind === "draggingTerminal" ||
+      state.kind === "pendingCreate" ||
+      state.kind === "draggingCreate"
+        ? readGeometry(runtime.getSession())
+        : null;
     const result = movePointerInteraction(state, {
       pointerId: event.pointerId,
       client: { x: event.clientX, y: event.clientY },
@@ -305,6 +340,31 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     runtime.settleRecordedStep(session, result.affected, "keep");
   }
 
+  function commitCreation(command: Command, ensureVisible: boolean, runtime: PointerRuntime): void {
+    const session = runtime.getSession();
+    if (session === null || !runtime.runUserMutation()) {
+      return;
+    }
+    let result;
+    try {
+      result = session.perform(command);
+    } catch (error) {
+      runtime.showSessionActionError(error);
+      return;
+    }
+    if (result.kind === "invalid") {
+      runtime.showSessionActionError(result.reason);
+      return;
+    }
+    if (result.kind === "noop") {
+      return;
+    }
+    runtime.settleRecordedStep(session, result.affected, "follow");
+    if (ensureVisible && typeof result.affected === "number") {
+      runtime.ensureBoundsVisible(session.geometry().boundsOf(result.affected));
+    }
+  }
+
   function finishDrag(event: PointerEventLike, runtime: PointerRuntime): void {
     const state = stateRef.current;
     if (state.kind === "idle" || state.pointerId !== event.pointerId) {
@@ -317,6 +377,13 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       suppressedClickRef.current = { x: event.clientX, y: event.clientY };
     }
     updateState(IDLE_POINTER_STATE);
+    if (result.creation !== null) {
+      runtime.onToolChange("select");
+      if (result.creation.kind === "add") {
+        commitCreation(result.creation.command, result.creation.ensureVisible, runtime);
+      }
+      return;
+    }
     if (result.commit !== null) {
       commitDrag(result.commit, result.selectShapeId, runtime);
     } else if (result.selectShapeId !== null && state.kind !== "pendingMove") {
@@ -329,7 +396,14 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     if (hasActivePointerDrag(stateRef.current)) {
       if (event.button === 2) {
         event.preventDefault();
-        cancelDrag();
+        cancelInteraction(runtime);
+      }
+      return;
+    }
+    if (event.button === 2) {
+      if (runtime.activeTool !== "select") {
+        event.preventDefault();
+        cancelInteraction(runtime);
       }
       return;
     }
@@ -354,6 +428,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       spacePressed: runtime.camera.isSpacePressed,
       mutationsLocked: runtime.mutationsLocked,
       pickModeActive: runtime.pickModeActive,
+      activeTool: runtime.activeTool,
       selectedShapeId: runtime.selectedShapeId,
       selectedDescription:
         runtime.selectedShapeId === null
@@ -417,12 +492,12 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       cancelRef.current();
     };
     const onBlur = (): void => {
-      cancelRef.current();
+      cancelInteractionRef.current();
     };
     const onContextMenu = (event: Event): void => {
-      if (hasActivePointerDrag(stateRef.current)) {
+      if (hasActivePointerDrag(stateRef.current) || runtimeRef.current.activeTool !== "select") {
         event.preventDefault();
-        cancelRef.current();
+        cancelInteractionRef.current();
       }
     };
     window.addEventListener("pointermove", onNativeMove);
@@ -454,8 +529,12 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
 
   const activePreview = activePreviewForState(pointerState);
   const session = getSession();
+  const creationPointer =
+    pointerState.kind === "pendingCreate" || pointerState.kind === "draggingCreate";
   const confirmedGeometry =
-    selectedShapeId === null || activePreview !== null ? null : readGeometry(session);
+    activePreview !== null || (selectedShapeId === null && !creationPointer)
+      ? null
+      : readGeometry(session);
   const effectiveGeometry = activePreview?.geometry ?? confirmedGeometry;
 
   function consumeSuppressedClick(clientX: number, clientY: number): boolean {
@@ -472,6 +551,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     activePreview,
     effectiveGeometry,
     cancelPointerDrag,
+    cancelPointerInteraction,
     consumeSuppressedClick,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
   };
