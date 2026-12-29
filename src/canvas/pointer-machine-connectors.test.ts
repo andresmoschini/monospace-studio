@@ -204,6 +204,57 @@ describe("pointer interaction state machine — connector terminals (spec 0044)"
       commit: { command, shapeId: 3 },
       selectShapeId: 3,
     });
+
+    // Crossing from anchor.cell + leaving onto anchor.cell yields the same hang command;
+    // both applied and invalid preview statuses stay intact instead of resetting to pending.
+    const adjacent = movePointerInteraction(state, {
+      ...moveInput({ x: 9, y: 1 }),
+      geometry: CONNECTOR_GEOMETRY,
+    });
+    expect(adjacent.previewCommand).toEqual({
+      kind: "hang",
+      id: 3,
+      end: "from",
+      target: 2,
+      anchor: "left",
+    });
+    const adjacentCommand = adjacent.previewCommand;
+    if (adjacentCommand === null) {
+      throw new Error("expected a hang command");
+    }
+    const appliedAdjacent = applyPreviewToPointer(
+      adjacent.state,
+      adjacentCommand,
+      previewApplied(),
+    );
+    const exactAfterAdjacent = movePointerInteraction(appliedAdjacent, {
+      ...moveInput({ x: 10, y: 1 }),
+      geometry: CONNECTOR_GEOMETRY,
+    });
+    expect(exactAfterAdjacent.state).toMatchObject({
+      status: "applied",
+      snap: { targetId: 2, anchor: "left", cell: { x: 10, y: 1 }, exact: true },
+      preview: { picture: { text: "ab", owners: [] }, geometry: CONNECTOR_GEOMETRY },
+    });
+    expect(finishPointerInteraction(exactAfterAdjacent.state).commit).toEqual({
+      command: adjacentCommand,
+      shapeId: 3,
+    });
+
+    const invalidAdjacent = applyPreviewToPointer(adjacent.state, adjacentCommand, {
+      kind: "invalid",
+      reason: "blocked",
+    });
+    const exactAfterInvalid = movePointerInteraction(invalidAdjacent, {
+      ...moveInput({ x: 10, y: 1 }),
+      geometry: CONNECTOR_GEOMETRY,
+    });
+    expect(exactAfterInvalid.state).toMatchObject({ status: "invalid", preview: null });
+    expect(dragBadgeForState(exactAfterInvalid.state)).toEqual({
+      text: "from · invalid",
+      invalid: true,
+    });
+    expect(finishPointerInteraction(exactAfterInvalid.state).commit).toBeNull();
   });
 
   it("0044-A6: moving a terminal into free space previews setEndpointPoint without leaving", () => {

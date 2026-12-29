@@ -373,7 +373,7 @@ function advancePendingMove(state: PendingMoveState, input: PointerMoveInput): P
 }
 
 function preservedPreview(
-  previous: DraggingMoveState | DraggingResizeState,
+  previous: DraggingMoveState | DraggingResizeState | DraggingTerminalState,
   command: Command,
 ): { status: DragStatus; preview: ActivePreview | null } {
   if (samePointerCommand(previous.command, command)) {
@@ -485,13 +485,17 @@ function terminalDragUpdate(
         }
       : planTerminalDrop(state.shapeId, state.end, cell, geometry, state.original);
   const nearby = geometry === null ? [] : nearbyAnchors(geometry, cell);
+  const { status, preview } =
+    plan.command === null
+      ? { status: "noop" as const, preview: null }
+      : preservedPreview(state, plan.command);
   const next: DraggingTerminalState = {
     ...state,
     currentCell: cell,
     pointerPoint: point,
-    status: plan.command === null ? "noop" : "pending",
+    status,
     command: plan.command,
-    preview: null,
+    preview,
     snap: plan.snap,
     noop: plan.noop,
     nearby,

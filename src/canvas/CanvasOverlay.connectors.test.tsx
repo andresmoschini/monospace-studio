@@ -94,6 +94,7 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
       "true",
     );
     expect(container.querySelector("[data-anchor-ring]")).toBeNull();
+    expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(0);
   });
 
   it("0044-A5: highlights nearby anchors and marks the snapped anchor only for valid targets", () => {
@@ -112,15 +113,17 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     const nearby = [
       { targetId: 1, anchor: "top" as const, cell: { x: 2, y: 1 }, leaving: "up" as const },
       { targetId: 1, anchor: "right" as const, cell: { x: 5, y: 2 }, leaving: "right" as const },
+      { targetId: 2, anchor: "top" as const, cell: { x: 8, y: 1 }, leaving: "up" as const },
     ];
     const snap = { targetId: 1, anchor: "top" as const, cell: { x: 2, y: 1 }, exact: true };
 
     const { container, rerender } = renderOverlay(geometry, 4, terminalState({ nearby, snap }));
     expect(container.querySelector("[data-testid='canvas-overlay']")).toBeTruthy();
     const near = container.querySelectorAll("[data-near-anchor]");
-    expect(near).toHaveLength(2);
+    expect(near).toHaveLength(3);
     expect(container.querySelector('[data-snap-anchor="1-top"]')).toBeTruthy();
     expect(container.querySelector('[data-snap-anchor="1-right"]')).toBeNull();
+    expect(container.querySelector('[data-snap-anchor="2-top"]')).toBeNull();
     expect(container.querySelector('[data-snap-anchor="1-top"]')?.getAttribute("r")).toBe("5");
     expect(container.querySelector('[data-near-anchor="1-right"]')?.getAttribute("r")).toBe("3");
 
@@ -135,6 +138,6 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
       />,
     );
     expect(container.querySelector("[data-snap-anchor]")).toBeNull();
-    expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(3);
   });
 });

@@ -361,15 +361,22 @@ describe("App direct pointer connectors (spec 0044)", () => {
     expect(within(connectorEditorFieldGroup("To")).getByText(/Free point/)).toBeTruthy();
 
     const start = clientPointForCell(1, 10);
+    const adjacent = clientPointForCell(1, 13);
     const end = clientPointForCell(1, 14);
     down(stage, 1, start);
-    move(stage, 1, end);
+    // Crossing through anchor.cell + leaving onto anchor.cell keeps the live preview and commits.
+    move(stage, 1, adjacent);
     expect(screen.getByTestId("drag-badge").textContent).toBe("to → #2 left");
     const overlay = screen.getByTestId("canvas-overlay");
     expect(overlay.querySelector('[data-snap-anchor="2-left"]')).not.toBeNull();
     expect(overlay.querySelectorAll("[data-near-anchor]")).toHaveLength(4);
     const previewed = pictureText();
     expect(previewed).not.toBe(before);
+
+    move(stage, 1, end);
+    expect(screen.getByTestId("drag-badge").textContent).toBe("to → #2 left");
+    expect(overlay.querySelector('[data-snap-anchor="2-left"]')).not.toBeNull();
+    expect(pictureText()).toBe(previewed);
 
     up(stage, 1, end);
     expect(screen.queryByTestId("drag-badge")).toBeNull();
