@@ -1,0 +1,197 @@
+file,kind,area,suite,coverage_status,mutation_status,lines,stmt_pct,branch_pct,fn_pct,line_pct,max_crap
+shared/generate-contract.ts,source,shared,vitest:app+worker (indirect),vitest-v8,stryker-complete,42,100.0,100.0,100.0,100.0,2.0
+src/App.autosave.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.characterization.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.clear.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.connector-attach.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.connector-editor.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.connector-position.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.copy-markdown.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.delete.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.edit-text.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.error.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.generate-keep.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.generate-undo.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.generate.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.iterative-ai.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.lines.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.manual-creation.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.mutation-guard.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.negative-coordinates.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.new-diagram.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.occupied-hint.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.open-save.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.pointer-cursor.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.prompt-bar.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.resize.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.roadmap.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.select-move.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.selection-highlight.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.share-url.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.shortcuts.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.starter-mode.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.stroke.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.tsx,source,src/app,vitest:app,vitest-v8,stryker-complete,208,100.0,100.0,100.0,100.0,4.0
+src/App.viewport.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.workspace.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/App.z-order.test.tsx,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/CanvasViewport.test.tsx,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/CanvasViewport.tsx,source,src/canvas,vitest:app,vitest-v8,stryker-complete,244,85.0,79.4,91.7,86.8,14.0
+src/canvas/complete-text.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/complete-text.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,38,95.0,75.0,100.0,94.7,4.0
+src/canvas/geometry.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/geometry.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,239,100.0,100.0,100.0,100.0,9.0
+src/canvas/measure.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/measure.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,128,98.1,87.9,100.0,98.1,14.0
+src/canvas/rulers.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/rulers.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,103,100.0,91.7,100.0,100.0,8.0
+src/canvas/selection.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/selection.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,67,100.0,100.0,100.0,100.0,5.0
+src/canvas/use-frame-scheduler.test.tsx,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/use-frame-scheduler.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,150,98.5,94.3,100.0,98.5,6.0
+src/canvas/use-viewport-renderer.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/use-viewport-renderer.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,430,96.6,88.4,100.0,96.6,10.0
+src/canvas/viewport-outcome.test.ts,test-file,src/canvas,vitest:app,excluded,not-mutated,,,,,,
+src/canvas/viewport-outcome.ts,source,src/canvas,vitest:app,vitest-v8,stryker-complete,338,100.0,100.0,100.0,100.0,13.0
+src/config.ts,source,src/root,vitest:app,vitest-v8,stryker-no-active-mutants,6,100.0,100.0,100.0,100.0,0.0
+src/drawing.ts,source,src/root,vitest:app,vitest-v8,stryker-no-active-mutants,221,100.0,100.0,100.0,100.0,0.0
+src/editing/connector-commands.test.ts,test-file,src/editing,vitest:app,excluded,not-mutated,,,,,,
+src/editing/connector-commands.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,122,91.7,80.0,100.0,91.7,12.1
+src/editing/connector-endpoint.test.ts,test-file,src/editing,vitest:app,excluded,not-mutated,,,,,,
+src/editing/connector-endpoint.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,153,96.8,92.3,100.0,96.8,5.0
+src/editing/create-shape.test.ts,test-file,src/editing,vitest:app,excluded,not-mutated,,,,,,
+src/editing/create-shape.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,208,97.9,95.8,100.0,97.9,4.0
+src/editing/pick-mode.test.ts,test-file,src/editing,vitest:app,excluded,not-mutated,,,,,,
+src/editing/pick-mode.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,100,100.0,100.0,100.0,100.0,7.0
+src/editing/resize-shape.test.ts,test-file,src/editing,vitest:app,excluded,not-mutated,,,,,,
+src/editing/resize-shape.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,62,100.0,100.0,100.0,100.0,12.0
+src/editing/use-connector-editing.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,364,80.5,74.7,100.0,80.2,16.8
+src/editing/use-shape-editing.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,514,87.4,79.6,100.0,87.3,12.0
+src/editing/z-order.test.ts,test-file,src/editing,vitest:app,excluded,not-mutated,,,,,,
+src/editing/z-order.ts,source,src/editing,vitest:app,vitest-v8,stryker-complete,31,100.0,100.0,100.0,100.0,5.0
+src/generation/apply.test.ts,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/apply.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,47,100.0,100.0,100.0,100.0,5.0
+src/generation/auto-scroll.test.ts,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/auto-scroll.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,95,97.0,96.2,100.0,97.0,10.0
+src/generation/candidate.test.ts,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/candidate.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,72,100.0,100.0,100.0,100.0,10.0
+src/generation/client.test.ts,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/client.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,178,94.2,90.6,100.0,94.2,15.0
+src/generation/diagnostics.test.ts,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/diagnostics.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,209,93.8,86.9,100.0,93.8,16.4
+src/generation/use-generation-bridge.test.tsx,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/use-generation-bridge.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,318,95.6,97.9,100.0,95.6,14.1
+src/generation/use-generation.test.tsx,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/use-generation.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,217,100.0,97.6,100.0,100.0,16.0
+src/generation/validate.test.ts,test-file,src/generation,vitest:app,excluded,not-mutated,,,,,,
+src/generation/validate.ts,source,src/generation,vitest:app,vitest-v8,stryker-complete,94,91.4,81.3,100.0,91.4,6.0
+src/index-css.test.ts,test-file,src/root,vitest:app,excluded,not-mutated,,,,,,
+src/index.css,style,src/root,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/main.tsx,source,src/root,vitest:app,vitest-v8,stryker-error,16,0.0,0.0,100.0,0.0,0.0
+src/session/diagram-session.ts,source,src/session,vitest:app,vitest-v8,stryker-complete,67,100.0,100.0,100.0,100.0,3.0
+src/session/diagram-storage.test.ts,test-file,src/session,vitest:app,excluded,not-mutated,,,,,,
+src/session/diagram-storage.ts,source,src/session,vitest:app,vitest-v8,stryker-complete,42,100.0,100.0,100.0,100.0,2.0
+src/session/package-boundary.test.ts,test-file,src/session,vitest:app,excluded,not-mutated,,,,,,
+src/session/use-diagram-session.test.tsx,test-file,src/session,vitest:app,excluded,not-mutated,,,,,,
+src/session/use-diagram-session.ts,source,src/session,vitest:app,vitest-v8,stryker-complete,135,98.3,81.8,100.0,98.2,11.0
+src/session/wasm-session.ts,source,src/session,vitest:app,vitest-v8,stryker-no-active-mutants,10,100.0,100.0,100.0,100.0,1.0
+src/share/diagram-hash.test.ts,test-file,src/share,vitest:app,excluded,not-mutated,,,,,,
+src/share/diagram-hash.ts,source,src/share,vitest:app,vitest-v8,stryker-complete,8,100.0,100.0,100.0,100.0,3.0
+src/share/url-codec.test.ts,test-file,src/share,vitest:app,excluded,not-mutated,,,,,,
+src/share/url-codec.ts,source,src/share,vitest:app,vitest-v8,stryker-complete,127,97.5,95.5,100.0,97.4,7.0
+src/shortcuts.ts,source,src/root,vitest:app,vitest-v8,stryker-complete,85,91.3,93.5,100.0,91.3,9.1
+src/styles/base.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/canvas.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/layout.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/prompt.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/responsive.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/roadmap.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/status-bar.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/text-editor.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/toolbar.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/styles/top-bar.css,style,src/styles,vitest:app (index-css.test.ts partial),excluded,stryker-unsupported,,,,,,
+src/test/support/fake-session.ts,test-support,src/test,vitest (support),excluded,not-mutated,,,,,,
+src/test/support/generation-fixtures.ts,test-support,src/test,vitest (support),excluded,not-mutated,,,,,,
+src/test/support/sample-session.ts,test-support,src/test,vitest (support),excluded,not-mutated,,,,,,
+src/test/support/storage-isolation.ts,test-support,src/test,vitest (support),excluded,not-mutated,,,,,,
+src/ui/clipboard.ts,source,src/ui,vitest:app,vitest-v8,stryker-complete,23,100.0,100.0,100.0,100.0,7.0
+src/ui/download.ts,source,src/ui,vitest:app,vitest-v8,stryker-complete,16,100.0,100.0,100.0,100.0,1.0
+src/ui/media.ts,source,src/ui,vitest:app,vitest-v8,stryker-complete,7,100.0,100.0,100.0,100.0,3.0
+src/ui/ui-helpers.test.ts,test-file,src/ui,vitest:app,excluded,not-mutated,,,,,,
+src/ui/use-timed-feedback.ts,source,src/ui,vitest:app,vitest-v8,stryker-complete,45,100.0,100.0,100.0,100.0,2.0
+src/vite-env.d.ts,types,src/root,tsc -b,excluded,types-only,,,,,,
+src/workspace/ConnectorEndpointEditor.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,405,97.1,88.7,100.0,97.1,22.0
+src/workspace/EditTextDialog.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,63,100.0,100.0,100.0,100.0,3.0
+src/workspace/NewDiagramDialog.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,48,100.0,100.0,100.0,100.0,2.0
+src/workspace/PromptBar.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,181,95.5,96.4,100.0,95.5,10.0
+src/workspace/RoadmapDrawer.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,186,100.0,66.7,100.0,100.0,4.0
+src/workspace/StatusBar.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,65,100.0,100.0,100.0,100.0,3.0
+src/workspace/Toolbar.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,695,89.7,93.2,86.4,89.7,30.0
+src/workspace/TopBar.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,79,100.0,100.0,100.0,100.0,6.0
+src/workspace/WorkspaceShell.tsx,source,src/workspace,vitest:app,vitest-v8,stryker-complete,301,100.0,100.0,100.0,100.0,4.0
+src/workspace/connector-endpoint-options.test.ts,test-file,src/workspace,vitest:app,excluded,not-mutated,,,,,,
+src/workspace/connector-endpoint-options.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,116,100.0,100.0,100.0,100.0,3.0
+src/workspace/shortcut-dispatch.test.ts,test-file,src/workspace,vitest:app,excluded,not-mutated,,,,,,
+src/workspace/shortcut-dispatch.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,304,99.2,95.3,100.0,99.2,16.0
+src/workspace/starter-prompts.ts,source,src/workspace,vitest:app,vitest-v8,stryker-no-active-mutants,25,100.0,100.0,100.0,100.0,0.0
+src/workspace/stroke-options.test.ts,test-file,src/workspace,vitest:app,excluded,not-mutated,,,,,,
+src/workspace/stroke-options.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,28,100.0,100.0,100.0,100.0,4.0
+src/workspace/tools.ts,source,src/workspace,vitest:app,vitest-v8,stryker-no-active-mutants,23,100.0,100.0,100.0,100.0,0.0
+src/workspace/use-document-io.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,369,94.3,81.1,100.0,94.8,12.0
+src/workspace/use-edit-text-dialog.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,161,91.9,78.6,100.0,91.9,7.1
+src/workspace/use-global-shortcuts.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,29,100.0,100.0,85.7,100.0,1.0
+src/workspace/use-new-diagram-dialog.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,92,93.5,77.8,100.0,93.5,5.0
+src/workspace/use-workspace-chrome.test.tsx,test-file,src/workspace,vitest:app,excluded,not-mutated,,,,,,
+src/workspace/use-workspace-chrome.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,49,100.0,50.0,100.0,100.0,2.0
+src/workspace/workspace-view-model.test.ts,test-file,src/workspace,vitest:app,excluded,not-mutated,,,,,,
+src/workspace/workspace-view-model.ts,source,src/workspace,vitest:app,vitest-v8,stryker-complete,216,100.0,98.3,100.0,100.0,13.0
+tools/architecture-baseline.json,baseline-config,tools,tools/checks/*,excluded,stryker-unsupported,,,,,,
+tools/audit/build-manifest.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/audit/build-manifest.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/audit/consolidate.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/audit/consolidate.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/audit/run-queue.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/audit/run-queue.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/audit/shared.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/audit/shared.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/checks/architecture.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/checks/architecture.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/checks/ast-metrics.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/checks/ast-metrics.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/checks/crap.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/checks/crap.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/checks/mutation-sample.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/checks/mutation-sample.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/checks/wilson.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/checks/wilson.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/crap-baseline.json,baseline-config,tools,tools/checks/*,excluded,stryker-unsupported,,,,,,
+tools/gate.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/gate.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/agent-config.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/commitlint.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/entry-point.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/entry-point.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/eol.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/eol.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/hooks.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/hooks.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/npm-tool.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/npm-tool.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/process.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/process.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/spec.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/spec.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+tools/lib/tooling.mjs,tool-source,tools,node --test tools/**/*.test.mjs,node-coverage,stryker-unsupported,,,,,,
+tools/lib/tooling.test.mjs,test-file,tools,node-test,excluded,not-mutated,,,,,,
+worker/ai-client.ts,source,worker,vitest:worker,vitest-v8,stryker-complete,132,87.9,76.0,100.0,87.5,14.2
+worker/config.test.ts,test-file,worker,vitest:worker,excluded,not-mutated,,,,,,
+worker/config.ts,source,worker,vitest:worker,vitest-v8,stryker-complete,50,100.0,100.0,100.0,100.0,5.0
+worker/description-schema.ts,source,worker,vitest:worker,vitest-v8,stryker-no-active-mutants,218,100.0,100.0,100.0,100.0,0.0
+worker/handler.ts,source,worker,vitest:worker,vitest-v8,stryker-complete,253,99.0,95.7,100.0,99.0,16.0
+worker/index.test.ts,test-file,worker,vitest:worker,excluded,not-mutated,,,,,,
+worker/index.ts,source,worker,vitest:worker,vitest-v8,stryker-complete,27,100.0,100.0,100.0,100.0,6.0
+worker/prompt.ts,source,worker,vitest:worker,vitest-v8,stryker-complete,175,100.0,100.0,100.0,100.0,7.0
+node_modules/monospace-wasm,external-boundary,boundary,contract exercised by src/session/package-boundary.test.ts,not-audited,out-of-scope,,,,,,
+AI provider API (worker/ai-client.ts fetch),external-boundary,boundary,mocked in worker/index.test.ts,not-audited,out-of-scope,,,,,,
+Cloudflare Workers runtime / wrangler,external-boundary,boundary,"vitest worker uses node env, not live workers runtime",not-audited,out-of-scope,,,,,,
