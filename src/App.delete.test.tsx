@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -21,20 +27,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 function selectedText(): string {
@@ -49,29 +42,6 @@ function deleteButton(): HTMLButtonElement {
   return screen.getByRole("button", { name: "Delete" }) as unknown as HTMLButtonElement;
 }
 
-function installAnimationFrame(): () => void {
-  const callbacks = new Map<number, FrameRequestCallback>();
-  let nextId = 1;
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    const id = nextId;
-    nextId += 1;
-    callbacks.set(id, callback);
-    return id;
-  });
-  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
-    callbacks.delete(id);
-  });
-  return () => {
-    const pending = Array.from(callbacks.values());
-    callbacks.clear();
-    act(() => {
-      for (const callback of pending) {
-        callback(0);
-      }
-    });
-  };
-}
-
 function ownersWith(
   assignments: [row: number, column: number, id: number][],
 ): (window: WindowRect) => (number | null)[][] {
@@ -80,9 +50,11 @@ function ownersWith(
       Array.from({ length: window.width }, () => null),
     );
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localColumn = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localColumn >= 0 && localColumn < window.width) {
+        cells[localColumn] = id;
       }
     }
     return owners;
@@ -277,12 +249,16 @@ describe("App delete selected shape (spec 0019)", () => {
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 
-  it("0019-A4: a recorded deletion preserves a non-zero viewport window origin and scroll", () => {
-    const flushFrames = installAnimationFrame();
+  it("0019-A4 0042-A7: a recorded deletion preserves a non-zero camera pan and window origin", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
       footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 150 } },
-      owners: ownersWith([[0, 0, 1]]),
+      owners: (window) =>
+        Array.from({ length: window.height }, (_, localRow) =>
+          Array.from({ length: window.width }, (_, localColumn) =>
+            window.y + localRow === 10 && window.x + localColumn === 15 ? 1 : null,
+          ),
+        ),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
       onPerform: (command) =>
         command.kind === "remove" ? { kind: "applied", affected: command.id } : { kind: "noop" },
@@ -292,28 +268,20 @@ describe("App delete selected shape (spec 0019)", () => {
     if (!(viewport instanceof HTMLElement)) {
       throw new Error("canvas viewport not found");
     }
-    viewport.scrollLeft = 100;
-    viewport.scrollTop = 90;
-    fireEvent.scroll(viewport);
-    flushFrames();
+    act(() => {
+      panViewportByWheel(viewport, 100, 90);
+    });
 
-    clickCell(0, 0);
-    const beforeWindow = fake.renderCalls[fake.renderCalls.length - 1];
-    expect(beforeWindow).toBeDefined();
-    expect((beforeWindow?.x ?? 0) > 0 && (beforeWindow?.y ?? 0) > 0).toBe(true);
-    const beforeScrollLeft = viewport.scrollLeft;
-    const beforeScrollTop = viewport.scrollTop;
-    expect(beforeScrollLeft).toBeGreaterThan(0);
-    expect(beforeScrollTop).toBeGreaterThan(0);
+    clickCell(10, 15);
+    const beforeOrigin = readRenderedOrigin();
+    const beforeOffset = readRenderedOffsetPx();
+    expect(beforeOrigin.x).toBeGreaterThan(0);
+    expect(beforeOrigin.y).toBeGreaterThan(0);
 
     fireEvent.click(deleteButton());
 
-    const afterWindow = fake.renderCalls[fake.renderCalls.length - 1];
-    expect(afterWindow).toBeDefined();
-    expect(afterWindow?.x).toBe(beforeWindow?.x);
-    expect(afterWindow?.y).toBe(beforeWindow?.y);
-    expect(viewport.scrollLeft).toBe(beforeScrollLeft);
-    expect(viewport.scrollTop).toBe(beforeScrollTop);
+    expect(readRenderedOrigin()).toEqual(beforeOrigin);
+    expect(readRenderedOffsetPx()).toEqual(beforeOffset);
   });
 
   it("0019-A1: the delete-shape ghost tool is retired", () => {

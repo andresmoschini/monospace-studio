@@ -8,6 +8,7 @@ import type {
   WindowRect,
 } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import { clickDiagramCell, doubleClickDiagramCell } from "./test/support/stage-hit-test.ts";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -25,32 +26,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function dispatchCellEvent(kind: "click" | "doubleClick", row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent[kind](pre, {
-    clientX: 100 + (column + 0.5) * (16 * 0.6),
-    clientY: 100 + (row + 0.5) * (16 * 1.15),
-  });
-}
-
 function clickCell(row: number, column: number): void {
-  dispatchCellEvent("click", row, column);
+  clickDiagramCell(row, column);
 }
 
 function doubleClickCell(row: number, column: number): void {
-  dispatchCellEvent("doubleClick", row, column);
+  doubleClickDiagramCell(row, column);
 }
 
 function pictureText(): string {
@@ -77,9 +58,11 @@ function ownersWith(
       Array.from({ length: window.width }, () => null),
     );
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localColumn = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localColumn >= 0 && localColumn < window.width) {
+        cells[localColumn] = id;
       }
     }
     return owners;
@@ -409,6 +392,7 @@ describe("App basic manual creation (spec 0025)", () => {
     expect(button("Add connector").disabled).toBe(true);
 
     performSpy.mockClear();
+    clickCell(0, 0);
     fireEvent.click(button("Add box"));
     expect(button("Add connector").disabled).toBe(false);
     const addedBox = (

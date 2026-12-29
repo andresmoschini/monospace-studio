@@ -1,4 +1,6 @@
 import type { ComponentProps, CSSProperties, FormEvent, ReactElement } from "react";
+import { gridBackgroundStyleForCamera } from "../canvas/camera.ts";
+import type { CanvasCamera } from "../canvas/use-canvas-camera.ts";
 import { TopBar } from "./TopBar.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { PromptBar } from "./PromptBar.tsx";
@@ -24,13 +26,10 @@ type PromptBarProps = ComponentProps<typeof PromptBar>;
 
 export interface WorkspaceShellChrome {
   roadmapOpen: boolean;
-  zoomPercent: number;
-  zoomScale: number;
   showGrid: boolean;
   highlightFeedback: { value: "next" | "later" | null };
   setRoadmapOpen: (value: boolean | ((current: boolean) => boolean)) => void;
   setShowGrid: (value: boolean | ((current: boolean) => boolean)) => void;
-  handleCycleZoom: () => void;
   handleGhostToolClick: (horizon: "next" | "later") => void;
 }
 
@@ -113,12 +112,18 @@ export interface WorkspaceBridge {
   handlePromptSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 }
 
+export interface WorkspaceViewport {
+  viewportRef: CanvasViewportProps["viewportRef"];
+  stageRef: CanvasViewportProps["stageRef"];
+  probeRef: CanvasViewportProps["probeRef"];
+  showGrid: boolean;
+  camera: CanvasCamera;
+  onCenterView: () => void;
+}
+
 export interface WorkspaceShellProps {
   view: SelectionFlagsInput;
-  viewport: Pick<
-    CanvasViewportProps,
-    "viewportRef" | "probeRef" | "rulerXRef" | "rulerYRef" | "showGrid"
-  >;
+  viewport: WorkspaceViewport;
   chrome: WorkspaceShellChrome;
   shapeEditing: WorkspaceShapeEditing;
   connectorEditing: WorkspaceConnectorEditing;
@@ -133,6 +138,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const { view, viewport, chrome, shapeEditing, connectorEditing, editText, newDiagram } = props;
   const { documentIo, generation, bridge } = props;
   const outcome = view.outcome;
+  const camera = viewport.camera;
   const display = deriveViewportDisplay(outcome);
   const flags = deriveSelectionFlags(view);
   const { canUndo, canRedo } = readHistoryAvailability(view.activeSession);
@@ -142,7 +148,8 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
     connectorSourceId: connectorEditing.connectorSourceId,
     activeEndpointPick: connectorEditing.activeEndpointPick,
   });
-  const canvasStyle = { "--zoom": String(chrome.zoomScale) } as CSSProperties;
+  const canvasStyle = { "--zoom": String(camera.zoomScale) } as CSSProperties;
+  const gridBackgroundStyle = gridBackgroundStyleForCamera(camera.camera, camera.metrics);
 
   return (
     <>
@@ -163,8 +170,13 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             diagramDisabled={outcome.picture === null}
             copyDisabled={flags.copyDisabled}
             onCopyDiagram={documentIo.handleCopyDiagram}
-            zoomPercent={chrome.zoomPercent}
-            onCycleZoom={chrome.handleCycleZoom}
+            zoomPercent={camera.zoomPercent}
+            canZoomOut={camera.canZoomOut}
+            canZoomIn={camera.canZoomIn}
+            onZoomOut={camera.zoomOut}
+            onResetZoom={camera.resetZoom}
+            onZoomIn={camera.zoomIn}
+            onCenterView={viewport.onCenterView}
             showGrid={chrome.showGrid}
             onToggleGrid={() => chrome.setShowGrid((visible) => !visible)}
             selectedShapeId={view.selectedShapeId}
@@ -238,11 +250,11 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             ) : null}
             <CanvasViewport
               viewportRef={viewport.viewportRef}
+              stageRef={viewport.stageRef}
               probeRef={viewport.probeRef}
-              rulerXRef={viewport.rulerXRef}
-              rulerYRef={viewport.rulerYRef}
               showGrid={viewport.showGrid}
               canvasStyle={canvasStyle}
+              gridBackgroundStyle={gridBackgroundStyle}
               error={outcome.error}
               pictureText={outcome.picture?.text ?? null}
               owners={outcome.owners}
@@ -250,14 +262,18 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               renderedWindow={display.renderedWindow}
               originX={display.originX}
               originY={display.originY}
-              contentMinX={display.contentMinX}
-              contentMinY={display.contentMinY}
-              scrollableSizePx={outcome.scrollableSizePx}
+              offsetPx={camera.offsetPx}
               rulerWidth={outcome.rulerWidth}
-              charWidth={display.charWidth}
-              lineHeight={display.lineHeight}
               columnRuler={display.columnRuler}
               rowRuler={display.rowRuler}
+              isPanning={camera.isPanning}
+              isSpacePressed={camera.isSpacePressed}
+              projectClientPoint={camera.projectClientPoint}
+              consumeSuppressedClick={camera.consumeSuppressedClick}
+              onPointerDown={camera.handlePointerDown}
+              onPointerMove={camera.handlePointerMove}
+              onPointerUp={camera.handlePointerUp}
+              onPointerCancel={camera.handlePointerCancel}
               onCellPress={shapeEditing.handleCellPress}
               onCellDoubleClick={shapeEditing.handleCellDoubleClick}
             />

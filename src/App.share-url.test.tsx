@@ -7,6 +7,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { drawing } from "./drawing.ts";
 import { MAX_SHARE_URL_LENGTH, decodeDiagramHash, encodeDiagramHash } from "./share/url-codec.ts";
 import type { OpenSession } from "./session/diagram-session.ts";
@@ -35,20 +36,7 @@ function typeText(): string {
 }
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 7 + 2, clientY: 100 + row * 14 + 2 });
+  clickDiagramCell(row, column);
 }
 
 const SHARED_DIAGRAM = JSON.stringify({

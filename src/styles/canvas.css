@@ -8,28 +8,30 @@
   z-index: -1;
   margin: 0;
   border: 0;
-  padding: 0.75rem 0.9rem;
+  padding: 0;
   font-family: var(--font-mono);
   font-size: calc(13px * var(--zoom));
   line-height: 1.15;
   white-space: pre;
 }
 
-/* Center Workspace / Canvas with sticky top-left rulers */
+/* Center Workspace / Canvas with fixed rulers and free-camera stage */
 .canvas-viewport {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   background-color: var(--bg-canvas);
-  touch-action: pan-x pan-y;
-  -webkit-overflow-scrolling: touch;
+  touch-action: none;
   position: relative;
 }
 
-.canvas-viewport.has-grid {
-  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
-  background-size: 18px 18px;
+.canvas-viewport.is-space-pan {
+  cursor: grab;
+}
+
+.canvas-viewport.is-panning {
+  cursor: grabbing;
 }
 
 .canvas-error-wrap {
@@ -50,21 +52,18 @@
 .canvas-grid {
   --zoom: 1;
   display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  width: max-content;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
 }
 
 .canvas-grid.hide-rulers {
-  grid-template-columns: auto;
-  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .ruler-corner {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 3;
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
@@ -80,9 +79,7 @@
 }
 
 .ruler-x {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  position: relative;
   overflow: hidden;
   padding: 0.35rem 0 0.22rem;
   background: #10141d;
@@ -97,7 +94,8 @@
 
 .ruler-x-slice {
   position: relative;
-  padding: 0 0.9rem;
+  padding: 0;
+  will-change: transform;
 }
 
 .ruler-x-ticks {
@@ -106,9 +104,7 @@
 }
 
 .ruler-y {
-  position: sticky;
-  left: 0;
-  z-index: 2;
+  position: relative;
   overflow: hidden;
   background: #10141d;
   border-right: 1px solid var(--border-subtle);
@@ -123,34 +119,54 @@
 
 .ruler-y-slice {
   position: relative;
-  padding: 0.75rem 0.42rem;
+  padding: 0 0.42rem;
+  will-change: transform;
 }
 
-.diagram-surface {
+.diagram-stage {
   position: relative;
   overflow: hidden;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-canvas);
+}
+
+.diagram-stage.has-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
 }
 
 /* The renderer's text is the drawing: monospace with 1.15 line-height to avoid vertical glyph
    overlap, and spaces preserved exactly as produced. */
 pre.diagram-canvas {
   position: absolute;
+  top: 0;
+  left: 0;
   margin: 0;
-  padding: 0.75rem 0.9rem;
-  background: rgba(13, 17, 23, 0.92);
-  border-right: 1px dashed var(--border-subtle);
-  border-bottom: 1px dashed var(--border-subtle);
+  padding: 0;
+  background: transparent;
   color: #edf2f7;
   font-family: var(--font-mono);
   font-size: calc(13px * var(--zoom));
   line-height: 1.15;
   white-space: pre;
   overflow: visible;
+  user-select: none;
   cursor: default;
+  will-change: transform;
 }
 
 pre.diagram-canvas.has-clickable-cell {
   cursor: pointer;
+}
+
+.canvas-viewport.is-space-pan pre.diagram-canvas,
+.canvas-viewport.is-space-pan pre.diagram-canvas.has-clickable-cell {
+  cursor: grab;
+}
+
+.canvas-viewport.is-panning pre.diagram-canvas,
+.canvas-viewport.is-panning pre.diagram-canvas.has-clickable-cell {
+  cursor: grabbing;
 }
 
 .diagram-selection {

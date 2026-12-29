@@ -30,13 +30,8 @@ describe("useWorkspaceChrome", () => {
     expect(result.current.roadmapOpen).toBe(true);
   });
 
-  it("cycles zoom levels and toggles the grid and roadmap drawer", () => {
+  it("toggles the grid and roadmap drawer", () => {
     const { result } = renderHook(() => useWorkspaceChrome());
-    const initialZoom = result.current.zoomIndex;
-    act(() => {
-      result.current.handleCycleZoom();
-    });
-    expect(result.current.zoomIndex).not.toBe(initialZoom);
     act(() => {
       result.current.setShowGrid(false);
     });

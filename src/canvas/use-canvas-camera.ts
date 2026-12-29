@@ -26,6 +26,12 @@ import type { Camera, ScreenPoint, StageSize } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
 import { measureCellMetrics } from "./measure.ts";
 
+export interface CameraSnapshot {
+  camera: Camera;
+  stageSize: StageSize;
+  metrics: CellMetrics;
+}
+
 export interface CanvasCameraOptions {
   viewportRef: RefObject<HTMLElement | null>;
   stageRef?: RefObject<HTMLElement | null>;
@@ -33,6 +39,7 @@ export interface CanvasCameraOptions {
   zoomLevels?: readonly number[];
   defaultZoomIndex?: number;
   isModalOpen?: boolean;
+  getIsModalOpen?: () => boolean;
   isPointOverShape?: (cell: Pos) => boolean;
   onCellPress?: (cell: { row: number; column: number }) => void;
   measureMetrics?: (probeEl: HTMLElement | null, zoomScale: number) => CellMetrics;
@@ -51,6 +58,9 @@ export interface CanvasCamera {
   offsetPx: ScreenPoint;
   isPanning: boolean;
   isSpacePressed: boolean;
+  getCameraSnapshot: () => CameraSnapshot;
+  commitCamera: (next: Camera) => void;
+  consumeSuppressedClick: (clientX: number, clientY: number) => boolean;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -90,12 +100,13 @@ interface CameraRuntime {
   metrics: CellMetrics;
   zoomLevels: readonly number[];
   defaultZoomIndex: number;
-  isModalOpen: boolean;
+  getIsModalOpen: () => boolean;
   isPointOverShape: (cell: Pos) => boolean;
   onCellPress: ((cell: { row: number; column: number }) => void) | undefined;
   measureMetrics: (probeEl: HTMLElement | null, zoomScale: number) => CellMetrics;
   pendingZoomAnchor: PendingZoomAnchor | null;
   gesture: ActivePointerGesture | null;
+  suppressedClick: ScreenPoint | null;
   spacePressed: boolean;
 }
 
@@ -113,6 +124,10 @@ function sameMetrics(a: CellMetrics, b: CellMetrics): boolean {
 
 function sameStageSize(a: StageSize, b: StageSize): boolean {
   return a.width === b.width && a.height === b.height;
+}
+
+function sameCamera(a: Camera, b: Camera): boolean {
+  return a.panX === b.panX && a.panY === b.panY && a.zoomIndex === b.zoomIndex;
 }
 
 function readStageSize(element: HTMLElement | null): StageSize {
@@ -243,6 +258,7 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
     zoomLevels = DEFAULT_CAMERA_ZOOM_LEVELS,
     defaultZoomIndex = DEFAULT_CAMERA_ZOOM_INDEX,
     isModalOpen = false,
+    getIsModalOpen,
     isPointOverShape = defaultIsOverShape,
     onCellPress,
     measureMetrics = defaultMeasureMetrics,
@@ -269,30 +285,41 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
     metrics,
     zoomLevels,
     defaultZoomIndex: initialZoomIndex,
-    isModalOpen,
+    getIsModalOpen: getIsModalOpen ?? (() => isModalOpen),
     isPointOverShape,
     onCellPress,
     measureMetrics,
     pendingZoomAnchor: null,
     gesture: null,
+    suppressedClick: null,
     spacePressed: false,
   });
 
   const zoomPercent = zoomPercentForIndex(camera.zoomIndex, zoomLevels);
   const zoomScale = zoomScaleForIndex(camera.zoomIndex, zoomLevels);
 
-  // Sync latest state/props and re-measure probe metrics synchronously after `--zoom` commits,
+  // Sync latest state/props, stage size, and probe metrics synchronously after `--zoom` commits,
   // applying any queued cursor-anchored zoom before the browser paints.
   useLayoutEffect(() => {
     const runtime = runtimeRef.current;
     runtime.camera = camera;
-    runtime.stageSize = stageSize;
     runtime.zoomLevels = zoomLevels;
     runtime.defaultZoomIndex = initialZoomIndex;
-    runtime.isModalOpen = isModalOpen;
+    runtime.getIsModalOpen = getIsModalOpen ?? (() => isModalOpen);
     runtime.isPointOverShape = isPointOverShape;
     runtime.onCellPress = onCellPress;
     runtime.measureMetrics = measureMetrics;
+
+    const measuredStage = readStageSize(stageRef?.current ?? viewportRef.current);
+    if (
+      (measuredStage.width > 0 || measuredStage.height > 0) &&
+      !sameStageSize(stageSize, measuredStage)
+    ) {
+      runtime.stageSize = measuredStage;
+      setStageSize(measuredStage);
+    } else {
+      runtime.stageSize = stageSize;
+    }
 
     const measured = measureMetrics(probeRef.current, zoomScale);
     const pending = runtime.pendingZoomAnchor;
@@ -310,7 +337,7 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
         pending.prevMetrics,
         measured,
       );
-      if (anchored.panX !== camera.panX || anchored.panY !== camera.panY) {
+      if (!sameCamera(anchored, camera)) {
         runtime.camera = anchored;
         setCamera(anchored);
       }
@@ -321,7 +348,7 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
       runtime.metrics = measured;
       setMetrics(measured);
       const clamped = clampCameraPan(camera, measured);
-      if (clamped.panX !== camera.panX || clamped.panY !== camera.panY) {
+      if (!sameCamera(clamped, camera)) {
         runtime.camera = clamped;
         setCamera(clamped);
       }
@@ -330,6 +357,7 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
     }
   }, [
     camera,
+    getIsModalOpen,
     initialZoomIndex,
     isModalOpen,
     isPointOverShape,
@@ -337,7 +365,9 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
     metrics,
     onCellPress,
     probeRef,
+    stageRef,
     stageSize,
+    viewportRef,
     zoomLevels,
     zoomScale,
   ]);
@@ -395,7 +425,7 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
         return;
       }
       if (
-        runtimeRef.current.isModalOpen ||
+        runtimeRef.current.getIsModalOpen() ||
         isEditableTarget(event.target) ||
         isInteractiveControlTarget(event.target)
       ) {
@@ -435,6 +465,34 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
       setInteraction((prev) => (prev.isPanning === active ? prev : { ...prev, isPanning: active }));
     };
 
+    const getCameraSnapshot = (): CameraSnapshot => {
+      const runtime = runtimeRef.current;
+      const measuredStage = readStageSize(getStage());
+      const liveStage =
+        measuredStage.width > 0 || measuredStage.height > 0 ? measuredStage : runtime.stageSize;
+      runtime.stageSize = liveStage;
+      const liveScale = zoomScaleForIndex(runtime.camera.zoomIndex, runtime.zoomLevels);
+      const liveMetrics = runtime.measureMetrics(probeRef.current, liveScale);
+      runtime.metrics = liveMetrics;
+      return { camera: runtime.camera, stageSize: liveStage, metrics: liveMetrics };
+    };
+
+    const commitCamera = (next: Camera): void => {
+      const runtime = runtimeRef.current;
+      const clamped = clampCameraPan(next, runtime.metrics);
+      runtime.camera = clamped;
+      setCamera((prev) => (sameCamera(prev, clamped) ? prev : clamped));
+    };
+
+    const consumeSuppressedClick = (clientX: number, clientY: number): boolean => {
+      const suppressed = runtimeRef.current.suppressedClick;
+      if (suppressed === null) {
+        return false;
+      }
+      runtimeRef.current.suppressedClick = null;
+      return suppressed.x === clientX && suppressed.y === clientY;
+    };
+
     const projectClientPoint = (clientX: number, clientY: number): Pos | null => {
       const point = stagePointFromClient(getStage(), clientX, clientY);
       if (point === null) {
@@ -461,17 +519,13 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
     };
 
     const centerOnFootprint = (footprint: Footprint | null): void => {
-      const runtime = runtimeRef.current;
-      setCamera((prev) =>
-        centerCameraOnFootprint(footprint, runtime.stageSize, runtime.metrics, prev.zoomIndex),
-      );
+      const { camera: current, stageSize: liveStage, metrics: liveMetrics } = getCameraSnapshot();
+      commitCamera(centerCameraOnFootprint(footprint, liveStage, liveMetrics, current.zoomIndex));
     };
 
     const ensureBoundsVisible = (bounds: Bounds | null, marginCells?: number): void => {
-      const runtime = runtimeRef.current;
-      setCamera((prev) =>
-        ensureCameraBoundsVisible(prev, bounds, runtime.stageSize, runtime.metrics, marginCells),
-      );
+      const { camera: current, stageSize: liveStage, metrics: liveMetrics } = getCameraSnapshot();
+      commitCamera(ensureCameraBoundsVisible(current, bounds, liveStage, liveMetrics, marginCells));
     };
 
     const applyAiCamera = (
@@ -479,21 +533,22 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
       candidateFootprint: Footprint | null,
       resultFootprint: Footprint | null,
     ): void => {
-      const runtime = runtimeRef.current;
-      setCamera((prev) =>
+      const { camera: current, stageSize: liveStage, metrics: liveMetrics } = getCameraSnapshot();
+      commitCamera(
         cameraForAiCandidate(
           mode,
-          prev,
+          current,
           candidateFootprint,
           resultFootprint,
-          runtime.stageSize,
-          runtime.metrics,
+          liveStage,
+          liveMetrics,
         ),
       );
     };
 
     const handlePointerDown = (event: ReactPointerEvent<HTMLElement>): void => {
       const runtime = runtimeRef.current;
+      runtime.suppressedClick = null;
       const pressCell = projectClientPoint(event.clientX, event.clientY);
       const overShape = pressCell !== null && runtime.isPointOverShape(pressCell);
       const mode = classifyPointerPanStart({
@@ -560,12 +615,18 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
       runtime.gesture = null;
       tryReleasePointerCapture(event.currentTarget, event.pointerId);
       setPanning(false);
-      if (allowClick && gesture.mode === "pending" && gesture.pressCell !== null) {
-        runtime.onCellPress?.({ row: gesture.pressCell.y, column: gesture.pressCell.x });
+      if (allowClick) {
+        runtime.suppressedClick = { x: event.clientX, y: event.clientY };
+        if (gesture.mode === "pending" && gesture.pressCell !== null) {
+          runtime.onCellPress?.({ row: gesture.pressCell.y, column: gesture.pressCell.x });
+        }
       }
     };
 
     return {
+      getCameraSnapshot,
+      commitCamera,
+      consumeSuppressedClick,
       zoomIn,
       zoomOut,
       resetZoom,
@@ -578,7 +639,7 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
       handlePointerUp: (event: ReactPointerEvent<HTMLElement>) => finishGesture(event, true),
       handlePointerCancel: (event: ReactPointerEvent<HTMLElement>) => finishGesture(event, false),
     };
-  }, [stageRef, viewportRef]);
+  }, [probeRef, stageRef, viewportRef]);
 
   const { window: windowRect, offsetPx } = useMemo(
     () => windowRectForCamera(camera, stageSize, metrics),

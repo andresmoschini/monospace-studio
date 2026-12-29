@@ -20,7 +20,6 @@ const PURE_MODULES = [
   "src/editing/pick-mode.ts",
   "src/editing/resize-shape.ts",
   "src/editing/z-order.ts",
-  "src/generation/auto-scroll.ts",
   "src/generation/candidate.ts",
   "src/generation/diagnostics.ts",
   "src/session/picture-geometry.ts",

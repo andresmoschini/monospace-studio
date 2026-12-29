@@ -1,49 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { measureCellMetrics, measureViewport } from "./measure.ts";
+import { measureCellMetrics, measureRootFontSize } from "./measure.ts";
 
-describe("viewport measurement", () => {
-  it("0009-A6: measureViewport ceils fractional ruler heights and falls back to offsetHeight", () => {
-    const viewportEl = document.createElement("main");
-    const rulerXEl = document.createElement("div");
-    Object.defineProperty(rulerXEl, "getBoundingClientRect", {
-      configurable: true,
-      value: () => ({ height: 34.4 }),
-    });
-
-    const fractional = measureViewport({
-      viewportEl,
-      probeEl: null,
-      rulerXEl,
-      showGrid: true,
-      zoomScale: 1,
-    });
-    expect(fractional.rulerHeight).toBe(35);
-
-    Object.defineProperty(rulerXEl, "getBoundingClientRect", {
-      configurable: true,
-      value: () => ({ height: 0 }),
-    });
-    Object.defineProperty(rulerXEl, "offsetHeight", { configurable: true, value: 34 });
-    const fallback = measureViewport({
-      viewportEl,
-      probeEl: null,
-      rulerXEl,
-      showGrid: true,
-      zoomScale: 1,
-    });
-    expect(fallback.rulerHeight).toBe(34);
-
-    const hidden = measureViewport({
-      viewportEl,
-      probeEl: null,
-      rulerXEl,
-      showGrid: false,
-      zoomScale: 1,
-    });
-    expect(hidden.rulerHeight).toBe(0);
-  });
-
-  it("0009-A1: measureCellMetrics measures glyph width and line stride from the probe text Range", () => {
+describe("cell metrics measurement", () => {
+  it("0042-A3: measureCellMetrics measures glyph width and line stride from the probe text Range", () => {
     const probe = document.createElement("div");
     probe.textContent = "0123456789ab\nsecond line";
     const createRangeSpy = vi.spyOn(document, "createRange").mockImplementation(() => {
@@ -64,7 +23,7 @@ describe("viewport measurement", () => {
     }
   });
 
-  it("0009-A1: measureCellMetrics falls back through computed line height, font ratio, and zoom", () => {
+  it("0042-A3: measureCellMetrics falls back through computed line height, font ratio, and zoom", () => {
     const probe = document.createElement("div");
     probe.textContent = "single line";
     probe.style.fontSize = "20px";
@@ -92,55 +51,22 @@ describe("viewport measurement", () => {
     }
   });
 
-  it("0009-A1: measureViewport reads layout padding, root font size, client size, and probe metrics", () => {
-    const viewportEl = document.createElement("main");
-    const probeEl = document.createElement("div");
-    const rulerXEl = document.createElement("div");
-    probeEl.textContent = "single";
-    probeEl.style.fontSize = "10px";
-    probeEl.style.lineHeight = "12px";
-    probeEl.style.padding = "2px 6px 8px 4px";
-    document.body.append(viewportEl, probeEl, rulerXEl);
-    const previousRootFontSize = document.documentElement.style.fontSize;
-    document.documentElement.style.fontSize = "14px";
-    Object.defineProperty(viewportEl, "clientWidth", { configurable: true, value: 320 });
-    Object.defineProperty(viewportEl, "clientHeight", { configurable: true, value: 200 });
-    Object.defineProperty(rulerXEl, "getBoundingClientRect", {
-      configurable: true,
-      value: () => ({ height: 28.2 }),
-    });
+  it("0042-A3: measureRootFontSize reads document root font size and falls back to 16px", () => {
+    const previous = document.documentElement.style.fontSize;
     try {
-      expect(
-        measureViewport({ viewportEl, probeEl, rulerXEl, showGrid: true, zoomScale: 1 }),
-      ).toEqual({
-        viewportWidth: 320,
-        viewportHeight: 200,
-        charWidth: 6,
-        lineHeight: 12,
-        paddingX: 10,
-        paddingY: 10,
-        rulerHeight: 29,
-        rootFontSize: 14,
-      });
+      document.documentElement.style.fontSize = "14px";
+      expect(measureRootFontSize(document)).toBe(14);
 
-      const withoutProbe = measureViewport({
-        viewportEl,
-        probeEl: null,
-        rulerXEl,
-        showGrid: false,
-        zoomScale: 1.5,
-      });
-      expect(withoutProbe.charWidth).toBeCloseTo(11.7);
-      expect(withoutProbe.lineHeight).toBeCloseTo(22.425);
-      expect(withoutProbe.paddingX).toBe(0);
-      expect(withoutProbe.paddingY).toBe(0);
-      expect(withoutProbe.rulerHeight).toBe(0);
-      expect(withoutProbe.rootFontSize).toBe(14);
+      const spy = vi.spyOn(window, "getComputedStyle").mockReturnValue({
+        fontSize: "",
+      } as CSSStyleDeclaration);
+      try {
+        expect(measureRootFontSize(document)).toBe(16);
+      } finally {
+        spy.mockRestore();
+      }
     } finally {
-      document.documentElement.style.fontSize = previousRootFontSize;
-      viewportEl.remove();
-      probeEl.remove();
-      rulerXEl.remove();
+      document.documentElement.style.fontSize = previous;
     }
   });
 });

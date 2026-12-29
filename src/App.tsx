@@ -7,6 +7,7 @@ import { useShapeEditing } from "./editing/use-shape-editing.ts";
 import type { ShapeEditingBridge } from "./editing/use-shape-editing.ts";
 import { useGlobalShortcuts } from "./workspace/use-global-shortcuts.ts";
 import { useViewportRenderer } from "./canvas/use-viewport-renderer.ts";
+import type { ViewportBridge } from "./canvas/use-viewport-renderer.ts";
 import { WorkspaceShell } from "./workspace/WorkspaceShell.tsx";
 import { useWorkspaceChrome } from "./workspace/use-workspace-chrome.ts";
 import { useGenerationBridge } from "./generation/use-generation-bridge.ts";
@@ -32,13 +33,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
   const editingActionsRef = useRef<GenerationEditingActions | null>(null);
+  const viewportBridgeRef = useRef<ViewportBridge | null>(null);
   const chrome = useWorkspaceChrome();
   const renderer = useViewportRenderer({
     openSession,
     startupDraft,
-    zoomScale: chrome.zoomScale,
     showGrid: chrome.showGrid,
-    roadmapOpen: chrome.roadmapOpen,
+    viewportBridgeRef,
     onInitialRejected: removeDiagramDraft,
   });
 
@@ -56,9 +57,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     getOutcome: renderer.getOutcome,
     applyOutcome: renderer.applyOutcome,
     renderCurrentWindow: renderer.renderCurrentWindow,
-    windowSizeForFootprint: renderer.windowSizeForFootprint,
-    currentOriginForAutoScroll: renderer.currentOriginForAutoScroll,
-    setPendingAdoptionOrigin: renderer.setPendingAdoptionOrigin,
+    renderAfterAiCandidate: renderer.renderAfterAiCandidate,
     hasShapes,
     editingActionsRef,
   });
@@ -68,6 +67,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     getSession: renderer.getSession,
     getOutcome: renderer.getOutcome,
     renderCurrentWindow: renderer.renderCurrentWindow,
+    ensureBoundsVisible: renderer.ensureBoundsVisible,
+    centerOnFootprint: renderer.centerOnFootprint,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
     showSessionActionError,
     clearStarterReplacePending: bridge.clearStarterReplacePending,
@@ -92,6 +93,35 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep: shapeEditing.settleRecordedStep,
     showSessionActionError,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
+  });
+
+  const newDiagram = useNewDiagramDialog({
+    runUserMutation: bridge.runUserMutation,
+    hasShapes: renderer.shapesById.size > 0,
+    startNewDiagram: () => documentIo.startNewDiagram(),
+  });
+
+  const documentIo = useDocumentIo({
+    openSession,
+    getSession: renderer.getSession,
+    isMounted: renderer.isMounted,
+    runUserMutation: bridge.runUserMutation,
+    replaceSessionAndClearSelection: bridge.replaceSessionAndClearSelection,
+    getLastError: () => renderer.getOutcome().error,
+    setError: renderer.setError,
+    clearGenerationState: bridge.generation.clearGenerationState,
+    onCloseNewDiagramModal: () => {
+      if (newDiagram.open) {
+        newDiagram.closeNewDiagramModal(false);
+      }
+    },
+  });
+
+  useLayoutEffect(() => {
+    viewportBridgeRef.current = {
+      isModalOpen: newDiagram.open || editText.editingShapeId !== null,
+      onCellPress: shapeEditing.handleCellPress,
+    };
   });
 
   useLayoutEffect(() => {
@@ -119,28 +149,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       handleConnectorPick: connectorEditing.handleConnectorPick,
       handleEndpointPick: connectorEditing.handleEndpointPick,
     };
-  });
-
-  const newDiagram = useNewDiagramDialog({
-    runUserMutation: bridge.runUserMutation,
-    hasShapes: renderer.shapesById.size > 0,
-    startNewDiagram: () => documentIo.startNewDiagram(),
-  });
-
-  const documentIo = useDocumentIo({
-    openSession,
-    getSession: renderer.getSession,
-    isMounted: renderer.isMounted,
-    runUserMutation: bridge.runUserMutation,
-    replaceSessionAndClearSelection: bridge.replaceSessionAndClearSelection,
-    getLastError: () => renderer.getOutcome().error,
-    setError: renderer.setError,
-    clearGenerationState: bridge.generation.clearGenerationState,
-    onCloseNewDiagramModal: () => {
-      if (newDiagram.open) {
-        newDiagram.closeNewDiagramModal(false);
-      }
-    },
   });
 
   const selectedShape =
@@ -187,10 +195,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       }}
       viewport={{
         viewportRef: renderer.viewportRef,
+        stageRef: renderer.stageRef,
         probeRef: renderer.probeRef,
-        rulerXRef: renderer.rulerXRef,
-        rulerYRef: renderer.rulerYRef,
         showGrid: chrome.showGrid,
+        camera: renderer.camera,
+        onCenterView: renderer.centerView,
       }}
       chrome={chrome}
       shapeEditing={shapeEditing}

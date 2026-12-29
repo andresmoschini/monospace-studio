@@ -7,31 +7,32 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
-import { windowSizeFor } from "./canvas/geometry.ts";
-import { rulerYWidthFor } from "./canvas/rulers.ts";
+import { openWasmSession } from "./session/wasm-session.ts";
+import { drawing } from "./drawing.ts";
+import {
+  DEFAULT_CAMERA_ZOOM_INDEX,
+  centerCameraOnFootprint,
+  windowRectForCamera,
+} from "./canvas/camera.ts";
 
 const CHAR_WIDTH = 16 * 0.6;
 const LINE_HEIGHT = 16 * 1.15;
-const PROVISIONAL_WINDOW = windowSizeFor({
-  viewportWidth: 1000,
-  viewportHeight: 600,
-  charWidth: CHAR_WIDTH,
-  lineHeight: LINE_HEIGHT,
-  paddingX: 0,
-  paddingY: 0,
-  rulerWidth: 0,
-  rulerHeight: 0,
-});
-const EXPECTED_WINDOW = windowSizeFor({
-  viewportWidth: 1000,
-  viewportHeight: 600,
-  charWidth: CHAR_WIDTH,
-  lineHeight: LINE_HEIGHT,
-  paddingX: 0,
-  paddingY: 0,
-  rulerWidth: rulerYWidthFor(Math.max(PROVISIONAL_WINDOW.height, 29), CHAR_WIDTH, 16),
-  rulerHeight: 0,
-});
+const EXPECTED_WINDOW = (() => {
+  const session = openWasmSession(drawing);
+  try {
+    const metrics = { charWidth: CHAR_WIDTH, lineHeight: LINE_HEIGHT };
+    const stageSize = { width: 1000, height: 600 };
+    const camera = centerCameraOnFootprint(
+      session.footprint(),
+      stageSize,
+      metrics,
+      DEFAULT_CAMERA_ZOOM_INDEX,
+    );
+    return windowRectForCamera(camera, stageSize, metrics).window;
+  } finally {
+    session.free();
+  }
+})();
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);

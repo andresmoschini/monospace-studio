@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { EMPTY_DESCRIPTION } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import { clickLocalCell } from "./test/support/stage-hit-test.ts";
 import App from "./App.tsx";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -34,23 +35,7 @@ class FlakyDescribeSession extends FakeSession {
 }
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, {
-    clientX: 100 + (column + 0.5) * (16 * 0.6),
-    clientY: 100 + (row + 0.5) * (16 * 1.15),
-  });
+  clickLocalCell(row, column);
 }
 
 function ownersWithBox(): (window: WindowRect) => (number | null)[][] {

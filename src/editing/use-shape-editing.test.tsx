@@ -13,6 +13,8 @@ function setup(session: DiagramSession) {
     getSession: () => session,
     getOutcome: () => ({ owners: [], window: null }),
     renderCurrentWindow: vi.fn(() => true),
+    ensureBoundsVisible: vi.fn(),
+    centerOnFootprint: vi.fn(),
     snapBack,
     showSessionActionError,
     clearStarterReplacePending: vi.fn(),

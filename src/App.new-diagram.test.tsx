@@ -1,6 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+} from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -33,20 +38,7 @@ function selectedText(): string {
 }
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, { clientX: 100 + column * 10 + 4, clientY: 100 + row * 20 + 9 });
+  clickDiagramCell(row, column);
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -129,16 +121,17 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(typeText()).toContain("Hello");
   });
 
-  it("0026-A2: confirming adopts a fresh empty session and clears selection, alert, hash and history", async () => {
+  it("0026-A2 0042-A6: confirming adopts a fresh empty session, resets camera to (0, 0), and clears selection, alert, hash and history", async () => {
     window.history.replaceState(null, "", "#d=invalid");
     const { container } = render(<App openSession={openSampleSession} />);
     expect((await screen.findByRole("alert")).textContent).toContain("Invalid shared diagram link");
-    const viewport = screen.getByRole("main", { name: "Diagram canvas" });
-    viewport.scrollLeft = 120;
-    viewport.scrollTop = 80;
-
     clickCell(0, 0);
     expect(selectedText()).toContain("Selected shape: 1");
+
+    const viewport = screen.getByRole("main", { name: "Diagram canvas" });
+    act(() => {
+      panViewportByWheel(viewport, 120, 80);
+    });
 
     fireEvent.click(newDiagramButton());
     fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
@@ -151,9 +144,8 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(window.location.hash).toBe("");
     expect(disabled("Undo")).toBe(true);
     expect(disabled("Redo")).toBe(true);
-    expect(viewport.scrollLeft).toBe(0);
-    expect(viewport.scrollTop).toBe(0);
     expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    expect(readRenderedOffsetPx()).toEqual({ x: 0, y: 0 });
 
     // An already-empty canvas skips the modal on the next New diagram click.
     fireEvent.click(newDiagramButton());

@@ -14,6 +14,12 @@ import { openWasmSession } from "./session/wasm-session.ts";
 import { encodeDiagramHash } from "./share/url-codec.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -32,23 +38,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, {
-    clientX: 100 + (column + 0.5) * (16 * 0.6),
-    clientY: 100 + (row + 0.5) * (16 * 1.15),
-  });
+  clickDiagramCell(row, column);
 }
 
 function namedButton(name: string): HTMLButtonElement {
@@ -84,29 +74,6 @@ function cellOwnedBy(description: Description, id: number): { row: number; colum
 function selectShape(id: number, description: Description): void {
   const cell = cellOwnedBy(description, id);
   clickCell(cell.row, cell.column);
-}
-
-function installAnimationFrame(): () => void {
-  const callbacks = new Map<number, FrameRequestCallback>();
-  let nextId = 1;
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    const id = nextId;
-    nextId += 1;
-    callbacks.set(id, callback);
-    return id;
-  });
-  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
-    callbacks.delete(id);
-  });
-  return () => {
-    const pending = Array.from(callbacks.values());
-    callbacks.clear();
-    act(() => {
-      for (const callback of pending) {
-        callback(0);
-      }
-    });
-  };
 }
 
 function wrapWithSpy(base: OpenSession) {
@@ -284,7 +251,6 @@ describe("App Z-order layering controls (spec 0040)", () => {
   });
 
   it("0040-A2: clicking Z-order buttons updates overlap rendering, keeps selection, window origin, and scroll, and supports Undo/Redo", () => {
-    const flushFrames = installAnimationFrame();
     const spy = wrapWithSpy(() => openWasmSession(OVERLAPPING_BOXES));
     const { container } = render(<App openSession={spy.openSession} />);
 
@@ -296,12 +262,13 @@ describe("App Z-order layering controls (spec 0040)", () => {
     if (!(viewport instanceof HTMLElement)) {
       throw new Error("canvas viewport not found");
     }
-    viewport.scrollLeft = 24;
-    viewport.scrollTop = 12;
-    fireEvent.scroll(viewport);
-    flushFrames();
+    act(() => {
+      panViewportByWheel(viewport, 24, 12);
+    });
 
     const initialWindow = spy.renderCalls.at(-1);
+    const initialOrigin = readRenderedOrigin();
+    const initialOffset = readRenderedOffsetPx();
     expect(initialWindow).toBeDefined();
 
     const orderIds = () =>
@@ -319,8 +286,8 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     expect(spy.renderCalls.at(-1)?.x).toBe(initialWindow?.x);
     expect(spy.renderCalls.at(-1)?.y).toBe(initialWindow?.y);
-    expect(viewport.scrollLeft).toBe(24);
-    expect(viewport.scrollTop).toBe(12);
+    expect(readRenderedOrigin()).toEqual(initialOrigin);
+    expect(readRenderedOffsetPx()).toEqual(initialOffset);
     const afterForward = pictureText();
     expect(afterForward).not.toBe(initialPicture);
 
@@ -346,7 +313,7 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     expect(pictureText()).toBe(initialPicture);
 
-    // Undo and Redo walk back and forth while preserving selection, window origin, and scroll
+    // Undo and Redo walk back and forth while preserving selection, window origin, and pan
     fireEvent.click(namedButton("Undo"));
     expect(orderIds()).toEqual([2, 1, 3]);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -360,15 +327,20 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(pictureText()).toBe(initialPicture);
     expect(spy.renderCalls.at(-1)?.x).toBe(initialWindow?.x);
     expect(spy.renderCalls.at(-1)?.y).toBe(initialWindow?.y);
-    expect(viewport.scrollLeft).toBe(24);
-    expect(viewport.scrollTop).toBe(12);
+    expect(readRenderedOrigin()).toEqual(initialOrigin);
+    expect(readRenderedOffsetPx()).toEqual(initialOffset);
 
-    // A recorded Z-order step also preserves a strictly non-zero viewport window origin and scroll
+    // 0042-A7: a recorded Z-order step preserves a strictly non-zero camera pan and origin
     cleanup();
     const scrollableFake = new FakeSession({
       description: OVERLAPPING_BOXES,
       footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 150 } },
-      owners: ownersWith([[0, 0, 1]]),
+      owners: (window) =>
+        Array.from({ length: window.height }, (_, localRow) =>
+          Array.from({ length: window.width }, (_, localColumn) =>
+            window.y + localRow === 10 && window.x + localColumn === 15 ? 1 : null,
+          ),
+        ),
       renderText: (window) => `${"scrollable".padEnd(window.width, " ")}\n`,
       canUndo: true,
       canRedo: true,
@@ -387,38 +359,27 @@ describe("App Z-order layering controls (spec 0040)", () => {
     if (!(scrollableViewport instanceof HTMLElement)) {
       throw new Error("scrollable canvas viewport not found");
     }
-    scrollableViewport.scrollLeft = 100;
-    scrollableViewport.scrollTop = 90;
-    fireEvent.scroll(scrollableViewport);
-    flushFrames();
+    act(() => {
+      panViewportByWheel(scrollableViewport, 100, 90);
+    });
 
-    clickCell(0, 0);
-    const beforeWindow = scrollableFake.renderCalls.at(-1);
-    expect(beforeWindow).toBeDefined();
-    expect((beforeWindow?.x ?? 0) > 0 && (beforeWindow?.y ?? 0) > 0).toBe(true);
-    const beforeScrollLeft = scrollableViewport.scrollLeft;
-    const beforeScrollTop = scrollableViewport.scrollTop;
-    expect(beforeScrollLeft).toBeGreaterThan(0);
-    expect(beforeScrollTop).toBeGreaterThan(0);
+    clickCell(10, 15);
+    const beforeOrigin = readRenderedOrigin();
+    const beforeOffset = readRenderedOffsetPx();
+    expect(beforeOrigin.x).toBeGreaterThan(0);
+    expect(beforeOrigin.y).toBeGreaterThan(0);
 
     fireEvent.click(namedButton("Bring forward"));
-    const afterStepWindow = scrollableFake.renderCalls.at(-1);
-    expect(afterStepWindow?.x).toBe(beforeWindow?.x);
-    expect(afterStepWindow?.y).toBe(beforeWindow?.y);
-    expect(scrollableViewport.scrollLeft).toBe(beforeScrollLeft);
-    expect(scrollableViewport.scrollTop).toBe(beforeScrollTop);
+    expect(readRenderedOrigin()).toEqual(beforeOrigin);
+    expect(readRenderedOffsetPx()).toEqual(beforeOffset);
 
     fireEvent.click(namedButton("Undo"));
-    expect(scrollableFake.renderCalls.at(-1)?.x).toBe(beforeWindow?.x);
-    expect(scrollableFake.renderCalls.at(-1)?.y).toBe(beforeWindow?.y);
-    expect(scrollableViewport.scrollLeft).toBe(beforeScrollLeft);
-    expect(scrollableViewport.scrollTop).toBe(beforeScrollTop);
+    expect(readRenderedOrigin()).toEqual(beforeOrigin);
+    expect(readRenderedOffsetPx()).toEqual(beforeOffset);
 
     fireEvent.click(namedButton("Redo"));
-    expect(scrollableFake.renderCalls.at(-1)?.x).toBe(beforeWindow?.x);
-    expect(scrollableFake.renderCalls.at(-1)?.y).toBe(beforeWindow?.y);
-    expect(scrollableViewport.scrollLeft).toBe(beforeScrollLeft);
-    expect(scrollableViewport.scrollTop).toBe(beforeScrollTop);
+    expect(readRenderedOrigin()).toEqual(beforeOrigin);
+    expect(readRenderedOffsetPx()).toEqual(beforeOffset);
   });
 
   it("0040-A5: boundary null is a silent no-op preserving telemetry and history; thrown error alerts; recorded step clears badge/hash and persists draft", async () => {

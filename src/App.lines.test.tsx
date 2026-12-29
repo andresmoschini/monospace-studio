@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -10,6 +10,12 @@ import type {
 import { openWasmSession } from "./session/wasm-session.ts";
 import { encodeDiagramHash } from "./share/url-codec.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import App from "./App.tsx";
 
@@ -29,23 +35,7 @@ afterEach(() => {
 });
 
 function clickCell(row: number, column: number): void {
-  const pre = screen.getByTestId("diagram-output");
-  const rect = {
-    x: 100,
-    y: 100,
-    left: 100,
-    top: 100,
-    width: 1000,
-    height: 600,
-    right: 1100,
-    bottom: 700,
-    toJSON: () => ({}),
-  } as unknown as DOMRect;
-  Object.defineProperty(pre, "getBoundingClientRect", { configurable: true, value: () => rect });
-  fireEvent.click(pre, {
-    clientX: 100 + (column + 0.5) * (16 * 0.6),
-    clientY: 100 + (row + 0.5) * (16 * 1.15),
-  });
+  clickDiagramCell(row, column);
 }
 
 function selectedText(): string {
@@ -68,9 +58,11 @@ function ownersWith(
       Array.from({ length: window.width }, () => null),
     );
     for (const [row, column, id] of assignments) {
-      const cells = owners[row];
-      if (cells !== undefined) {
-        cells[column] = id;
+      const localRow = row - window.y;
+      const localColumn = column - window.x;
+      const cells = owners[localRow];
+      if (cells !== undefined && localColumn >= 0 && localColumn < window.width) {
+        cells[localColumn] = id;
       }
     }
     return owners;
@@ -194,22 +186,15 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(window.location.hash.startsWith("#d=")).toBe(true);
 
     const viewport = screen.getByRole("main", { name: "Diagram canvas" });
-    viewport.scrollLeft = 40;
-    viewport.scrollTop = 44;
-    fireEvent.scroll(viewport);
-    await waitFor(
-      () => {
-        const latest = renderSpy.mock.calls.at(-1)?.[0];
-        expect(latest).toBeDefined();
-        expect(latest?.x).toBeGreaterThan(0);
-        expect(latest?.y).toBeGreaterThan(0);
-      },
-      { timeout: 5000 },
-    );
+    act(() => {
+      panViewportByWheel(viewport, 40, 44);
+    });
     const renderedWindow = renderSpy.mock.calls.at(-1)?.[0];
     if (renderedWindow === undefined) {
       throw new Error("expected rendered window");
     }
+    expect(renderedWindow.x).toBeGreaterThan(0);
+    expect(renderedWindow.y).toBeGreaterThan(0);
 
     expect(namedButton("Add connector").disabled).toBe(false);
     fireEvent.click(namedButton("Add connector"));
@@ -217,8 +202,8 @@ describe("App line creation and rotation (spec 0037)", () => {
 
     performSpy.mockClear();
     const before = pictureText();
-    const scrollLeftBefore = viewport.scrollLeft;
-    const scrollTopBefore = viewport.scrollTop;
+    const originBefore = readRenderedOrigin();
+    const offsetBefore = readRenderedOffsetPx();
 
     expect(namedButton("Add line").disabled).toBe(false);
     fireEvent.click(namedButton("Add line"));
@@ -253,8 +238,8 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(selectedText()).toBe(`Selected shape: ${String(addedId)}`);
     expect(pictureText()).not.toBe(before);
     expect(pictureText()).toContain("│");
-    expect(viewport.scrollLeft).toBe(scrollLeftBefore);
-    expect(viewport.scrollTop).toBe(scrollTopBefore);
+    expect(readRenderedOrigin()).toEqual(originBefore);
+    expect(readRenderedOffsetPx()).toEqual(offsetBefore);
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
 
@@ -401,11 +386,14 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(namedButton("Rotate line").disabled).toBe(false);
 
     const viewport = container.querySelector(".canvas-viewport");
-    expect(viewport).not.toBeNull();
-    if (viewport !== null) {
-      viewport.scrollLeft = 20;
-      viewport.scrollTop = 10;
+    if (!(viewport instanceof HTMLElement)) {
+      throw new Error("canvas viewport not found");
     }
+    act(() => {
+      panViewportByWheel(viewport, 20, 10);
+    });
+    const originBefore = readRenderedOrigin();
+    const offsetBefore = readRenderedOffsetPx();
 
     const beforeVertical = pictureText();
     expect(beforeVertical).toContain("│");
@@ -415,8 +403,8 @@ describe("App line creation and rotation (spec 0037)", () => {
     const afterHorizontal = pictureText();
     expect(afterHorizontal).not.toBe(beforeVertical);
     expect(afterHorizontal).toContain("─");
-    expect(viewport?.scrollLeft).toBe(20);
-    expect(viewport?.scrollTop).toBe(10);
+    expect(readRenderedOrigin()).toEqual(originBefore);
+    expect(readRenderedOffsetPx()).toEqual(offsetBefore);
     expect(liveSession.current?.describe().shapes.find((shape) => shape.id === 2)).toMatchObject({
       orientation: "horizontal",
     });

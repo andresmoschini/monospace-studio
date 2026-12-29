@@ -4,6 +4,7 @@ import { canResizeShape, lineResizeDelta } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
+import { CanvasZoomControls } from "./CanvasZoomControls.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
@@ -31,7 +32,12 @@ export interface ToolbarProps {
   copyDisabled: boolean;
   onCopyDiagram: () => void;
   zoomPercent: number;
-  onCycleZoom: () => void;
+  canZoomOut: boolean;
+  canZoomIn: boolean;
+  onZoomOut: () => void;
+  onResetZoom: () => void;
+  onZoomIn: () => void;
+  onCenterView: () => void;
   showGrid: boolean;
   onToggleGrid: () => void;
   selectedShapeId: number | null;
@@ -86,7 +92,12 @@ export function Toolbar({
   copyDisabled,
   onCopyDiagram,
   zoomPercent,
-  onCycleZoom,
+  canZoomOut,
+  canZoomIn,
+  onZoomOut,
+  onResetZoom,
+  onZoomIn,
+  onCenterView,
   showGrid,
   onToggleGrid,
   selectedShapeId,
@@ -166,17 +177,15 @@ export function Toolbar({
           </span>
         </button>
 
-        <button
-          type="button"
-          className="tool-btn"
-          onClick={onCycleZoom}
-          title="Cycle canvas zoom level (75%, 100%, 125%, 150%)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ⊕
-          </span>
-          <span className="tool-label">Zoom ({zoomPercent}%)</span>
-        </button>
+        <CanvasZoomControls
+          zoomPercent={zoomPercent}
+          canZoomOut={canZoomOut}
+          canZoomIn={canZoomIn}
+          onZoomOut={onZoomOut}
+          onResetZoom={onResetZoom}
+          onZoomIn={onZoomIn}
+          onCenterView={onCenterView}
+        />
 
         <button
           type="button"
