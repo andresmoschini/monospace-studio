@@ -255,6 +255,16 @@ function advancePendingMove(state: PendingMoveState, input: PointerMoveInput): P
   return { state: next, capture: true, previewCommand: command };
 }
 
+function preservedPreview(
+  previous: DraggingMoveState | DraggingResizeState,
+  command: Command,
+): { status: DragStatus; preview: ActivePreview | null } {
+  if (samePointerCommand(previous.command, command)) {
+    return { status: previous.status, preview: previous.preview };
+  }
+  return { status: "pending", preview: null };
+}
+
 function moveDragUpdate(
   state: DraggingMoveState,
   cell: Pos,
@@ -272,13 +282,14 @@ function moveDragUpdate(
     };
     return { state: cleared, capture: false, previewCommand: null };
   }
+  const { status, preview } = preservedPreview(state, command);
   const next: DraggingMoveState = {
     ...state,
     currentCell: cell,
     pointerPoint: point,
-    status: "pending",
+    status,
     command,
-    preview: null,
+    preview,
   };
   return { state: next, capture: false, previewCommand: command };
 }
@@ -301,13 +312,14 @@ function resizeDragUpdate(
     };
     return { state: cleared, capture: false, previewCommand: null };
   }
+  const { status, preview } = preservedPreview(state, command);
   const next: DraggingResizeState = {
     ...state,
     currentCell: cell,
     pointerPoint: point,
-    status: "pending",
+    status,
     command,
-    preview: null,
+    preview,
   };
   return { state: next, capture: false, previewCommand: command };
 }

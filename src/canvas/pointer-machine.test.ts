@@ -340,6 +340,48 @@ describe("pointer interaction state machine (spec 0043)", () => {
     expect(finishPointerInteraction(invalid).release).toBe(true);
   });
 
+  it("0043-A4 0043-A5 0043-A9: preserves applied and invalid preview status across cells with the same command", () => {
+    // East edge of box (x: 10..13, y: 5..7) at cell (13, 6).
+    const resizing = started({ selectedShapeId: 1, cell: { x: 13, y: 6 } });
+    const widened = movePointerInteraction(
+      resizing,
+      moveInput({ point: { x: 145, y: 125 }, cell: { x: 14, y: 6 } }),
+    );
+    expect(widened.previewCommand).toEqual({ kind: "resize", id: 1, by: { dx: 1, dy: 0 } });
+    const applied = applyPreviewToPointer(
+      widened.state,
+      widened.previewCommand as Command,
+      previewApplied(),
+    );
+
+    // Drifting 1 row vertically keeps the same east-edge resize command.
+    const drifted = movePointerInteraction(
+      applied,
+      moveInput({ point: { x: 145, y: 145 }, cell: { x: 14, y: 7 } }),
+    );
+    expect(drifted.state).toMatchObject({
+      status: "applied",
+      currentCell: { x: 14, y: 7 },
+      pointerPoint: { x: 145, y: 145 },
+      preview: { picture: { text: "ab", owners: [[1, 1]] }, geometry: GEOMETRY },
+    });
+    expect(finishPointerInteraction(drifted.state).commit).toEqual({
+      command: { kind: "resize", id: 1, by: { dx: 1, dy: 0 } },
+      shapeId: 1,
+    });
+
+    const invalid = applyPreviewToPointer(widened.state, widened.previewCommand as Command, {
+      kind: "invalid",
+      reason: "blocked",
+    });
+    const driftedInvalid = movePointerInteraction(
+      invalid,
+      moveInput({ point: { x: 145, y: 145 }, cell: { x: 14, y: 7 } }),
+    );
+    expect(driftedInvalid.state).toMatchObject({ status: "invalid", preview: null });
+    expect(finishPointerInteraction(driftedInvalid.state).commit).toBeNull();
+  });
+
   it("0043-A8: cancellation returns to idle and releases capture only after an active drag", () => {
     expect(cancelPointerInteraction(IDLE_POINTER_STATE)).toEqual({
       state: IDLE_POINTER_STATE,
