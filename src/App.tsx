@@ -92,9 +92,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep: shapeEditing.settleRecordedStep,
     showSessionActionError,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
-    resyncSession: (session) => {
-      renderer.renderCurrentWindow(session, { source: "session", resetOrigin: false });
-    },
   });
 
   useLayoutEffect(() => {

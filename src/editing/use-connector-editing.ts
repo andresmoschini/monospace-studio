@@ -51,7 +51,6 @@ export interface ConnectorEditingOptions {
   ) => boolean;
   showSessionActionError: (error: unknown) => void;
   snapBack: () => void;
-  resyncSession: (session: DiagramSession) => void;
 }
 
 export interface ConnectorEditingState {
@@ -89,7 +88,6 @@ export function useConnectorEditing(options: ConnectorEditingOptions): Connector
     settleRecordedStep,
     showSessionActionError,
     snapBack,
-    resyncSession,
   } = options;
   const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
   const [endpointPick, setEndpointPick] = useState<EndpointPickTarget | null>(null);
@@ -115,7 +113,6 @@ export function useConnectorEditing(options: ConnectorEditingOptions): Connector
       settleRecordedStep,
       showError: showSessionActionError,
       snapBack,
-      resyncSession,
     };
   }
 

@@ -198,7 +198,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(screen.queryByTestId("connector-editor")).toBeNull();
   });
 
-  it("0033-A2: changes a reference anchor with detach then hang to the same target and records two undo steps", async () => {
+  it("0033-A2 0041-A7: changes a reference anchor with a single relaxed hang and records one atomic undo step", async () => {
     const performSpy = vi.spyOn(
       (await import("monospace-wasm")).MonospaceSession.prototype,
       "perform",
@@ -209,12 +209,8 @@ describe("App connector endpoint editor (spec 0033)", () => {
 
     fireEvent.change(anchorSelect("From anchor"), { target: { value: "bottom" } });
 
-    expect(performSpy).toHaveBeenNthCalledWith(1, {
-      kind: "detachEndpoint",
-      id: 3,
-      end: "from",
-    });
-    expect(performSpy).toHaveBeenNthCalledWith(2, {
+    expect(performSpy).toHaveBeenCalledTimes(1);
+    expect(performSpy).toHaveBeenCalledWith({
       kind: "hang",
       id: 3,
       end: "from",
@@ -226,16 +222,9 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(screen.getByTestId("owners-summary")).toBeTruthy();
 
     fireEvent.click(namedButton("Undo"));
-    expect(screen.getByLabelText("From exit")).toBeTruthy();
-    expect(screen.getByText(/Free point \(/)).toBeTruthy();
-    expect(screen.queryByLabelText("From anchor")).toBeNull();
-
-    fireEvent.click(namedButton("Undo"));
     expect(anchorSelect("From anchor").value).toBe("right");
     expect(screen.getByText("Attached · shape 1")).toBeTruthy();
 
-    fireEvent.click(namedButton("Redo"));
-    expect(screen.getByLabelText("From exit")).toBeTruthy();
     fireEvent.click(namedButton("Redo"));
     expect(anchorSelect("From anchor").value).toBe("bottom");
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
@@ -637,7 +626,9 @@ describe("App connector endpoint editor (spec 0033)", () => {
     const rendersBefore = nullFake.renderCalls.length;
     fireEvent.change(anchorSelect("From anchor"), { target: { value: "bottom" } });
     expect(anchorSelect("From anchor").value).toBe("right");
-    expect(nullFake.commands).toEqual([{ kind: "detachEndpoint", id: 3, end: "from" }]);
+    expect(nullFake.commands).toEqual([
+      { kind: "hang", id: 3, end: "from", target: 1, anchor: "bottom" },
+    ]);
     expect(nullFake.renderCalls.length).toBe(rendersBefore);
     expect(screen.queryByRole("alert")).toBeNull();
     first.unmount();
@@ -658,10 +649,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(throwFake.undoCalls).toBe(0);
   });
 
-  it("0033-A5: failed compound re-anchor rolls back and resyncs fields and Undo/Redo availability", async () => {
-    let current: Description = structuredClone(CONNECTOR_DESCRIPTION);
-    const past: Description[] = [];
-    const future: Description[] = [];
+  it("0033-A5 0041-A7: invalid single-step re-anchor surfaces reason, snaps back, and leaves history untouched", async () => {
     const owners = (window: { width: number; height: number }): (number | null)[][] =>
       Array.from({ length: window.height }, (_, row) =>
         Array.from({ length: window.width }, (_, column) => (row === 0 && column === 0 ? 3 : null)),
@@ -669,40 +657,13 @@ describe("App connector endpoint editor (spec 0033)", () => {
     const fake = new FakeSession({
       description: CONNECTOR_DESCRIPTION,
       owners,
-      onDescribe: () => structuredClone(current),
-      canUndo: () => past.length > 0,
-      canRedo: () => future.length > 0,
+      canUndo: false,
+      canRedo: false,
       onPerform: (command: Command) => {
-        if (command.kind === "detachEndpoint" && command.end === "from") {
-          const connector = current.shapes.find(
-            (shape): shape is DescriptionConnectorShape =>
-              shape.kind === "connector" && shape.id === 3,
-          );
-          if (connector === undefined) {
-            return { kind: "noop" };
-          }
-          past.push(structuredClone(current));
-          future.length = 0;
-          connector.from = {
-            at: { kind: "point", x: 4, y: 1 },
-            leaving: "right",
-            terminal: connector.from.terminal,
-          };
-          return { kind: "applied", affected: 3 };
-        }
         if (command.kind === "hang") {
-          throw new Error("hang failed");
+          return { kind: "invalid", reason: "hang target invalid" };
         }
         return { kind: "noop" };
-      },
-      onUndo: () => {
-        const previous = past.pop();
-        if (previous === undefined) {
-          return null;
-        }
-        future.push(structuredClone(current));
-        current = previous;
-        return 3;
       },
     });
     render(<App openSession={() => fake} />);
@@ -714,15 +675,14 @@ describe("App connector endpoint editor (spec 0033)", () => {
     fireEvent.change(anchorSelect("From anchor"), { target: { value: "bottom" } });
 
     expect(fake.commands).toEqual([
-      { kind: "detachEndpoint", id: 3, end: "from" },
       { kind: "hang", id: 3, end: "from", target: 1, anchor: "bottom" },
     ]);
-    expect(fake.undoCalls).toBe(1);
-    expect(screen.getByRole("alert").textContent).toContain("hang failed");
+    expect(fake.undoCalls).toBe(0);
+    expect(screen.getByRole("alert").textContent).toContain("hang target invalid");
     expect(anchorSelect("From anchor").value).toBe("right");
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
     expect(namedButton("Undo").disabled).toBe(true);
-    expect(namedButton("Redo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
   });
 
   it("0033-A5: connector controls are disabled while generation is in flight and run no command", async () => {
