@@ -5,6 +5,7 @@ import type { ResizeDelta } from "../editing/resize-shape.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import { CanvasZoomControls } from "./CanvasZoomControls.tsx";
+import { ToolPalette } from "./ToolPalette.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
@@ -483,59 +484,19 @@ export function Toolbar({
             {shortcuts.editText}
           </kbd>
         </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={addBoxDisabled || mutationsLocked}
-          onClick={onAddBox}
-          title="Add a box centered in the visible canvas"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ＋
-          </span>
-          <span className="tool-label">Add box</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={addLineDisabled || mutationsLocked}
-          onClick={onAddLine}
-          title="Add a vertical line centered in the visible canvas"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            │
-          </span>
-          <span className="tool-label">Add line</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={rotateLineDisabled || mutationsLocked}
-          onClick={onRotateLine}
-          aria-keyshortcuts="r"
-          title="Rotate the selected line between vertical and horizontal (R)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ↻
-          </span>
-          <span className="tool-label">Rotate line</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.rotateLine}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className={`tool-btn ${addConnectorActive ? "is-active" : ""}`}
-          aria-pressed={addConnectorActive}
-          disabled={addConnectorDisabled || mutationsLocked}
-          onClick={onAddConnector}
-          title="Connect two boxes: click the source box, then the target box"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ⇢
-          </span>
-          <span className="tool-label">Add connector</span>
-        </button>
+        <ToolPalette
+          addBoxDisabled={addBoxDisabled}
+          addLineDisabled={addLineDisabled}
+          rotateLineDisabled={rotateLineDisabled}
+          addConnectorDisabled={addConnectorDisabled}
+          addConnectorActive={addConnectorActive}
+          rotateShortcut={shortcuts.rotateLine}
+          mutationsLocked={mutationsLocked}
+          onAddBox={onAddBox}
+          onAddLine={onAddLine}
+          onRotateLine={onRotateLine}
+          onAddConnector={onAddConnector}
+        />
         <button
           type="button"
           className="tool-btn"
