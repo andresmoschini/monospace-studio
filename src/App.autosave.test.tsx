@@ -2,7 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
-import { clickDiagramCell, readRenderedOrigin } from "./test/support/stage-hit-test.ts";
+import {
+  clickDiagramCell,
+  readRenderedOffsetPx,
+  readRenderedOrigin,
+  readStageCellMetrics,
+} from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage, DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
@@ -37,6 +42,19 @@ function storedShape(id: number): Description["shapes"][number] | undefined {
 
 function clickCell(row: number, column: number): void {
   clickDiagramCell(row, column);
+}
+
+// The 9x3 draft box at (0, 0) has its footprint center at cell (4.5, 1.5).
+function expectDraftCenteredInStage(): void {
+  const origin = readRenderedOrigin();
+  const offset = readRenderedOffsetPx();
+  const metrics = readStageCellMetrics();
+  const panX = offset.x - origin.x * metrics.charWidth;
+  const panY = offset.y - origin.y * metrics.lineHeight;
+  const centerX = panX + 4.5 * metrics.charWidth;
+  const centerY = panY + 1.5 * metrics.lineHeight;
+  expect(Math.abs(centerX - 500)).toBeLessThanOrEqual(1);
+  expect(Math.abs(centerY - 300)).toBeLessThanOrEqual(1);
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -313,6 +331,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     const origin = readRenderedOrigin();
     expect(origin.x).toBeLessThan(0);
     expect(origin.y).toBeLessThan(0);
+    expectDraftCenteredInStage();
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(draft);
   });
 
@@ -339,6 +358,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     const origin = readRenderedOrigin();
     expect(origin.x).toBeLessThan(0);
     expect(origin.y).toBeLessThan(0);
+    expectDraftCenteredInStage();
   });
 
   it("0027-A3 0027-A5: malformed or unopenable drafts fall back to empty without alert and are removed", async () => {
