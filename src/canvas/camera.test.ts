@@ -351,6 +351,70 @@ describe("camera core math", () => {
         METRICS,
       ),
     ).toBe(false);
+
+    // Off-right exact touch (left === stageWidth) and strictly past do not intersect.
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 20, y: 0 }, max: { x: 22, y: 2 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(false);
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 21, y: 0 }, max: { x: 23, y: 2 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(false);
+
+    // Off-top exact touch (bottom === 0) and strictly above do not intersect.
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 2, y: -3 }, max: { x: 5, y: -1 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(false);
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 2, y: -4 }, max: { x: 5, y: -2 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(false);
+
+    // Off-bottom exact touch (top === stageHeight) and strictly below do not intersect.
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 2, y: 5 }, max: { x: 5, y: 7 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(false);
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 2, y: 6 }, max: { x: 5, y: 8 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(false);
+
+    // Single-cell corner overlap inside the far boundary still intersects.
+    expect(
+      footprintIntersectsStage(
+        { min: { x: 19, y: 4 }, max: { x: 22, y: 6 } },
+        camera,
+        STAGE,
+        METRICS,
+      ),
+    ).toBe(true);
   });
 
   it("produces synchronized ruler ticks, row digits, and dot-grid background style across negative origins", () => {
