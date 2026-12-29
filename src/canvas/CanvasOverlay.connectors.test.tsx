@@ -1,0 +1,140 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { createPictureGeometry } from "../session/picture-geometry.ts";
+import { CanvasOverlay } from "./CanvasOverlay.tsx";
+import type { DraggingTerminalState, PointerState } from "./pointer-machine.ts";
+import { IDLE_POINTER_STATE } from "./pointer-machine.ts";
+
+const CAMERA = { panX: 0, panY: 0, zoomIndex: 2 };
+const METRICS = { charWidth: 10, lineHeight: 20 };
+const STAGE = { width: 1000, height: 600 };
+
+function renderOverlay(
+  geometry: Parameters<typeof createPictureGeometry>[0] | null,
+  selectedShapeId: number | null,
+  pointerState: PointerState = IDLE_POINTER_STATE,
+) {
+  return render(
+    <CanvasOverlay
+      camera={CAMERA}
+      metrics={METRICS}
+      stageSize={STAGE}
+      geometry={geometry === null ? null : createPictureGeometry(geometry)}
+      selectedShapeId={selectedShapeId}
+      pointerState={pointerState}
+    />,
+  );
+}
+
+const RESOLVED_CONNECTOR = [
+  {
+    id: 4,
+    kind: "connector" as const,
+    from: { terminalCell: { x: 5, y: 1 }, anchorCell: { x: 4, y: 1 }, leaving: "right" as const },
+    to: { terminalCell: { x: 12, y: 4 }, anchorCell: null, leaving: "left" as const },
+  },
+];
+
+function terminalState(overrides: Partial<DraggingTerminalState> = {}): DraggingTerminalState {
+  return {
+    kind: "draggingTerminal",
+    pointerId: 1,
+    shapeId: 4,
+    end: "from",
+    original: null,
+    startCell: { x: 12, y: 4 },
+    currentCell: { x: 2, y: 1 },
+    pointerPoint: { x: 25, y: 30 },
+    status: "applied",
+    command: null,
+    preview: null,
+    snap: null,
+    noop: false,
+    nearby: [],
+    ...overrides,
+  };
+}
+
+describe("CanvasOverlay — connector terminals (spec 0044)", () => {
+  it("0044-A1: draws filled/hollow terminal handles and an anchor ring without a box frame", () => {
+    const { container } = renderOverlay(RESOLVED_CONNECTOR, 4);
+    expect(container.querySelector("[data-overlay-frame]")).toBeNull();
+    expect(container.querySelector("[data-handle]")).toBeNull();
+
+    const from = container.querySelector('[data-terminal="from"]');
+    const to = container.querySelector('[data-terminal="to"]');
+    expect(from?.getAttribute("data-filled")).toBe("true");
+    expect(from?.getAttribute("cx")).toBe("55");
+    expect(from?.getAttribute("cy")).toBe("30");
+    expect(to?.getAttribute("data-filled")).toBe("false");
+    expect(to?.getAttribute("cx")).toBe("125");
+    expect(to?.getAttribute("cy")).toBe("90");
+
+    const rings = container.querySelectorAll("[data-anchor-ring]");
+    expect(rings).toHaveLength(1);
+    expect(rings[0]?.getAttribute("data-anchor-ring")).toBe("from");
+    expect(rings[0]?.getAttribute("cx")).toBe("45");
+    expect(rings[0]?.getAttribute("cy")).toBe("30");
+  });
+
+  it("0044-A1: tolerates missing endpoints and skips the ring when anchor equals terminal", () => {
+    const { container } = renderOverlay(
+      [
+        {
+          id: 4,
+          kind: "connector",
+          from: null,
+          to: { terminalCell: { x: 3, y: 2 }, anchorCell: { x: 3, y: 2 }, leaving: "left" },
+        },
+      ],
+      4,
+    );
+    expect(container.querySelector('[data-terminal="from"]')).toBeNull();
+    expect(container.querySelector('[data-terminal="to"]')?.getAttribute("data-filled")).toBe(
+      "true",
+    );
+    expect(container.querySelector("[data-anchor-ring]")).toBeNull();
+  });
+
+  it("0044-A5: highlights nearby anchors and marks the snapped anchor only for valid targets", () => {
+    const geometry = [
+      ...RESOLVED_CONNECTOR,
+      {
+        id: 1,
+        kind: "box" as const,
+        bounds: { x: 1, y: 0, width: 4, height: 3 },
+        anchors: [
+          { anchor: "top" as const, cell: { x: 2, y: 1 }, leaving: "up" as const },
+          { anchor: "right" as const, cell: { x: 5, y: 2 }, leaving: "right" as const },
+        ] as never,
+      },
+    ];
+    const nearby = [
+      { targetId: 1, anchor: "top" as const, cell: { x: 2, y: 1 }, leaving: "up" as const },
+      { targetId: 1, anchor: "right" as const, cell: { x: 5, y: 2 }, leaving: "right" as const },
+    ];
+    const snap = { targetId: 1, anchor: "top" as const, cell: { x: 2, y: 1 }, exact: true };
+
+    const { container, rerender } = renderOverlay(geometry, 4, terminalState({ nearby, snap }));
+    expect(container.querySelector("[data-testid='canvas-overlay']")).toBeTruthy();
+    const near = container.querySelectorAll("[data-near-anchor]");
+    expect(near).toHaveLength(2);
+    expect(container.querySelector('[data-snap-anchor="1-top"]')).toBeTruthy();
+    expect(container.querySelector('[data-snap-anchor="1-right"]')).toBeNull();
+    expect(container.querySelector('[data-snap-anchor="1-top"]')?.getAttribute("r")).toBe("5");
+    expect(container.querySelector('[data-near-anchor="1-right"]')?.getAttribute("r")).toBe("3");
+
+    rerender(
+      <CanvasOverlay
+        camera={CAMERA}
+        metrics={METRICS}
+        stageSize={STAGE}
+        geometry={createPictureGeometry(geometry)}
+        selectedShapeId={4}
+        pointerState={terminalState({ nearby, snap, status: "invalid" })}
+      />,
+    );
+    expect(container.querySelector("[data-snap-anchor]")).toBeNull();
+    expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(2);
+  });
+});

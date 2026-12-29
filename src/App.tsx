@@ -102,6 +102,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     getSession: renderer.getSession,
     getOutcome: renderer.getOutcome,
     selectedShapeId: shapeEditing.selectedShapeId,
+    shapesById: renderer.shapesById,
     setSelectedShapeId: shapeEditing.setSelectedShapeId,
     runUserMutation: bridge.runUserMutation,
     settleRecordedStep: shapeEditing.settleRecordedStep,

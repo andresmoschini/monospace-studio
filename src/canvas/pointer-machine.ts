@@ -1,19 +1,27 @@
 import type {
   Bounds,
   Command,
+  DescriptionShape,
+  End,
   PictureGeometry,
   Pos,
   RenderedPicture,
   SessionPreviewResult,
+  ShapeGeometry,
 } from "../session/diagram-session.ts";
 import type { ScreenPoint } from "./camera.ts";
 import { exceedsPanThreshold } from "./camera.ts";
+import { originalEndpointReference, nearbyAnchors, planTerminalDrop } from "./connector-snap.ts";
+import type { NearbyAnchor, OriginalEndpointReference, SnapTarget } from "./connector-snap.ts";
 import {
   buildMoveCommand,
   buildResizeCommand,
   formatBoxResizeBadge,
   formatLineResizeBadge,
   formatMoveBadge,
+  formatSignedDeltaBadge,
+  formatTerminalBadge,
+  hitTestConnectorTerminal,
   hitTestResizeHandle,
   pointerOverlaySelection,
   resizedBounds,
@@ -33,10 +41,13 @@ export interface IdlePointerState {
   kind: "idle";
 }
 
+export type MoveKind = "shape" | "connector";
+
 export interface PendingMoveState {
   kind: "pendingMove";
   pointerId: number;
   shapeId: number;
+  moveKind: MoveKind;
   startClient: ScreenPoint;
   startCell: Pos;
   currentCell: Pos;
@@ -47,6 +58,7 @@ export interface DraggingMoveState {
   kind: "draggingMove";
   pointerId: number;
   shapeId: number;
+  moveKind: MoveKind;
   startBounds: Bounds;
   startCell: Pos;
   currentCell: Pos;
@@ -70,10 +82,31 @@ export interface DraggingResizeState {
   preview: ActivePreview | null;
 }
 
-export type PointerState =
-  IdlePointerState | PendingMoveState | DraggingMoveState | DraggingResizeState;
+export interface DraggingTerminalState {
+  kind: "draggingTerminal";
+  pointerId: number;
+  shapeId: number;
+  end: End;
+  original: OriginalEndpointReference | null;
+  startCell: Pos;
+  currentCell: Pos;
+  pointerPoint: ScreenPoint;
+  status: DragStatus;
+  command: Command | null;
+  preview: ActivePreview | null;
+  snap: SnapTarget | null;
+  noop: boolean;
+  nearby: NearbyAnchor[];
+}
 
-export type DraggingPointerState = DraggingMoveState | DraggingResizeState;
+export type PointerState =
+  | IdlePointerState
+  | PendingMoveState
+  | DraggingMoveState
+  | DraggingResizeState
+  | DraggingTerminalState;
+
+export type DraggingPointerState = DraggingMoveState | DraggingResizeState | DraggingTerminalState;
 
 export const IDLE_POINTER_STATE: PointerState = { kind: "idle" };
 
@@ -87,6 +120,7 @@ export interface PointerStartInput {
   mutationsLocked: boolean;
   pickModeActive: boolean;
   selectedShapeId: number | null;
+  selectedDescription: DescriptionShape | null;
   ownerShapeId: number | null;
   geometry: PictureGeometry | null;
 }
@@ -99,6 +133,7 @@ export interface PointerMoveInput {
   client: ScreenPoint;
   point: ScreenPoint;
   cell: Pos | null;
+  geometry?: PictureGeometry | null;
 }
 
 export interface PointerMoveResult {
@@ -131,7 +166,11 @@ export function shouldPanPointer(button: number, spacePressed: boolean): boolean
 }
 
 export function isDraggingPointer(state: PointerState): state is DraggingPointerState {
-  return state.kind === "draggingMove" || state.kind === "draggingResize";
+  return (
+    state.kind === "draggingMove" ||
+    state.kind === "draggingResize" ||
+    state.kind === "draggingTerminal"
+  );
 }
 
 export function hasActivePointerDrag(state: PointerState): boolean {
@@ -158,22 +197,64 @@ function selectionFor(
 
 // 0043-A2 0043-A10: only box and line bodies start a pending move; locks and pick modes
 // disable starting any drag, while clicks keep selecting.
-export function bodyShapeFor(
+export interface BodyTarget {
+  shapeId: number;
+  moveKind: MoveKind;
+  bounds: Bounds;
+}
+
+function connectorBounds(geometry: Extract<ShapeGeometry, { kind: "connector" }>): Bounds {
+  const cells = [geometry.from?.terminalCell, geometry.to?.terminalCell].filter(
+    (cell): cell is Pos => cell !== undefined,
+  );
+  const xs = cells.map((cell) => cell.x);
+  const ys = cells.map((cell) => cell.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(...xs) - minX + 1,
+    height: Math.max(...ys) - minY + 1,
+  };
+}
+
+// 0044-A7: a connector body drags only when both endpoints resolve as free points.
+export function bodyTargetFor(
   geometry: PictureGeometry | null,
   ownerShapeId: number | null,
-): number | null {
+): BodyTarget | null {
   if (geometry === null || ownerShapeId === null) {
     return null;
   }
   const shape = geometry.get(ownerShapeId);
-  return shape !== undefined && (shape.kind === "box" || shape.kind === "line")
-    ? ownerShapeId
-    : null;
+  if (shape === undefined) {
+    return null;
+  }
+  if (shape.kind === "box" || shape.kind === "line") {
+    return { shapeId: ownerShapeId, moveKind: "shape", bounds: { ...shape.bounds } };
+  }
+  if (
+    shape.from === null ||
+    shape.to === null ||
+    shape.from.anchorCell !== null ||
+    shape.to.anchorCell !== null
+  ) {
+    return null;
+  }
+  return { shapeId: ownerShapeId, moveKind: "connector", bounds: connectorBounds(shape) };
 }
 
-// 0043-A7 0043-A10: classifies a pointerdown. Pan wins over everything; a selected box or
-// line handle starts a resize immediately; a body enters pendingMove; everything else is
-// left for native click and double-click.
+export function bodyShapeFor(
+  geometry: PictureGeometry | null,
+  ownerShapeId: number | null,
+): number | null {
+  return bodyTargetFor(geometry, ownerShapeId)?.shapeId ?? null;
+}
+
+// 0043-A7 0043-A10 0044-A1: classifies a pointerdown. Pan wins over everything; a selected
+// box/line handle starts a resize, a selected connector terminal starts a terminal drag, a
+// body enters pendingMove; everything else is left for native click and double-click.
 export function startPointerInteraction(input: PointerStartInput): PointerStartResult {
   if (shouldPanPointer(input.button, input.spacePressed)) {
     return { kind: "pan" };
@@ -185,6 +266,28 @@ export function startPointerInteraction(input: PointerStartInput): PointerStartR
     return { kind: "started", state: IDLE_POINTER_STATE };
   }
   return startHandleOrBody(input, input.cell);
+}
+
+function startTerminalState(input: PointerStartInput, cell: Pos, end: End): DraggingTerminalState {
+  const description = input.selectedDescription;
+  const original =
+    description?.kind === "connector" ? originalEndpointReference(description[end]) : null;
+  return {
+    kind: "draggingTerminal",
+    pointerId: input.pointerId,
+    shapeId: input.selectedShapeId ?? 0,
+    end,
+    original,
+    startCell: cell,
+    currentCell: cell,
+    pointerPoint: input.point,
+    status: "pending",
+    command: null,
+    preview: null,
+    snap: null,
+    noop: false,
+    nearby: [],
+  };
 }
 
 function startResizeState(
@@ -218,10 +321,16 @@ function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartRes
         state: startResizeState(input, cell, selection, handle),
       };
     }
+    const connectorGeometry = input.geometry?.get(input.selectedShapeId) ?? null;
+    if (connectorGeometry !== null && connectorGeometry.kind === "connector") {
+      const end = hitTestConnectorTerminal(connectorGeometry, cell);
+      if (end !== null) {
+        return { kind: "started", state: startTerminalState(input, cell, end) };
+      }
+    }
   }
-  const ownerShapeId = bodyShapeFor(input.geometry, input.ownerShapeId);
-  const ownerShape = ownerShapeId === null ? undefined : input.geometry?.get(ownerShapeId);
-  if (ownerShapeId === null || ownerShape === undefined || ownerShape.kind === "connector") {
+  const target = bodyTargetFor(input.geometry, input.ownerShapeId);
+  if (target === null) {
     return { kind: "started", state: IDLE_POINTER_STATE };
   }
   return {
@@ -229,11 +338,12 @@ function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartRes
     state: {
       kind: "pendingMove",
       pointerId: input.pointerId,
-      shapeId: ownerShapeId,
+      shapeId: target.shapeId,
+      moveKind: target.moveKind,
       startClient: input.client,
       startCell: cell,
       currentCell: cell,
-      startBounds: { ...ownerShape.bounds },
+      startBounds: target.bounds,
     },
   };
 }
@@ -250,6 +360,7 @@ function advancePendingMove(state: PendingMoveState, input: PointerMoveInput): P
     kind: "draggingMove",
     pointerId: state.pointerId,
     shapeId: state.shapeId,
+    moveKind: state.moveKind,
     startBounds: state.startBounds,
     startCell: state.startCell,
     currentCell: targetCell,
@@ -348,7 +459,44 @@ export function movePointerInteraction(
   if (state.kind === "draggingMove") {
     return moveDragUpdate(state, input.cell, input.point);
   }
-  return resizeDragUpdate(state, input.cell, input.point);
+  if (state.kind === "draggingResize") {
+    return resizeDragUpdate(state, input.cell, input.point);
+  }
+  return terminalDragUpdate(state, input.cell, input.point, input.geometry ?? null);
+}
+
+function terminalDragUpdate(
+  state: DraggingTerminalState,
+  cell: Pos,
+  point: ScreenPoint,
+  geometry: PictureGeometry | null,
+): PointerMoveResult {
+  const plan =
+    geometry === null
+      ? {
+          command: {
+            kind: "setEndpointPoint" as const,
+            id: state.shapeId,
+            end: state.end,
+            at: { ...cell },
+          },
+          snap: null,
+          noop: false,
+        }
+      : planTerminalDrop(state.shapeId, state.end, cell, geometry, state.original);
+  const nearby = geometry === null ? [] : nearbyAnchors(geometry, cell);
+  const next: DraggingTerminalState = {
+    ...state,
+    currentCell: cell,
+    pointerPoint: point,
+    status: plan.command === null ? "noop" : "pending",
+    command: plan.command,
+    preview: null,
+    snap: plan.snap,
+    noop: plan.noop,
+    nearby,
+  };
+  return { state: next, capture: false, previewCommand: plan.command };
 }
 
 export function samePointerCommand(a: Command | null, b: Command | null): boolean {
@@ -408,18 +556,39 @@ export function cancelPointerInteraction(state: PointerState): PointerCancelResu
   return { state: IDLE_POINTER_STATE, release: isDraggingPointer(state) };
 }
 
-// 0043-A2 0043-A4: compact badge text during an active drag.
+// 0043-A2 0043-A4 0044-A5 0044-A6 0044-A7: compact badge text during an active drag.
 export function dragBadgeForState(state: PointerState): DragBadge | null {
   if (state.kind === "draggingMove") {
-    return {
-      text: formatMoveBadge(moveBadgeTarget(state)),
-      invalid: state.status === "invalid",
-    };
+    return moveDragBadge(state);
   }
   if (state.kind === "draggingResize") {
     return resizeBadge(state);
   }
+  if (state.kind === "draggingTerminal") {
+    return formatTerminalBadge(
+      state.end,
+      state.currentCell,
+      state.snap,
+      state.status === "invalid",
+    );
+  }
   return null;
+}
+
+function moveDragBadge(state: DraggingMoveState): DragBadge {
+  if (state.moveKind === "connector") {
+    return {
+      text: formatSignedDeltaBadge({
+        dx: state.currentCell.x - state.startCell.x,
+        dy: state.currentCell.y - state.startCell.y,
+      }),
+      invalid: state.status === "invalid",
+    };
+  }
+  return {
+    text: formatMoveBadge(moveBadgeTarget(state)),
+    invalid: state.status === "invalid",
+  };
 }
 
 function moveBadgeTarget(state: DraggingMoveState): Pos {
