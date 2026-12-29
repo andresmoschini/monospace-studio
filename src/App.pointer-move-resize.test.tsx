@@ -14,6 +14,7 @@ import { createPointerEvent, setupPointerEventsSupport } from "./test/support/po
 import {
   clickDiagramCell,
   clientPointForCell,
+  panViewportByWheel,
   readRenderedOrigin,
   stubStageRect,
 } from "./test/support/stage-hit-test.ts";
@@ -304,6 +305,39 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(pictureText()).toBe(before);
   });
 
+  it("0043-A2 0043-A6: suppresses the synthetic click after a shrinking resize and after a Space pan", () => {
+    render(<App openSession={() => openWasmSession(boxDiagram())} />);
+    clickDiagramCell(0, 2);
+    expect(selectedText()).toBe("Selected shape: 1");
+    const stage = stubStageRect();
+    const start = clientPointForCell(1, 0);
+    const end = clientPointForCell(1, 10);
+    down(stage, 1, start);
+    move(stage, 1, end);
+    expect(screen.getByTestId("drag-badge").textContent).toBe("2 × 3");
+    up(stage, 1, end);
+    expect(selectedText()).toBe("Selected shape: 1");
+    // The pointerup cell is outside the shrunken box; the synthetic click must not deselect it.
+    fireEvent.click(stage, end);
+    expect(selectedText()).toBe("Selected shape: 1");
+
+    cleanup();
+    render(<App openSession={() => openWasmSession(boxDiagram())} />);
+    const panStage = stubStageRect();
+    const panStart = clientPointForCell(1, 2);
+    const panEnd = { clientX: panStart.clientX - 40, clientY: panStart.clientY - 20 };
+    const main = screen.getByRole("main", { name: "Diagram canvas" });
+    fireEvent.keyDown(main, { code: "Space", key: " " });
+    down(panStage, 1, panStart);
+    move(panStage, 1, panEnd);
+    up(panStage, 1, panEnd);
+    fireEvent.keyUp(main, { code: "Space", key: " " });
+    expect(selectedText()).toBe("No shape selected");
+    // The end point still projects onto box 1; camera-only click suppression must keep selection empty.
+    fireEvent.click(panStage, panEnd);
+    expect(selectedText()).toBe("No shape selected");
+  });
+
   it("0043-A3: a short click below 4px keeps native click and double-click intact", () => {
     render(<App openSession={() => openWasmSession(boxDiagram())} />);
     const stage = stubStageRect();
@@ -416,6 +450,91 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(screen.queryByTestId("drag-badge")).toBeNull();
   });
 
+  it("0043-A6: cancels an active drag when the camera or metrics change mid-drag", () => {
+    const fake = new FakeSession({
+      description: boxDiagram(),
+      footprint: { min: { x: 0, y: 0 }, max: { x: 5, y: 2 } },
+      geometry: fakeGeometry(),
+      renderText: () => "CONFIRMED",
+      owners: ownerGrid,
+      onPreview: () => ({
+        kind: "applied",
+        affected: 1,
+        picture: { text: "PREVIEW", owners: [] },
+        geometry: createPictureGeometry(fakeGeometry()),
+      }),
+      onPerform: () => ({ kind: "applied", affected: 1 }),
+    });
+    render(<App openSession={() => fake} />);
+    const stage = stubStageRect();
+    const viewport = screen.getByRole("main", { name: "Diagram canvas" });
+    const releaseCapture = vi.spyOn(Element.prototype, "releasePointerCapture");
+    expect(pictureText()).toBe("CONFIRMED");
+
+    const start = clientPointForCell(1, 2);
+    const end = clientPointForCell(1, 4);
+    down(stage, 1, start);
+    move(stage, 1, end);
+    expect(stage.getAttribute("data-pointer-state")).toBe("draggingMove");
+    expect(pictureText()).toBe("PREVIEW");
+    expect(screen.getByTestId("drag-badge")).toBeTruthy();
+
+    fireEvent.click(button("Zoom in"));
+    expect(stage.getAttribute("data-pointer-state")).toBe("idle");
+    expect(pictureText()).toBe("CONFIRMED");
+    expect(screen.queryByTestId("drag-badge")).toBeNull();
+    expect(releaseCapture).toHaveBeenCalledWith(1);
+    expect(stage.hasPointerCapture(1)).toBe(false);
+    up(stage, 1, end);
+    expect(pictureText()).toBe("CONFIRMED");
+
+    const startPan = clientPointForCell(1, 2);
+    const endPan = clientPointForCell(1, 4);
+    down(stage, 2, startPan);
+    move(stage, 2, endPan);
+    expect(stage.getAttribute("data-pointer-state")).toBe("draggingMove");
+    expect(pictureText()).toBe("PREVIEW");
+
+    act(() => {
+      panViewportByWheel(viewport, 120, 0);
+    });
+    expect(stage.getAttribute("data-pointer-state")).toBe("idle");
+    expect(pictureText()).toBe("CONFIRMED");
+    expect(screen.queryByTestId("drag-badge")).toBeNull();
+    expect(releaseCapture).toHaveBeenCalledWith(2);
+    expect(stage.hasPointerCapture(2)).toBe(false);
+    up(stage, 2, endPan);
+    expect(pictureText()).toBe("CONFIRMED");
+    expect(fake.commands).toHaveLength(0);
+  });
+
+  it("0043-A6: removes pointer window listeners on unmount and keeps a single subscription across renders", () => {
+    const trackedTypes = new Set([
+      "pointermove",
+      "pointerup",
+      "pointercancel",
+      "blur",
+      "contextmenu",
+    ]);
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const removeSpy = vi.spyOn(window, "removeEventListener");
+    const { unmount } = render(<App openSession={() => openWasmSession(boxDiagram())} />);
+    const trackedAdds = () => addSpy.mock.calls.filter(([type]) => trackedTypes.has(type));
+    const initialAdds = trackedAdds();
+
+    clickDiagramCell(0, 2);
+    expect(trackedAdds().length).toBe(initialAdds.length);
+
+    unmount();
+    for (const [type, listener] of trackedAdds()) {
+      expect(
+        removeSpy.mock.calls.some(
+          ([removedType, removedListener]) => removedType === type && removedListener === listener,
+        ),
+      ).toBe(true);
+    }
+  });
+
   it("0043-A7: Space + drag and middle-button drag pan even when starting over a body or handle", () => {
     render(<App openSession={() => openWasmSession(boxDiagram())} />);
     clickDiagramCell(0, 2);
@@ -456,6 +575,7 @@ describe("App direct pointer move and resize (spec 0043)", () => {
   it("0043-A8: Escape, window blur, right-click, and contextmenu cancel an active drag without touching history", () => {
     render(<App openSession={() => openWasmSession(boxDiagram())} />);
     const stage = stubStageRect();
+    const releaseCapture = vi.spyOn(Element.prototype, "releasePointerCapture");
     const before = pictureText();
 
     // Escape cancels an unselected-body move drag and keeps the new selection.
@@ -469,6 +589,8 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(screen.queryByTestId("drag-badge")).toBeNull();
     expect(selectedText()).toBe("Selected shape: 1");
     expect(button("Undo").disabled).toBe(true);
+    expect(releaseCapture).toHaveBeenCalledWith(1);
+    expect(stage.hasPointerCapture(1)).toBe(false);
     up(stage, 1, end);
 
     // Window blur cancels a selected-box resize drag.
@@ -482,6 +604,8 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     });
     expect(pictureText()).toBe(before);
     expect(button("Undo").disabled).toBe(true);
+    expect(releaseCapture).toHaveBeenCalledWith(2);
+    expect(stage.hasPointerCapture(2)).toBe(false);
     up(stage, 2, below);
 
     // Right-button pointerdown during a drag cancels.
@@ -490,6 +614,8 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     down(stage, 3, below, 2);
     expect(pictureText()).toBe(before);
     expect(button("Undo").disabled).toBe(true);
+    expect(releaseCapture).toHaveBeenCalledWith(3);
+    expect(stage.hasPointerCapture(3)).toBe(false);
     up(stage, 3, below);
 
     // A contextmenu event during a drag is prevented and cancels.
@@ -502,13 +628,45 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(contextMenu.defaultPrevented).toBe(true);
     expect(pictureText()).toBe(before);
     expect(button("Undo").disabled).toBe(true);
+    expect(releaseCapture).toHaveBeenCalledWith(4);
+    expect(stage.hasPointerCapture(4)).toBe(false);
     up(stage, 4, below);
+  });
+
+  it("0043-A8: Escape cancels a drag on an already selected shape with maximum precedence", () => {
+    render(<App openSession={() => openWasmSession(boxDiagram())} />);
+    clickDiagramCell(0, 2);
+    expect(selectedText()).toBe("Selected shape: 1");
+    const stage = stubStageRect();
+    const before = pictureText();
+    const start = clientPointForCell(0, 2);
+    const end = clientPointForCell(1, 2);
+
+    down(stage, 1, start);
+    move(stage, 1, end);
+    expect(pictureText()).not.toBe(before);
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(pictureText()).toBe(before);
+    expect(screen.queryByTestId("drag-badge")).toBeNull();
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("Undo").disabled).toBe(true);
+    up(stage, 1, end);
   });
 
   it("0043-A8 0043-A10: an AI generation flight cancels an active drag and blocks new drags while pan stays live", async () => {
     const pending = stubDeferredFetch();
     const { container } = render(<App openSession={() => openWasmSession(boxDiagram())} />);
     const stage = stubStageRect();
+    const releaseCapture = vi.spyOn(Element.prototype, "releasePointerCapture");
     const before = pictureText();
     const start = clientPointForCell(0, 2);
     const end = clientPointForCell(0, 4);
@@ -523,6 +681,8 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(pictureText()).toBe(before);
     expect(screen.queryByTestId("drag-badge")).toBeNull();
     expect(button("Undo").disabled).toBe(true);
+    expect(releaseCapture).toHaveBeenCalledWith(1);
+    expect(stage.hasPointerCapture(1)).toBe(false);
     up(stage, 1, end);
 
     // A drag started while locked does nothing.
