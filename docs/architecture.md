@@ -49,11 +49,12 @@ flowchart LR
   App --> PointerHook["canvas/use-canvas-pointer<br/>pointer state machine · preview drags"]
   PointerHook --> PointerMachine["canvas/pointer-machine<br/>pure pointer interaction state"]
   PointerHook --> PointerOverlay["canvas/pointer-overlay<br/>pure overlay handles · badges"]
-  PointerHook --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
-  Shell --> CanvasOverlay["canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
+  PointerMachine --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
+  Shell --> CanvasViewport["canvas/CanvasViewport.tsx<br/>stage · rulers · overlay host"]
+  CanvasViewport --> CanvasOverlay["canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
   CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
-  Shell --> Components["workspace/ + canvas/CanvasViewport<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
+  Shell --> Components["workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
   ViewportHook --> SessionHook["session/use-diagram-session<br/>session lifecycle"]
   ViewportHook --> CameraHook["canvas/use-canvas-camera<br/>free camera · pan · zoom"]
   CameraHook --> CameraPure["canvas/camera<br/>pure camera math"]
@@ -113,9 +114,7 @@ flowchart TD
 
     Shell --> Components["src/workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
     Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
-    Shell --> CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
-    CanvasOverlay --> PointerOverlay
-    CanvasOverlay --> Measure
+    CanvasViewport --> CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
     Shell --> ViewModel["src/workspace/workspace-view-model.ts"]
     Shell --> Camera
     Shell -.-> CameraHook
@@ -216,11 +215,17 @@ flowchart TD
     ViewportOutcome -.-> Port
     CanvasViewport --> Selection
     CanvasViewport -.-> Camera
+    CanvasViewport -.-> Geometry
     CanvasViewport -.-> Rulers
+    CanvasViewport -.-> PointerMachine
     CanvasViewport -.-> Port
+    CanvasOverlay --> Camera
+    CanvasOverlay --> PointerMachine
+    CanvasOverlay --> PointerOverlay
+    CanvasOverlay -.-> Geometry
+    CanvasOverlay -.-> Port
     PointerHook --> PointerMachine
     PointerHook --> PointerOverlay
-    PointerHook --> ConnectorSnap
     PointerHook -.-> Port
     PointerMachine --> ConnectorSnap
     PointerMachine -.-> Port
@@ -477,7 +482,7 @@ sequenceDiagram
       alt adopted
         Hook->>Hook: dispatch cleared, then succeeded(telemetry)
       else refused
-        Hook->>Hook: candidate already freed; badge kept, no generation error
+        Hook->>Hook: candidate already freed, badge kept, no generation error
       end
     else error outcome
       Client-->>Hook: error(string)
@@ -594,7 +599,7 @@ flowchart TD
   Perform -->|"noop"| SnapBack["silent snap-back render"]
   Perform -->|"invalid"| Invalid["visible role=alert + snap-back"]
   Perform -->|"throw"| Alert["visible role=alert"]
-  Perform -->|"applied"| Settle["settleRecordedStep(..., \"keep\")<br/>render · persist · clear badge + hash"]
+  Perform -->|"applied"| Settle["settleRecordedStep(..., 'keep')<br/>render · persist · clear badge + hash"]
 ```
 
 ## Quality guardrails
