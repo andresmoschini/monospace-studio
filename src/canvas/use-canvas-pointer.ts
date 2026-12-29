@@ -326,6 +326,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       }
       return;
     }
+    suppressedClickRef.current = null;
     const snapshot = runtime.camera.getCameraSnapshot();
     const local = stageLocalPoint(event.currentTarget, event.clientX, event.clientY);
     const point = clampPointerToStage(local ?? { x: 0, y: 0 }, snapshot.stageSize);

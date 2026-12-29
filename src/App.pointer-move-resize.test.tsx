@@ -321,6 +321,18 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     fireEvent.click(stage, end);
     expect(selectedText()).toBe("Selected shape: 1");
 
+    // If a drag finishes without emitting a synthetic click, a new pointerdown clears stale
+    // suppression so a fresh click on the empty cell deselects normally.
+    const nextStart = clientPointForCell(1, 5);
+    const nextEnd = clientPointForCell(1, 0);
+    down(stage, 2, nextStart);
+    move(stage, 2, nextEnd);
+    up(stage, 2, nextEnd);
+    down(stage, 3, nextEnd);
+    up(stage, 3, nextEnd);
+    fireEvent.click(stage, nextEnd);
+    expect(selectedText()).toBe("No shape selected");
+
     cleanup();
     render(<App openSession={() => openWasmSession(boxDiagram())} />);
     const panStage = stubStageRect();
@@ -409,10 +421,18 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     fireEvent.click(button("Undo"));
     expect(pictureText()).toBe(before);
 
-    // West edge dragged past minWidth clamps at width 2 and keeps the east edge fixed.
+    // West edge dragged past minWidth clamps at width 2 and keeps the east edge fixed, even when
+    // dragging further into cells that produce the same clamped command.
     dragCells(stage, { row: 1, column: 0 }, { row: 1, column: 10 });
     expect(screen.getByTestId("drag-badge").textContent).toBe("2 × 3");
-    up(stage, 1, clientPointForCell(1, 10));
+    const clampedPreview = pictureText();
+    expect(clampedPreview).not.toBe(before);
+    move(stage, 1, clientPointForCell(2, 11));
+    expect(pictureText()).toBe(clampedPreview);
+    expect(screen.getByTestId("drag-badge").textContent).toBe("2 × 3");
+    up(stage, 1, clientPointForCell(2, 11));
+    expect(pictureText()).toBe(clampedPreview);
+    expect(button("Undo").disabled).toBe(false);
     fireEvent.click(button("Undo"));
     expect(pictureText()).toBe(before);
   });

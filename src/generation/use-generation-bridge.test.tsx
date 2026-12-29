@@ -106,6 +106,7 @@ describe("useGenerationBridge", () => {
     expect(action).not.toHaveBeenCalled();
     expect(bridge.editingActions.cancelConnectorPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
+    expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalled();
 
     await act(async () => {
       resolveFetch?.(jsonResponse({ error: "upstream failed" }, 500));
@@ -183,6 +184,7 @@ describe("useGenerationBridge", () => {
     expect(bridge.editingActions.resetTextEditor).toHaveBeenCalledTimes(1);
     expect(bridge.editingActions.cancelConnectorPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
+    expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalled();
   });
 
   it("reports a serialize failure in modify mode without calling the generation service", async () => {
