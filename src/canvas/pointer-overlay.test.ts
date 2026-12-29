@@ -148,6 +148,22 @@ describe("pointer overlay geometry (spec 0043)", () => {
     ]);
   });
 
+  it("0043-A1 0043-A4: falls back to horizontal for a line selection without orientation", () => {
+    const bounds: Bounds = { x: 3, y: 2, width: 5, height: 1 };
+    const selection: PointerOverlaySelection = { kind: "line", bounds, orientation: null };
+    expect(overlayDragFrame(selection).handles).toEqual([
+      { id: "w", cell: { x: 3, y: 2 } },
+      { id: "e", cell: { x: 7, y: 2 } },
+    ]);
+    expect(hitTestResizeHandle(selection, { x: 3, y: 2 })).toBe("w");
+    expect(hitTestResizeHandle(selection, { x: 7, y: 2 })).toBe("e");
+    expect(buildResizeCommand(4, selection, "e", { dx: 2, dy: 0 })).toEqual({
+      kind: "resize",
+      id: 4,
+      by: { dx: 2, dy: 0 },
+    });
+  });
+
   it("0043-A4 0043-A5: emits resize from e/s/se and one batch([move, resize]) from origin-moving edges", () => {
     expect(buildResizeCommand(7, BOX_SELECTION, "e", { dx: 1, dy: 0 })).toEqual({
       kind: "resize",
