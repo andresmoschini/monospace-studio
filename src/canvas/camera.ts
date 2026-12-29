@@ -1,4 +1,5 @@
 import type { GenerationMode } from "../../shared/generate-contract.ts";
+import { DEFAULT_ZOOM_INDEX, ZOOM_LEVELS } from "../config.ts";
 import type { Bounds, Footprint, Pos, WindowRect } from "../session/diagram-session.ts";
 import type { CellMetrics } from "./geometry.ts";
 
@@ -6,8 +7,8 @@ export const I16_MIN = -32768;
 export const I16_MAX = 32767;
 export const U16_MAX = 65535;
 
-export const DEFAULT_CAMERA_ZOOM_LEVELS = [75, 85, 100, 115, 125, 150, 175, 200] as const;
-export const DEFAULT_CAMERA_ZOOM_INDEX = 2;
+export const DEFAULT_CAMERA_ZOOM_LEVELS = ZOOM_LEVELS;
+export const DEFAULT_CAMERA_ZOOM_INDEX = DEFAULT_ZOOM_INDEX;
 export const PAN_DRAG_THRESHOLD_PX = 4;
 export const DEFAULT_ENSURE_VISIBLE_MARGIN_CELLS = 2;
 export const OVERFLOW_CENTER_MARGIN_CELLS = 2;
