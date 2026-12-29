@@ -6,15 +6,17 @@ serves the built assets and a same-origin generation API (`/api/*`). The client 
 one generation contract from `shared/`. This document describes the internal layout produced by the
 refactors in specs `0010` (source layout) and `0011` (generation modules and hook), updated for Wave
 2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), Wave 3 (`0036`–`0040`), the Wave B
-composition-root refactor, and Block S1 (`0041`–`0042`). Behavior is specified by specs `0006`
-(generation, amended by `0032`), `0021` (keyboard shortcuts, amended by `0036`, `0037`, `0040`, and
-`0042`), `0025` (manual creation, amended by `0037` and `0038`), `0027` (draft autosave), `0029`
-(generation mutation guard), `0033` (connector endpoint editor, amended by `0038` and `0041`),
-`0036` (resize), `0037` (add/rotate line), `0038` (attach/retarget connector endpoints), `0039`
-(endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0`
-session contract, `PictureGeometry` cache, and atomic undo), and `0042` (free camera, discrete
-pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`, `0030`, and `0031`).
-The quality gate in `CONTRIBUTING.md` is the only definition of green.
+composition-root refactor, Block S1 (`0041`–`0042`), and Block S2 (`0043`–`0044`). Behavior is
+specified by specs `0006` (generation, amended by `0032`), `0021` (keyboard shortcuts, amended by
+`0036`, `0037`, `0040`, and `0042`), `0025` (manual creation, amended by `0037` and `0038`), `0027`
+(draft autosave), `0029` (generation mutation guard), `0033` (connector endpoint editor, amended by
+`0038` and `0041`), `0036` (resize), `0037` (add/rotate line), `0038` (attach/retarget connector
+endpoints), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
+(`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
+camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
+`0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), and `0044`
+(direct pointer connector terminals, anchor snapping, and free connector body dragging). The quality
+gate in `CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
 
@@ -44,8 +46,15 @@ flowchart LR
   App --> EditingHooks["editing/use-shape-editing<br/>editing/use-connector-editing"]
   App --> DocHooks["workspace/use-document-io<br/>workspace/use-new-diagram-dialog<br/>workspace/use-edit-text-dialog"]
   App --> ShortcutHook["workspace/use-global-shortcuts"]
+  App --> PointerHook["canvas/use-canvas-pointer<br/>pointer state machine · preview drags"]
+  PointerHook --> PointerMachine["canvas/pointer-machine<br/>pure pointer interaction state"]
+  PointerHook --> PointerOverlay["canvas/pointer-overlay<br/>pure overlay handles · badges"]
+  PointerMachine --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
+  Shell --> CanvasViewport["canvas/CanvasViewport.tsx<br/>stage · rulers · overlay host"]
+  CanvasViewport --> CanvasOverlay["canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
+  CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
-  Shell --> Components["workspace/ + canvas/CanvasViewport<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
+  Shell --> Components["workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
   ViewportHook --> SessionHook["session/use-diagram-session<br/>session lifecycle"]
   ViewportHook --> CameraHook["canvas/use-canvas-camera<br/>free camera · pan · zoom"]
   CameraHook --> CameraPure["canvas/camera<br/>pure camera math"]
@@ -75,14 +84,15 @@ enforced by lint and tests: only `session/wasm-session.ts` may import the `Monos
 (package types flow through the port re-exports in `session/diagram-session.ts`, including
 `DescriptionLineShape`, `Delta`, `PerformResult`, and `ShapeGeometry`), and the pure modules listed
 in `PURE_MODULES` (`eslint.config.ts` — `canvas/camera.ts`, `canvas/complete-text.ts`,
-`canvas/geometry.ts`, `canvas/rulers.ts`, `canvas/selection.ts`, `canvas/viewport-outcome.ts`,
-`editing/connector-commands.ts`, `editing/connector-endpoint.ts`, `editing/create-shape.ts`,
-`editing/pick-mode.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`, `generation/candidate.ts`,
-`generation/diagnostics.ts`, `session/picture-geometry.ts`, `share/url-codec.ts`,
-`workspace/connector-endpoint-options.ts`, `workspace/workspace-view-model.ts`) use no DOM, network,
-React or session runtime — `candidate.ts` imports nothing and `diagnostics.ts` imports only
-`candidate.ts`. No module under `src/generation/` imports the WASM adapter or the package; concrete
-defaults exist only in `App.tsx`.
+`canvas/connector-snap.ts`, `canvas/geometry.ts`, `canvas/pointer-machine.ts`,
+`canvas/pointer-overlay.ts`, `canvas/rulers.ts`, `canvas/selection.ts`,
+`canvas/viewport-outcome.ts`, `editing/connector-commands.ts`, `editing/connector-endpoint.ts`,
+`editing/create-shape.ts`, `editing/pick-mode.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
+`generation/candidate.ts`, `generation/diagnostics.ts`, `session/picture-geometry.ts`,
+`share/url-codec.ts`, `workspace/connector-endpoint-options.ts`,
+`workspace/workspace-view-model.ts`) use no DOM, network, React or session runtime — `candidate.ts`
+imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under `src/generation/`
+imports the WASM adapter or the package; concrete defaults exist only in `App.tsx`.
 
 ```mermaid
 flowchart TD
@@ -96,6 +106,7 @@ flowchart TD
     App --> NewDialog["src/workspace/use-new-diagram-dialog.ts"]
     App --> EditTextHook["src/workspace/use-edit-text-dialog.ts"]
     App --> ShortcutHook["src/workspace/use-global-shortcuts.ts"]
+    App --> PointerHook["src/canvas/use-canvas-pointer.ts<br/>pointer state machine · preview drags"]
     App --> ViewportHook["src/canvas/use-viewport-renderer.ts"]
     App --> GenBridge["src/generation/use-generation-bridge.ts"]
     App --> ShapeHook["src/editing/use-shape-editing.ts"]
@@ -103,6 +114,7 @@ flowchart TD
 
     Shell --> Components["src/workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
     Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
+    CanvasViewport --> CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
     Shell --> ViewModel["src/workspace/workspace-view-model.ts"]
     Shell --> Camera
     Shell -.-> CameraHook
@@ -185,7 +197,10 @@ flowchart TD
 
   subgraph CanvasPure["Canvas (pure core + DOM edge)"]
     Camera["canvas/camera.ts<br/>pan/zoom · windowRectForCamera · AI framing"]
+    ConnectorSnap["canvas/connector-snap.ts<br/>anchor proximity · deterministic snap"]
     Geometry["canvas/geometry.ts<br/>footprintRect"]
+    PointerMachine["canvas/pointer-machine.ts<br/>pointer interaction state machine"]
+    PointerOverlay["canvas/pointer-overlay.ts<br/>overlay handles · resize · badges"]
     Rulers["canvas/rulers.ts"]
     Camera --> Config
     Camera -.-> Geometry
@@ -200,8 +215,29 @@ flowchart TD
     ViewportOutcome -.-> Port
     CanvasViewport --> Selection
     CanvasViewport -.-> Camera
+    CanvasViewport -.-> Geometry
     CanvasViewport -.-> Rulers
+    CanvasViewport -.-> PointerMachine
     CanvasViewport -.-> Port
+    CanvasOverlay --> Camera
+    CanvasOverlay --> PointerMachine
+    CanvasOverlay --> PointerOverlay
+    CanvasOverlay -.-> Geometry
+    CanvasOverlay -.-> Port
+    PointerHook --> PointerMachine
+    PointerHook --> PointerOverlay
+    PointerHook --> Selection
+    PointerHook --> Camera
+    PointerHook -.-> ViewportOutcome
+    PointerHook -.-> CameraHook
+    PointerHook -.-> Port
+    PointerMachine --> Camera
+    PointerMachine --> PointerOverlay
+    PointerMachine --> ConnectorSnap
+    PointerMachine -.-> Port
+    PointerOverlay --> Camera
+    PointerOverlay -.-> Port
+    ConnectorSnap -.-> Port
   end
 
   subgraph Generation["Generation (src/generation/)"]
@@ -272,24 +308,25 @@ flowchart TD
 
 ## State ownership
 
-| State                                               | Owner                                                                 | Notes                                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Document, history, footprint, cached geometry       | `DiagramSession` / `WasmDiagramSession` (WASM)                        | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.         |
-| Visible window and picture                          | `useViewportRenderer` outcome state                                   | Derived by the render pipeline through the session hook's render callback.                       |
-| Free camera (pan, 8-step discrete zoom, stage size) | `useCanvasCamera` (composed by `useViewportRenderer`)                 | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math. |
-| Session lifecycle                                   | `useDiagramSession` (composed by `useViewportRenderer`)               | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                    |
-| Startup source (empty, draft, `#d=` link)           | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer`       | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).      |
-| Autosaved draft                                     | `session/diagram-storage` (`localStorage`)                            | Written after recorded session changes; invalid drafts are removed silently.                     |
-| Generation mutation lock                            | `useGenerationBridge` ref + state                                     | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.         |
-| Generation profile                                  | `useGenerationBridge` (`generationProfile`)                           | Prompt-bar selection captured at submit and reused for its repair round; not persisted.          |
-| Generation UI (spinner, error, telemetry badge)     | `useGeneration` reducer (invoked by `useGenerationBridge`)            | Prompt text is ordinary form state beside the reducer.                                           |
-| Prompt text                                         | `useGeneration` (`useState`)                                          | Beside the reducer, not part of it.                                                              |
-| Connector editor drafts                             | `ConnectorEndpointEditor` local state                                 | Glyph draft resets per connector/terminal scope; no persistence across selections.               |
-| Generation mode and starter reset                   | `useGenerationBridge` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success. |
-| Active canvas pick modes                            | `useConnectorEditing` (`addConnectorMode`, `endpointPick`)            | Mutually exclusive; cleared on Escape, selection/shape change, generation, or session replace.   |
-| Roadmap drawer, grid overlay, ghost-tool highlight  | `useWorkspaceChrome`                                                  | View state only (`roadmapOpen`, `showGrid`, `highlightFeedback`).                                |
-| Share/copy feedback ("copied" for 2 s)              | `useDocumentIo` via `ui/use-timed-feedback`                           | One timer-plus-reset pattern for all timed feedback.                                             |
-| Styles                                              | `src/styles/*.css` via `src/index.css`                                | Import order is the cascade order; future feature styles import before `responsive.css`.         |
+| State                                               | Owner                                                                 | Notes                                                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Document, history, footprint, cached geometry       | `DiagramSession` / `WasmDiagramSession` (WASM)                        | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                     |
+| Visible window and picture                          | `useViewportRenderer` outcome state                                   | Derived by the render pipeline through the session hook's render callback.                                   |
+| Free camera (pan, 8-step discrete zoom, stage size) | `useCanvasCamera` (composed by `useViewportRenderer`)                 | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.             |
+| Session lifecycle                                   | `useDiagramSession` (composed by `useViewportRenderer`)               | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                |
+| Startup source (empty, draft, `#d=` link)           | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer`       | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                  |
+| Autosaved draft                                     | `session/diagram-storage` (`localStorage`)                            | Written after recorded session changes; invalid drafts are removed silently.                                 |
+| Generation mutation lock                            | `useGenerationBridge` ref + state                                     | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                     |
+| Generation profile                                  | `useGenerationBridge` (`generationProfile`)                           | Prompt-bar selection captured at submit and reused for its repair round; not persisted.                      |
+| Generation UI (spinner, error, telemetry badge)     | `useGeneration` reducer (invoked by `useGenerationBridge`)            | Prompt text is ordinary form state beside the reducer.                                                       |
+| Prompt text                                         | `useGeneration` (`useState`)                                          | Beside the reducer, not part of it.                                                                          |
+| Connector editor drafts                             | `ConnectorEndpointEditor` local state                                 | Glyph draft resets per connector/terminal scope; no persistence across selections.                           |
+| Pointer interaction (move, resize, terminals)       | `useCanvasPointer` (`pointerState`)                                   | Pure transitions in `pointer-machine.ts`; previews use the session, commits run once on release (0043/0044). |
+| Generation mode and starter reset                   | `useGenerationBridge` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success.             |
+| Active canvas pick modes                            | `useConnectorEditing` (`addConnectorMode`, `endpointPick`)            | Mutually exclusive; cleared on Escape, selection/shape change, generation, or session replace.               |
+| Roadmap drawer, grid overlay, ghost-tool highlight  | `useWorkspaceChrome`                                                  | View state only (`roadmapOpen`, `showGrid`, `highlightFeedback`).                                            |
+| Share/copy feedback ("copied" for 2 s)              | `useDocumentIo` via `ui/use-timed-feedback`                           | One timer-plus-reset pattern for all timed feedback.                                                         |
+| Styles                                              | `src/styles/*.css` via `src/index.css`                                | Import order is the cascade order; future feature styles import before `responsive.css`.                     |
 
 ## Session contract (`monospace-wasm` 0.2.0)
 
@@ -324,6 +361,28 @@ Spec `0042` replaces the native scroll viewport with a free camera over a fixed 
   `useDiagramSession`.
 - `src/workspace/CanvasZoomControls.tsx` renders the discrete zoom controls (`−`, `{zoomPercent}%`
   reset to `100%`, `+`) and **Center view** inside `Toolbar`.
+
+## Direct pointer manipulation (`0043`–`0044`)
+
+Specs `0043` and `0044` add direct mouse manipulation of shapes, lines, connector terminals, and
+free connectors through a screen-space SVG overlay:
+
+- `src/canvas/pointer-overlay.ts` is a pure module (listed in `PURE_MODULES`) for pointer-to-stage
+  clamping, resize-handle hit testing, overlay frames, connector terminal handles (`filled` for
+  attached endpoints, `hollow` for free points), anchor rings, nearby-anchor highlights, and badge
+  text (`(x, y)`, `W × H`, `len N`, `from → #id anchor`, `from (x, y)`, `(+dx, +dy)`).
+- `src/canvas/connector-snap.ts` is a pure module (listed in `PURE_MODULES`) for nearby box/line
+  anchor detection within 3 cells, deterministic snap priority (exact `anchor.cell` before adjacent
+  `anchor.cell + leaving`, higher Z-order, then `top > right > bottom > left`), original-reference
+  detection, and `hang` / `setEndpointPoint` command planning.
+- `src/canvas/pointer-machine.ts` is a pure module (listed in `PURE_MODULES`) implementing the
+  pointer interaction state machine: `idle`, pending move, move, resize, and terminal drag states;
+  threshold gating, preview application, commit/cancel transitions, and connection of terminal drags
+  to `connector-snap.ts`.
+- `src/canvas/use-canvas-pointer.ts` wires DOM pointer events, pointer capture, preview requests,
+  selection, undo-step settling (`settleRecordedStep(..., "keep")`), and cancellation (Escape, blur,
+  right-click, generation lock, session replacement). `App.tsx` passes the hook's runtime to
+  `CanvasViewport`, which renders `CanvasOverlay.tsx` beside the `<pre>` canvas.
 
 ## Startup, autosave and session lifecycle
 
@@ -430,7 +489,7 @@ sequenceDiagram
       alt adopted
         Hook->>Hook: dispatch cleared, then succeeded(telemetry)
       else refused
-        Hook->>Hook: candidate already freed; badge kept, no generation error
+        Hook->>Hook: candidate already freed, badge kept, no generation error
       end
     else error outcome
       Client-->>Hook: error(string)
@@ -534,9 +593,9 @@ Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands
 - `dispatchGlobalKeyDown` in `workspace/shortcut-dispatch.ts` (registered by `useGlobalShortcuts`)
   enforces spec `0021`/`0029` guards (`isEditableTarget`, `runUserMutation()`,
   `roadmapBlocksCanvas`, `pickModeActive`, and `isInteractiveControlTarget` for `Enter`) and handles
-  `Escape` in strict precedence: `newDiagramModalOpen` modal -> text edit dialog (`editingShapeId`)
-  -> `addConnectorMode` -> `activeEndpointPick` -> `roadmapOpen` drawer -> `selectedShapeId`
-  deselection.
+  `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) -> `newDiagramModalOpen`
+  modal -> text edit dialog (`editingShapeId`) -> `addConnectorMode` -> `activeEndpointPick` ->
+  `roadmapOpen` drawer -> `selectedShapeId` deselection.
 
 ```mermaid
 flowchart TD
@@ -547,7 +606,7 @@ flowchart TD
   Perform -->|"noop"| SnapBack["silent snap-back render"]
   Perform -->|"invalid"| Invalid["visible role=alert + snap-back"]
   Perform -->|"throw"| Alert["visible role=alert"]
-  Perform -->|"applied"| Settle["settleRecordedStep(..., \"keep\")<br/>render · persist · clear badge + hash"]
+  Perform -->|"applied"| Settle["settleRecordedStep(..., 'keep')<br/>render · persist · clear badge + hash"]
 ```
 
 ## Quality guardrails
