@@ -1,8 +1,11 @@
 import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type {
+  Affected,
+  Command,
   DescriptionShape,
   DiagramSession,
+  PerformResult,
   RenderedPicture,
   ShapeInput,
   WindowRect,
@@ -188,8 +191,26 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     return true;
   }
 
+  function runStandardMutation(session: DiagramSession, command: Command): Affected | null {
+    let result: PerformResult;
+    try {
+      result = session.perform(command);
+    } catch (error) {
+      showSessionActionError(error);
+      return null;
+    }
+    if (result.kind === "invalid") {
+      showSessionActionError(result.reason);
+      return null;
+    }
+    if (result.kind === "noop") {
+      return null;
+    }
+    return result.affected;
+  }
+
   // A recorded move re-renders the same session into the current window (its
-  // origin and scroll preserved) and clears the generation badge. A `null`
+  // origin and scroll preserved) and clears the generation badge. A `noop`
   // return changed nothing: no re-render, no alert, nothing cleared.
   function handleMoveShape(by: MoveBy): void {
     if (!runUserMutation()) {
@@ -199,13 +220,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (session === null || selectedShapeId === null) {
       return;
     }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "move", id: selectedShapeId, by });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
+    const touched = runStandardMutation(session, { kind: "move", id: selectedShapeId, by });
     if (touched === null) {
       return;
     }
@@ -213,7 +228,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
   }
 
   // A recorded resize re-renders the same session into the current window
-  // (origin and scroll preserved) and clears the generation badge. A `null`
+  // (origin and scroll preserved) and clears the generation badge. A `noop`
   // return (e.g. at minimum box or line size) changed nothing: no re-render,
   // no alert, nothing cleared.
   function handleResizeShape(by: ResizeDelta): void {
@@ -224,13 +239,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (session === null || selectedShapeId === null) {
       return;
     }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform(buildResizeCommand(selectedShapeId, by));
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
+    const touched = runStandardMutation(session, buildResizeCommand(selectedShapeId, by));
     if (touched === null) {
       return;
     }
@@ -239,7 +248,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
 
   // A recorded Z-order step re-renders the current window (origin and scroll
   // preserved), clears the telemetry badge, and keeps the shape selected.
-  // Boundary `null` responses (already at front or back) are silent no-ops.
+  // Boundary `noop` responses (already at front or back) are silent no-ops.
   function handleZOrder(action: ZOrderAction): void {
     if (!runUserMutation()) {
       return;
@@ -248,13 +257,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (session === null || selectedShapeId === null) {
       return;
     }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform(buildZOrderCommand(selectedShapeId, action));
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
+    const touched = runStandardMutation(session, buildZOrderCommand(selectedShapeId, action));
     if (touched === null) {
       return;
     }
@@ -269,19 +272,25 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (session === null || selectedShapeId === null) {
       return;
     }
-    let touched: number | "whole" | null;
+    let result: PerformResult;
     try {
-      touched = session.perform({ kind: "setStroke", id: selectedShapeId, stroke });
+      result = session.perform({ kind: "setStroke", id: selectedShapeId, stroke });
     } catch (error) {
       showSessionActionError(error);
+      snapBack();
       return;
     }
-    if (touched === null) {
+    if (result.kind === "invalid") {
+      showSessionActionError(result.reason);
+      snapBack();
+      return;
+    }
+    if (result.kind === "noop") {
       // Silent no-op: force a render so the controlled select snaps back to the session value.
       snapBack();
       return;
     }
-    settleRecordedStep(session, touched, "keep");
+    settleRecordedStep(session, result.affected, "keep");
   }
 
   function handleDeleteShape(): void {
@@ -292,13 +301,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (session === null || selectedShapeId === null) {
       return;
     }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "remove", id: selectedShapeId });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
+    const touched = runStandardMutation(session, { kind: "remove", id: selectedShapeId });
     if (touched === null) {
       return;
     }
@@ -344,13 +347,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
   }
 
   function performAddShape(session: DiagramSession, shape: ShapeInput): boolean {
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "add", shape });
-    } catch (error) {
-      showSessionActionError(error);
-      return false;
-    }
+    const touched = runStandardMutation(session, { kind: "add", shape });
     if (touched === null) {
       return false;
     }
@@ -402,13 +399,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (shape === null || shape.kind !== "line") {
       return;
     }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "rotateLine", id: selectedShapeId });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
+    const touched = runStandardMutation(session, { kind: "rotateLine", id: selectedShapeId });
     if (touched === null) {
       return;
     }
@@ -456,9 +447,9 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     settleRecordedStep(session, touched, "follow");
   }
 
-  // Clear is one recorded whole-diagram step: a successful answer re-renders
+  // Clear is one recorded whole-diagram step: an `applied` answer re-renders
   // the emptied session in the current window, clears the selection, badge and
-  // alert; `null` (empty diagram) and a throw change nothing.
+  // alert; `noop` (empty diagram), `invalid`, and throws change nothing.
   function handleClear(): void {
     if (!runUserMutation()) {
       return;
@@ -467,13 +458,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (session === null) {
       return;
     }
-    let touched: number | "whole" | null;
-    try {
-      touched = session.perform({ kind: "clear" });
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
+    const touched = runStandardMutation(session, { kind: "clear" });
     if (touched === null) {
       return;
     }

@@ -1,5 +1,7 @@
 import type {
+  Affected,
   Anchor,
+  Bounds,
   Command,
   Delta,
   Description,
@@ -10,14 +12,22 @@ import type {
   Direction,
   End,
   Footprint,
+  PerformResult,
+  Pos,
   RenderedPicture,
+  ResolvedAnchor,
+  ResolvedEndpoint,
+  ShapeGeometry,
   ShapeInput,
   Terminal,
   WindowRect,
 } from "monospace-wasm";
+import type { PictureGeometry } from "./picture-geometry.ts";
 
 export type {
+  Affected,
   Anchor,
+  Bounds,
   Command,
   Delta,
   Description,
@@ -28,20 +38,38 @@ export type {
   Direction,
   End,
   Footprint,
+  PerformResult,
+  PictureGeometry,
+  Pos,
   RenderedPicture,
+  ResolvedAnchor,
+  ResolvedEndpoint,
+  ShapeGeometry,
   ShapeInput,
   Terminal,
   WindowRect,
 };
 
+export type SessionPreviewResult =
+  | {
+      kind: "applied";
+      affected: Affected;
+      picture: RenderedPicture;
+      geometry: PictureGeometry;
+    }
+  | { kind: "noop" }
+  | { kind: "invalid"; reason: string };
+
 export interface DiagramSession {
   footprint(): Footprint | null;
   render(window: WindowRect): RenderedPicture;
+  geometry(): PictureGeometry;
   describe(): Description;
   serialize(): string;
-  perform(command: Command): number | "whole" | null;
-  undo(): number | "whole" | null;
-  redo(): number | "whole" | null;
+  perform(command: Command): PerformResult;
+  preview(command: Command, window: WindowRect): SessionPreviewResult;
+  undo(): Affected | null;
+  redo(): Affected | null;
   canUndo(): boolean;
   canRedo(): boolean;
   free(): void;

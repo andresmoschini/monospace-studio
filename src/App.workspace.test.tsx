@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MonospaceSession } from "monospace-wasm";
+import { openWasmSession } from "./session/wasm-session.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
@@ -71,7 +71,7 @@ describe("App editor workspace", () => {
     const copyButton = screen.getByRole("button", { name: /Copy as Markdown/i });
     fireEvent.click(copyButton);
 
-    const session = MonospaceSession.open(drawing);
+    const session = openWasmSession(drawing);
     let expectedText: string;
     try {
       expectedText = renderCompleteDiagramText(session);

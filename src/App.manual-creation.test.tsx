@@ -171,7 +171,12 @@ describe("App basic manual creation (spec 0025)", () => {
     expect(addIndex).toBeGreaterThanOrEqual(0);
     const firstBox = (performSpy.mock.calls[addIndex]?.[0] as { kind: "add"; shape: ShapeInput })
       .shape;
-    const firstId = performSpy.mock.results[addIndex]?.value as number;
+    const firstResult = performSpy.mock.results[addIndex]?.value as {
+      kind: string;
+      affected?: number;
+    };
+    expect(firstResult.kind).toBe("applied");
+    const firstId = firstResult.affected as number;
     expect(typeof firstId).toBe("number");
     expect(firstBox).toMatchObject({
       kind: "box",
@@ -194,7 +199,12 @@ describe("App basic manual creation (spec 0025)", () => {
       kind: "add";
       shape: ShapeInput;
     };
-    const secondId = performSpy.mock.results[secondAddIndex]?.value as number;
+    const secondResult = performSpy.mock.results[secondAddIndex]?.value as {
+      kind: string;
+      affected?: number;
+    };
+    expect(secondResult.kind).toBe("applied");
+    const secondId = secondResult.affected as number;
     if (firstBox.kind !== "box") {
       throw new Error("expected first added shape to be a box");
     }
@@ -329,13 +339,13 @@ describe("App basic manual creation (spec 0025)", () => {
       onDescribe: () => ({ next_id: 4, shapes }),
       onPerform: (command) => {
         if (command.kind !== "add") {
-          return null;
+          return { kind: "noop" };
         }
         addedShape = { ...command.shape, id: 3 };
         shapes = [...shapes, addedShape];
         undoAvailable = true;
         redoAvailable = false;
-        return 3;
+        return { kind: "applied", affected: 3 };
       },
       onUndo: () => {
         if (!undoAvailable) return null;
@@ -442,13 +452,23 @@ describe("App basic manual creation (spec 0025)", () => {
       onPerform: (command) => {
         if (command.kind === "clear") {
           shapes = [];
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
         if (command.kind === "import") {
           shapes = command.diagram.shapes;
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
-        return null;
+        if (command.kind === "batch") {
+          for (const step of command.commands) {
+            if (step.kind === "clear") {
+              shapes = [];
+            } else if (step.kind === "import") {
+              shapes = step.diagram.shapes;
+            }
+          }
+          return { kind: "applied", affected: "whole" };
+        }
+        return { kind: "noop" };
       },
     });
     const reopened = new FakeSession({
@@ -717,9 +737,9 @@ describe("App basic manual creation (spec 0025)", () => {
       renderText: (window) => `${"two boxes".padEnd(window.width, " ")}\n`,
       onPerform: (command) => {
         if (command.kind === "move" || command.kind === "remove") {
-          return command.id;
+          return { kind: "applied", affected: command.id };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => active} />);
@@ -995,7 +1015,7 @@ describe("App basic manual creation (spec 0025)", () => {
             if (outcome === "throw") {
               throw new Error("add refused for test");
             }
-            return null;
+            return { kind: "noop" };
           },
         });
         const rendered = render(<App openSession={() => session} />);

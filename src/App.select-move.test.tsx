@@ -163,7 +163,8 @@ describe("App selection and editing (spec 0008)", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
-      onPerform: (command) => (command.kind === "move" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "move" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     const openSession: OpenSession = () => fake;
     render(<App openSession={openSession} />);
@@ -339,7 +340,9 @@ describe("App selection and editing (spec 0008)", () => {
       renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
       canRedo: () => redoAvailable,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import" || command.kind === "batch"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
       onRedo: () => {
         redoAvailable = false;
         label = "after redo";
@@ -504,9 +507,9 @@ describe("App selection and editing (spec 0008)", () => {
       onPerform: (command) => {
         if (command.kind === "move") {
           label = "after move";
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => fake} />);
@@ -519,5 +522,29 @@ describe("App selection and editing (spec 0008)", () => {
     expect(pictureText()).toContain("after move");
     expect(selectedText()).toBe("No shape selected");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("0041-A5: an invalid move surfaces result.reason without re-rendering or mutating selection/history", () => {
+    const fake = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      canUndo: true,
+      canRedo: false,
+      onPerform: () => ({ kind: "invalid", reason: "shape 1 does not exist" }),
+    });
+    render(<App openSession={() => fake} />);
+
+    clickCell(0, 0);
+    const before = pictureText();
+    const rendersBefore = fake.renderCalls.length;
+    fireEvent.click(namedButton("Move right"));
+
+    expect(screen.getByRole("alert").textContent).toContain("shape 1 does not exist");
+    expect(pictureText()).toBe(before);
+    expect(fake.renderCalls).toHaveLength(rendersBefore);
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(namedButton("Undo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
   });
 });

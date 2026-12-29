@@ -110,15 +110,6 @@ export function buildHangCommand(
   return { kind: "hang", id, end, target, anchor };
 }
 
-export function buildDetachAndHangCommands(
-  id: number,
-  end: ConnectorEnd,
-  target: number,
-  anchor: ConnectorAnchor,
-): [Command, Command] {
-  return [buildDetachEndpointCommand(id, end), buildHangCommand(id, end, target, anchor)];
-}
-
 export function buildSetEndpointLeavingCommand(
   id: number,
   end: ConnectorEnd,

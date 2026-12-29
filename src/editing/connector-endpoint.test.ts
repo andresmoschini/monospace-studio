@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DescriptionConnectorShape, DescriptionShape } from "../session/diagram-session.ts";
 import {
-  buildDetachAndHangCommands,
   buildDetachEndpointCommand,
   buildHangCommand,
   buildInvertTerminalsCommand,
@@ -63,7 +62,7 @@ describe("connector endpoint domain (spec 0033)", () => {
     expect(isSingleGrapheme("✨✨")).toBe(false);
   });
 
-  it("0033-A2 0033-A3 0033-A4 0033-A5: builds exact connector commands and detach+hang sequence", () => {
+  it("0033-A2 0033-A3 0033-A4 0033-A5 0041-A7: builds exact connector commands including direct hang", () => {
     expect(buildSetEndpointLeavingCommand(3, "from", "up")).toEqual({
       kind: "setEndpointLeaving",
       id: 3,
@@ -97,10 +96,6 @@ describe("connector endpoint domain (spec 0033)", () => {
       target: 9,
       anchor: "bottom",
     });
-    expect(buildDetachAndHangCommands(3, "to", 9, "left")).toEqual([
-      { kind: "detachEndpoint", id: 3, end: "to" },
-      { kind: "hang", id: 3, end: "to", target: 9, anchor: "left" },
-    ]);
   });
 });
 

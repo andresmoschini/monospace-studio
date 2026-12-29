@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
-import type { DescriptionShape, DiagramSession } from "../session/diagram-session.ts";
+import type {
+  DescriptionShape,
+  DiagramSession,
+  PerformResult,
+} from "../session/diagram-session.ts";
 
 export interface UseEditTextDialogOptions {
   runUserMutation: (action?: () => void) => boolean;
@@ -101,18 +105,22 @@ export function useEditTextDialog({
       return;
     }
     const text = editingText === "" ? null : editingText;
-    let touched: number | "whole" | null;
+    let result: PerformResult;
     try {
-      touched = session.perform({ kind: "setText", id: editingShapeId, text });
+      result = session.perform({ kind: "setText", id: editingShapeId, text });
     } catch (error) {
       setEditingError(String(error));
       return;
     }
-    closeTextEditor();
-    if (touched === null) {
+    if (result.kind === "invalid") {
+      setEditingError(result.reason);
       return;
     }
-    settleRecordedStep(session, touched, "keep");
+    closeTextEditor();
+    if (result.kind === "noop") {
+      return;
+    }
+    settleRecordedStep(session, result.affected, "keep");
   }
 
   function handleTextEditorKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {

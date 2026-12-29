@@ -1,11 +1,11 @@
 import { freeDiagramSession } from "../session/diagram-session.ts";
-import type { DiagramSession } from "../session/diagram-session.ts";
+import type { DiagramSession, PerformResult } from "../session/diagram-session.ts";
 
-export type CandidateStepResult = number | "whole" | null;
+export type CandidateStepResult = PerformResult;
 
 // One import of the candidate description into the active session. The candidate session is
-// freed exactly once after the transfer, whether the import succeeded, returned null (empty
-// candidate) or threw.
+// freed exactly once after the transfer, whether the import applied, was a noop, returned
+// invalid, or threw.
 export function importCandidate(
   session: DiagramSession,
   candidate: DiagramSession,
@@ -17,31 +17,19 @@ export function importCandidate(
   }
 }
 
-// Replaces the active session's picture as two recorded steps: clear, then import. On an
-// already-empty canvas the clear answers null (no step) and only the import is recorded. If the
-// import throws after clear ran, the clear is undone and the import error rethrown; a throwing
-// rollback rethrows the rollback error instead. The candidate session is freed exactly once
-// either way.
+// Replaces the active session's picture as one atomic batch (`clear` then `import`), recording a
+// single Undo/Redo step. If `batch` returns `invalid` or throws, monospace-wasm leaves the prior
+// diagram and history untouched. The candidate session is freed exactly once on every path.
 export function replaceWithCandidate(
   session: DiagramSession,
   candidate: DiagramSession,
 ): CandidateStepResult {
-  let cleared: CandidateStepResult | undefined;
   try {
-    cleared = session.perform({ kind: "clear" });
-  } catch (error) {
+    return session.perform({
+      kind: "batch",
+      commands: [{ kind: "clear" }, { kind: "import", diagram: candidate.describe() }],
+    });
+  } finally {
     freeDiagramSession(candidate);
-    throw error;
-  }
-  try {
-    return importCandidate(session, candidate);
-  } catch (error) {
-    // Only a recorded clear is rolled back; an already-empty canvas answered null and recorded
-    // no step, so undoing would revert an earlier history entry. A throwing rollback propagates
-    // its own error instead of `error`.
-    if (cleared !== null && cleared !== undefined) {
-      session.undo();
-    }
-    throw error;
   }
 }

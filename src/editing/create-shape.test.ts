@@ -136,11 +136,11 @@ describe("manual shape creation helpers (spec 0025)", () => {
 
     const session = MonospaceSession.open(JSON.stringify({ next_id: 1, shapes: [] }));
     try {
-      const id = session.perform({
+      const result = session.perform({
         kind: "add",
         shape: buildCenteredLine({ x: -10, y: -10, width: 20, height: 20 }),
       });
-      expect(id).toBe(1);
+      expect(result).toEqual({ kind: "applied", affected: 1 });
       expect(session.describe().shapes).toEqual([
         {
           kind: "line",
@@ -237,11 +237,11 @@ describe("manual shape creation helpers (spec 0025)", () => {
         DescriptionBoxShape,
         DescriptionBoxShape,
       ];
-      const connectorId = session.perform({
+      const result = session.perform({
         kind: "add",
         shape: buildAttachedConnector(first, second),
       });
-      expect(connectorId).toBe(3);
+      expect(result).toEqual({ kind: "applied", affected: 3 });
       const rendered = session.render({ x: 0, y: 0, width: 35, height: 5 });
       expect(rendered.text).toContain("▶");
     } finally {

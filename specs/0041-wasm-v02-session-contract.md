@@ -1,7 +1,7 @@
 ---
 id: 0041
 title: Adopt monospace-wasm 0.2.0 session contract, PictureGeometry cache, and atomic operations
-status: draft
+status: implemented
 ---
 
 # 0041 — Adopt monospace-wasm 0.2.0 session contract, PictureGeometry cache, and atomic operations

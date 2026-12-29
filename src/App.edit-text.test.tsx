@@ -137,7 +137,8 @@ function editFake(
     renderText: (window) => `${"box line".padEnd(window.width, " ")}\n`,
     canUndo: true,
     canRedo: false,
-    onPerform: (command) => (command.kind === "setText" ? command.id : null),
+    onPerform: (command) =>
+      command.kind === "setText" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     ...overrides,
   });
 }
@@ -241,9 +242,9 @@ describe("App edit selected shape text (spec 0020)", () => {
       onPerform: (command) => {
         if (command.kind === "setText") {
           label = command.text ?? "";
-          return command.id;
+          return { kind: "applied", affected: command.id };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     const { container } = render(<App openSession={() => fake} />);
@@ -396,7 +397,7 @@ describe("App edit selected shape text (spec 0020)", () => {
   });
 
   it("0020-A5: a null setText is a silent no-op that still closes the dialog", () => {
-    const fake = editFake({ onPerform: () => null });
+    const fake = editFake({ onPerform: () => ({ kind: "noop" }) });
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
     const before = pictureText();
@@ -420,13 +421,13 @@ describe("App edit selected shape text (spec 0020)", () => {
       renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
       onPerform: (command) => {
         if (command.kind !== "setText") {
-          return null;
+          return { kind: "noop" };
         }
         if (shouldThrow) {
           throw new Error("setText refused for test");
         }
         label = command.text ?? "";
-        return command.id;
+        return { kind: "applied", affected: command.id };
       },
     });
     render(<App openSession={() => fake} />);
@@ -689,5 +690,24 @@ describe("App edit selected shape text (spec 0020)", () => {
     doubleClickCell(0, 0);
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(dialogTextarea().value).toBe("");
+  });
+
+  it("0041-A5: an invalid setText keeps the dialog open with result.reason without mutating", () => {
+    const fake = editFake({
+      onPerform: () => ({ kind: "invalid", reason: "shape 1 cannot hold text" }),
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const before = pictureText();
+
+    fireEvent.click(editButton());
+    fireEvent.change(dialogTextarea(), { target: { value: "Updated" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("alert").textContent).toContain("shape 1 cannot hold text");
+    expect(dialogTextarea().value).toBe("Updated");
+    expect(pictureText()).toBe(before);
+    expect(selectedText()).toBe("Selected shape: 1");
   });
 });

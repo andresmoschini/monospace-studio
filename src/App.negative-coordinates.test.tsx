@@ -1,6 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Description, Footprint, OpenSession } from "./session/diagram-session.ts";
+import type {
+  Description,
+  Footprint,
+  OpenSession,
+  PerformResult,
+} from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 
 interface ObserverHandle {
@@ -11,7 +16,7 @@ interface MockState {
   footprint: Footprint | null;
   records: FakeSession[];
   observers: ObserverHandle[];
-  onPerform: ((command: { kind: string }) => number | "whole" | null) | null;
+  onPerform: ((command: { kind: string }) => PerformResult) | null;
   canUndo: boolean;
 }
 
@@ -58,11 +63,13 @@ function textFor(rect: { x: number; y: number; width: number; height: number }):
   return `${rows.join("\n")}\n`;
 }
 
-function performHandler(command: { kind: string }): number | "whole" | null {
+function performHandler(command: { kind: string }): PerformResult {
   if (mock.state.onPerform !== null) {
     return mock.state.onPerform(command);
   }
-  return command.kind === "clear" || command.kind === "import" ? "whole" : null;
+  return command.kind === "clear" || command.kind === "import" || command.kind === "batch"
+    ? { kind: "applied", affected: "whole" }
+    : { kind: "noop" };
 }
 
 function candidateFootprintFrom(description: Description): Footprint | null {
@@ -510,9 +517,9 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     mock.state.onPerform = (command) => {
       if (command.kind === "move") {
         mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 2, y: 2 } };
-        return 7;
+        return { kind: "applied", affected: 7 };
       }
-      return null;
+      return { kind: "noop" };
     };
     const { container } = render(<App openSession={openOwnedSession} />);
     const session = mock.state.records[0];
@@ -552,15 +559,11 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 50, y: 20 } };
     const candidateFootprint: Footprint = { min: { x: 500, y: 500 }, max: { x: 519, y: 502 } };
     mock.state.onPerform = (command) => {
-      if (command.kind === "clear") {
-        mock.state.footprint = null;
-        return "whole";
-      }
-      if (command.kind === "import") {
+      if (command.kind === "batch") {
         mock.state.footprint = candidateFootprint;
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
-      return null;
+      return { kind: "noop" };
     };
     mock.state.canUndo = true;
     vi.stubGlobal(
@@ -611,15 +614,11 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
   it("0031-A1: a footprint with at least one visible column and two rows does not scroll; one visible row does", async () => {
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
     mock.state.onPerform = (command) => {
-      if (command.kind === "clear") {
-        mock.state.footprint = null;
-        return "whole";
-      }
-      if (command.kind === "import") {
+      if (command.kind === "batch") {
         mock.state.footprint = { min: { x: 4, y: 3 }, max: { x: 8, y: 60 } };
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
-      return null;
+      return { kind: "noop" };
     };
     vi.stubGlobal(
       "fetch",
@@ -646,15 +645,11 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
 
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
     mock.state.onPerform = (command) => {
-      if (command.kind === "clear") {
-        mock.state.footprint = null;
-        return "whole";
-      }
-      if (command.kind === "import") {
+      if (command.kind === "batch") {
         mock.state.footprint = { min: { x: 4, y: 27 }, max: { x: 8, y: 35 } };
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
-      return null;
+      return { kind: "noop" };
     };
     vi.stubGlobal(
       "fetch",
@@ -684,9 +679,9 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     mock.state.onPerform = (command) => {
       if (command.kind === "import") {
         mock.state.footprint = { min: { x: -20, y: 100 }, max: { x: 505, y: 102 } };
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
-      return null;
+      return { kind: "noop" };
     };
     vi.stubGlobal(
       "fetch",
@@ -733,9 +728,9 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     mock.state.onPerform = (command) => {
       if (command.kind === "import") {
         mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 8, y: 42 } };
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
-      return null;
+      return { kind: "noop" };
     };
     vi.stubGlobal(
       "fetch",
@@ -808,7 +803,7 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
         description,
         footprint: footprintOption,
         renderText: (rect) => textFor(rect),
-        onPerform: () => "whole",
+        onPerform: () => ({ kind: "applied", affected: "whole" }),
       });
       validationSessions.push(session);
       return session;

@@ -150,7 +150,10 @@ describe("App stroke select (spec 0028)", () => {
       const fake = new FakeSession({
         description: testCase.description,
         owners: ownersAtOrigin(),
-        onPerform: (command) => (command.kind === "setStroke" ? command.id : null),
+        onPerform: (command) =>
+          command.kind === "setStroke"
+            ? { kind: "applied", affected: command.id }
+            : { kind: "noop" },
       });
       const rendered = render(<App openSession={() => fake} />);
       clickCell(0, 0);
@@ -184,7 +187,8 @@ describe("App stroke select (spec 0028)", () => {
     const fake = new FakeSession({
       description,
       owners: ownersAtOrigin(),
-      onPerform: (command) => (command.kind === "setStroke" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "setStroke" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
@@ -248,7 +252,7 @@ describe("App stroke select (spec 0028)", () => {
       description,
       owners: ownersAtOrigin(),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
-      onPerform: () => null,
+      onPerform: () => ({ kind: "noop" }),
     });
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
@@ -352,5 +356,30 @@ describe("App stroke select (spec 0028)", () => {
     render(<App openSession={openSampleSession} />);
     expect(screen.queryByText("Coming Next")).toBeNull();
     expect(screen.queryByRole("button", { name: /Change stroke/i })).toBeNull();
+  });
+
+  it("0041-A5: an invalid setStroke surfaces result.reason and snaps the controlled select back", () => {
+    const description: Description = {
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    const fake = new FakeSession({
+      description,
+      owners: ownersAtOrigin(),
+      renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
+      onPerform: () => ({ kind: "invalid", reason: "stroke not allowed on shape 1" }),
+    });
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+    const select = strokeSelect();
+    const rendersBefore = fake.renderCalls.length;
+
+    fireEvent.change(select, { target: { value: "heavy" } });
+
+    expect(screen.getByRole("alert").textContent).toContain("stroke not allowed on shape 1");
+    expect(select.value).toBe("light");
+    expect(fake.renderCalls.length).toBe(rendersBefore);
   });
 });

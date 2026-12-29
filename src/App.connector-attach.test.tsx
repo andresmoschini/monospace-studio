@@ -1,12 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
-import type {
-  Command,
-  Description,
-  DescriptionConnectorShape,
-  OpenSession,
-} from "./session/diagram-session.ts";
+import type { Command, Description, OpenSession } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
@@ -359,7 +354,7 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(screen.getAllByText("Attached · shape 1")).toHaveLength(2);
   });
 
-  it("0038-A3: Change target moves an attached endpoint to a different box or line via detach+hang preserving anchor and ignores current target, connector, and empty cells", async () => {
+  it("0038-A3 0041-A7: Change target moves an attached endpoint to a different box or line via a single relaxed hang preserving anchor and ignores current target, connector, and empty cells", async () => {
     const performSpy = vi.spyOn(
       (await import("monospace-wasm")).MonospaceSession.prototype,
       "perform",
@@ -403,10 +398,10 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(performSpy).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toBeTruthy();
 
-    // Retarget From from box 1 to line 4; current anchor ("right") is preserved.
+    // Retarget From from box 1 to line 4 in one relaxed hang; current anchor ("right") is preserved.
     selectShape(4, description);
-    expect(performSpy).toHaveBeenNthCalledWith(1, { kind: "detachEndpoint", id: 3, end: "from" });
-    expect(performSpy).toHaveBeenNthCalledWith(2, {
+    expect(performSpy).toHaveBeenCalledTimes(1);
+    expect(performSpy).toHaveBeenCalledWith({
       kind: "hang",
       id: 3,
       end: "from",
@@ -417,18 +412,14 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
     expect(screen.getByText("Attached · shape 4")).toBeTruthy();
 
-    // Two Undo steps revert hang then detachEndpoint; two Redo steps restore shape 4.
-    fireEvent.click(namedButton("Undo"));
-    expect(screen.getByText(/Free point \(/)).toBeTruthy();
+    // One atomic Undo restores shape 1; one atomic Redo restores shape 4.
     fireEvent.click(namedButton("Undo"));
     expect(screen.getByText("Attached · shape 1")).toBeTruthy();
-    fireEvent.click(namedButton("Redo"));
-    expect(screen.getByText(/Free point \(/)).toBeTruthy();
     fireEvent.click(namedButton("Redo"));
     expect(screen.getByText("Attached · shape 4")).toBeTruthy();
   });
 
-  it("0038-A4: Change target rolls back on hang null or throw without clearing telemetry badge or #d= hash", async () => {
+  it("0038-A4 0041-A7: Change target leaves diagram, history, telemetry badge, and #d= hash untouched on hang noop, invalid, or throw", async () => {
     const owners = (window: { width: number; height: number }): (number | null)[][] =>
       Array.from({ length: window.height }, (_, row) =>
         Array.from({ length: window.width }, (_, column) => {
@@ -439,50 +430,23 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
         }),
       );
 
-    function createRetargetFake(hangBehavior: "null" | "throw") {
-      let current: Description = structuredClone(BOX_LINE_AND_CONNECTOR);
-      const past: Description[] = [];
-      const future: Description[] = [];
+    function createRetargetFake(hangBehavior: "noop" | "invalid" | "throw") {
       return new FakeSession({
         description: BOX_LINE_AND_CONNECTOR,
         owners,
-        onDescribe: () => structuredClone(current),
-        canUndo: () => past.length > 0,
-        canRedo: () => future.length > 0,
+        canUndo: false,
+        canRedo: false,
         onPerform: (command: Command) => {
-          if (command.kind === "detachEndpoint" && command.id === 3) {
-            const connector = current.shapes.find(
-              (shape): shape is DescriptionConnectorShape =>
-                shape.kind === "connector" && shape.id === 3,
-            );
-            if (connector === undefined) {
-              return null;
-            }
-            past.push(structuredClone(current));
-            future.length = 0;
-            connector[command.end] = {
-              at: { kind: "point", x: 4, y: 1 },
-              leaving: "right",
-              terminal: connector[command.end].terminal,
-            };
-            return 3;
-          }
           if (command.kind === "hang") {
             if (hangBehavior === "throw") {
               throw new Error("retarget hang failed");
             }
-            return null;
+            if (hangBehavior === "invalid") {
+              return { kind: "invalid", reason: "retarget target invalid" };
+            }
+            return { kind: "noop" };
           }
-          return null;
-        },
-        onUndo: () => {
-          const previous = past.pop();
-          if (previous === undefined) {
-            return null;
-          }
-          future.push(structuredClone(current));
-          current = previous;
-          return 3;
+          return { kind: "noop" };
         },
       });
     }
@@ -506,39 +470,56 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
       ),
     );
 
-    const hashOnlyFake = createRetargetFake("null");
-    window.history.replaceState(null, "", "#d=keep-null");
+    const hashOnlyFake = createRetargetFake("noop");
     const first = render(<App openSession={() => hashOnlyFake} />);
     await flushStartup();
+    window.history.replaceState(null, "", "#d=keep-null");
     clickCell(0, 10);
     fireEvent.click(namedButton("Change From target"));
     clickCell(0, 5);
     expect(hashOnlyFake.commands).toEqual([
-      { kind: "detachEndpoint", id: 3, end: "from" },
       { kind: "hang", id: 3, end: "from", target: 2, anchor: "right" },
     ]);
-    expect(hashOnlyFake.undoCalls).toBe(1);
+    expect(hashOnlyFake.undoCalls).toBe(0);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("Attached · shape 1")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-null");
     expect(namedButton("Undo").disabled).toBe(true);
-    expect(namedButton("Redo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
     first.unmount();
+    window.history.replaceState(null, "", "/");
 
-    const throwFake = createRetargetFake("throw");
-    window.history.replaceState(null, "", "#d=keep-throw");
-    const second = render(<App openSession={() => throwFake} />);
+    const invalidFake = createRetargetFake("invalid");
+    const middle = render(<App openSession={() => invalidFake} />);
     await flushStartup();
+    window.history.replaceState(null, "", "#d=keep-invalid");
     clickCell(0, 10);
     fireEvent.click(namedButton("Change From target"));
     clickCell(0, 5);
-    expect(throwFake.undoCalls).toBe(1);
+    expect(invalidFake.undoCalls).toBe(0);
+    expect(screen.getByRole("alert").textContent).toContain("retarget target invalid");
+    expect(screen.getByText("Attached · shape 1")).toBeTruthy();
+    expect(window.location.hash).toBe("#d=keep-invalid");
+    expect(namedButton("Undo").disabled).toBe(true);
+    expect(namedButton("Redo").disabled).toBe(true);
+    middle.unmount();
+    window.history.replaceState(null, "", "/");
+
+    const throwFake = createRetargetFake("throw");
+    const second = render(<App openSession={() => throwFake} />);
+    await flushStartup();
+    window.history.replaceState(null, "", "#d=keep-throw");
+    clickCell(0, 10);
+    fireEvent.click(namedButton("Change From target"));
+    clickCell(0, 5);
+    expect(throwFake.undoCalls).toBe(0);
     expect(screen.getByRole("alert").textContent).toContain("retarget hang failed");
     expect(screen.getByText("Attached · shape 1")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-throw");
     expect(namedButton("Undo").disabled).toBe(true);
-    expect(namedButton("Redo").disabled).toBe(false);
+    expect(namedButton("Redo").disabled).toBe(true);
     second.unmount();
+    window.history.replaceState(null, "", "/");
 
     // Verify telemetry badge and #d= hash survive both null and throwing hang on a real wasm session.
     let hangMode: "null" | "throw" = "null";
@@ -548,6 +529,7 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
       return {
         footprint: () => inner.footprint(),
         render: (window) => inner.render(window),
+        geometry: () => inner.geometry(),
         describe: () => inner.describe(),
         serialize: () => inner.serialize(),
         perform: (command) => {
@@ -556,10 +538,11 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
             if (hangMode === "throw") {
               throw new Error("wasm hang exploded");
             }
-            return null;
+            return { kind: "noop" };
           }
           return inner.perform(command);
         },
+        preview: (command, window) => inner.preview(command, window),
         undo: () => inner.undo(),
         redo: () => inner.redo(),
         canUndo: () => inner.canUndo(),

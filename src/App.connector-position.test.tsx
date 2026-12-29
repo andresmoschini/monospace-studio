@@ -89,12 +89,14 @@ function wrapWithSpy(base: OpenSession) {
     return {
       footprint: () => inner.footprint(),
       render: (window) => inner.render(window),
+      geometry: () => inner.geometry(),
       describe: () => inner.describe(),
       serialize: () => inner.serialize(),
       perform: (command) => {
         commands.push(command);
         return inner.perform(command);
       },
+      preview: (command, window) => inner.preview(command, window),
       undo: () => inner.undo(),
       redo: () => inner.redo(),
       canUndo: () => inner.canUndo(),
@@ -266,7 +268,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       description: FREE_CONNECTOR_DESCRIPTION,
       owners: [[1]],
       renderText: () => "X\n",
-      onPerform: () => null,
+      onPerform: () => ({ kind: "noop" }),
       canUndo: false,
       canRedo: false,
     });
@@ -315,12 +317,13 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       return {
         footprint: () => inner.footprint(),
         render: (window) => inner.render(window),
+        geometry: () => inner.geometry(),
         describe: () => inner.describe(),
         serialize: () => inner.serialize(),
         perform: (command) => {
           if (command.kind === "moveEndpoint") {
             if (mode === "null") {
-              return null;
+              return { kind: "noop" };
             }
             if (mode === "throw") {
               throw new Error("wasm moveEndpoint exploded");
@@ -328,6 +331,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
           }
           return inner.perform(command);
         },
+        preview: (command, window) => inner.preview(command, window),
         undo: () => inner.undo(),
         redo: () => inner.redo(),
         canUndo: () => inner.canUndo(),
@@ -607,12 +611,13 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       return {
         footprint: () => inner.footprint(),
         render: (window) => inner.render(window),
+        geometry: () => inner.geometry(),
         describe: () => inner.describe(),
         serialize: () => inner.serialize(),
         perform: (command) => {
           if (command.kind === "resetEndpoint") {
             if (mode === "null") {
-              return null;
+              return { kind: "noop" };
             }
             if (mode === "throw") {
               throw new Error("wasm resetEndpoint exploded");
@@ -620,6 +625,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
           }
           return inner.perform(command);
         },
+        preview: (command, window) => inner.preview(command, window),
         undo: () => inner.undo(),
         redo: () => inner.redo(),
         canUndo: () => inner.canUndo(),

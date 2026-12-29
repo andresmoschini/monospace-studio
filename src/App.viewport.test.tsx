@@ -93,7 +93,9 @@ const openFakeSession: OpenSession = () => {
       }
     },
     onPerform: (command) =>
-      command.kind === "clear" || command.kind === "import" ? "whole" : null,
+      command.kind === "clear" || command.kind === "import" || command.kind === "batch"
+        ? { kind: "applied", affected: "whole" }
+        : { kind: "noop" },
   });
   mock.state.records.push(session);
   return session;
@@ -709,7 +711,7 @@ describe("App viewport window", () => {
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(mock.state.records).toHaveLength(2);
     expect(initialSession.freed).toBe(false);
-    expect(initialSession.commands.map((command) => command.kind)).toEqual(["clear", "import"]);
+    expect(initialSession.commands.map((command) => command.kind)).toEqual(["batch"]);
     expect(initialSession.renderRects[initialSession.renderRects.length - 1]).toEqual({
       x: 5,
       y: 3,
