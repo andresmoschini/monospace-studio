@@ -387,9 +387,6 @@ export function finishPointerInteraction(state: PointerState): PointerFinishResu
 
 // 0043-A8: cancels an active interaction without committing anything.
 export function cancelPointerInteraction(state: PointerState): PointerCancelResult {
-  if (state.kind === "idle") {
-    return { state, release: false };
-  }
   return { state: IDLE_POINTER_STATE, release: isDraggingPointer(state) };
 }
 
