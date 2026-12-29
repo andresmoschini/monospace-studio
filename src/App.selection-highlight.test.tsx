@@ -367,7 +367,7 @@ describe("App selection highlight (spec 0016)", () => {
       ]),
       renderText: (window) => "AB".padEnd(window.width, " "),
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import"
+        command.kind === "clear" || command.kind === "import" || command.kind === "batch"
           ? { kind: "applied", affected: "whole" }
           : { kind: "noop" },
     });

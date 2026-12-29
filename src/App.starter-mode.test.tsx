@@ -83,6 +83,16 @@ function createMutableSession(initialDescription: Description): FakeSession {
         currentDescription = command.diagram;
         return { kind: "applied", affected: "whole" };
       }
+      if (command.kind === "batch") {
+        for (const step of command.commands) {
+          if (step.kind === "clear") {
+            currentDescription = { next_id: 1, shapes: [] };
+          } else if (step.kind === "import") {
+            currentDescription = step.diagram;
+          }
+        }
+        return { kind: "applied", affected: "whole" };
+      }
       return { kind: "noop" };
     },
   });

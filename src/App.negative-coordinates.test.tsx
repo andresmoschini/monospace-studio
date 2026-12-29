@@ -67,7 +67,7 @@ function performHandler(command: { kind: string }): PerformResult {
   if (mock.state.onPerform !== null) {
     return mock.state.onPerform(command);
   }
-  return command.kind === "clear" || command.kind === "import"
+  return command.kind === "clear" || command.kind === "import" || command.kind === "batch"
     ? { kind: "applied", affected: "whole" }
     : { kind: "noop" };
 }
@@ -559,11 +559,7 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 50, y: 20 } };
     const candidateFootprint: Footprint = { min: { x: 500, y: 500 }, max: { x: 519, y: 502 } };
     mock.state.onPerform = (command) => {
-      if (command.kind === "clear") {
-        mock.state.footprint = null;
-        return { kind: "applied", affected: "whole" };
-      }
-      if (command.kind === "import") {
+      if (command.kind === "batch") {
         mock.state.footprint = candidateFootprint;
         return { kind: "applied", affected: "whole" };
       }
@@ -618,11 +614,7 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
   it("0031-A1: a footprint with at least one visible column and two rows does not scroll; one visible row does", async () => {
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
     mock.state.onPerform = (command) => {
-      if (command.kind === "clear") {
-        mock.state.footprint = null;
-        return { kind: "applied", affected: "whole" };
-      }
-      if (command.kind === "import") {
+      if (command.kind === "batch") {
         mock.state.footprint = { min: { x: 4, y: 3 }, max: { x: 8, y: 60 } };
         return { kind: "applied", affected: "whole" };
       }
@@ -653,11 +645,7 @@ describe("App negative coordinate scrolling (spec 0030)", () => {
 
     mock.state.footprint = { min: { x: 0, y: 0 }, max: { x: 199, y: 99 } };
     mock.state.onPerform = (command) => {
-      if (command.kind === "clear") {
-        mock.state.footprint = null;
-        return { kind: "applied", affected: "whole" };
-      }
-      if (command.kind === "import") {
+      if (command.kind === "batch") {
         mock.state.footprint = { min: { x: 4, y: 27 }, max: { x: 8, y: 35 } };
         return { kind: "applied", affected: "whole" };
       }

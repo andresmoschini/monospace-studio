@@ -17,44 +17,19 @@ export function importCandidate(
   }
 }
 
-// Replaces the active session's picture as two recorded steps: clear, then import (migrated to
-// atomic `batch([clear, import])` in the subsequent commit). On an already-empty canvas the clear
-// answers `noop` and only the import is recorded. If the import returns `invalid` or throws after
-// `clear` applied, the clear is undone; the candidate session is freed exactly once either way.
+// Replaces the active session's picture as one atomic batch (`clear` then `import`), recording a
+// single Undo/Redo step. If `batch` returns `invalid` or throws, monospace-wasm leaves the prior
+// diagram and history untouched. The candidate session is freed exactly once on every path.
 export function replaceWithCandidate(
   session: DiagramSession,
   candidate: DiagramSession,
 ): CandidateStepResult {
-  let cleared: PerformResult;
   try {
-    cleared = session.perform({ kind: "clear" });
-  } catch (error) {
+    return session.perform({
+      kind: "batch",
+      commands: [{ kind: "clear" }, { kind: "import", diagram: candidate.describe() }],
+    });
+  } finally {
     freeDiagramSession(candidate);
-    throw error;
-  }
-  if (cleared.kind === "invalid") {
-    freeDiagramSession(candidate);
-    return cleared;
-  }
-  try {
-    const imported = importCandidate(session, candidate);
-    if (imported.kind === "invalid") {
-      if (cleared.kind === "applied") {
-        session.undo();
-      }
-      return imported;
-    }
-    if (imported.kind === "noop" && cleared.kind === "applied") {
-      return cleared;
-    }
-    return imported;
-  } catch (error) {
-    // Only a recorded clear is rolled back; an already-empty canvas answered `noop` and recorded
-    // no step, so undoing would revert an earlier history entry. A throwing rollback propagates
-    // its own error instead of `error`.
-    if (cleared.kind === "applied") {
-      session.undo();
-    }
-    throw error;
   }
 }

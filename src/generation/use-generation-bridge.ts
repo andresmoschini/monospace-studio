@@ -164,9 +164,9 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     [currentOriginForAutoScroll, windowSizeForFootprint],
   );
 
-  // Spec 0013: a validated candidate mutates the live session as undoable steps
-  // (clear then import), keeping the render window origin and scroll position;
-  // spec 0031 auto-scrolls to the minimal target when triggered.
+  // Spec 0013 / 0041: a validated candidate mutates the live session as one atomic
+  // step (`batch([clear, import])` or `import`), keeping the render window origin
+  // and scroll position; spec 0031 auto-scrolls to the minimal target when triggered.
   // With no active session it is adopted through the replacement path instead.
   const applyCandidate = useCallback(
     (candidate: DiagramSession, candidateOptions: { mode: GenerationMode }): boolean => {
@@ -204,9 +204,8 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
             ? importCandidate(session, candidate)
             : replaceWithCandidate(session, candidate);
       } catch (error) {
-        // In replace mode the rollback already undid the clear; in keep mode
-        // no clear ran. Render whatever the session holds now and show the
-        // error as an alert.
+        // Atomic batch (replace/modify) and import (add) leave the prior diagram
+        // untouched on failure; render whatever the session holds now and alert.
         renderCurrentWindow(session, { source: "session", resetOrigin: false });
         applyOutcome({ ...getOutcome(), error: String(error) });
         return false;

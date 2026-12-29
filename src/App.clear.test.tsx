@@ -242,7 +242,7 @@ describe("App clear canvas (spec 0012)", () => {
         }
         return { kind: "applied", affected: "whole" } as const;
       }
-      if (command.kind === "import") {
+      if (command.kind === "import" || command.kind === "batch") {
         return { kind: "applied", affected: "whole" } as const;
       }
       return { kind: "noop" } as const;
@@ -368,7 +368,9 @@ describe("App clear canvas (spec 0012)", () => {
       canUndo: true,
       canRedo: false,
       onPerform: (command) =>
-        command.kind === "import" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
+        command.kind === "import" || command.kind === "batch"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({
       description: {

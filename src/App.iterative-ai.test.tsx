@@ -182,15 +182,13 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect(active.commands).toEqual([{ kind: "import", diagram: CANDIDATE_DESCRIPTION }]);
   });
 
-  it("0023-A2: Modify sends currentDiagram on initial and repair, omits occupied, and applies clear + import", async () => {
+  it("0023-A2 0041-A6: Modify sends currentDiagram on initial and repair, omits occupied, and applies atomic batch([clear, import])", async () => {
     const active = new FakeSession({
       description: ACTIVE_DESCRIPTION,
       footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 120 } },
       owners: ownersWith([[0, 0, 1]]),
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import"
-          ? { kind: "applied", affected: "whole" }
-          : { kind: "noop" },
+        command.kind === "batch" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active, candidate];
@@ -234,8 +232,10 @@ describe("App iterative AI editing (spec 0023)", () => {
     }
     expect(requestBodies[1]?.repair).toBeTruthy();
     expect(active.commands).toEqual([
-      { kind: "clear" },
-      { kind: "import", diagram: CANDIDATE_DESCRIPTION },
+      {
+        kind: "batch",
+        commands: [{ kind: "clear" }, { kind: "import", diagram: CANDIDATE_DESCRIPTION }],
+      },
     ]);
     expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
     expect(active.renderCalls.length).toBeGreaterThan(rendersBefore);
@@ -245,15 +245,12 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
   });
 
-  it("0023-A2: Modify rolls back the clear when import throws", async () => {
+  it("0023-A2 0041-A6: Modify leaves prior diagram untouched when atomic batch throws", async () => {
     const active = new FakeSession({
       description: ACTIVE_DESCRIPTION,
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
       onPerform: (command) => {
-        if (command.kind === "clear") {
-          return { kind: "applied", affected: "whole" };
-        }
-        if (command.kind === "import") {
+        if (command.kind === "batch") {
           throw new Error("import refused for test");
         }
         return { kind: "noop" };
@@ -267,7 +264,7 @@ describe("App iterative AI editing (spec 0023)", () => {
     submitPrompt(container, "rename Old to New");
 
     expect((await screen.findByRole("alert")).textContent).toContain("import refused for test");
-    expect(active.undoCalls).toBe(1);
+    expect(active.undoCalls).toBe(0);
     expect(candidate.freeCount).toBe(1);
   });
 
@@ -332,9 +329,7 @@ describe("App iterative AI editing (spec 0023)", () => {
     const replaceActive = new FakeSession({
       description: ACTIVE_DESCRIPTION,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import"
-          ? { kind: "applied", affected: "whole" }
-          : { kind: "noop" },
+        command.kind === "batch" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const replaceCandidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const replaceQueue: FakeSession[] = [replaceActive, replaceCandidate];
@@ -348,8 +343,10 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect("occupied" in (replaceBody ?? {})).toBe(false);
     expect("currentDiagram" in (replaceBody ?? {})).toBe(false);
     expect(replaceActive.commands).toEqual([
-      { kind: "clear" },
-      { kind: "import", diagram: CANDIDATE_DESCRIPTION },
+      {
+        kind: "batch",
+        commands: [{ kind: "clear" }, { kind: "import", diagram: CANDIDATE_DESCRIPTION }],
+      },
     ]);
   });
 });

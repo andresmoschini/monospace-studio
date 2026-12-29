@@ -284,7 +284,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(disabled("Redo")).toBe(true);
   });
 
-  it("0014-A7: with Modify selected, generation still clears then imports", async () => {
+  it("0014-A7 0041-A6: with Modify selected, generation performs atomic batch([clear, import]) with one Undo", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const keepBox = JSON.stringify({ next_id: 2, shapes: [boxJson(1, 20, "Right")] });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(keepBox)));
@@ -300,18 +300,18 @@ describe("App keep current drawing (spec 0014)", () => {
     submitPrompt(container, "a right box");
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
-    const commands = performSpy.mock.calls
-      .map(([command]) => command as { kind: string })
-      .filter((command) => command.kind === "clear" || command.kind === "import");
-    expect(commands.map((command) => command.kind)).toEqual(["clear", "import"]);
+    const batchCommands = performSpy.mock.calls
+      .map(([command]) => command)
+      .filter((command) => command.kind === "batch");
+    expect(batchCommands).toHaveLength(1);
+    expect(
+      batchCommands[0]?.kind === "batch" && batchCommands[0].commands.map((c) => c.kind),
+    ).toEqual(["clear", "import"]);
     expect(pictureText()).toContain("Right");
     expect(pictureText()).not.toContain("Left");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(pictureText()).not.toContain("Right");
-    expect(pictureText()).not.toContain("Left");
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(pictureText()).toContain("Left");
+    expect(pictureText()).not.toContain("Right");
   });
 });

@@ -131,13 +131,13 @@ function openJsonFile(contents: string): void {
 }
 
 describe("App undoable generation (spec 0013)", () => {
-  it("0013-A1: a generation on a non-empty canvas performs clear then import on the live session", async () => {
+  it("0013-A1 0041-A6: a generation on a non-empty canvas performs atomic batch([clear, import]) on the live session", async () => {
     let label = "Hello";
     const active = new FakeSession({
       description: TWO_BOXES,
       renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
       onPerform: (command) => {
-        if (command.kind === "clear" || command.kind === "import") {
+        if (command.kind === "batch") {
           label = "Login";
           return { kind: "applied", affected: "whole" };
         }
@@ -155,8 +155,10 @@ describe("App undoable generation (spec 0013)", () => {
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(active.commands).toEqual([
-      { kind: "clear" },
-      { kind: "import", diagram: CANDIDATE_DESCRIPTION },
+      {
+        kind: "batch",
+        commands: [{ kind: "clear" }, { kind: "import", diagram: CANDIDATE_DESCRIPTION }],
+      },
     ]);
     expect(active.freed).toBe(false);
     expect(candidate.freeCount).toBe(1);
@@ -164,7 +166,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(pictureText()).not.toContain("Hello");
   });
 
-  it("0013-A2: one Undo empties the canvas and a second restores the previous picture; Redo walks forward", async () => {
+  it("0013-A2 0041-A6: one Undo restores the previous picture atomically and one Redo reapplies it", async () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(boxCandidate("Login")));
     vi.stubGlobal("fetch", fetchFn);
     const { container } = render(<App openSession={openSampleSession} />);
@@ -177,15 +179,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(pictureText()).not.toContain("Hello");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(pictureText()).not.toContain("Login");
-    expect(pictureText()).not.toContain("Hello");
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(pictureText()).toBe(original);
-
-    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
-    expect(pictureText()).not.toContain("Login");
-    expect(pictureText()).not.toContain("Hello");
 
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(pictureText()).toContain("Login");
@@ -216,9 +210,7 @@ describe("App undoable generation (spec 0013)", () => {
     const active = new FakeSession({
       description: TWO_BOXES,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import"
-          ? { kind: "applied", affected: "whole" }
-          : { kind: "noop" },
+        command.kind === "batch" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active];
@@ -239,11 +231,16 @@ describe("App undoable generation (spec 0013)", () => {
     queue.push(candidate);
     submitPrompt(container, "a login box");
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
-    expect(active.commands.map((command) => command.kind)).toEqual(["clear", "import"]);
+    expect(active.commands).toEqual([
+      {
+        kind: "batch",
+        commands: [{ kind: "clear" }, { kind: "import", diagram: CANDIDATE_DESCRIPTION }],
+      },
+    ]);
     expect(candidate.freeCount).toBe(1);
   });
 
-  it("0013-A5: Undo and Redo availability follows canUndo/canRedo through a generation", async () => {
+  it("0013-A5 0041-A6: Undo and Redo availability follows canUndo/canRedo through one atomic generation step", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(boxCandidate("Login"))));
     const { container } = render(<App openSession={openSampleSession} />);
     expect(disabled("Undo")).toBe(true);
@@ -255,15 +252,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(disabled("Redo")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(disabled("Undo")).toBe(false);
-    expect(disabled("Redo")).toBe(false);
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(disabled("Undo")).toBe(true);
-    expect(disabled("Redo")).toBe(false);
-
-    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
-    expect(disabled("Undo")).toBe(false);
     expect(disabled("Redo")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
@@ -327,7 +316,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(screen.getByTestId("generation-telemetry").textContent).toContain("model-a");
   });
 
-  it("0013-A7: a throwing clear alerts and leaves picture, selection, availability and badge unchanged", async () => {
+  it("0013-A7: a throwing batch alerts and leaves picture, selection, availability and badge unchanged", async () => {
     const active = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
@@ -335,8 +324,8 @@ describe("App undoable generation (spec 0013)", () => {
       canUndo: true,
       canRedo: false,
       onPerform: (command) => {
-        if (command.kind === "clear") {
-          throw new Error("clear failed for test");
+        if (command.kind === "batch") {
+          throw new Error("batch failed for test");
         }
         return { kind: "noop" };
       },
@@ -352,7 +341,7 @@ describe("App undoable generation (spec 0013)", () => {
 
     submitPrompt(container, "a login box");
 
-    expect((await screen.findByRole("alert")).textContent).toContain("clear failed for test");
+    expect((await screen.findByRole("alert")).textContent).toContain("batch failed for test");
     expect(pictureText()).toBe(before);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(disabled("Undo")).toBe(false);
@@ -361,26 +350,18 @@ describe("App undoable generation (spec 0013)", () => {
     expect(candidate.freeCount).toBe(1);
   });
 
-  it("0013-A8: when import throws after clear, the app undoes, restores the picture, alerts and frees the candidate", async () => {
-    let label = "before generation";
+  it("0013-A8 0041-A6: when atomic batch returns invalid, the prior picture stays intact without manual undo, alerts, and frees the candidate", async () => {
     const active = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
-      renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
+      renderText: (window) => `${"before generation".padEnd(window.width, " ")}\n`,
       canUndo: true,
       canRedo: false,
       onPerform: (command) => {
-        if (command.kind === "clear") {
-          return { kind: "applied", affected: "whole" };
-        }
-        if (command.kind === "import") {
-          throw new Error("import refused for test");
+        if (command.kind === "batch") {
+          return { kind: "invalid", reason: "import refused for test" };
         }
         return { kind: "noop" };
-      },
-      onUndo: () => {
-        label = "restored";
-        return "whole";
       },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
@@ -394,8 +375,8 @@ describe("App undoable generation (spec 0013)", () => {
     submitPrompt(container, "a login box");
 
     expect((await screen.findByRole("alert")).textContent).toContain("import refused for test");
-    expect(active.undoCalls).toBe(1);
-    expect(pictureText()).toContain("restored");
+    expect(active.undoCalls).toBe(0);
+    expect(pictureText()).toContain("before generation");
     expect(selectedText()).toBe("Selected shape: 1");
     expect(candidate.freeCount).toBe(1);
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();

@@ -458,6 +458,16 @@ describe("App basic manual creation (spec 0025)", () => {
           shapes = command.diagram.shapes;
           return { kind: "applied", affected: "whole" };
         }
+        if (command.kind === "batch") {
+          for (const step of command.commands) {
+            if (step.kind === "clear") {
+              shapes = [];
+            } else if (step.kind === "import") {
+              shapes = step.diagram.shapes;
+            }
+          }
+          return { kind: "applied", affected: "whole" };
+        }
         return { kind: "noop" };
       },
     });

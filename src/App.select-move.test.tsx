@@ -340,7 +340,7 @@ describe("App selection and editing (spec 0008)", () => {
       renderText: (window) => `${label.padEnd(window.width, " ")}\n`,
       canRedo: () => redoAvailable,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import"
+        command.kind === "clear" || command.kind === "import" || command.kind === "batch"
           ? { kind: "applied", affected: "whole" }
           : { kind: "noop" },
       onRedo: () => {
