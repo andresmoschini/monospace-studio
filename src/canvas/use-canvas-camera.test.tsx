@@ -420,6 +420,42 @@ describe("useCanvasCamera", () => {
     expect(latest.camera.panY).toBe(8);
   });
 
+  it("0042-A5: ignores non-Space keys and repeated Space key presses while tracking Space+drag", () => {
+    let latest!: CanvasCamera;
+    const { getByTestId } = render(
+      <CameraHarness
+        onCamera={(cam) => {
+          latest = cam;
+        }}
+        measureMetrics={deterministicMetrics}
+      />,
+    );
+    const viewport = getByTestId("viewport");
+
+    // A non-Space keydown neither activates Space mode nor has its default prevented.
+    expect(fireEvent.keyDown(viewport, { code: "KeyA", key: "a" })).toBe(true);
+    expect(latest.isSpacePressed).toBe(false);
+
+    // Space activates the mode and prevents default; a repeated Space keydown stays pressed.
+    expect(fireEvent.keyDown(viewport, { code: "Space", key: " " })).toBe(false);
+    expect(latest.isSpacePressed).toBe(true);
+    expect(fireEvent.keyDown(viewport, { code: "Space", key: " ", repeat: true })).toBe(false);
+    expect(latest.isSpacePressed).toBe(true);
+
+    // Releasing a different key keeps Space mode; releasing Space clears it.
+    fireEvent.keyUp(viewport, { code: "KeyA", key: "a" });
+    expect(latest.isSpacePressed).toBe(true);
+    fireEvent.keyUp(viewport, { code: "Space", key: " " });
+    expect(latest.isSpacePressed).toBe(false);
+
+    // Releasing Space or blurring while not pressed is a no-op.
+    fireEvent.keyUp(viewport, { code: "Space", key: " " });
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expect(latest.isSpacePressed).toBe(false);
+  });
+
   it("exposes centerOnFootprint, ensureBoundsVisible, and applyAiCamera actions", () => {
     let latest!: CanvasCamera;
     render(
