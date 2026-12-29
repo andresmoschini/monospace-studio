@@ -1,7 +1,7 @@
 ---
 id: 0044
 title: Direct pointer manipulation of connector terminals and free connectors
-status: draft
+status: implemented
 ---
 
 # 0044 — Direct pointer manipulation of connector terminals and free connectors
