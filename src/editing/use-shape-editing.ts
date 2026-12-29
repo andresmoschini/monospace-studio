@@ -277,6 +277,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
       result = session.perform({ kind: "setStroke", id: selectedShapeId, stroke });
     } catch (error) {
       showSessionActionError(error);
+      snapBack();
       return;
     }
     if (result.kind === "invalid") {

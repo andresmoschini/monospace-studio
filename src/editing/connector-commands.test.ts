@@ -66,7 +66,7 @@ describe("connector command dispatcher (spec 0033 / 0041)", () => {
     expect(snapBack).toHaveBeenCalledTimes(1);
   });
 
-  it("0033-A5: thrown command error shows an alert without settling or snapping back", () => {
+  it("0033-A5 0041-A5: thrown command error shows an alert and snaps back without settling", () => {
     const fake = new FakeSession({
       onPerform: () => {
         throw new Error("terminal refused");
@@ -77,7 +77,7 @@ describe("connector command dispatcher (spec 0033 / 0041)", () => {
     expect(runConnectorCommand(runtime, { kind: "invertTerminals", id: 4 })).toBe(false);
     expect(showError).toHaveBeenCalledWith(new Error("terminal refused"));
     expect(settle).not.toHaveBeenCalled();
-    expect(snapBack).not.toHaveBeenCalled();
+    expect(snapBack).toHaveBeenCalledTimes(1);
   });
 
   it("0033-A5: disabled mutation gate runs no command and has no side effects", () => {
@@ -144,7 +144,7 @@ describe("connector command dispatcher (spec 0033 / 0041)", () => {
     expect(throwingFake.undoCalls).toBe(0);
     expect(throwingRuntime.showError).toHaveBeenCalledWith(new Error("hang failed"));
     expect(throwingRuntime.settle).not.toHaveBeenCalled();
-    expect(throwingRuntime.snapBack).not.toHaveBeenCalled();
+    expect(throwingRuntime.snapBack).toHaveBeenCalledTimes(1);
   });
 
   it("0041-A5: invalid runConnectorCommand surfaces reason and snaps back without settling", () => {

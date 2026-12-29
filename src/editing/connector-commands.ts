@@ -12,14 +12,15 @@ export interface ConnectorCommandRuntime {
     selection: "keep",
   ) => boolean;
   showError: (error: unknown) => void;
-  /** Forces a render after a noop/invalid result so controlled fields snap back to session values. */
+  /** Forces a render after a noop, invalid, or thrown result so controlled fields snap back to session values. */
   snapBack: () => void;
 }
 
 /**
  * Runs a single connector command through the spec 0029 gate and settlement tail. A `noop`
  * return is a silent no-op that snaps controlled fields back; `invalid` surfaces its reason and
- * snaps back; a throw shows the error and leaves session state, picture and history untouched.
+ * snaps back; a throw shows the error and snaps controlled fields back, leaving session state,
+ * picture and history untouched.
  */
 export function runConnectorCommand(runtime: ConnectorCommandRuntime, command: Command): boolean {
   if (!runtime.runUserMutation()) {
@@ -34,6 +35,7 @@ export function runConnectorCommand(runtime: ConnectorCommandRuntime, command: C
     result = session.perform(command);
   } catch (error) {
     runtime.showError(error);
+    runtime.snapBack();
     return false;
   }
   if (result.kind === "invalid") {
