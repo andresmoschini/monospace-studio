@@ -10,10 +10,10 @@ function refObject<T extends HTMLElement>(): RefObject<T | null> {
 }
 
 interface RenderViewportOptions {
-  pictureText?: string;
+  pictureText?: string | null;
   owners?: (number | null)[][];
   selectedShapeId?: number | null;
-  renderedWindow?: WindowRect;
+  renderedWindow?: WindowRect | null;
   offsetPx?: { x: number; y: number };
   panX?: number;
   panY?: number;
@@ -27,10 +27,15 @@ function viewportElement(
   onCellPress: (cell: { row: number; column: number }) => void,
   options: RenderViewportOptions = {},
 ) {
-  const renderedWindow = options.renderedWindow ?? { x: 10, y: 20, width: 5, height: 4 };
+  const renderedWindow =
+    options.renderedWindow !== undefined
+      ? options.renderedWindow
+      : { x: 10, y: 20, width: 5, height: 4 };
   const offsetPx = options.offsetPx ?? { x: 0, y: 0 };
-  const panX = options.panX ?? offsetPx.x - renderedWindow.x * 10;
-  const panY = options.panY ?? offsetPx.y - renderedWindow.y * 20;
+  const originX = renderedWindow?.x ?? 0;
+  const originY = renderedWindow?.y ?? 0;
+  const panX = options.panX ?? offsetPx.x - originX * 10;
+  const panY = options.panY ?? offsetPx.y - originY * 20;
   const stageRef = refObject<HTMLDivElement>();
 
   const projectClientPoint = (clientX: number, clientY: number): Pos | null => {
@@ -55,12 +60,12 @@ function viewportElement(
       canvasStyle={{ "--zoom": "1" } as CSSProperties}
       gridBackgroundStyle={{ backgroundSize: "10px 20px", backgroundPosition: "0px 0px" }}
       error={null}
-      pictureText={options.pictureText ?? "diagram"}
+      pictureText={options.pictureText !== undefined ? options.pictureText : "diagram"}
       owners={options.owners ?? []}
       selectedShapeId={options.selectedShapeId ?? null}
       renderedWindow={renderedWindow}
-      originX={renderedWindow.x}
-      originY={renderedWindow.y}
+      originX={originX}
+      originY={originY}
       offsetPx={offsetPx}
       rulerWidth={64}
       columnRuler={{ labels: "10", ticks: "|...." }}
@@ -164,11 +169,21 @@ describe("CanvasViewport cell press and fixed-stage projection", () => {
     const stage = screen.getByTestId("diagram-stage");
     expect(stage.classList.contains("has-grid")).toBe(true);
     expect(stage.style.backgroundSize).toBe("10px 20px");
+    const grid = container.querySelector(".canvas-grid");
+    expect(grid?.classList.contains("show-rulers")).toBe(true);
+    expect(grid?.classList.contains("hide-rulers")).toBe(false);
 
     rerender(viewportElement(vi.fn(), { showGrid: false, isPanning: true }));
     expect(main.classList.contains("is-panning")).toBe(true);
     expect(container.querySelector(".ruler-corner")).toBeNull();
     expect(stage.classList.contains("has-grid")).toBe(false);
+    expect(grid?.classList.contains("hide-rulers")).toBe(true);
+    expect(grid?.classList.contains("show-rulers")).toBe(false);
+
+    rerender(viewportElement(vi.fn(), { showGrid: true, pictureText: null, renderedWindow: null }));
+    expect(container.querySelector(".ruler-corner")).toBeNull();
+    expect(grid?.classList.contains("hide-rulers")).toBe(true);
+    expect(grid?.classList.contains("show-rulers")).toBe(false);
   });
 });
 
