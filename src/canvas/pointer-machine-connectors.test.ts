@@ -339,6 +339,25 @@ describe("pointer interaction state machine — connector terminals (spec 0044)"
     expect(dragBadgeForState(dragging.state)).toEqual({ text: "(+2, 0)", invalid: false });
   });
 
+  it("0044-A7 0044-A9: an invalid preview during a free connector body drag marks the badge invalid and commits nothing", () => {
+    const pending = started({
+      geometry: FREE_CONNECTOR_GEOMETRY,
+      cell: { x: 1, y: 0 },
+      ownerShapeId: 4,
+    });
+    const dragging = movePointerInteraction(pending, moveInput({ x: 3, y: 0 }));
+    const command = dragging.previewCommand;
+    if (command === null) {
+      throw new Error("expected a move command");
+    }
+    const invalid = applyPreviewToPointer(dragging.state, command, {
+      kind: "invalid",
+      reason: "blocked",
+    });
+    expect(dragBadgeForState(invalid)).toEqual({ text: "(+2, 0)", invalid: true });
+    expect(finishPointerInteraction(invalid).commit).toBeNull();
+  });
+
   it("0044-A8: cancelling a terminal drag returns to idle and releases capture", () => {
     const state = terminalStart({ x: 4, y: 1 });
     expect(cancelPointerInteraction(state)).toEqual({
