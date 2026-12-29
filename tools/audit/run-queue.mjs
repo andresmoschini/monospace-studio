@@ -12,6 +12,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { isEntryPoint } from "../lib/entry-point.mjs";
+import { cleanGitEnv } from "../lib/process.mjs";
 import {
   REPORT_FILE,
   atomicWriteJson,
@@ -206,6 +207,7 @@ export function readManifest(manifestPath) {
 function gitHeadSha(worktree) {
   return execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], {
     encoding: "utf8",
+    env: cleanGitEnv(),
   }).trim();
 }
 

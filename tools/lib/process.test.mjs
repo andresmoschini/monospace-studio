@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { capture, captureUntrimmed, runVisible } from "./process.mjs";
+import { capture, captureUntrimmed, cleanGitEnv, runVisible } from "./process.mjs";
 
 // Every spawn here runs from the workspace root, which is what the callers do; the value is only
 // there to prove the two agree. A program that prints it is enough to tell them apart.
@@ -128,4 +128,29 @@ test("the visible runner can run a step from another directory", async () => {
   } finally {
     fs.rmSync(elsewhere, { recursive: true, force: true });
   }
+});
+
+// Git hooks in linked worktrees export GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE and friends.
+// Scrubbing every `GIT_*` key (case-insensitively for Windows) ensures subprocesses targeting a
+// temporary repository resolve from `cwd` without losing unrelated environment variables.
+test("cleanGitEnv strips GIT_* variables case-insensitively without mutating input", () => {
+  const input = {
+    PATH: "/usr/bin",
+    HOME: "/home/dev",
+    MY_GIT_NOTE: "keep",
+    GIT_DIR: "/repo/.git/worktrees/wt",
+    GIT_INDEX_FILE: "/repo/.git/worktrees/wt/index",
+    GIT_WORK_TREE: "/repo-wt",
+    GIT_COMMON_DIR: "/repo/.git",
+    Git_Dir: "/mixed/case",
+  };
+
+  const cleaned = cleanGitEnv(input);
+
+  assert.deepEqual(cleaned, {
+    PATH: "/usr/bin",
+    HOME: "/home/dev",
+    MY_GIT_NOTE: "keep",
+  });
+  assert.equal(input.GIT_DIR, "/repo/.git/worktrees/wt");
 });

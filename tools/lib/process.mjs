@@ -10,6 +10,27 @@
 import { spawn } from "node:child_process";
 
 /**
+ * Copies `env` without any `GIT_*` variables so a `git` subprocess resolves its repository from
+ * `cwd` (or `-C`) rather than from an inherited `GIT_DIR`, `GIT_INDEX_FILE` or `GIT_WORK_TREE`.
+ *
+ * Matching case-insensitively covers Windows, where environment variable names are case-insensitive
+ * and keys such as `Git_Dir` carry the same meaning as `GIT_DIR`.
+ *
+ * @param {NodeJS.ProcessEnv} [env] Source environment (defaults to `process.env`).
+ * @returns {NodeJS.ProcessEnv} Copy of `env` with every `GIT_*` entry removed.
+ */
+export function cleanGitEnv(env = process.env) {
+  /** @type {NodeJS.ProcessEnv} */
+  const cleaned = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (!/^git_/iu.test(key)) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
+/**
  * Runs `program` with `args` from `cwd`, inheriting the child's stdio so its progress streams to the
  * operator as it happens. Used for the gate steps, which are worth watching live.
  *
@@ -21,7 +42,11 @@ import { spawn } from "node:child_process";
  */
 export function runVisible(root, program, args, cwd = root) {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { cwd, stdio: "inherit" });
+    const child = spawn(program, args, {
+      cwd,
+      stdio: "inherit",
+      env: program === "git" ? cleanGitEnv() : undefined,
+    });
 
     child.on("error", (error) => {
       process.stderr.write(`gate: could not run \`${program}\`: ${error.message}\n`);
@@ -57,7 +82,11 @@ export function capture(root, program, args) {
  */
 export function captureUntrimmed(root, program, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(program, args, {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: program === "git" ? cleanGitEnv() : undefined,
+    });
     /** @type {Buffer[]} */
     const out = [];
     /** @type {Buffer[]} */

@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { isEntryPoint } from "../lib/entry-point.mjs";
+import { cleanGitEnv } from "../lib/process.mjs";
 import {
   INVENTORY_HEADERS,
   REPORT_FILE,
@@ -414,7 +415,7 @@ export function collectTrackedFiles(worktree) {
   const output = execFileSync(
     "git",
     ["-C", worktree, "ls-files", "src/", "shared/", "worker/", "tools/"],
-    { encoding: "utf8" },
+    { encoding: "utf8", env: cleanGitEnv() },
   );
   return output
     .split(/\r?\n/u)
@@ -430,6 +431,7 @@ export function collectTrackedFiles(worktree) {
 function headSha(worktree) {
   return execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], {
     encoding: "utf8",
+    env: cleanGitEnv(),
   }).trim();
 }
 

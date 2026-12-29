@@ -4,11 +4,13 @@
 // hand-built case, so a failure names the rule rather than a number that moved.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { cleanGitEnv } from "../lib/process.mjs";
 import {
   baselineFor,
   changedFiles,
@@ -231,6 +233,54 @@ test("changedFiles reports a failed git diff instead of throwing a TypeError", (
     assert.throws(() => changedFiles(root, "main"), /git diff against `main` failed/u);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("changedFiles ignores inherited GIT_DIR and GIT_WORK_TREE when targeting another directory", () => {
+  const nonGitDir = fs.mkdtempSync(path.join(os.tmpdir(), "crap-non-git-"));
+  const otherRepo = fs.mkdtempSync(path.join(os.tmpdir(), "crap-other-repo-"));
+  const env = cleanGitEnv();
+
+  const previousGitDir = process.env.GIT_DIR;
+  const previousWorkTree = process.env.GIT_WORK_TREE;
+
+  try {
+    assert.equal(spawnSync("git", ["init", "-q", "-b", "main", otherRepo], { env }).status, 0);
+    assert.equal(
+      spawnSync("git", ["-C", otherRepo, "config", "user.email", "crap@example.com"], { env })
+        .status,
+      0,
+    );
+    assert.equal(
+      spawnSync("git", ["-C", otherRepo, "config", "user.name", "CRAP Test"], { env }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync(
+        "git",
+        ["-C", otherRepo, "commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "init"],
+        { env },
+      ).status,
+      0,
+    );
+
+    process.env.GIT_DIR = path.join(otherRepo, ".git");
+    process.env.GIT_WORK_TREE = otherRepo;
+
+    assert.throws(() => changedFiles(nonGitDir, "main"), /git diff against `main` failed/u);
+  } finally {
+    if (previousGitDir === undefined) {
+      delete process.env.GIT_DIR;
+    } else {
+      process.env.GIT_DIR = previousGitDir;
+    }
+    if (previousWorkTree === undefined) {
+      delete process.env.GIT_WORK_TREE;
+    } else {
+      process.env.GIT_WORK_TREE = previousWorkTree;
+    }
+    fs.rmSync(nonGitDir, { recursive: true, force: true });
+    fs.rmSync(otherRepo, { recursive: true, force: true });
   }
 });
 
