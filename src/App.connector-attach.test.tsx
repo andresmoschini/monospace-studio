@@ -456,7 +456,7 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
                 shape.kind === "connector" && shape.id === 3,
             );
             if (connector === undefined) {
-              return null;
+              return { kind: "noop" };
             }
             past.push(structuredClone(current));
             future.length = 0;
@@ -465,15 +465,15 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
               leaving: "right",
               terminal: connector[command.end].terminal,
             };
-            return 3;
+            return { kind: "applied", affected: 3 };
           }
           if (command.kind === "hang") {
             if (hangBehavior === "throw") {
               throw new Error("retarget hang failed");
             }
-            return null;
+            return { kind: "noop" };
           }
-          return null;
+          return { kind: "noop" };
         },
         onUndo: () => {
           const previous = past.pop();
@@ -548,6 +548,7 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
       return {
         footprint: () => inner.footprint(),
         render: (window) => inner.render(window),
+        geometry: () => inner.geometry(),
         describe: () => inner.describe(),
         serialize: () => inner.serialize(),
         perform: (command) => {
@@ -556,10 +557,11 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
             if (hangMode === "throw") {
               throw new Error("wasm hang exploded");
             }
-            return null;
+            return { kind: "noop" };
           }
           return inner.perform(command);
         },
+        preview: (command, window) => inner.preview(command, window),
         undo: () => inner.undo(),
         redo: () => inner.redo(),
         canUndo: () => inner.canUndo(),

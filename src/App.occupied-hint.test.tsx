@@ -76,7 +76,9 @@ describe("App occupied area hint (spec 0015)", () => {
       description: CANDIDATE_DESCRIPTION,
       footprint,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active, candidate];
@@ -118,7 +120,9 @@ describe("App occupied area hint (spec 0015)", () => {
       description: CANDIDATE_DESCRIPTION,
       footprint: null,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active, candidate];
@@ -162,7 +166,9 @@ describe("App occupied area hint (spec 0015)", () => {
       description: CANDIDATE_DESCRIPTION,
       footprint: { min: { x: 0, y: 0 }, max: { x: 10, y: 5 } },
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: expected });
     const queue: FakeSession[] = [active, candidate];

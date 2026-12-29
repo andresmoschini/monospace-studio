@@ -1,7 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { useGeneration } from "./use-generation.ts";
-import type { DiagramSession, Footprint, OpenSession } from "../session/diagram-session.ts";
+import type {
+  DiagramSession,
+  Footprint,
+  OpenSession,
+  PerformResult,
+} from "../session/diagram-session.ts";
 import { importCandidate, replaceWithCandidate } from "./apply.ts";
 import { autoScrollOriginFor } from "./auto-scroll.ts";
 import { persistSessionDraft } from "../session/diagram-storage.ts";
@@ -192,18 +197,23 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       } catch {
         candidateFootprint = null;
       }
+      let result: PerformResult;
       try {
-        if (candidateOptions.mode === "add") {
-          importCandidate(session, candidate);
-        } else {
-          replaceWithCandidate(session, candidate);
-        }
+        result =
+          candidateOptions.mode === "add"
+            ? importCandidate(session, candidate)
+            : replaceWithCandidate(session, candidate);
       } catch (error) {
         // In replace mode the rollback already undid the clear; in keep mode
         // no clear ran. Render whatever the session holds now and show the
         // error as an alert.
         renderCurrentWindow(session, { source: "session", resetOrigin: false });
         applyOutcome({ ...getOutcome(), error: String(error) });
+        return false;
+      }
+      if (result.kind === "invalid") {
+        renderCurrentWindow(session, { source: "session", resetOrigin: false });
+        applyOutcome({ ...getOutcome(), error: result.reason });
         return false;
       }
       let targetOrigin: CellOrigin | undefined;

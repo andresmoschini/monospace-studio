@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MonospaceSession } from "monospace-wasm";
+import { openWasmSession } from "./session/wasm-session.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
@@ -74,7 +74,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     });
     render(<App openSession={openSampleSession} />);
 
-    const session = MonospaceSession.open(drawing);
+    const session = openWasmSession(drawing);
     let completeText: string;
     try {
       completeText = renderCompleteDiagramText(session);
@@ -115,7 +115,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     });
     render(<App openSession={openSampleSession} />);
 
-    const session = MonospaceSession.open(drawing);
+    const session = openWasmSession(drawing);
     let completeText: string;
     try {
       completeText = renderCompleteDiagramText(session);

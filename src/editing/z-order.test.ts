@@ -37,26 +37,38 @@ describe("z-order helpers (spec 0040)", () => {
       const ids = () => session.describe().shapes.map((shape) => shape.id);
       expect(ids()).toEqual([1, 2, 3]);
 
-      // Boundaries return null
-      expect(session.perform(buildZOrderCommand(1, "backward"))).toBeNull();
-      expect(session.perform(buildZOrderCommand(1, "toBack"))).toBeNull();
-      expect(session.perform(buildZOrderCommand(3, "forward"))).toBeNull();
-      expect(session.perform(buildZOrderCommand(3, "toFront"))).toBeNull();
+      // Boundaries return noop
+      expect(session.perform(buildZOrderCommand(1, "backward"))).toEqual({ kind: "noop" });
+      expect(session.perform(buildZOrderCommand(1, "toBack"))).toEqual({ kind: "noop" });
+      expect(session.perform(buildZOrderCommand(3, "forward"))).toEqual({ kind: "noop" });
+      expect(session.perform(buildZOrderCommand(3, "toFront"))).toEqual({ kind: "noop" });
 
       // Move back box 1 forward once -> [2, 1, 3]
-      expect(session.perform(buildZOrderCommand(1, "forward"))).not.toBeNull();
+      expect(session.perform(buildZOrderCommand(1, "forward"))).toEqual({
+        kind: "applied",
+        affected: 1,
+      });
       expect(ids()).toEqual([2, 1, 3]);
 
       // Move box 2 to front -> [1, 3, 2]
-      expect(session.perform(buildZOrderCommand(2, "toFront"))).not.toBeNull();
+      expect(session.perform(buildZOrderCommand(2, "toFront"))).toEqual({
+        kind: "applied",
+        affected: 2,
+      });
       expect(ids()).toEqual([1, 3, 2]);
 
       // Move box 2 backward once -> [1, 2, 3]
-      expect(session.perform(buildZOrderCommand(2, "backward"))).not.toBeNull();
+      expect(session.perform(buildZOrderCommand(2, "backward"))).toEqual({
+        kind: "applied",
+        affected: 2,
+      });
       expect(ids()).toEqual([1, 2, 3]);
 
       // Move front box 3 to back -> [3, 1, 2]
-      expect(session.perform(buildZOrderCommand(3, "toBack"))).not.toBeNull();
+      expect(session.perform(buildZOrderCommand(3, "toBack"))).toEqual({
+        kind: "applied",
+        affected: 3,
+      });
       expect(ids()).toEqual([3, 1, 2]);
     } finally {
       session.free();

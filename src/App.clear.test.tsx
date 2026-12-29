@@ -235,17 +235,17 @@ describe("App clear canvas (spec 0012)", () => {
     );
     let failRender = false;
     let failClear = false;
-    const onPerform = (command: Command): number | "whole" | null => {
+    const onPerform = (command: Command) => {
       if (command.kind === "clear") {
         if (failClear) {
           failRender = true;
         }
-        return "whole";
+        return { kind: "applied", affected: "whole" } as const;
       }
       if (command.kind === "import") {
-        return "whole";
+        return { kind: "applied", affected: "whole" } as const;
       }
-      return null;
+      return { kind: "noop" } as const;
     };
     const renderText = (window: WindowRect): string =>
       `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n";
@@ -315,7 +315,7 @@ describe("App clear canvas (spec 0012)", () => {
         if (command.kind === "clear") {
           throw new Error("clear refused for test");
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => fake} />);
@@ -367,7 +367,8 @@ describe("App clear canvas (spec 0012)", () => {
       renderText: (window) => `${window.width > 0 ? "Login" : ""}`.padEnd(window.width, " ") + "\n",
       canUndo: true,
       canRedo: false,
-      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+      onPerform: (command) =>
+        command.kind === "import" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({
       description: {

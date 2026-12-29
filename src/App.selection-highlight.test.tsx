@@ -226,9 +226,9 @@ describe("App selection highlight (spec 0016)", () => {
       onPerform: (command) => {
         if (command.kind === "move") {
           phase = "moved";
-          return 1;
+          return { kind: "applied", affected: 1 };
         }
-        return null;
+        return { kind: "noop" };
       },
       onUndo: () => {
         undoCount += 1;
@@ -325,9 +325,9 @@ describe("App selection highlight (spec 0016)", () => {
       onPerform: (command) => {
         if (command.kind === "clear") {
           cleared = true;
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => fake} />);
@@ -367,7 +367,9 @@ describe("App selection highlight (spec 0016)", () => {
       ]),
       renderText: (window) => "AB".padEnd(window.width, " "),
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({
       description: JSON.parse(validCandidate()) as Description,

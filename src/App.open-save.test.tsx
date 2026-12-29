@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
+import { openWasmSession } from "./session/wasm-session.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
@@ -112,7 +113,7 @@ describe("App open and save files (spec 0007)", () => {
     const { blobs, downloads } = stubDownloads();
     render(<App openSession={openSampleSession} />);
 
-    const session = MonospaceSession.open(drawing);
+    const session = openWasmSession(drawing);
     let expected: string;
     try {
       expected = renderCompleteDiagramText(session);

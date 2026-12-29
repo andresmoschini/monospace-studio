@@ -121,12 +121,14 @@ function wrapWithSpy(base: OpenSession) {
         renderCalls.push({ ...window });
         return inner.render(window);
       },
+      geometry: () => inner.geometry(),
       describe: () => inner.describe(),
       serialize: () => inner.serialize(),
       perform: (command) => {
         commands.push(command);
         return inner.perform(command);
       },
+      preview: (command, window) => inner.preview(command, window),
       undo: () => inner.undo(),
       redo: () => inner.redo(),
       canUndo: () => inner.canUndo(),
@@ -375,8 +377,8 @@ describe("App Z-order layering controls (spec 0040)", () => {
         command.kind === "backward" ||
         command.kind === "toFront" ||
         command.kind === "toBack"
-          ? command.id
-          : null,
+          ? { kind: "applied", affected: command.id }
+          : { kind: "noop" },
       onUndo: () => 1,
       onRedo: () => 1,
     });
@@ -527,8 +529,8 @@ describe("App Z-order layering controls (spec 0040)", () => {
         command.kind === "backward" ||
         command.kind === "toFront" ||
         command.kind === "toBack"
-          ? command.id
-          : null,
+          ? { kind: "applied", affected: command.id }
+          : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => fake} />);
 

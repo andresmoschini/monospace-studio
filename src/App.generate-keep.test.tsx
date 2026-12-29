@@ -187,7 +187,8 @@ describe("App keep current drawing (spec 0014)", () => {
     const active = new FakeSession({
       description: JSON.parse(validCandidate()) as Description,
       renderText: (window) => `${"before".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+      onPerform: (command) =>
+        command.kind === "import" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: JSON.parse(validCandidate()) as Description });
     const queue: FakeSession[] = [active, candidate];

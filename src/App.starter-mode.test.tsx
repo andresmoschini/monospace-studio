@@ -77,13 +77,13 @@ function createMutableSession(initialDescription: Description): FakeSession {
     onPerform: (command) => {
       if (command.kind === "clear") {
         currentDescription = { next_id: 1, shapes: [] };
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
       if (command.kind === "import") {
         currentDescription = command.diagram;
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       }
-      return null;
+      return { kind: "noop" };
     },
   });
 }

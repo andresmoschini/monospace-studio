@@ -382,7 +382,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     const noop = new FakeSession({
       description: oneBox(),
       owners: ownersAtOrigin(),
-      onPerform: () => null,
+      onPerform: () => ({ kind: "noop" }),
     });
     const first = render(<App openSession={() => noop} />);
     clickCell(0, 0);

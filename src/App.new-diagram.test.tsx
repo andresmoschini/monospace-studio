@@ -249,7 +249,8 @@ describe("App new empty diagram (spec 0026)", () => {
       owners,
       canUndo: true,
       canRedo: true,
-      onPerform: (command) => (command.kind === "remove" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "remove" ? { kind: "applied", affected: command.id } : { kind: "noop" },
       onUndo: () => 1,
       onRedo: () => 1,
     });

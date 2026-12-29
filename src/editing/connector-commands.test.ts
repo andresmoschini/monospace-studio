@@ -49,7 +49,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
       end: "from",
       leaving: "up",
     };
-    const fake = new FakeSession({ onPerform: () => 4 });
+    const fake = new FakeSession({ onPerform: () => ({ kind: "applied", affected: 4 }) });
     const { runtime, gate, settle, showError, snapBack } = makeRuntime(fake);
 
     expect(runConnectorCommand(runtime, command)).toBe(true);
@@ -61,7 +61,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
   });
 
   it("0033-A5: null command return is a silent no-op that snaps back without settlement", () => {
-    const fake = new FakeSession({ onPerform: () => null });
+    const fake = new FakeSession({ onPerform: () => ({ kind: "noop" }) });
     const { runtime, settle, showError, snapBack } = makeRuntime(fake);
 
     expect(runConnectorCommand(runtime, { kind: "invertTerminals", id: 4 })).toBe(false);
@@ -85,7 +85,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
   });
 
   it("0033-A5: disabled mutation gate runs no command and has no side effects", () => {
-    const fake = new FakeSession({ onPerform: () => 4 });
+    const fake = new FakeSession({ onPerform: () => ({ kind: "applied", affected: 4 }) });
     const { runtime, settle, showError, snapBack } = makeRuntime(fake, {
       runUserMutation: () => false,
     });
@@ -99,7 +99,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
   });
 
   it("0033-A2: anchor change dispatches detach then hang to the same target and settles once", () => {
-    const fake = new FakeSession({ onPerform: () => 4 });
+    const fake = new FakeSession({ onPerform: () => ({ kind: "applied", affected: 4 }) });
     const { runtime, gate, settle, showError, snapBack, resyncSession } = makeRuntime(fake);
 
     expect(runConnectorAnchorChange(runtime, 4, "from", 2, "left")).toBe(true);
@@ -117,7 +117,8 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
 
   it("0033-A5: null hang attempts undo, resyncs without clearing state, and stays silent", () => {
     const fake = new FakeSession({
-      onPerform: (command) => (command.kind === "detachEndpoint" ? 4 : null),
+      onPerform: (command) =>
+        command.kind === "detachEndpoint" ? { kind: "applied", affected: 4 } : { kind: "noop" },
     });
     const { runtime, settle, showError, snapBack, resyncSession } = makeRuntime(fake);
 
@@ -134,7 +135,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
     const fake = new FakeSession({
       onPerform: (command) => {
         if (command.kind === "detachEndpoint") {
-          return 4;
+          return { kind: "applied", affected: 4 };
         }
         throw new Error("hang failed");
       },
@@ -153,7 +154,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
     const fake = new FakeSession({
       onPerform: (command) => {
         if (command.kind === "detachEndpoint") {
-          return 4;
+          return { kind: "applied", affected: 4 };
         }
         throw new Error("hang failed");
       },
@@ -171,7 +172,7 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
   });
 
   it("0033-A5: null detach is a silent no-op without hang or undo", () => {
-    const fake = new FakeSession({ onPerform: () => null });
+    const fake = new FakeSession({ onPerform: () => ({ kind: "noop" }) });
     const { runtime, settle, showError, snapBack, resyncSession } = makeRuntime(fake);
 
     expect(runConnectorAnchorChange(runtime, 4, "from", 2, "left")).toBe(false);
@@ -181,5 +182,24 @@ describe("connector command dispatcher (spec 0033 prep)", () => {
     expect(resyncSession).not.toHaveBeenCalled();
     expect(settle).not.toHaveBeenCalled();
     expect(showError).not.toHaveBeenCalled();
+  });
+
+  it("0041-A5: invalid runConnectorCommand surfaces reason and snaps back without settling", () => {
+    const fake = new FakeSession({
+      onPerform: () => ({ kind: "invalid", reason: "endpoint is already a reference" }),
+    });
+    const { runtime, settle, showError, snapBack } = makeRuntime(fake);
+
+    expect(
+      runConnectorCommand(runtime, {
+        kind: "setEndpointLeaving",
+        id: 4,
+        end: "from",
+        leaving: "up",
+      }),
+    ).toBe(false);
+    expect(showError).toHaveBeenCalledWith("endpoint is already a reference");
+    expect(snapBack).toHaveBeenCalledTimes(1);
+    expect(settle).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,7 @@
     "verify": "node tools/gate.mjs verify"
   },
   "dependencies": {
-    "monospace-wasm": "https://github.com/andresmoschini/monospace/releases/download/v0.1.11/monospace-wasm-v0.1.11-bundler.tar.gz",
+    "monospace-wasm": "https://github.com/andresmoschini/monospace/releases/download/v0.2.0/monospace-wasm-v0.2.0-bundler.tar.gz",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

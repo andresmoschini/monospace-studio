@@ -139,9 +139,9 @@ describe("App undoable generation (spec 0013)", () => {
       onPerform: (command) => {
         if (command.kind === "clear" || command.kind === "import") {
           label = "Login";
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
@@ -216,7 +216,9 @@ describe("App undoable generation (spec 0013)", () => {
     const active = new FakeSession({
       description: TWO_BOXES,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active];
@@ -336,7 +338,7 @@ describe("App undoable generation (spec 0013)", () => {
         if (command.kind === "clear") {
           throw new Error("clear failed for test");
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
@@ -369,12 +371,12 @@ describe("App undoable generation (spec 0013)", () => {
       canRedo: false,
       onPerform: (command) => {
         if (command.kind === "clear") {
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
         if (command.kind === "import") {
           throw new Error("import refused for test");
         }
-        return null;
+        return { kind: "noop" };
       },
       onUndo: () => {
         label = "restored";
@@ -424,5 +426,48 @@ describe("App undoable generation (spec 0013)", () => {
     expect(candidate.freed).toBe(false);
     expect(disabled("Undo")).toBe(true);
     expect(disabled("Redo")).toBe(true);
+  });
+
+  it("0041-A5: applyCandidate surfaces invalid reason without clearing selection or #d= hash, and accepts empty-on-empty noop", async () => {
+    const invalidActive = new FakeSession({
+      description: TWO_BOXES,
+      owners: ownersWith([[0, 0, 1]]),
+      renderText: (window) => `${"existing".padEnd(window.width, " ")}\n`,
+      onPerform: () => ({ kind: "invalid", reason: "import rejected by domain rule" }),
+    });
+    const invalidCandidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
+    const invalidQueue: FakeSession[] = [invalidActive, invalidCandidate];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(validCandidate())));
+    const first = render(<App openSession={() => invalidQueue.shift() ?? new FakeSession()} />);
+
+    clickCell(0, 0);
+    expect(selectedText()).toBe("Selected shape: 1");
+    window.history.replaceState(null, "", "#d=keep-on-invalid");
+
+    submitPrompt(first.container, "draw a login box");
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "import rejected by domain rule",
+    );
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(window.location.hash).toBe("#d=keep-on-invalid");
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(invalidCandidate.freeCount).toBe(1);
+    first.unmount();
+    window.history.replaceState(null, "", "/");
+
+    // Empty candidate on an empty canvas yields noop and succeeds without an error alert.
+    const emptyJson = JSON.stringify({ next_id: 1, shapes: [] });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse(emptyJson)));
+    const second = render(<App openSession={openSampleSession} />);
+    openJsonFile(emptyJson);
+    await waitFor(() => {
+      expect(pictureText()).not.toContain("Hello");
+    });
+
+    submitPrompt(second.container, "keep it empty");
+
+    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

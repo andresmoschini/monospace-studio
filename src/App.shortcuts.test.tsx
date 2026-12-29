@@ -84,9 +84,9 @@ function sessionWith(
     canRedo: true,
     onPerform: (command) => {
       if (command.kind === "move" || command.kind === "remove") {
-        return command.id;
+        return { kind: "applied", affected: command.id };
       }
-      return null;
+      return { kind: "noop" };
     },
     ...overrides,
   });

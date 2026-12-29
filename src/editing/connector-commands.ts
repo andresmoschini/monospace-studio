@@ -1,4 +1,4 @@
-import type { Command, DiagramSession } from "../session/diagram-session.ts";
+import type { Command, DiagramSession, PerformResult } from "../session/diagram-session.ts";
 import {
   buildDetachEndpointCommand,
   buildHangCommand,
@@ -17,16 +17,16 @@ export interface ConnectorCommandRuntime {
     selection: "keep",
   ) => boolean;
   showError: (error: unknown) => void;
-  /** Forces a render after a silent null so controlled fields snap back to session values. */
+  /** Forces a render after a noop/invalid result so controlled fields snap back to session values. */
   snapBack: () => void;
   /** Re-renders the actual session state after a rollback without clearing badge/hash. */
   resyncSession: (session: DiagramSession) => void;
 }
 
 /**
- * Runs a single connector command through the spec 0029 gate and settlement tail. A `null`
- * return is a silent no-op that snaps controlled fields back; a throw shows the error and
- * leaves session state, picture and history untouched.
+ * Runs a single connector command through the spec 0029 gate and settlement tail. A `noop`
+ * return is a silent no-op that snaps controlled fields back; `invalid` surfaces its reason and
+ * snaps back; a throw shows the error and leaves session state, picture and history untouched.
  */
 export function runConnectorCommand(runtime: ConnectorCommandRuntime, command: Command): boolean {
   if (!runtime.runUserMutation()) {
@@ -36,28 +36,55 @@ export function runConnectorCommand(runtime: ConnectorCommandRuntime, command: C
   if (session === null) {
     return false;
   }
-  let touched: number | "whole" | null;
+  let result: PerformResult;
   try {
-    touched = session.perform(command);
+    result = session.perform(command);
   } catch (error) {
     runtime.showError(error);
     return false;
   }
-  if (touched === null) {
+  if (result.kind === "invalid") {
+    runtime.showError(result.reason);
     runtime.snapBack();
     return false;
   }
-  return runtime.settleRecordedStep(session, touched, "keep");
+  if (result.kind === "noop") {
+    runtime.snapBack();
+    return false;
+  }
+  return runtime.settleRecordedStep(session, result.affected, "keep");
+}
+
+function rollbackDetachedAnchor(
+  runtime: ConnectorCommandRuntime,
+  session: DiagramSession,
+  failure: { show: boolean; error: unknown },
+): false {
+  let rollbackError: unknown = null;
+  try {
+    session.undo();
+  } catch (error) {
+    rollbackError = error;
+  }
+  try {
+    runtime.resyncSession(session);
+  } catch (error) {
+    if (rollbackError === null) {
+      rollbackError = error;
+    }
+  }
+  if (rollbackError !== null) {
+    runtime.showError(rollbackError);
+  } else if (failure.show) {
+    runtime.showError(failure.error);
+  }
+  return false;
 }
 
 /**
  * Changes the anchor of a reference endpoint with two recorded steps: `detachEndpoint` then
- * `hang` to the same target id and the chosen anchor. One Undo leaves the endpoint detached;
- * a second Undo restores the previous anchor. If `detachEndpoint` returns `null` nothing happens.
- * If `hang` returns `null` or throws, `session.undo()` attempts to restore the detached step and
- * the session is re-rendered from its actual state without clearing badge or hash as a successful
- * recorded edit would; a throw shows the error, a `null` is silent. A throwing rollback shows the
- * rollback error instead and still re-renders the actual session state.
+ * `hang` to the same target id and the chosen anchor (migrated to a single relaxed `hang` in the
+ * subsequent atomic-undo commit).
  */
 export function runConnectorAnchorChange(
   runtime: ConnectorCommandRuntime,
@@ -73,50 +100,36 @@ export function runConnectorAnchorChange(
   if (session === null) {
     return false;
   }
-  let detached: number | "whole" | null;
+  let detached: PerformResult;
   try {
     detached = session.perform(buildDetachEndpointCommand(id, end));
   } catch (error) {
     runtime.showError(error);
     return false;
   }
-  if (detached === null) {
+  if (detached.kind === "invalid") {
+    runtime.showError(detached.reason);
+    runtime.snapBack();
+    return false;
+  }
+  if (detached.kind === "noop") {
     runtime.snapBack();
     return false;
   }
 
-  let hung: number | "whole" | null = null;
-  let hangError: unknown = null;
-  let hangThrew = false;
+  let hung: PerformResult;
   try {
     hung = session.perform(buildHangCommand(id, end, target, anchor));
   } catch (error) {
-    hangError = error;
-    hangThrew = true;
+    return rollbackDetachedAnchor(runtime, session, { show: true, error });
+  }
+  if (hung.kind === "invalid") {
+    return rollbackDetachedAnchor(runtime, session, { show: true, error: hung.reason });
+  }
+  if (hung.kind === "noop") {
+    return rollbackDetachedAnchor(runtime, session, { show: false, error: null });
   }
 
-  if (hung === null) {
-    let rollbackError: unknown = null;
-    try {
-      session.undo();
-    } catch (error) {
-      rollbackError = error;
-    }
-    try {
-      runtime.resyncSession(session);
-    } catch (error) {
-      if (rollbackError === null) {
-        rollbackError = error;
-      }
-    }
-    if (rollbackError !== null) {
-      runtime.showError(rollbackError);
-    } else if (hangThrew) {
-      runtime.showError(hangError);
-    }
-    return false;
-  }
-
-  runtime.settleRecordedStep(session, hung, "keep");
+  runtime.settleRecordedStep(session, hung.affected, "keep");
   return true;
 }

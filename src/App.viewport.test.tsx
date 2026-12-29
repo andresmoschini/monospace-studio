@@ -93,7 +93,9 @@ const openFakeSession: OpenSession = () => {
       }
     },
     onPerform: (command) =>
-      command.kind === "clear" || command.kind === "import" ? "whole" : null,
+      command.kind === "clear" || command.kind === "import"
+        ? { kind: "applied", affected: "whole" }
+        : { kind: "noop" },
   });
   mock.state.records.push(session);
   return session;

@@ -213,7 +213,7 @@ describe("App delete selected shape (spec 0019)", () => {
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
       canUndo: true,
-      onPerform: () => null,
+      onPerform: () => ({ kind: "noop" }),
     });
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
@@ -284,7 +284,8 @@ describe("App delete selected shape (spec 0019)", () => {
       footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 150 } },
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "remove" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "remove" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => fake} />);
     const viewport = container.querySelector("main.canvas-viewport");

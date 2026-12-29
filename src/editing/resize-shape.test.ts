@@ -114,38 +114,60 @@ describe("resize-shape helpers (spec 0036)", () => {
     };
     const session = MonospaceSession.open(JSON.stringify(description));
     try {
-      expect(session.perform(buildResizeCommand(1, { dx: -1, dy: 0 }))).toBeNull();
-      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: -1 }))).toBeNull();
-      expect(session.perform(buildResizeCommand(1, { dx: 1, dy: 0 }))).toBe(1);
+      expect(session.perform(buildResizeCommand(1, { dx: -1, dy: 0 }))).toEqual({ kind: "noop" });
+      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: -1 }))).toEqual({ kind: "noop" });
+      expect(session.perform(buildResizeCommand(1, { dx: 1, dy: 0 }))).toEqual({
+        kind: "applied",
+        affected: 1,
+      });
       expect(session.describe().shapes[0]).toMatchObject({
         at: { x: 2, y: 3 },
         size: { width: 3, height: 2 },
       });
-      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: 1 }))).toBe(1);
+      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: 1 }))).toEqual({
+        kind: "applied",
+        affected: 1,
+      });
       expect(session.describe().shapes[0]).toMatchObject({
         at: { x: 2, y: 3 },
         size: { width: 3, height: 3 },
       });
-      expect(session.perform(buildResizeCommand(1, { dx: -1, dy: 0 }))).toBe(1);
+      expect(session.perform(buildResizeCommand(1, { dx: -1, dy: 0 }))).toEqual({
+        kind: "applied",
+        affected: 1,
+      });
       expect(session.describe().shapes[0]).toMatchObject({
         at: { x: 2, y: 3 },
         size: { width: 2, height: 3 },
       });
-      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: -1 }))).toBe(1);
+      expect(session.perform(buildResizeCommand(1, { dx: 0, dy: -1 }))).toEqual({
+        kind: "applied",
+        affected: 1,
+      });
       expect(session.describe().shapes[0]).toMatchObject({
         at: { x: 2, y: 3 },
         size: { width: 2, height: 2 },
       });
 
-      expect(session.perform(buildResizeCommand(2, lineResizeDelta("horizontal", -1)))).toBeNull();
-      expect(session.perform(buildResizeCommand(2, lineResizeDelta("horizontal", 1)))).toBe(2);
+      expect(session.perform(buildResizeCommand(2, lineResizeDelta("horizontal", -1)))).toEqual({
+        kind: "noop",
+      });
+      expect(session.perform(buildResizeCommand(2, lineResizeDelta("horizontal", 1)))).toEqual({
+        kind: "applied",
+        affected: 2,
+      });
       expect(session.describe().shapes[1]).toMatchObject({
         at: { x: 0, y: 0 },
         len: 2,
       });
 
-      expect(session.perform(buildResizeCommand(3, lineResizeDelta("vertical", -1)))).toBeNull();
-      expect(session.perform(buildResizeCommand(3, lineResizeDelta("vertical", 1)))).toBe(3);
+      expect(session.perform(buildResizeCommand(3, lineResizeDelta("vertical", -1)))).toEqual({
+        kind: "noop",
+      });
+      expect(session.perform(buildResizeCommand(3, lineResizeDelta("vertical", 1)))).toEqual({
+        kind: "applied",
+        affected: 3,
+      });
       expect(session.describe().shapes[2]).toMatchObject({
         at: { x: 8, y: 0 },
         len: 2,

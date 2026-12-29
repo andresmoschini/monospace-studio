@@ -287,9 +287,9 @@ describe("settleRecordedStep pick-mode reconciliation characterization", () => {
       onPerform: (command) => {
         if (command.kind === "remove" && command.id === 1) {
           current = { next_id: 3, shapes: [BOX_TWO] };
-          return 1;
+          return { kind: "applied", affected: 1 };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => session} />);
@@ -312,9 +312,9 @@ describe("settleRecordedStep pick-mode reconciliation characterization", () => {
       onPerform: (command) => {
         if (command.kind === "remove" && command.id === 1) {
           current = { next_id: 4, shapes: [BOX_TWO, BOX_THREE] };
-          return 1;
+          return { kind: "applied", affected: 1 };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => session} />);
@@ -337,9 +337,9 @@ describe("settleRecordedStep pick-mode reconciliation characterization", () => {
       onPerform: (command) => {
         if (command.kind === "remove" && command.id === 2) {
           current = { next_id: 4, shapes: [BOX_ONE, BOX_THREE] };
-          return 2;
+          return { kind: "applied", affected: 2 };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => session} />);
@@ -365,9 +365,9 @@ describe("settleRecordedStep pick-mode reconciliation characterization", () => {
             next_id: 4,
             shapes: BOX_LINE_CONNECTOR.shapes.filter((shape) => shape.id !== 3),
           };
-          return 3;
+          return { kind: "applied", affected: 3 };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => session} />);
@@ -385,7 +385,8 @@ describe("settleRecordedStep pick-mode reconciliation characterization", () => {
     const session = new FakeSession({
       description: BOX_LINE_CONNECTOR,
       owners: ownersByCell({ "0,0": 1, "0,15": 2, "0,5": 3 }),
-      onPerform: (command) => (command.kind === "remove" ? "whole" : null),
+      onPerform: (command) =>
+        command.kind === "remove" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     render(<App openSession={() => session} />);
 

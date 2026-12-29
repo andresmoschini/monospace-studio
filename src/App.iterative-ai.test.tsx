@@ -159,7 +159,8 @@ describe("App iterative AI editing (spec 0023)", () => {
     const active = new FakeSession({
       description: ACTIVE_DESCRIPTION,
       renderText: (window) => `${"before".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+      onPerform: (command) =>
+        command.kind === "import" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active, candidate];
@@ -187,7 +188,9 @@ describe("App iterative AI editing (spec 0023)", () => {
       footprint: { min: { x: 0, y: 0 }, max: { x: 300, y: 120 } },
       owners: ownersWith([[0, 0, 1]]),
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const queue: FakeSession[] = [active, candidate];
@@ -248,12 +251,12 @@ describe("App iterative AI editing (spec 0023)", () => {
       renderText: (window) => `${"still here".padEnd(window.width, " ")}\n`,
       onPerform: (command) => {
         if (command.kind === "clear") {
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
         if (command.kind === "import") {
           throw new Error("import refused for test");
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     const candidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
@@ -308,7 +311,9 @@ describe("App iterative AI editing (spec 0023)", () => {
       description: ACTIVE_DESCRIPTION,
       footprint,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const addCandidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const addQueue: FakeSession[] = [addActive, addCandidate];
@@ -327,7 +332,9 @@ describe("App iterative AI editing (spec 0023)", () => {
     const replaceActive = new FakeSession({
       description: ACTIVE_DESCRIPTION,
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const replaceCandidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const replaceQueue: FakeSession[] = [replaceActive, replaceCandidate];

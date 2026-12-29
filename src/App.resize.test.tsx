@@ -185,7 +185,8 @@ describe("App resize controls (spec 0036)", () => {
         [0, 1, 4],
       ]),
       renderText: (window) => `${"canvas".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "resize" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => fake} />);
 
@@ -283,7 +284,8 @@ describe("App resize controls (spec 0036)", () => {
         [0, 1, 3],
       ]),
       renderText: (window) => `${"line".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "resize" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     render(<App openSession={() => fake} />);
 
@@ -407,7 +409,8 @@ describe("App resize controls (spec 0036)", () => {
         [0, 3, 4],
       ]),
       renderText: (window) => `${"keys".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "resize" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     render(<App openSession={() => fake} />);
 
@@ -516,7 +519,8 @@ describe("App resize controls (spec 0036)", () => {
       },
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"pick".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "resize" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     render(<App openSession={() => twoBoxesFake} />);
     clickCell(0, 0);
@@ -554,7 +558,8 @@ describe("App resize controls (spec 0036)", () => {
         [0, 1, 2],
       ]),
       renderText: (window) => `${"lock".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "resize" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "resize" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => fake} />);
     clickCell(0, 0);

@@ -243,7 +243,12 @@ describe("App line creation and rotation (spec 0037)", () => {
     });
 
     const addIndex = performSpy.mock.calls.indexOf(addCall!);
-    const addedId = performSpy.mock.results[addIndex]?.value as number;
+    const addResult = performSpy.mock.results[addIndex]?.value as {
+      kind: string;
+      affected?: number;
+    };
+    expect(addResult.kind).toBe("applied");
+    const addedId = addResult.affected as number;
     expect(typeof addedId).toBe("number");
     expect(selectedText()).toBe(`Selected shape: ${String(addedId)}`);
     expect(pictureText()).not.toBe(before);
@@ -284,7 +289,8 @@ describe("App line creation and rotation (spec 0037)", () => {
       description: TWO_BOXES_DESCRIPTION,
       owners: ownersWith([[0, 0, 1]]),
       renderText: (window) => `${"lock".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "add" ? 3 : null),
+      onPerform: (command) =>
+        command.kind === "add" ? { kind: "applied", affected: 3 } : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => lockFake} />);
     clickCell(0, 0);
@@ -321,7 +327,7 @@ describe("App line creation and rotation (spec 0037)", () => {
           if (outcome === "throw") {
             throw new Error("add line refused");
           }
-          return null;
+          return { kind: "noop" };
         },
       });
       const rendered = render(<App openSession={() => fake} />);
@@ -440,7 +446,10 @@ describe("App line creation and rotation (spec 0037)", () => {
         [0, 2, 3],
       ]),
       renderText: (window) => `${"keys".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "rotateLine" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "rotateLine"
+          ? { kind: "applied", affected: command.id }
+          : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => fake} />);
 
@@ -539,7 +548,10 @@ describe("App line creation and rotation (spec 0037)", () => {
       },
       owners: ownersWith([[0, 0, 3]]),
       renderText: (window) => `${"pick".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "rotateLine" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "rotateLine"
+          ? { kind: "applied", affected: command.id }
+          : { kind: "noop" },
     });
     render(<App openSession={() => pickModeFake} />);
     clickCell(0, 0);
@@ -564,7 +576,10 @@ describe("App line creation and rotation (spec 0037)", () => {
       description: MIXED_SHAPES_DESCRIPTION,
       owners: ownersWith([[0, 0, 2]]),
       renderText: (window) => `${"lock".padEnd(window.width, " ")}\n`,
-      onPerform: (command) => (command.kind === "rotateLine" ? command.id : null),
+      onPerform: (command) =>
+        command.kind === "rotateLine"
+          ? { kind: "applied", affected: command.id }
+          : { kind: "noop" },
     });
     const { container } = render(<App openSession={() => lockFake} />);
     clickCell(0, 0);
@@ -604,7 +619,7 @@ describe("App line creation and rotation (spec 0037)", () => {
           if (outcome === "throw") {
             throw new Error("rotate line refused");
           }
-          return null;
+          return { kind: "noop" };
         },
       });
       const rendered = render(<App openSession={() => fake} />);

@@ -382,10 +382,10 @@ describe("App connector endpoint editor (spec 0033)", () => {
           );
           if (connector !== undefined) {
             connector[command.end].terminal = command.terminal;
-            return 3;
+            return { kind: "applied", affected: 3 };
           }
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => fake} />);
@@ -492,7 +492,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     const nullFake = new FakeSession({
       description: CONNECTOR_DESCRIPTION,
       owners,
-      onPerform: () => null,
+      onPerform: () => ({ kind: "noop" }),
     });
     const first = render(<App openSession={() => nullFake} />);
     await flushStartup();
@@ -629,7 +629,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     const nullFake = new FakeSession({
       description: CONNECTOR_DESCRIPTION,
       owners,
-      onPerform: () => null,
+      onPerform: () => ({ kind: "noop" }),
     });
     const first = render(<App openSession={() => nullFake} />);
     await flushStartup();
@@ -679,7 +679,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
               shape.kind === "connector" && shape.id === 3,
           );
           if (connector === undefined) {
-            return null;
+            return { kind: "noop" };
           }
           past.push(structuredClone(current));
           future.length = 0;
@@ -688,12 +688,12 @@ describe("App connector endpoint editor (spec 0033)", () => {
             leaving: "right",
             terminal: connector.from.terminal,
           };
-          return 3;
+          return { kind: "applied", affected: 3 };
         }
         if (command.kind === "hang") {
           throw new Error("hang failed");
         }
-        return null;
+        return { kind: "noop" };
       },
       onUndo: () => {
         const previous = past.pop();

@@ -86,9 +86,9 @@ describe("App pointer cursor (spec 0017)", () => {
       onPerform: (command) => {
         if (command.kind === "clear") {
           cleared = true;
-          return "whole";
+          return { kind: "applied", affected: "whole" };
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     render(<App openSession={() => fake} />);

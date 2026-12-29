@@ -20,24 +20,25 @@ const CANDIDATE: Description = {
 describe("apply candidate helpers", () => {
   it("0013-A4: importCandidate imports the candidate description once and frees the candidate once", () => {
     const active = new FakeSession({
-      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+      onPerform: (command) =>
+        command.kind === "import" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE });
 
     const result = importCandidate(active, candidate);
 
-    expect(result).toBe("whole");
+    expect(result).toEqual({ kind: "applied", affected: "whole" });
     expect(active.commands).toEqual([{ kind: "import", diagram: CANDIDATE }]);
     expect(candidate.freeCount).toBe(1);
   });
 
   it("0013-A4: importCandidate handles an empty candidate returning null and frees it once", () => {
-    const active = new FakeSession({ onPerform: () => null });
+    const active = new FakeSession({ onPerform: () => ({ kind: "noop" }) });
     const candidate = new FakeSession({ description: { next_id: 1, shapes: [] } });
 
     const result = importCandidate(active, candidate);
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ kind: "noop" });
     expect(active.commands).toEqual([{ kind: "import", diagram: { next_id: 1, shapes: [] } }]);
     expect(candidate.freeCount).toBe(1);
   });
@@ -45,26 +46,29 @@ describe("apply candidate helpers", () => {
   it("0013-A1: replaceWithCandidate performs clear then import and frees the candidate once", () => {
     const active = new FakeSession({
       onPerform: (command) =>
-        command.kind === "clear" || command.kind === "import" ? "whole" : null,
+        command.kind === "clear" || command.kind === "import"
+          ? { kind: "applied", affected: "whole" }
+          : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE });
 
     const result = replaceWithCandidate(active, candidate);
 
-    expect(result).toBe("whole");
+    expect(result).toEqual({ kind: "applied", affected: "whole" });
     expect(active.commands).toEqual([{ kind: "clear" }, { kind: "import", diagram: CANDIDATE }]);
     expect(candidate.freeCount).toBe(1);
   });
 
   it("0013-A3: replaceWithCandidate on an empty canvas leaves only the import step", () => {
     const active = new FakeSession({
-      onPerform: (command) => (command.kind === "import" ? "whole" : null),
+      onPerform: (command) =>
+        command.kind === "import" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     const candidate = new FakeSession({ description: CANDIDATE });
 
     const result = replaceWithCandidate(active, candidate);
 
-    expect(result).toBe("whole");
+    expect(result).toEqual({ kind: "applied", affected: "whole" });
     expect(active.commands[0]).toEqual({ kind: "clear" });
     expect(active.commands[1]).toEqual({ kind: "import", diagram: CANDIDATE });
     expect(candidate.freeCount).toBe(1);
@@ -76,7 +80,7 @@ describe("apply candidate helpers", () => {
         if (command.kind === "import") {
           throw new Error("import refused for test");
         }
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       },
     });
     const candidate = new FakeSession({ description: CANDIDATE });
@@ -92,7 +96,7 @@ describe("apply candidate helpers", () => {
         if (command.kind === "import") {
           throw new Error("import refused for test");
         }
-        return null;
+        return { kind: "noop" };
       },
     });
     const candidate = new FakeSession({ description: CANDIDATE });
@@ -108,7 +112,7 @@ describe("apply candidate helpers", () => {
         if (command.kind === "import") {
           throw new Error("import refused for test");
         }
-        return "whole";
+        return { kind: "applied", affected: "whole" };
       },
       onUndo: () => {
         throw new Error("undo refused for test");
