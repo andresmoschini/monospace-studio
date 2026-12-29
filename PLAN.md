@@ -11,9 +11,6 @@ Keep this file short and current. Your coding agent reads it before every change
 - **Working public URL:** `https://monospace-studio.andresmoschini.workers.dev/`
 - **Public GitHub repo:** `https://github.com/andresmoschini/monospace-studio`
 - **Team (1 to 2 builders):** Team of 2 (`andresmoschini` + `rocio`)
-- **Main Challenge:** Open build (`fill-the-room`)
-- **Optional Power-Up (0 to 2, 1 recommended):** Build with Shelled (`shelled-sweat`), Run it on
-  open models (`nebius-open`)
 
 ## 30-Second First-Time Test
 
@@ -116,42 +113,12 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
   - [x] Reorder shape Z-layers via toolbar buttons (`Bring forward`, `Send backward`,
         `Bring to front`, `Send to back`) and `PageUp`/`PageDown`/`Home`/`End` shortcuts (Spec 0040)
 
-## Unified Journey Progress
-
-- [x] **Rung 1 (Day 1):** Working public `v1` live (HTTP 200, zero forced login wall)
-- [x] **Rung 2 (Tracking):** Outside-user counter connected via `/ms/build` -> **Connect your app**
-      (`/u.js` in `<head>`, or server-side hashed `/api/v1/public/users`) and confirmed **Connected
-      · live**
-- [ ] **Rung 3 (Outside Users):** Shared with 5 real target users outside the team
-- [ ] **Rung 4 (2/2/1 Feedback):** Gave 2 peer notes, received 2 peer notes, shipped `v2` driven by
-      feedback
-- [ ] **Rung 5 (First Dollar, optional):** Live checkout or payment proof from a real paying user
-      (gold badge on `/ms/leaderboard`)
-- [ ] **Rung 6 (Submit + Graduation):** Submitted on the web before close (`Mon 21 Dec 04:59` local
-      / `2026-12-21T07:59:00Z`) with the `learned` answer filled in, then `NEXT-30-DAYS.md`
-
-## Upcoming Merry Shipmas Milestones
-
-Specs 0018–0035 are merged and live in production: Wave 2 (Specs 0026–0033: empty start and
-autosave, stroke, generation mutation lock, negative-coordinate scrolling, auto-scroll after
-generation, server-enforced profiles, and the connector endpoint editor) landed on 2026-12-19, and
-v7 (Specs 0034–0035) ships the first feedback-driven follow-up. Wave 3 (`#41`, Specs 0036–0040, plus
-`#95` review follow-ups) completes manual UI coverage across the 19 interactive `monospace-editing`
-commands (alongside generation-only `import`, covering all 20) on stacked branches pending merge and
-deploy. Post-hackathon next milestones focus on direct mouse editing and UX polish: drag move
-(`#39`), drag resize (`#40`), drag connector endpoints, keyboard ergonomics/terminal parity, and
-canvas UX polish; latency measurement (`#21`) stays in Later and is not prioritized.
-
 ## Next 1 Milestone
 
-- **Goal:** Merge and deploy Wave 3 (`#95` + `#41`, Specs 0036–0040), submit Monospace Studio on the
-  Merry Shipmas web page before the deadline filling in the `learned` answer from testing feedback,
-  and then start post-hackathon direct mouse editing (`#39`, `#40`).
+- **Goal:** Merge and deploy Wave 3 (`#95` + `#41`, Specs 0036–0040), and then start direct mouse
+  editing (`#39`, `#40`).
 - **User signal behind it:** `v7` is live in production answering two fresh builder notes (Add box
   placement and clean starter examples), and Wave 3 closes `#41` with full manual editing parity
-  across boxes, lines, connectors, and Z-order; only merging/deploying Wave 3 and the human-only
-  final submission remain for the hackathon.
-- **Done when:** Wave 3 is merged and verified, the `learned` submission answer is saved on the web,
-  the final Submit button is pressed by the builder before `Mon 21 Dec 04:59` local
-  (`2026-12-21T07:59:00Z`), and `NEXT-30-DAYS.md` is filled in. Post-hackathon follow-ups `#39`,
-  `#40`, and UX polish come next; `#21` stays in Later.
+  across boxes, lines, connectors, and Z-order; only merging and deploying Wave 3 remains.
+- **Done when:** Wave 3 is merged and verified. Follow-ups `#39`, `#40`, and UX polish come next;
+  `#21` stays in Later.

@@ -4,18 +4,14 @@
 # dictionary does not already cover it: every entry is a word the spell checker will stop
 # questioning forever. Prefer adding a dictionary to cspell.jsonc when one exists for the domain,
 # unless it is a large dictionary pulled in for a single word.
-Agentverse
 andresmoschini
 cacheinfo
 fieldsets
 fmax
 fmin
 frontmatter
-hackathon
-Linq
 monospace
 mundo
-Nebius
 opencode
 ratelimits
 redoable

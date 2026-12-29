@@ -9,7 +9,6 @@ other docs and skills only when your task touches their area:
 | Gate steps, `tools/`, formatters, dependencies, `.githooks/`, or specs | `CONTRIBUTING.md`                       |
 | Consolidated architecture and runtime state                            | `docs/architecture.md`                  |
 | Multi-PR feature blocks (plan, execute, review)                        | `.agents/skills/stacked-block/SKILL.md` |
-| Merry Shipmas build week (planning, shipping, feedback, MCP)           | `docs/merry-shipmas.md`                 |
 | Pull request body                                                      | `.github/pull_request_template.md`      |
 
 ## Gate and verification
