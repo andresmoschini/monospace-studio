@@ -14,6 +14,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { cleanGitEnv } from "../lib/process.mjs";
 import { toPosix, workspaceRoot } from "./ast-metrics.mjs";
 import { toolEntryPoint } from "../lib/npm-tool.mjs";
 import { classifyMutationScore } from "./wilson.mjs";
@@ -449,6 +450,7 @@ export function changedRanges(root, base, head = "HEAD") {
   const result = spawnSync("git", ["diff", "--unified=0", `${base}...${head}`], {
     cwd: root,
     encoding: "utf8",
+    env: cleanGitEnv(),
   });
   if (result.status !== 0) {
     const detail = (result.stderr ?? result.error?.message ?? "").trim();

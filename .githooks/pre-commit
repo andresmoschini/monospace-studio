@@ -36,4 +36,13 @@ if ! command -v npm >/dev/null 2>&1; then
     exit 1
 fi
 
+# Scrub repository-local Git variables (GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE, GIT_COMMON_DIR,
+# etc.) exported to hooks — especially in linked worktrees — so `git` subprocesses run by
+# `gate-test` against temporary directories do not operate on this repository's index or HEAD.
+local_git_env=$(git rev-parse --local-env-vars)
+if [ -n "$local_git_env" ]; then
+    # Word splitting is intentional: `git rev-parse --local-env-vars` prints one name per line.
+    unset $local_git_env
+fi
+
 exec npm run check

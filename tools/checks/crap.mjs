@@ -18,6 +18,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { cleanGitEnv } from "../lib/process.mjs";
 import { scanRepository, toPosix, workspaceRoot } from "./ast-metrics.mjs";
 
 /** Where the baseline lives, relative to the workspace root. */
@@ -290,6 +291,7 @@ export function changedFiles(root, base) {
   const result = spawnSync("git", ["diff", "--name-only", `${base}...HEAD`], {
     cwd: root,
     encoding: "utf8",
+    env: cleanGitEnv(),
   });
   if (result.status !== 0) {
     const detail = (result.stderr ?? result.error?.message ?? "").trim();

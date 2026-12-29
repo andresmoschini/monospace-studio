@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
 
+import { cleanGitEnv } from "../lib/process.mjs";
 import { buildManifest, parseArgs, summarizeFileCov, windowsFor } from "./build-manifest.mjs";
 import { INVENTORY_HEADERS, parseCsv, parseJson } from "./shared.mjs";
 
@@ -17,15 +18,26 @@ import { INVENTORY_HEADERS, parseCsv, parseJson } from "./shared.mjs";
  */
 
 /**
+ * Runs `git` with inherited `GIT_*` variables scrubbed so fixture commits never leak into a parent
+ * worktree or hook environment.
+ *
+ * @param {string[]} args Arguments passed to `git`.
+ * @returns {string} Standard output.
+ */
+function runGit(args) {
+  return execFileSync("git", args, { encoding: "utf8", env: cleanGitEnv() });
+}
+
+/**
  * @param {import("node:test").TestContext} t Test context.
  * @returns {string} A fresh temporary git repository.
  */
 function makeRepo(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "audit-manifest-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  execFileSync("git", ["init", "-q", "-b", "main", directory]);
-  execFileSync("git", ["-C", directory, "config", "user.email", "audit@example.com"]);
-  execFileSync("git", ["-C", directory, "config", "user.name", "Audit Test"]);
+  runGit(["init", "-q", "-b", "main", directory]);
+  runGit(["-C", directory, "config", "user.email", "audit@example.com"]);
+  runGit(["-C", directory, "config", "user.name", "Audit Test"]);
   return directory;
 }
 
@@ -48,9 +60,9 @@ function writeFiles(repo, files) {
  * @returns {string} The created commit SHA.
  */
 function commitAll(repo, message) {
-  execFileSync("git", ["-C", repo, "add", "."]);
-  execFileSync("git", ["-C", repo, "commit", "-q", "--no-gpg-sign", "-m", message]);
-  return execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  runGit(["-C", repo, "add", "."]);
+  runGit(["-C", repo, "commit", "-q", "--no-gpg-sign", "-m", message]);
+  return runGit(["-C", repo, "rev-parse", "HEAD"]).trim();
 }
 
 /**
@@ -330,4 +342,55 @@ test("buildManifest fails on missing coverage unless allowed", (t) => {
     )
   );
   assert.equal(coverageRows[0].maxCrap, null);
+});
+
+test("buildManifest and fixture helpers stay isolated from inherited GIT_DIR and GIT_INDEX_FILE", (t) => {
+  const otherRepo = makeRepo(t);
+  runGit(["-C", otherRepo, "config", "user.name", "Sentinel User"]);
+  runGit(["-C", otherRepo, "config", "user.email", "sentinel@example.com"]);
+  const previous = {
+    GIT_DIR: process.env.GIT_DIR,
+    GIT_INDEX_FILE: process.env.GIT_INDEX_FILE,
+    GIT_WORK_TREE: process.env.GIT_WORK_TREE,
+  };
+
+  process.env.GIT_DIR = path.join(otherRepo, ".git");
+  process.env.GIT_INDEX_FILE = path.join(otherRepo, ".git", "index");
+  process.env.GIT_WORK_TREE = otherRepo;
+
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  });
+
+  const { repo, sha } = makeFixtureRepo(t, { "src/only.ts": "export const only = 1;\n" });
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-out-"));
+  t.after(() => fs.rmSync(outDir, { recursive: true, force: true }));
+
+  const manifest = buildManifest(
+    parseArgs([
+      "--out",
+      outDir,
+      "--worktree",
+      repo,
+      "--coverage-json",
+      path.join(outDir, "missing.json"),
+      "--allow-missing-coverage",
+    ]),
+  );
+
+  assert.equal(manifest.commitSha, sha);
+  assert.equal(manifest.inventoryCounts.eligibleFiles, 1);
+  assert.equal(runGit(["-C", otherRepo, "ls-files"]).trim(), "");
+  assert.equal(runGit(["-C", otherRepo, "config", "--get", "core.bare"]).trim(), "false");
+  assert.equal(runGit(["-C", otherRepo, "config", "--get", "user.name"]).trim(), "Sentinel User");
+  assert.equal(
+    runGit(["-C", otherRepo, "config", "--get", "user.email"]).trim(),
+    "sentinel@example.com",
+  );
 });

@@ -18,6 +18,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 
 import { check, fix, parse, parseAll, problemWith } from "./hooks.mjs";
+import { cleanGitEnv } from "./process.mjs";
 
 // The object name a fabricated record carries. `fix` hands it back to `git update-index
 // --cacheinfo`, so it has to be a name rather than an omission.
@@ -53,6 +54,24 @@ function workspaceWith(relative, contents) {
 const RUNNABLE = "#!/bin/sh\nexec npm run check\n";
 
 /**
+ * Runs `git` inside a temporary repository with inherited `GIT_*` variables scrubbed so a parent
+ * hook or linked worktree cannot redirect the command to the host repository.
+ *
+ * @param {string} root Repository root.
+ * @param {string[]} args Arguments passed to `git`.
+ * @param {string} [input] Optional standard input.
+ * @returns {import("node:child_process").SpawnSyncReturns<string>} Command result.
+ */
+function runGit(root, args, input) {
+  return spawnSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    env: cleanGitEnv(),
+    ...(input === undefined ? {} : { input }),
+  });
+}
+
+/**
  * A temporary Git repository holding one hook, as `git add` on Windows would leave it.
  *
  * A real repository rather than a fabricated index, because the claim under test is what
@@ -66,10 +85,11 @@ const RUNNABLE = "#!/bin/sh\nexec npm run check\n";
 function repositoryWith(relative, contents) {
   const root = workspaceWith(relative, contents);
 
-  const git = (/** @type {string[]} */ ...args) =>
-    spawnSync("git", args, { cwd: root, encoding: "utf8" }).status === 0;
-
-  assert.ok(git("init", "--quiet"), "could not create a repository to test against");
+  assert.equal(
+    runGit(root, ["init", "--quiet"]).status,
+    0,
+    "could not create a repository to test against",
+  );
 
   return root;
 }
@@ -82,10 +102,7 @@ function repositoryWith(relative, contents) {
  * @returns {string | null} The mode, or `null` when the path is not in the index.
  */
 function modeInIndex(root, relative) {
-  const listed = spawnSync("git", ["ls-files", "--stage", "--", relative], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  const listed = runGit(root, ["ls-files", "--stage", "--", relative]);
 
   if (listed.status !== 0) {
     return null;
@@ -104,11 +121,7 @@ function modeInIndex(root, relative) {
  * @returns {string} The Git object hash.
  */
 function hashBlob(root, contents) {
-  const hashed = spawnSync("git", ["hash-object", "-w", "--stdin"], {
-    cwd: root,
-    encoding: "utf8",
-    input: contents,
-  });
+  const hashed = runGit(root, ["hash-object", "-w", "--stdin"], contents);
 
   assert.equal(hashed.status, 0, "could not hash a blob for the test index");
   return hashed.stdout.trim();
@@ -122,10 +135,7 @@ function hashBlob(root, contents) {
  * @returns {string} Raw `git ls-files --unmerged` output.
  */
 function unmergedEntries(root, relative) {
-  const listed = spawnSync("git", ["ls-files", "--unmerged", "--", relative], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  const listed = runGit(root, ["ls-files", "--unmerged", "--", relative]);
 
   assert.equal(listed.status, 0, "could not read unmerged index entries");
   return listed.stdout;
@@ -329,7 +339,7 @@ test("the fixer sets the bit Git's index is missing", async () => {
   const root = repositoryWith(".githooks/pre-commit", RUNNABLE);
 
   try {
-    spawnSync("git", ["add", ".githooks/pre-commit"], { cwd: root });
+    runGit(root, ["add", ".githooks/pre-commit"]);
 
     const before = modeInIndex(root, ".githooks/pre-commit");
     assert.ok(before === "100644" || before === "100755", "`git add` recorded a mode to repair");
@@ -350,7 +360,7 @@ test("the fixer changes the mode without staging the file's contents", async () 
   const root = repositoryWith(".githooks/pre-commit", RUNNABLE);
 
   try {
-    spawnSync("git", ["add", ".githooks/pre-commit"], { cwd: root });
+    runGit(root, ["add", ".githooks/pre-commit"]);
 
     const edited = `${RUNNABLE}# edited\n`;
     fs.writeFileSync(path.join(root, ".githooks/pre-commit"), edited);
@@ -359,10 +369,7 @@ test("the fixer changes the mode without staging the file's contents", async () 
 
     assert.equal(modeInIndex(root, ".githooks/pre-commit"), "100755");
     assert.equal(
-      spawnSync("git", ["cat-file", "-p", ":.githooks/pre-commit"], {
-        cwd: root,
-        encoding: "utf8",
-      }).stdout,
+      runGit(root, ["cat-file", "-p", ":.githooks/pre-commit"]).stdout,
       RUNNABLE,
       "the index should still hold what was staged, not the edit",
     );
@@ -384,10 +391,10 @@ test("the bit the fixer sets survives a later add", async () => {
   const root = repositoryWith(".githooks/pre-commit", RUNNABLE);
 
   try {
-    spawnSync("git", ["add", ".githooks/pre-commit"], { cwd: root });
+    runGit(root, ["add", ".githooks/pre-commit"]);
 
     await fix(root);
-    spawnSync("git", ["add", ".githooks/pre-commit"], { cwd: root });
+    runGit(root, ["add", ".githooks/pre-commit"]);
 
     assert.equal(modeInIndex(root, ".githooks/pre-commit"), "100755");
   } finally {
@@ -401,7 +408,7 @@ test("the fixer passes on a repository with nothing to repair", async () => {
   const root = repositoryWith(".githooks/pre-commit", RUNNABLE);
 
   try {
-    spawnSync("git", ["add", "--chmod=+x", ".githooks/pre-commit"], { cwd: root });
+    runGit(root, ["add", "--chmod=+x", ".githooks/pre-commit"]);
 
     assert.equal(await fix(root), true);
   } finally {
@@ -415,7 +422,7 @@ test("the fixer fails on a hook it cannot repair", async () => {
   const root = repositoryWith(".githooks/pre-commit", "exec npm run check\n");
 
   try {
-    spawnSync("git", ["add", ".githooks/pre-commit"], { cwd: root });
+    runGit(root, ["add", ".githooks/pre-commit"]);
 
     assert.equal(await fix(root), false);
     assert.equal(modeInIndex(root, ".githooks/pre-commit"), "100755");
@@ -442,11 +449,7 @@ test("check and fix refuse unmerged conflict stages without mutating the index",
       "",
     ].join("\n");
 
-    const loaded = spawnSync("git", ["update-index", "--index-info"], {
-      cwd: root,
-      encoding: "utf8",
-      input: indexInfo,
-    });
+    const loaded = runGit(root, ["update-index", "--index-info"], indexInfo);
     assert.equal(loaded.status, 0, "could not seed conflicted index stages");
 
     const beforeUnmerged = unmergedEntries(root, ".githooks/pre-commit");
@@ -472,5 +475,42 @@ test("check and fix refuse unmerged conflict stages without mutating the index",
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Running the gate from a pre-commit hook in a linked worktree exports GIT_DIR, GIT_INDEX_FILE
+// and GIT_WORK_TREE. Neither the test helpers nor `check`/`fix` may let those leak into another
+// repository when operating on an explicit root.
+test("check and fix stay isolated from inherited GIT_DIR and GIT_INDEX_FILE", async () => {
+  const root = repositoryWith(".githooks/pre-commit", RUNNABLE);
+  const otherRepo = fs.mkdtempSync(path.join(os.tmpdir(), "monospace-studio-other-repo-"));
+  const previous = {
+    GIT_DIR: process.env.GIT_DIR,
+    GIT_INDEX_FILE: process.env.GIT_INDEX_FILE,
+    GIT_WORK_TREE: process.env.GIT_WORK_TREE,
+  };
+
+  try {
+    assert.equal(runGit(otherRepo, ["init", "--quiet"]).status, 0);
+
+    process.env.GIT_DIR = path.join(otherRepo, ".git");
+    process.env.GIT_INDEX_FILE = path.join(otherRepo, ".git", "index");
+    process.env.GIT_WORK_TREE = otherRepo;
+
+    assert.equal(runGit(root, ["add", ".githooks/pre-commit"]).status, 0);
+    assert.equal(await fix(root), true);
+    assert.equal(await check(root), true);
+    assert.equal(modeInIndex(root, ".githooks/pre-commit"), "100755");
+    assert.equal(modeInIndex(otherRepo, ".githooks/pre-commit"), null);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(otherRepo, { recursive: true, force: true });
   }
 });
