@@ -11,6 +11,7 @@ const PURE_MODULES = [
   "src/canvas/camera.ts",
   "src/canvas/complete-text.ts",
   "src/canvas/geometry.ts",
+  "src/canvas/pointer-machine.ts",
   "src/canvas/pointer-overlay.ts",
   "src/canvas/rulers.ts",
   "src/canvas/selection.ts",
