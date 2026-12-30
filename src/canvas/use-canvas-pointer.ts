@@ -298,14 +298,8 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
 
   // Spec 0047: clears the connector hover preview and forgets the last hovered cell/geometry.
   function clearConnectorHover(): void {
-    const meta = hoverMetaRef.current;
-    if (meta.cell === null && meta.hover === null) {
-      return;
-    }
     hoverMetaRef.current = EMPTY_CONNECTOR_HOVER_META;
-    if (meta.hover !== null) {
-      setConnectorHoverPreview(null);
-    }
+    setConnectorHoverPreview(null);
   }
 
   // Spec 0047: skips same-cell/same-geometry moves and unchanged hover results.
@@ -314,8 +308,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       runtime.activeTool !== "connector" ||
       runtime.mutationsLocked ||
       runtime.camera.isPanning ||
-      runtime.camera.isSpacePressed ||
-      stateRef.current.kind !== "idle"
+      runtime.camera.isSpacePressed
     ) {
       clearConnectorHover();
       return;
