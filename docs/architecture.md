@@ -6,19 +6,21 @@ serves the built assets and a same-origin generation API (`/api/*`). The client 
 one generation contract from `shared/`. This document describes the internal layout produced by the
 refactors in specs `0010` (source layout) and `0011` (generation modules and hook), updated for Wave
 2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), Wave 3 (`0036`–`0040`), the Wave B
-composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`), and Block S3
-(`0045`–`0046`). Behavior is specified by specs `0006` (generation, amended by `0032`), `0021`
-(keyboard shortcuts, amended by `0036`, `0037`, `0040`, `0042`, and `0045`), `0027` (draft
-autosave), `0029` (generation mutation guard), `0033` (connector endpoint editor, amended by `0038`
-and `0041`, with the `0038` pick-mode controls retired by `0046`), `0036` (resize), `0039` (endpoint
-position/offset/standoff/reset), `0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0` session
-contract, `PictureGeometry` cache, and atomic undo), `0042` (free camera, discrete pan/zoom,
-synchronized rulers, and AI/keyboard navigation — superseding `0009`, `0030`, and `0031`), `0043`
-(direct pointer move and resize through the SVG overlay), `0044` (direct pointer connector
-terminals, anchor snapping, and free connector body dragging), `0045` (direct pointer creation tools
-— Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`), and `0046` (retire legacy
-endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`). The quality gate in
-`CONTRIBUTING.md` is the only definition of green.
+composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`), Block S3
+(`0045`–`0046`), and Block S4 (`0047`–`0048`). Behavior is specified by specs `0006` (generation,
+amended by `0032`), `0021` (keyboard shortcuts, amended by `0036`, `0037`, `0040`, `0042`, and
+`0045`), `0027` (draft autosave), `0029` (generation mutation guard), `0033` (connector endpoint
+editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired by `0046`), `0036`
+(resize), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
+(`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
+camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
+`0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), `0044` (direct
+pointer connector terminals, anchor snapping, and free connector body dragging), `0045` (direct
+pointer creation tools — Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`),
+`0046` (retire legacy endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`),
+`0047` (connector tool hover anchor preview before drag start), and `0048` (auto-orient lines
+horizontally or vertically when dragging an endpoint). The quality gate in `CONTRIBUTING.md` is the
+only definition of green.
 
 ## Runtime composition
 
@@ -54,9 +56,11 @@ flowchart LR
   App -.->|"CreationTool type"| PointerCreation["canvas/pointer-creation<br/>pure creation geometry · badges"]
   PointerHook --> PointerMachine["canvas/pointer-machine<br/>pure pointer interaction state"]
   PointerHook --> PointerOverlay["canvas/pointer-overlay<br/>pure overlay handles · badges"]
+  PointerHook --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
   PointerHook -.->|"CreationTool type"| PointerCreation
   PointerMachine --> PointerCreation
-  PointerMachine --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
+  PointerMachine --> ConnectorSnap
+  PointerOverlay --> PointerCreation
   PointerCreation --> ConnectorSnap
   PointerCreation --> CameraPure["canvas/camera<br/>pure camera math"]
   PointerCreation --> CreateShape["editing/create-shape<br/>default shape builders"]
@@ -243,14 +247,17 @@ flowchart TD
     CanvasViewport -.-> Rulers
     CanvasViewport -.-> PointerMachine
     CanvasViewport -.-> PointerCreation
+    CanvasViewport -.-> ConnectorSnap
     CanvasViewport -.-> Port
     CanvasOverlay --> Camera
     CanvasOverlay --> PointerMachine
     CanvasOverlay --> PointerOverlay
+    CanvasOverlay -.-> ConnectorSnap
     CanvasOverlay -.-> Geometry
     CanvasOverlay -.-> Port
     PointerHook --> PointerMachine
     PointerHook --> PointerOverlay
+    PointerHook --> ConnectorSnap
     PointerHook --> Selection
     PointerHook --> Camera
     PointerHook -.-> PointerCreation
@@ -263,6 +270,7 @@ flowchart TD
     PointerMachine --> PointerCreation
     PointerMachine -.-> Port
     PointerOverlay --> Camera
+    PointerOverlay --> PointerCreation
     PointerOverlay -.-> Port
     ConnectorSnap -.-> Port
   end
@@ -352,7 +360,7 @@ flowchart TD
 | Generation UI (spinner, error, telemetry badge)         | `useGeneration` reducer (invoked by `useGenerationBridge`)            | Prompt text is ordinary form state beside the reducer.                                                                                                                                                            |
 | Prompt text                                             | `useGeneration` (`useState`)                                          | Beside the reducer, not part of it.                                                                                                                                                                               |
 | Connector editor drafts                                 | `ConnectorEndpointEditor` local state                                 | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                |
-| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (`pointerState`)                                   | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, commits run once on release (0043–0045).                                                       |
+| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (`pointerState`, `connectorHover`)                 | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, commits run once on release (0043–0048).                                                       |
 | Generation mode and starter reset                       | `useGenerationBridge` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success.                                                                                                                  |
 | Active creation tool                                    | `App` (`activeTool`)                                                  | `select`, `box`, `line`, or `connector`; every creation returns to `select`; Box/Line/Connector stay disabled while `mutationsLocked`; cleared on Escape, blur, right-click, generation lock, and New/Open/Clear. |
 | Roadmap drawer, grid overlay, ghost-tool highlight      | `useWorkspaceChrome`                                                  | View state only (`roadmapOpen`, `showGrid`, `highlightFeedback`).                                                                                                                                                 |
@@ -393,49 +401,71 @@ Spec `0042` replaces the native scroll viewport with a free camera over a fixed 
 - `src/workspace/CanvasZoomControls.tsx` renders the discrete zoom controls (`−`, `{zoomPercent}%`
   reset to `100%`, `+`) and **Center view** inside `Toolbar`.
 
-## Direct pointer manipulation (`0043`–`0045`)
+## Direct pointer manipulation (`0043`–`0048`)
 
 Specs `0043` and `0044` add direct mouse manipulation of shapes, lines, connector terminals, and
-free connectors through a screen-space SVG overlay, and spec `0045` adds direct creation tools
-(Select, Box, Line, Connector) backed by live previews:
+free connectors through a screen-space SVG overlay, spec `0045` adds direct creation tools (Select,
+Box, Line, Connector) backed by live previews, spec `0047` previews connector anchors on hover
+before the first click, and spec `0048` auto-orients line endpoints around their opposite pivot:
 
 - `src/canvas/pointer-overlay.ts` is a pure module (listed in `PURE_MODULES`) for pointer-to-stage
   clamping, resize-handle hit testing, overlay frames, connector terminal handles (`filled` for
   attached endpoints, `hollow` for free points), anchor rings, nearby-anchor highlights, and badge
-  text (`(x, y)`, `W × H`, `len N`, `from → #id anchor`, `from (x, y)`, `(+dx, +dy)`).
+  text (`(x, y)`, `W × H`, `len N`, `from → #id anchor`, `from (x, y)`, `(+dx, +dy)`). For line
+  endpoint drags it derives the fixed opposite pivot with `linePivotCell` and plans the minimal
+  atomic command with `planLineEndpointDrag`: same-axis `resize`, `move`, or `batch([move, resize])`
+  when the orientation holds, `rotateLine` or `batch([rotateLine, ...resize, ...move])` when the
+  dominant axis changes, and extreme deltas split into `i16`-safe steps inside one `batch`. Box
+  resize clamping (`0043-A5`) is unchanged; line geometry delegates to `buildDraggedLineSpan` in
+  `pointer-creation.ts` (same layer, no cycle).
 - `src/canvas/connector-snap.ts` is a pure module (listed in `PURE_MODULES`) for nearby box/line
   anchor detection within 3 cells, deterministic snap priority (exact `anchor.cell` before adjacent
   `anchor.cell + leaving`, higher Z-order, then `top > right > bottom > left`), original-reference
-  detection, and `hang` / `setEndpointPoint` command planning.
+  detection, and `hang` / `setEndpointPoint` command planning. For connector hover it exposes
+  `connectorHoverForCell` (reusing the same nearby and snap rules, returning `null` when nothing is
+  nearby) and `sameConnectorHover` (compares rendered nearby anchors and snap target to skip
+  unchanged updates).
 - `src/canvas/pointer-creation.ts` is a pure module (listed in `PURE_MODULES`) for creation geometry
   and badges: `CreationTool` (`select`, `box`, `line`, `connector`), `buildDraggedBox` (all four
   quadrants from the start cell, minimum `2×2`, signed `i16` / unsigned `u16` clamping),
-  `buildDefaultBox` (`11×3` light `"Box"`), `buildDraggedLine` (dominant axis, minimum length `1`,
-  top-left of the span), `buildDefaultLine` (vertical light line of length `5`),
-  `buildConnectorCreationPlan` (reuses `connector-snap.ts` for both endpoints, infers free-point
-  `leaving` from the drag vector, defaults `from` arm and `to` solid, flags a same-anchor reference
-  as invalid), and the `W × H`, `len N`, and `from ... → to ...` badge formatters.
+  `buildDefaultBox` (`11×3` light `"Box"`), `buildDraggedLineSpan` (dominant axis, minimum length
+  `1`, top-left of the span, and preserved `zeroDeltaOrientation` at the pivot) shared by
+  `buildDraggedLine` and line endpoint editing, `buildDefaultLine` (vertical light line of length
+  `5`), `buildConnectorCreationPlan` (reuses `connector-snap.ts` for both endpoints, infers
+  free-point `leaving` from the drag vector, defaults `from` arm and `to` solid, flags a same-anchor
+  reference as invalid), and the `W × H`, `len N`, and `from ... → to ...` badge formatters.
 - `src/canvas/pointer-machine.ts` is a pure module (listed in `PURE_MODULES`) implementing the
   pointer interaction state machine: `idle`, `pendingMove`, `draggingMove`, `draggingResize`,
   `draggingTerminal`, `pendingCreate`, and `draggingCreate`; `DRAG_THRESHOLD_PX = 4` gating, preview
   application, commit/cancel transitions, creation commands (`{ kind: "add", shape }`) and connector
   creation plans for anchor illumination, and connection of terminal drags to `connector-snap.ts`.
-  Releasing a creation commits the last valid command, or a single-click default for Box/Line or a
-  no-op for Connector; an invalid preview commits nothing.
+  Line endpoint drags use `planLineEndpointDrag` from the pivot to the current cell while boxes keep
+  `buildResizeCommand`, and the line resize badge reads the planner's target length so `len N` stays
+  correct after a rotation. Releasing a creation commits the last valid command, or a single-click
+  default for Box/Line or a no-op for Connector; an invalid preview commits nothing.
 - `src/canvas/use-canvas-pointer.ts` wires DOM pointer events, pointer capture, preview requests
   (`session.preview(command, window)`), selection, undo-step settling
   (`settleRecordedStep(..., "keep")` for direct manipulations and `"follow"` for creations), and
-  cancellation. While a creation tool is active it ignores move/resize/terminal drags on existing
-  shapes, renders the crosshair cursor (`data-active-tool`), suppresses double-click text editing,
-  and keeps pan priority (`Space + drag`, middle button, wheel). A valid creation release commits
-  once through `runUserMutation`, selects the new shape, calls `ensureBoundsVisible` for a
-  single-click Box/Line default, and returns `activeTool` to `select`; a Connector single click is a
-  no-op. Escape (`cancelPointerDrag`), window blur, right-click/`contextmenu`, generation submit or
-  flight lock, New/Open/Clear, and session replacement cancel any active drag and return the tool to
-  `select` through `cancelPointerInteraction`. `App.tsx` owns `activeTool` and passes it to the
-  pointer hook, shortcut dispatcher, and `WorkspaceShell`; `CanvasViewport.tsx` and
-  `CanvasOverlay.tsx` render the live preview picture, creation badges, and nearby/snapped anchors
-  beside the `<pre>` canvas.
+  cancellation. Four callback refs are consolidated into one `callbacksRef` to keep the file within
+  the `hooks <= 12` budget. Connector hover state lives outside `PointerState` (the state stays
+  `idle`): while `activeTool === "connector"`, idle, unlocked, and not panning or holding `Space`,
+  pointer moves project the clamped cell, skip recomputation for the same cell and geometry
+  reference, skip state updates when `sameConnectorHover` holds, and expose `connectorHover` plus
+  `handlers.onPointerLeave`. Hover clears on `pointerleave`, pan start, tool switch, `window.blur`,
+  `mutationsLocked`, `pointerdown`, and camera/metrics changes. `effectiveGeometry` also reads the
+  cached `session.geometry()` while the Connector tool is active and unlocked for an idle pointer
+  without selection (`0041` cache preserved). While a creation tool is active the hook ignores
+  move/resize/terminal drags on existing shapes, renders the crosshair cursor (`data-active-tool`),
+  suppresses double-click text editing, and keeps pan priority (`Space + drag`, middle button,
+  wheel). A valid creation release commits once through `runUserMutation`, selects the new shape,
+  calls `ensureBoundsVisible` for a single-click Box/Line default, and returns `activeTool` to
+  `select`; a Connector single click is a no-op. Escape (`cancelPointerDrag`), window blur,
+  right-click/`contextmenu`, generation submit or flight lock, New/Open/Clear, and session
+  replacement cancel any active drag and return the tool to `select` through
+  `cancelPointerInteraction`. `App.tsx` owns `activeTool` and passes it to the pointer hook,
+  shortcut dispatcher, and `WorkspaceShell`; `CanvasViewport.tsx` and `CanvasOverlay.tsx` render the
+  live preview picture, creation badges, and nearby/snapped anchors beside the `<pre>` canvas,
+  including the idle connector hover rings and snap highlight without a floating badge.
 
 ## Startup, autosave and session lifecycle
 
@@ -712,13 +742,16 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
   that matches nothing, so the check asks the question the glob cannot, and a case-insensitive
   filesystem would otherwise hide a path Linux cannot resolve.
 
-After Wave B, `App.tsx` carries no entries in either baseline; the structural baseline records only
-`Toolbar` (25) in `Toolbar.tsx`, and no layer inversion: `collectDiagnostics` (15) and
-`handleGenerate` (16) left it after their decomposition, and `editing/connector-endpoint.ts` removed
-the only inversion. Spec `0046` removed the stale `ConnectorEndpointEditor` complexity entry, so
-that component sits within the `<= 20` ceiling as well. Each later refactor that removes one lowers
-the baseline in the same change; leaving it stale is a failure, not a mercy. The CRAP baseline no
-longer keeps `App.tsx` entries.
+Block S4 added no baseline entries: connector hover state and the consolidated `callbacksRef` keep
+`use-canvas-pointer.ts` within `hooks <= 12`, `App.tsx` adds no value imports (`fanOut <= 15`), and
+the line endpoint planner stays within the `CC <= 20` and `CRAP <= 30` ceilings. After Wave B,
+`App.tsx` carries no entries in either baseline; the structural baseline records only `Toolbar` (25)
+in `Toolbar.tsx`, and no layer inversion: `collectDiagnostics` (15) and `handleGenerate` (16) left
+it after their decomposition, and `editing/connector-endpoint.ts` removed the only inversion. Spec
+`0046` removed the stale `ConnectorEndpointEditor` complexity entry, so that component sits within
+the `<= 20` ceiling as well. Each later refactor that removes one lowers the baseline in the same
+change; leaving it stale is a failure, not a mercy. The CRAP baseline no longer keeps `App.tsx`
+entries.
 
 `CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and
