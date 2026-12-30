@@ -791,29 +791,34 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(throwingFake.commands).toHaveLength(1);
   });
 
-  it("0043-A10: legacy addConnectorMode blocks drags while pan and short clicks keep working", () => {
+  it("0043-A10 0045-A9: active creation tool blocks move/resize drags while pan stays live", () => {
     render(<App openSession={() => openWasmSession(twoBoxesDiagram())} />);
     const stage = stubStageRect();
     const before = pictureText();
-    fireEvent.click(button("Add connector"));
-    expect(button("Add connector").getAttribute("aria-pressed")).toBe("true");
+    clickDiagramCell(0, 2);
+    expect(selectedText()).toBe("Selected shape: 1");
+    fireEvent.click(button("Box"));
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
 
+    // Starting on a selected box does not move or resize it; it starts a box creation drag.
     const start = clientPointForCell(0, 2);
-    const end = clientPointForCell(0, 4);
     down(stage, 1, start);
-    move(stage, 1, end);
+    expect(stage.getAttribute("data-pointer-state")).toBe("pendingCreate");
+    move(stage, 1, clientPointForCell(0, 4));
+    expect(stage.getAttribute("data-pointer-state")).toBe("draggingCreate");
+    expect(selectedText()).toBe("Selected shape: 1");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
     expect(pictureText()).toBe(before);
-    expect(screen.queryByTestId("drag-badge")).toBeNull();
-    up(stage, 1, end);
     expect(button("Undo").disabled).toBe(true);
-    expect(selectedText()).toBe("No shape selected");
 
-    // Pan still works while the pick mode is active.
+    // Pan still works while a creation tool is active.
+    fireEvent.click(button("Box"));
     const initialOrigin = readRenderedOrigin();
     const emptyPoint = clientPointForCell(10, 10);
-    down(stage, 2, emptyPoint);
+    down(stage, 2, emptyPoint, 1);
     move(stage, 2, { clientX: emptyPoint.clientX - 40, clientY: emptyPoint.clientY });
-    up(stage, 2, { clientX: emptyPoint.clientX - 40, clientY: emptyPoint.clientY });
+    up(stage, 2, { clientX: emptyPoint.clientX - 40, clientY: emptyPoint.clientY }, 1);
     expect(readRenderedOrigin().x).toBe(initialOrigin.x + 4);
   });
 });

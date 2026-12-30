@@ -9,8 +9,10 @@ function makeHost(overrides: Partial<ShortcutHost> = {}): ShortcutHost {
     handleCancelNewDiagram: vi.fn(),
     editingShapeId: null,
     handleCancelTextEdit: vi.fn(),
-    addConnectorMode: false,
-    cancelConnectorPickMode: vi.fn(),
+    activeTool: "select",
+    onToolChange: vi.fn(),
+    hasActiveSession: true,
+    handleCreateCenteredShape: vi.fn(),
     activeEndpointPick: null,
     cancelEndpointPickMode: vi.fn(),
     roadmapOpen: false,
@@ -159,7 +161,7 @@ describe("Escape cascade outside the modal", () => {
   it("consumes Escape in precedence order and prevents default at every level", () => {
     const host = makeHost({
       editingShapeId: 1,
-      addConnectorMode: true,
+      activeTool: "box",
       activeEndpointPick: { end: "from", mode: "attach" },
       roadmapOpen: true,
       selectedShapeId: 7,
@@ -168,14 +170,14 @@ describe("Escape cascade outside the modal", () => {
     let event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
     expect(host.handleCancelTextEdit).toHaveBeenCalledTimes(1);
-    expect(host.cancelConnectorPickMode).not.toHaveBeenCalled();
+    expect(host.onToolChange).not.toHaveBeenCalled();
     host.editingShapeId = null;
 
     event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
-    expect(host.cancelConnectorPickMode).toHaveBeenCalledTimes(1);
+    expect(host.onToolChange).toHaveBeenCalledWith("select");
     expect(host.cancelEndpointPickMode).not.toHaveBeenCalled();
-    host.addConnectorMode = false;
+    host.activeTool = "select";
 
     event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
@@ -199,7 +201,7 @@ describe("Escape cascade outside the modal", () => {
     const host = makeHost({
       newDiagramModalOpen: true,
       editingShapeId: 1,
-      addConnectorMode: true,
+      activeTool: "box",
       activeEndpointPick: { end: "from", mode: "attach" },
       roadmapOpen: true,
       selectedShapeId: 7,
@@ -211,7 +213,7 @@ describe("Escape cascade outside the modal", () => {
     expect(cancelPointerDrag).toHaveBeenCalledTimes(1);
     expect(host.handleCancelNewDiagram).not.toHaveBeenCalled();
     expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
-    expect(host.cancelConnectorPickMode).not.toHaveBeenCalled();
+    expect(host.onToolChange).not.toHaveBeenCalled();
     expect(host.cancelEndpointPickMode).not.toHaveBeenCalled();
     expect(host.closeRoadmap).not.toHaveBeenCalled();
     expect(host.setSelectedShapeId).not.toHaveBeenCalled();

@@ -552,8 +552,8 @@ describe("App Z-order layering controls (spec 0040)", () => {
       expect(fireEvent.keyDown(roadmapDrawer, { key: "PageUp" })).toBe(true);
     }
 
-    // Pick mode guards (Add connector + Endpoint attach pick)
-    fireEvent.click(namedButton("Add connector"));
+    // Pick mode guard: active creation tool blocks Z-order shortcuts
+    fireEvent.click(namedButton("Box"));
     expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(true);
     fireEvent.keyDown(window, { key: "Escape" });
 

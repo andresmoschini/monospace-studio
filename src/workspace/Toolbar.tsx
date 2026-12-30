@@ -4,6 +4,7 @@ import { canResizeShape, lineResizeDelta } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
+import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { CanvasZoomControls } from "./CanvasZoomControls.tsx";
 import { ToolPalette } from "./ToolPalette.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
@@ -57,11 +58,9 @@ export interface ToolbarProps {
   onConnectorSwapEnds: () => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
+  activeTool: CreationTool;
+  creationToolsDisabled: boolean;
   rotateLineDisabled: boolean;
-  addBoxDisabled: boolean;
-  addLineDisabled: boolean;
-  addConnectorDisabled: boolean;
-  addConnectorActive: boolean;
   duplicateDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -70,10 +69,8 @@ export interface ToolbarProps {
   onResize: (by: ResizeDelta) => void;
   onDelete: () => void;
   onEditText: () => void;
-  onAddBox: () => void;
-  onAddLine: () => void;
+  onSelectTool: (tool: CreationTool) => void;
   onRotateLine: () => void;
-  onAddConnector: () => void;
   onDuplicate: () => void;
   onZOrder: (action: ZOrderAction) => void;
   onUndo: () => void;
@@ -117,11 +114,9 @@ export function Toolbar({
   onConnectorSwapEnds,
   deleteDisabled,
   editTextDisabled,
+  activeTool,
+  creationToolsDisabled,
   rotateLineDisabled,
-  addBoxDisabled,
-  addLineDisabled,
-  addConnectorDisabled,
-  addConnectorActive,
   duplicateDisabled,
   canUndo,
   canRedo,
@@ -130,10 +125,8 @@ export function Toolbar({
   onResize,
   onDelete,
   onEditText,
-  onAddBox,
-  onAddLine,
+  onSelectTool,
   onRotateLine,
-  onAddConnector,
   onDuplicate,
   onZOrder,
   onUndo,
@@ -485,17 +478,13 @@ export function Toolbar({
           </kbd>
         </button>
         <ToolPalette
-          addBoxDisabled={addBoxDisabled}
-          addLineDisabled={addLineDisabled}
+          activeTool={activeTool}
+          creationToolsDisabled={creationToolsDisabled}
           rotateLineDisabled={rotateLineDisabled}
-          addConnectorDisabled={addConnectorDisabled}
-          addConnectorActive={addConnectorActive}
           rotateShortcut={shortcuts.rotateLine}
           mutationsLocked={mutationsLocked}
-          onAddBox={onAddBox}
-          onAddLine={onAddLine}
+          onSelectTool={onSelectTool}
           onRotateLine={onRotateLine}
-          onAddConnector={onAddConnector}
         />
         <button
           type="button"

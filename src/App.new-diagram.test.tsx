@@ -194,16 +194,20 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(screen.queryByRole("dialog", { name: "Edit box text" })).toBeNull();
   });
 
-  it("0026-A2: confirming clears connector pick mode", () => {
+  it("0026-A2 0045-A9: confirming clears the active creation tool", () => {
     render(<App openSession={openSampleSession} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
-    expect(screen.getByRole("status").textContent).toContain("Click source box");
+    fireEvent.click(screen.getByRole("button", { name: "Connector" }));
+    expect(screen.getByRole("button", { name: "Connector" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
 
     fireEvent.click(newDiagramButton());
     fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
 
-    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
   });
 
   it("0026-A2: activating New diagram with no session opens an empty session directly", () => {

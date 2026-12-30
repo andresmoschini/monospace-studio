@@ -1,4 +1,5 @@
 import type { ComponentProps, CSSProperties, FormEvent, ReactElement } from "react";
+import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { gridBackgroundStyleForCamera } from "../canvas/camera.ts";
 import type { CanvasCamera } from "../canvas/use-canvas-camera.ts";
 import { TopBar } from "./TopBar.tsx";
@@ -41,8 +42,6 @@ export interface WorkspaceShapeEditing {
   handleZOrder: ToolbarProps["onZOrder"];
   handleStrokeChange: ToolbarProps["onStrokeChange"];
   handleDeleteShape: ToolbarProps["onDelete"];
-  handleAddBox: ToolbarProps["onAddBox"];
-  handleAddLine: ToolbarProps["onAddLine"];
   handleRotateLine: ToolbarProps["onRotateLine"];
   handleDuplicate: ToolbarProps["onDuplicate"];
   handleHistoryStep: (kind: "undo" | "redo") => void;
@@ -50,10 +49,7 @@ export interface WorkspaceShapeEditing {
 }
 
 export interface WorkspaceConnectorEditing {
-  addConnectorMode: boolean;
-  connectorSourceId: number | null;
   activeEndpointPick: ToolbarProps["endpointPick"];
-  handleToggleAddConnector: ToolbarProps["onAddConnector"];
   handleToggleEndpointPick: ToolbarProps["onToggleEndpointPick"];
   handleConnectorAnchorChange: ToolbarProps["onConnectorAnchorChange"];
   handleConnectorMakeFreePoint: ToolbarProps["onConnectorMakeFreePoint"];
@@ -142,11 +138,13 @@ export interface WorkspaceShellProps {
   documentIo: WorkspaceDocumentIo;
   generation: WorkspaceGeneration;
   bridge: WorkspaceBridge;
+  activeTool: CreationTool;
+  onSelectTool: (tool: CreationTool) => void;
 }
 
 export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const { view, viewport, chrome, shapeEditing, connectorEditing, editText, newDiagram } = props;
-  const { documentIo, generation, bridge } = props;
+  const { documentIo, generation, bridge, activeTool, onSelectTool } = props;
   const outcome = view.outcome;
   const camera = viewport.camera;
   const display = deriveViewportDisplay(outcome);
@@ -157,8 +155,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const pictureText = preview?.picture.text ?? outcome.picture?.text ?? null;
   const owners = preview?.picture.owners ?? outcome.owners;
   const banner = derivePickModeBanner({
-    addConnectorMode: connectorEditing.addConnectorMode,
-    connectorSourceId: connectorEditing.connectorSourceId,
     activeEndpointPick: connectorEditing.activeEndpointPick,
   });
   const canvasStyle = { "--zoom": String(camera.zoomScale) } as CSSProperties;
@@ -208,11 +204,9 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             onConnectorSwapEnds={connectorEditing.handleConnectorSwapEnds}
             deleteDisabled={flags.deleteDisabled}
             editTextDisabled={flags.editTextDisabled}
+            activeTool={activeTool}
+            creationToolsDisabled={flags.creationToolsDisabled}
             rotateLineDisabled={flags.rotateLineDisabled}
-            addBoxDisabled={flags.addBoxDisabled}
-            addLineDisabled={flags.addLineDisabled}
-            addConnectorDisabled={flags.addConnectorDisabled}
-            addConnectorActive={connectorEditing.addConnectorMode}
             duplicateDisabled={flags.duplicateDisabled}
             canUndo={canUndo}
             canRedo={canRedo}
@@ -221,10 +215,8 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             onResize={shapeEditing.handleResizeShape}
             onDelete={shapeEditing.handleDeleteShape}
             onEditText={editText.handleEditText}
-            onAddBox={shapeEditing.handleAddBox}
-            onAddLine={shapeEditing.handleAddLine}
+            onSelectTool={onSelectTool}
             onRotateLine={shapeEditing.handleRotateLine}
-            onAddConnector={connectorEditing.handleToggleAddConnector}
             onDuplicate={shapeEditing.handleDuplicate}
             onZOrder={shapeEditing.handleZOrder}
             onUndo={() => shapeEditing.handleHistoryStep("undo")}
@@ -294,6 +286,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               onPointerCancel={viewport.onPointerCancel}
               onCellPress={shapeEditing.handleCellPress}
               onCellDoubleClick={shapeEditing.handleCellDoubleClick}
+              activeTool={activeTool}
             />
           </div>
           <RoadmapDrawer

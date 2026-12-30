@@ -2,32 +2,13 @@ import type { DescriptionShape } from "../session/diagram-session.ts";
 import type { ConnectorEnd, EndpointPickMode } from "./connector-endpoint.ts";
 import { isAttachableTargetShape } from "./connector-endpoint.ts";
 
-// Pure pick-mode decisions: whether a recorded step keeps or cancels add-connector and endpoint
-// pick modes, and whether an endpoint toggle may start a pick at all.
+// Pure pick-mode decisions: whether a recorded step keeps or cancels an endpoint pick mode, and
+// whether an endpoint toggle may start a pick at all.
 
 export interface EndpointPickTarget {
   connectorId: number;
   end: ConnectorEnd;
   mode: EndpointPickMode;
-}
-
-export type AddConnectorAction = "cancel" | "clearSource" | "keep";
-
-export function reconcileAddConnectorMode(
-  shapes: readonly DescriptionShape[] | null,
-  sourceId: number | null,
-): AddConnectorAction {
-  if (shapes === null) {
-    return "cancel";
-  }
-  const boxIds = shapes.filter((shape) => shape.kind === "box").map((shape) => shape.id);
-  if (boxIds.length < 2) {
-    return "cancel";
-  }
-  if (sourceId !== null && !boxIds.includes(sourceId)) {
-    return "clearSource";
-  }
-  return "keep";
 }
 
 export function hasAttachableTarget(shapes: readonly DescriptionShape[]): boolean {

@@ -511,7 +511,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(readRenderedOrigin()).toEqual(beforeDelete);
   });
 
-  it("0042-A8: legacy addConnectorMode and endpointPick work under non-zero pan and non-100% zoom", () => {
+  it("0042-A8 0045-A9: Connector creation tool and endpointPick work under non-zero pan and non-100% zoom", () => {
     const diagram = connectorAndTargetDiagram();
     render(<App openSession={() => openWasmSession(diagram)} />);
     const viewport = viewportMain();
@@ -537,14 +537,44 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 3");
 
-    // Create a second connector via Add connector pick mode under the same pan + 150% zoom.
-    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
-    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
-    clickDiagramCell(0, 0);
-    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
-    clickDiagramCell(0, 14);
-    expect(screen.queryByRole("status")).toBeNull();
+    // Create a second connector via the Connector tool drag under the same pan + 150% zoom.
+    const stage = stubStageRect();
+    fireEvent.click(screen.getByRole("button", { name: "Connector" }));
+    expect(screen.getByRole("button", { name: "Connector" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    const start = clientPointForCell(0, 0);
+    const end = clientPointForCell(0, 14);
+    act(() => {
+      stage.dispatchEvent(
+        createPointerEvent("pointerdown", {
+          pointerId: 9,
+          button: 0,
+          clientX: start.clientX,
+          clientY: start.clientY,
+        }),
+      );
+      stage.dispatchEvent(
+        createPointerEvent("pointermove", {
+          pointerId: 9,
+          button: 0,
+          clientX: end.clientX,
+          clientY: end.clientY,
+        }),
+      );
+      stage.dispatchEvent(
+        createPointerEvent("pointerup", {
+          pointerId: 9,
+          button: 0,
+          clientX: end.clientX,
+          clientY: end.clientY,
+        }),
+      );
+    });
     expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 4");
+    expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
   });
 
   it("0042-A3: Copy as Markdown exports full footprintRect independent of pan and zoom, handles null footprint, and alerts on failure", async () => {

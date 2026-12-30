@@ -16,7 +16,6 @@ import { persistSessionDraft } from "../session/diagram-storage.ts";
 import { clearDiagramHash } from "../share/diagram-hash.ts";
 import { shapeIdAtCell } from "../canvas/selection.ts";
 import {
-  buildAnchoredBox,
   buildCenteredBox,
   buildCenteredLine,
   buildDuplicateShape,
@@ -27,7 +26,7 @@ import type { ResizeDelta } from "./resize-shape.ts";
 import { buildZOrderCommand } from "./z-order.ts";
 import type { ZOrderAction } from "./z-order.ts";
 import type { ActiveEndpointPick } from "./connector-endpoint.ts";
-import { reconcileAddConnectorMode, reconcileEndpointPick } from "./pick-mode.ts";
+import { reconcileEndpointPick } from "./pick-mode.ts";
 import type { EndpointPickTarget } from "./pick-mode.ts";
 import type { MoveBy } from "../workspace/Toolbar.tsx";
 
@@ -41,14 +40,9 @@ export interface ShapeEditingBridge {
   openTextEditorForBox: (shape: DescriptionShape) => void;
   clearTelemetryBadge: () => void;
   clearGenerationState: () => void;
-  addConnectorMode: boolean;
   endpointPick: EndpointPickTarget | null;
-  connectorSourceId: number | null;
-  setConnectorSourceId: Dispatch<SetStateAction<number | null>>;
   activeEndpointPick: ActiveEndpointPick | null;
-  cancelConnectorPickMode: () => void;
   cancelEndpointPickMode: () => void;
-  handleConnectorPick: (cell: { row: number; column: number }) => void;
   handleEndpointPick: (cell: { row: number; column: number }) => void;
 }
 
@@ -62,6 +56,7 @@ export interface ShapeEditingOptions {
   snapBack: () => void;
   showSessionActionError: (error: unknown) => void;
   clearStarterReplacePending: () => void;
+  cancelCreationTool: () => void;
   getBridge: () => ShapeEditingBridge | null;
 }
 
@@ -75,15 +70,13 @@ export interface ShapeEditingState {
     selection: "keep" | "follow",
   ) => boolean;
   findShape: (session: DiagramSession, id: number) => DescriptionShape | null;
-  performAddShape: (session: DiagramSession, shape: ShapeInput) => boolean;
   handleMoveShape: (by: MoveBy) => void;
   handleResizeShape: (by: ResizeDelta) => void;
   handleZOrder: (action: ZOrderAction) => void;
   handleStrokeChange: (stroke: string) => void;
   handleDeleteShape: () => void;
   handleCellDoubleClick: (cell: { row: number; column: number }) => void;
-  handleAddBox: () => void;
-  handleAddLine: () => void;
+  handleCreateCenteredShape: (tool: "box" | "line") => boolean;
   handleRotateLine: () => void;
   handleDuplicate: () => void;
   handleHistoryStep: (kind: "undo" | "redo") => void;
@@ -104,6 +97,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     snapBack,
     showSessionActionError,
     clearStarterReplacePending,
+    cancelCreationTool,
     getBridge,
   } = options;
   const [selectedShapeId, setSelectedShapeId] = useState<number | null>(null);
@@ -113,10 +107,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
   function handleCellPress(cell: { row: number; column: number }): void {
     const bridge = getBridge();
     if (bridge === null) {
-      return;
-    }
-    if (bridge.addConnectorMode) {
-      bridge.handleConnectorPick(cell);
       return;
     }
     if (bridge.activeEndpointPick !== null) {
@@ -155,17 +145,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     persistSessionDraft(session);
     clearDiagramHash();
     bridge.clearTelemetryBadge();
-    if (bridge.addConnectorMode) {
-      const action = reconcileAddConnectorMode(
-        describeShapesSafe(session),
-        bridge.connectorSourceId,
-      );
-      if (action === "cancel") {
-        bridge.cancelConnectorPickMode();
-      } else if (action === "clearSource") {
-        bridge.setConnectorSourceId(null);
-      }
-    }
     if (
       bridge.endpointPick !== null &&
       reconcileEndpointPick(bridge.endpointPick, touched, selection, () =>
@@ -341,7 +320,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (bridge === null) {
       return;
     }
-    if (bridge.addConnectorMode || bridge.activeEndpointPick !== null) {
+    if (bridge.activeEndpointPick !== null) {
       return;
     }
     const session = getSession();
@@ -372,36 +351,17 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     return true;
   }
 
-  function handleAddBox(): void {
+  function handleCreateCenteredShape(tool: "box" | "line"): boolean {
     if (!runUserMutation()) {
-      return;
+      return false;
     }
     const session = getSession();
     if (session === null) {
-      return;
+      return false;
     }
     const window = getOutcome().window ?? { x: 0, y: 0, width: 0, height: 0 };
-    const selected = selectedShapeId === null ? null : findShape(session, selectedShapeId);
-    const shape = selected?.kind === "box" ? buildAnchoredBox(selected) : buildCenteredBox(window);
-    performAddShape(session, shape);
-  }
-
-  function handleAddLine(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const bridge = getBridge();
-    if (bridge === null) {
-      return;
-    }
-    bridge.cancelConnectorPickMode();
-    bridge.cancelEndpointPickMode();
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const window = getOutcome().window ?? { x: 0, y: 0, width: 0, height: 0 };
-    performAddShape(session, buildCenteredLine(window));
+    const shape = tool === "box" ? buildCenteredBox(window) : buildCenteredLine(window);
+    return performAddShape(session, shape);
   }
 
   function handleRotateLine(): void {
@@ -473,6 +433,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (!runUserMutation()) {
       return;
     }
+    cancelCreationTool();
     const session = getSession();
     if (session === null) {
       return;
@@ -489,7 +450,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (settleRecordedStep(session, touched, "follow")) {
       centerOnFootprint(null);
     }
-    bridge.cancelConnectorPickMode();
     bridge.cancelEndpointPickMode();
     clearStarterReplacePending();
     // A successful clear clears the generation badge and alert even when the
@@ -503,15 +463,13 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     handleCellPress,
     settleRecordedStep,
     findShape,
-    performAddShape,
     handleMoveShape,
     handleResizeShape,
     handleZOrder,
     handleStrokeChange,
     handleDeleteShape,
     handleCellDoubleClick,
-    handleAddBox,
-    handleAddLine,
+    handleCreateCenteredShape,
     handleRotateLine,
     handleDuplicate,
     handleHistoryStep,

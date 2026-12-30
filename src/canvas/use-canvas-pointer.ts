@@ -221,13 +221,17 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   }
 
   function cancelDrag(): boolean {
-    if (!hasActivePointerDrag(stateRef.current)) {
+    const current = stateRef.current;
+    if (!hasActivePointerDrag(current)) {
       return false;
     }
-    const result = cancelPointerState(stateRef.current);
-    releaseCaptureFor(stateRef.current, result.release);
+    const result = cancelPointerState(current);
+    releaseCaptureFor(current, result.release);
     previewedCommandRef.current = null;
     updateState(IDLE_POINTER_STATE);
+    if (current.kind === "pendingCreate" || current.kind === "draggingCreate") {
+      runtimeRef.current.onToolChange("select");
+    }
     return true;
   }
 
@@ -361,7 +365,11 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     }
     runtime.settleRecordedStep(session, result.affected, "follow");
     if (ensureVisible && typeof result.affected === "number") {
-      runtime.ensureBoundsVisible(session.geometry().boundsOf(result.affected));
+      try {
+        runtime.ensureBoundsVisible(session.geometry().boundsOf(result.affected));
+      } catch {
+        // Ignore geometry inspection failures on a synthetic session.
+      }
     }
   }
 

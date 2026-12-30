@@ -18,6 +18,7 @@ function setup(session: DiagramSession) {
     snapBack,
     showSessionActionError,
     clearStarterReplacePending: vi.fn(),
+    cancelCreationTool: vi.fn(),
     getBridge: () => null,
   };
   const { result } = renderHook(() => useShapeEditing(options));

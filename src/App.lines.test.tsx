@@ -150,8 +150,8 @@ const MIXED_SHAPES_DESCRIPTION: Description = {
   ],
 };
 
-describe("App line creation and rotation (spec 0037)", () => {
-  it("0037-A2: Add line is disabled when no session is open", () => {
+describe("App line tool and rotation (spec 0045)", () => {
+  it("0045-A1 0045-A9: Line, Box, and Connector creation tools are disabled when no session is open", () => {
     render(
       <App
         openSession={() => {
@@ -159,10 +159,13 @@ describe("App line creation and rotation (spec 0037)", () => {
         }}
       />,
     );
-    expect(namedButton("Add line").disabled).toBe(true);
+    expect(namedButton("Box").disabled).toBe(true);
+    expect(namedButton("Line").disabled).toBe(true);
+    expect(namedButton("Connector").disabled).toBe(true);
+    expect(namedButton("Select").disabled).toBe(false);
   });
 
-  it("0037-A2: Add line cancels pick mode, adds a centered vertical line, selects it, preserves scroll, clears badge and hash, persists draft, and supports Undo/Redo", async () => {
+  it("0045-A8: Enter with the Line tool cancels the previous tool, adds a centered vertical line, returns to Select, selects it, preserves scroll, clears badge and hash, persists draft, and supports Undo/Redo", async () => {
     const sharedHash = await encodeDiagramHash(validBoxCandidate());
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const renderSpy = vi.spyOn(MonospaceSession.prototype, "render");
@@ -196,20 +199,23 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(renderedWindow.x).toBeGreaterThan(0);
     expect(renderedWindow.y).toBeGreaterThan(0);
 
-    expect(namedButton("Add connector").disabled).toBe(false);
-    fireEvent.click(namedButton("Add connector"));
-    expect(screen.getByText(/Click source box/i)).toBeTruthy();
+    expect(namedButton("Connector").disabled).toBe(false);
+    fireEvent.click(namedButton("Connector"));
+    expect(namedButton("Connector").getAttribute("aria-pressed")).toBe("true");
 
     performSpy.mockClear();
     const before = pictureText();
     const originBefore = readRenderedOrigin();
     const offsetBefore = readRenderedOffsetPx();
 
-    expect(namedButton("Add line").disabled).toBe(false);
-    fireEvent.click(namedButton("Add line"));
+    expect(namedButton("Line").disabled).toBe(false);
+    fireEvent.click(namedButton("Line"));
+    expect(namedButton("Line").getAttribute("aria-pressed")).toBe("true");
+    expect(namedButton("Connector").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.keyDown(window, { key: "Enter" });
 
-    expect(screen.queryByText(/Click source box/i)).toBeNull();
-    expect(namedButton("Add connector").getAttribute("aria-pressed")).toBe("false");
+    expect(namedButton("Select").getAttribute("aria-pressed")).toBe("true");
+    expect(namedButton("Line").getAttribute("aria-pressed")).toBe("false");
 
     const addCall = performSpy.mock.calls.find(
       ([command]) => (command as { kind: string }).kind === "add",
@@ -259,7 +265,7 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(selectedText()).toBe(`Selected shape: ${String(addedId)}`);
   });
 
-  it("0037-A5: Add line obeys the generation mutation lock, treats null as silent no-op, and alerts on throw", async () => {
+  it("0045-A8 0045-A9: the Line tool obeys the generation mutation lock, treats null as silent no-op, and alerts on throw", async () => {
     const deferred: { resolve: ((response: Response) => void) | null } = { resolve: null };
     vi.stubGlobal(
       "fetch",
@@ -291,13 +297,17 @@ describe("App line creation and rotation (spec 0037)", () => {
     fireEvent.submit(form);
 
     await waitFor(() => {
-      expect(namedButton("Add line").disabled).toBe(true);
+      expect(namedButton("Box").disabled).toBe(true);
+      expect(namedButton("Line").disabled).toBe(true);
+      expect(namedButton("Connector").disabled).toBe(true);
     });
     expect(lockFake.commands).toEqual([]);
 
     deferred.resolve?.(new Response("error", { status: 500 }));
     await waitFor(() => {
-      expect(namedButton("Add line").disabled).toBe(false);
+      expect(namedButton("Box").disabled).toBe(false);
+      expect(namedButton("Line").disabled).toBe(false);
+      expect(namedButton("Connector").disabled).toBe(false);
     });
     cleanup();
 
@@ -323,7 +333,8 @@ describe("App line creation and rotation (spec 0037)", () => {
       const undoDisabledBefore = namedButton("Undo").disabled;
       const redoDisabledBefore = namedButton("Redo").disabled;
 
-      fireEvent.click(namedButton("Add line"));
+      fireEvent.click(namedButton("Line"));
+      fireEvent.keyDown(window, { key: "Enter" });
 
       if (outcome === "null") {
         expect(screen.queryByRole("alert")).toBeNull();
@@ -339,7 +350,7 @@ describe("App line creation and rotation (spec 0037)", () => {
     }
   });
 
-  it("0037-A3: Rotate line is enabled only for lines, displays R shortcut hint, toggles vertical/horizontal keeping selection, and supports Undo/Redo", () => {
+  it("0045-A11: Rotate line is enabled only for lines, displays R shortcut hint, toggles vertical/horizontal keeping selection, and supports Undo/Redo", () => {
     const fake = new FakeSession({
       description: MIXED_SHAPES_DESCRIPTION,
       owners: ownersWith([
@@ -425,7 +436,7 @@ describe("App line creation and rotation (spec 0037)", () => {
     expect(pictureText()).toBe(beforeVertical);
   });
 
-  it("0037-A4: plain R rotates the selected line under spec 0021 guards and ignores modifiers and non-line selections", () => {
+  it("0045-A11: plain R rotates the selected line under spec 0021 guards and ignores modifiers and non-line selections", () => {
     const fake = new FakeSession({
       description: MIXED_SHAPES_DESCRIPTION,
       owners: ownersWith([
@@ -518,7 +529,7 @@ describe("App line creation and rotation (spec 0037)", () => {
     ]);
     cleanup();
 
-    // Add connector pick mode guard (requires >= 2 boxes plus 1 line)
+    // Creation tool guard: while a creation tool is active, R does not rotate the line
     const pickModeFake = new FakeSession({
       description: {
         next_id: 4,
@@ -544,12 +555,12 @@ describe("App line creation and rotation (spec 0037)", () => {
     render(<App openSession={() => pickModeFake} />);
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 3");
-    fireEvent.click(namedButton("Add connector"));
+    fireEvent.click(namedButton("Box"));
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
     expect(pickModeFake.commands).toEqual([]);
   });
 
-  it("0037-A5: Rotate line button and R obey the generation mutation lock, treat null as silent no-op, and alert on throw", async () => {
+  it("0045-A11: Rotate line button and R obey the generation mutation lock, treat null as silent no-op, and alert on throw", async () => {
     const deferred: { resolve: ((response: Response) => void) | null } = { resolve: null };
     vi.stubGlobal(
       "fetch",

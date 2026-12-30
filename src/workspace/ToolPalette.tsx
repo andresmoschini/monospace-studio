@@ -1,58 +1,92 @@
 import type { ReactElement } from "react";
+import type { CreationTool } from "../canvas/pointer-creation.ts";
 
 export interface ToolPaletteProps {
-  addBoxDisabled: boolean;
-  addLineDisabled: boolean;
+  activeTool: CreationTool;
+  creationToolsDisabled: boolean;
   rotateLineDisabled: boolean;
-  addConnectorDisabled: boolean;
-  addConnectorActive: boolean;
   rotateShortcut: string;
   mutationsLocked: boolean;
-  onAddBox: () => void;
-  onAddLine: () => void;
+  onSelectTool: (tool: CreationTool) => void;
   onRotateLine: () => void;
-  onAddConnector: () => void;
 }
 
+interface ToolButtonDescriptor {
+  tool: CreationTool;
+  label: string;
+  icon: string;
+  shortcut: string;
+  title: string;
+}
+
+const TOOL_BUTTONS: readonly ToolButtonDescriptor[] = [
+  {
+    tool: "select",
+    label: "Select",
+    icon: "↖",
+    shortcut: "V",
+    title: "Select and edit shapes (V)",
+  },
+  {
+    tool: "box",
+    label: "Box",
+    icon: "□",
+    shortcut: "B",
+    title: "Drag to draw a box, or click to place a default box (B)",
+  },
+  {
+    tool: "line",
+    label: "Line",
+    icon: "│",
+    shortcut: "L",
+    title: "Drag to draw a line, or click to place a default line (L)",
+  },
+  {
+    tool: "connector",
+    label: "Connector",
+    icon: "⇢",
+    shortcut: "C",
+    title: "Drag between shapes or free space to connect them (C)",
+  },
+];
+
 export function ToolPalette({
-  addBoxDisabled,
-  addLineDisabled,
+  activeTool,
+  creationToolsDisabled,
   rotateLineDisabled,
-  addConnectorDisabled,
-  addConnectorActive,
   rotateShortcut,
   mutationsLocked,
-  onAddBox,
-  onAddLine,
+  onSelectTool,
   onRotateLine,
-  onAddConnector,
 }: ToolPaletteProps): ReactElement {
   return (
     <>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={addBoxDisabled || mutationsLocked}
-        onClick={onAddBox}
-        title="Add a box centered in the visible canvas"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          ＋
-        </span>
-        <span className="tool-label">Add box</span>
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={addLineDisabled || mutationsLocked}
-        onClick={onAddLine}
-        title="Add a vertical line centered in the visible canvas"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          │
-        </span>
-        <span className="tool-label">Add line</span>
-      </button>
+      <div className="tool-group" role="group" aria-label="Creation tools">
+        {TOOL_BUTTONS.map((descriptor) => {
+          const disabled =
+            descriptor.tool !== "select" && (creationToolsDisabled || mutationsLocked);
+          return (
+            <button
+              key={descriptor.tool}
+              type="button"
+              className={`tool-btn ${activeTool === descriptor.tool ? "is-active" : ""}`}
+              aria-pressed={activeTool === descriptor.tool}
+              aria-keyshortcuts={descriptor.shortcut}
+              disabled={disabled}
+              onClick={() => onSelectTool(descriptor.tool)}
+              title={descriptor.title}
+            >
+              <span className="tool-icon" aria-hidden="true">
+                {descriptor.icon}
+              </span>
+              <span className="tool-label">{descriptor.label}</span>
+              <kbd className="tool-shortcut" aria-hidden="true">
+                {descriptor.shortcut}
+              </kbd>
+            </button>
+          );
+        })}
+      </div>
       <button
         type="button"
         className="tool-btn"
@@ -68,19 +102,6 @@ export function ToolPalette({
         <kbd className="tool-shortcut" aria-hidden="true">
           {rotateShortcut}
         </kbd>
-      </button>
-      <button
-        type="button"
-        className={`tool-btn ${addConnectorActive ? "is-active" : ""}`}
-        aria-pressed={addConnectorActive}
-        disabled={addConnectorDisabled || mutationsLocked}
-        onClick={onAddConnector}
-        title="Connect two boxes: click the source box, then the target box"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          ⇢
-        </span>
-        <span className="tool-label">Add connector</span>
       </button>
     </>
   );

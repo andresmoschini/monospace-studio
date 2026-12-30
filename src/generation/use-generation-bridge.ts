@@ -28,7 +28,6 @@ export interface ReplacementOptions {
 export interface GenerationEditingActions {
   setSelectedShapeId: (id: number | null) => void;
   resetTextEditor: () => void;
-  cancelConnectorPickMode: () => void;
   cancelEndpointPickMode: () => void;
   cancelPointerInteraction?: () => void;
 }
@@ -100,7 +99,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       mutationsLockedRef.current = locked;
       setMutationsLocked(locked);
       if (locked) {
-        editingActionsRef.current?.cancelConnectorPickMode();
         editingActionsRef.current?.cancelEndpointPickMode();
         editingActionsRef.current?.cancelPointerInteraction?.();
       }
@@ -123,7 +121,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
         const editing = editingActionsRef.current;
         editing?.setSelectedShapeId(null);
         editing?.resetTextEditor();
-        editing?.cancelConnectorPickMode();
         editing?.cancelEndpointPickMode();
         editing?.cancelPointerInteraction?.();
         clearStarterReplacePending();
@@ -202,8 +199,8 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       const editing = editingActionsRef.current;
       editing?.setSelectedShapeId(null);
       editing?.resetTextEditor();
-      editing?.cancelConnectorPickMode();
       editing?.cancelEndpointPickMode();
+      editing?.cancelPointerInteraction?.();
       if (starterReplacePendingRef.current) {
         starterReplacePendingRef.current = false;
         setGenerationMode("modify");
@@ -241,8 +238,8 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
 
   async function handlePromptSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     const editing = editingActionsRef.current;
-    editing?.cancelConnectorPickMode();
     editing?.cancelEndpointPickMode();
+    editing?.cancelPointerInteraction?.();
     const mode = effectiveGenerationMode;
     const profile = generationProfile;
     let occupied: OccupiedRect | null = null;
