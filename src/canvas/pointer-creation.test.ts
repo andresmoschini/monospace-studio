@@ -199,6 +199,87 @@ describe("pointer creation geometry (spec 0045)", () => {
     expect(same.invalid).toBe(true);
   });
 
+  it("0045-A6: infers leaving directions from snapped anchor cells instead of raw pointer cells", () => {
+    const snappedFrom = buildConnectorCreationPlan(GEOMETRY, { x: 5, y: 1 }, { x: 6, y: 3 });
+    expect(snappedFrom.shape).toEqual({
+      kind: "connector",
+      from: {
+        at: { kind: "reference", shape: 1, anchor: "right" },
+        terminal: { kind: "arm" },
+      },
+      to: {
+        at: { kind: "point", x: 6, y: 3 },
+        leaving: "left",
+        terminal: { kind: "symbol", style: "solid" },
+      },
+      stroke: "light",
+    });
+
+    const snappedTo = buildConnectorCreationPlan(GEOMETRY, { x: 6, y: 3 }, { x: 5, y: 1 });
+    expect(snappedTo.shape).toEqual({
+      kind: "connector",
+      from: {
+        at: { kind: "point", x: 6, y: 3 },
+        leaving: "left",
+        terminal: { kind: "arm" },
+      },
+      to: {
+        at: { kind: "reference", shape: 1, anchor: "right" },
+        terminal: { kind: "symbol", style: "solid" },
+      },
+      stroke: "light",
+    });
+  });
+
+  it("0045-A6: exposes point and reference contracts on connector creation plans", () => {
+    const free = buildConnectorCreationPlan(null, { x: 0, y: 0 }, { x: 5, y: 1 });
+    expect(free.from).toEqual({ kind: "point", cell: { x: 0, y: 0 }, leaving: "right" });
+    expect(free.to).toEqual({ kind: "point", cell: { x: 5, y: 1 }, leaving: "left" });
+
+    const snapped = buildConnectorCreationPlan(GEOMETRY, { x: 4, y: 1 }, { x: 12, y: 1 });
+    expect(snapped.from).toEqual({
+      kind: "reference",
+      shape: 1,
+      anchor: "right",
+      cell: { x: 4, y: 1 },
+    });
+    expect(snapped.to).toEqual({
+      kind: "reference",
+      shape: 2,
+      anchor: "left",
+      cell: { x: 12, y: 1 },
+    });
+  });
+
+  it("0045-A5 0045-A6: handles a free from endpoint with a snapped to endpoint", () => {
+    const plan = buildConnectorCreationPlan(GEOMETRY, { x: 6, y: 3 }, { x: 12, y: 1 });
+    expect(plan.invalid).toBe(false);
+    expect(plan.fromSnap).toBeNull();
+    expect(plan.toSnap).toMatchObject({ targetId: 2, anchor: "left", exact: true });
+    expect(plan.shape).toMatchObject({
+      from: {
+        at: { kind: "point", x: 6, y: 3 },
+        leaving: "right",
+        terminal: { kind: "arm" },
+      },
+      to: {
+        at: { kind: "reference", shape: 2, anchor: "left" },
+        terminal: { kind: "symbol", style: "solid" },
+      },
+    });
+  });
+
+  it("0045-A5: accepts the same anchor name on two different shapes", () => {
+    const plan = buildConnectorCreationPlan(GEOMETRY, { x: 2, y: 0 }, { x: 14, y: 0 });
+    expect(plan.invalid).toBe(false);
+    expect(plan.fromSnap).toMatchObject({ targetId: 1, anchor: "top" });
+    expect(plan.toSnap).toMatchObject({ targetId: 2, anchor: "top" });
+    expect(plan.shape).toMatchObject({
+      from: { at: { kind: "reference", shape: 1, anchor: "top" } },
+      to: { at: { kind: "reference", shape: 2, anchor: "top" } },
+    });
+  });
+
   it("formats creation badges", () => {
     expect(formatBoxCreationBadge(buildDraggedBox({ x: 0, y: 0 }, { x: 4, y: 2 }))).toBe("5 × 3");
     expect(formatLineCreationBadge(buildDraggedLine({ x: 0, y: 0 }, { x: 6, y: 0 }))).toBe("len 7");
