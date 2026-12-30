@@ -109,10 +109,11 @@ unbounded for explicit `--mutate` targets unless passed), deterministic for `--s
 and reports a Wilson 95% interval with a `GO`, `NO-GO` or `INCONCLUSIVE` verdict (floors 0.75 and
 0.80). `.github/workflows/mutation.yml` runs it on every pull request against the base commit. It
 writes an expanded job summary (scope, counts, score, sampled ranges, surviving mutants, and a clear
-note for every outcome, including no eligible ranges or no valid mutants) and uploads the
-`mutation-report` artifact (`mutation.html` and `mutation.json`, kept 30 days) when produced. It is
-advisory and never blocks a merge while the floors are calibrated; a workflow annotation still shows
-the outcome on the Checks tab.
+note for every outcome, including no eligible ranges or no valid mutants), posts or updates one
+sticky pull request comment (skipped for fork pull requests and `workflow_dispatch`), and uploads
+the `mutation-report` artifact (`mutation.html` and `mutation.json`, kept 30 days) when produced. It
+is advisory and never blocks a merge while the floors are calibrated; a workflow annotation still
+shows the outcome on the Checks tab.
 
 Full audit snapshots live in `docs/test-audits/<date>.md` with structured CSVs under
 `docs/test-audits/<date>/` (`summary.csv` and `inventory.csv`, English headers). To produce the next

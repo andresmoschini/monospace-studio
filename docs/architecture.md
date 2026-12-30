@@ -735,8 +735,10 @@ changed (`--base <ref>`) or to one `file:start-end` block such as a function in 
 them deterministically, and reports a Wilson 95% interval with a `GO` / `NO-GO` / `INCONCLUSIVE`
 verdict. `.github/workflows/mutation.yml` runs it advisory against the pull request's base commit,
 writes the expanded summary (scope, counts, sampled ranges, survivors, and every outcome) to the job
-summary, and uploads the `mutation-report` artifact (`mutation.html` and `mutation.json`, kept 30
-days) when produced, so it never blocks a merge while the floors are calibrated.
+summary, posts or updates one sticky pull request comment (skipped for fork pull requests and
+`workflow_dispatch`), and uploads the `mutation-report` artifact (`mutation.html` and
+`mutation.json`, kept 30 days) when produced, so it never blocks a merge while the floors are
+calibrated.
 
 Full audit snapshots of the test baseline live under `docs/test-audits/`
 (`docs/test-audits/2026-12-27.md` with its `summary.csv` and `inventory.csv`), and the reusable
