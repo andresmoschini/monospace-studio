@@ -90,6 +90,13 @@ interface PointerEventLike {
   clientY: number;
 }
 
+interface PointerCallbacks {
+  cancel: () => boolean;
+  cancelInteraction: () => boolean;
+  move: (event: PointerEventLike, runtime: PointerRuntime) => void;
+  finish: (event: PointerEventLike, runtime: PointerRuntime) => void;
+}
+
 function readGeometry(session: DiagramSession | null): PictureGeometry | null {
   if (session === null) {
     return null;
@@ -161,10 +168,12 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   const stateRef = useRef<PointerState>(IDLE_POINTER_STATE);
   const previewedCommandRef = useRef<Command | null>(null);
   const suppressedClickRef = useRef<{ x: number; y: number } | null>(null);
-  const cancelRef = useRef<() => boolean>(() => false);
-  const cancelInteractionRef = useRef<() => boolean>(() => false);
-  const moveRef = useRef<(event: PointerEventLike, runtime: PointerRuntime) => void>(() => {});
-  const finishRef = useRef<(event: PointerEventLike, runtime: PointerRuntime) => void>(() => {});
+  const callbacksRef = useRef<PointerCallbacks>({
+    cancel: () => false,
+    cancelInteraction: () => false,
+    move: () => {},
+    finish: () => {},
+  });
   const runtimeRef = useRef<PointerRuntime>({
     camera,
     stageRef,
@@ -199,10 +208,12 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       onToolChange: options.onToolChange ?? (() => {}),
       ensureBoundsVisible: options.ensureBoundsVisible ?? (() => {}),
     };
-    cancelRef.current = cancelDrag;
-    cancelInteractionRef.current = () => cancelInteraction(runtimeRef.current);
-    moveRef.current = handleMove;
-    finishRef.current = finishDrag;
+    callbacksRef.current = {
+      cancel: cancelDrag,
+      cancelInteraction: () => cancelInteraction(runtimeRef.current),
+      move: handleMove,
+      finish: finishDrag,
+    };
   });
 
   function updateState(next: PointerState): void {
@@ -483,24 +494,24 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   useEffect(() => {
     const onNativeMove = (event: PointerEvent): void => {
       if (hasActivePointerDrag(stateRef.current)) {
-        moveRef.current(event, runtimeRef.current);
+        callbacksRef.current.move(event, runtimeRef.current);
       }
     };
     const onNativeUp = (event: PointerEvent): void => {
       if (hasActivePointerDrag(stateRef.current)) {
-        finishRef.current(event, runtimeRef.current);
+        callbacksRef.current.finish(event, runtimeRef.current);
       }
     };
     const onNativeCancel = (): void => {
-      cancelRef.current();
+      callbacksRef.current.cancel();
     };
     const onBlur = (): void => {
-      cancelInteractionRef.current();
+      callbacksRef.current.cancelInteraction();
     };
     const onContextMenu = (event: Event): void => {
       if (hasActivePointerDrag(stateRef.current) || runtimeRef.current.activeTool !== "select") {
         event.preventDefault();
-        cancelInteractionRef.current();
+        callbacksRef.current.cancelInteraction();
       }
     };
     window.addEventListener("pointermove", onNativeMove);
@@ -520,7 +531,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   // Risk #6: a camera or metric change mid-drag invalidates the preview window; cancel cleanly.
   useEffect(() => {
     if (hasActivePointerDrag(stateRef.current)) {
-      cancelRef.current();
+      callbacksRef.current.cancel();
     }
   }, [
     camera.camera.panX,
