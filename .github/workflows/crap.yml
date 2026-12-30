@@ -10,9 +10,11 @@ on:
   pull_request:
   workflow_dispatch:
 
-# The check reads the repository and writes only its ignored coverage directory.
+# The check reads the repository, writes only its ignored coverage directory, and posts one sticky
+# pull request comment (skipped for fork pull requests and non-PR runs).
 permissions:
   contents: read
+  pull-requests: write
 
 # A new push to the same branch makes the previous run pointless.
 concurrency:
@@ -26,6 +28,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Diffing changed files against the pull request base commit needs full history.
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -45,13 +50,91 @@ jobs:
         # CRAP reads the coverage report, so it only runs after coverage succeeded. A CRAP failure
         # must not skip the coverage summary or the artifact upload below.
         if: ${{ !cancelled() && steps.coverage.outcome == 'success' }}
-        run: node tools/checks/crap.mjs
+        run: |
+          mkdir -p coverage
+          rm -f coverage/crap.json
+          node tools/checks/crap.mjs --json > coverage/crap.json
 
       - name: Write the coverage job summary
         if: ${{ !cancelled() }}
-        run:
-          node tools/checks/coverage-summary.mjs --summary-file "$GITHUB_STEP_SUMMARY"
-          --crap-outcome "${{ steps.crap.outcome }}"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CRAP_OUTCOME: ${{ steps.crap.outcome }}
+        run: |
+          summary="$RUNNER_TEMP/coverage-summary.md"
+          rm -f "$summary"
+          args=(
+            --summary-file "$summary"
+            --crap-outcome "$CRAP_OUTCOME"
+            --crap-json coverage/crap.json
+          )
+          if [ -n "$BASE_SHA" ]; then
+            args+=(--base "$BASE_SHA" --head "${HEAD_SHA:-HEAD}")
+          fi
+          node tools/checks/coverage-summary.mjs "${args[@]}"
+          if [ -s "$summary" ]; then
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post or update the pull request comment
+        if: >-
+          ${{
+            !cancelled() &&
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository
+          }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          summary="$RUNNER_TEMP/coverage-summary.md"
+          if [ ! -s "$summary" ]; then
+            echo "No coverage summary file produced; skipping PR comment."
+            exit 0
+          fi
+
+          marker="<!-- monospace-studio:coverage-crap -->"
+          body="$RUNNER_TEMP/coverage-comment.md"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          {
+            printf '%s\n' "$marker"
+            cat "$summary"
+            printf '\n<sub>Run: %s</sub>\n' "$run_url"
+          } > "$body"
+
+          # `gh api` rejects `--slurp` together with `--jq`, so parse the paginated JSON in Node.
+          comment_id=$(
+            gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" |
+              node --input-type=module -e '
+                import fs from "node:fs";
+                const marker = process.argv[1];
+                const pages = JSON.parse(fs.readFileSync(0, "utf8"));
+                for (const page of pages) {
+                  for (const comment of page) {
+                    if (
+                      comment.user?.login === "github-actions[bot]" &&
+                      typeof comment.body === "string" &&
+                      comment.body.startsWith(marker)
+                    ) {
+                      console.log(comment.id);
+                      process.exit(0);
+                    }
+                  }
+                }
+              ' "$marker"
+          )
+
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH \
+              "repos/${GITHUB_REPOSITORY}/issues/comments/${comment_id}" \
+              -F "body=@${body}" > /dev/null
+          else
+            gh api --method POST \
+              "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -F "body=@${body}" > /dev/null
+          fi
 
       - name: Upload the coverage report
         if: ${{ !cancelled() }}

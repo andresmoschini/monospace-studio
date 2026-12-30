@@ -28,6 +28,7 @@ import {
   parseDiff,
   parseMutateSpec,
   sampleRanges,
+  strykerEnv,
   summarize,
 } from "./mutation-sample.mjs";
 
@@ -441,6 +442,16 @@ test("formatAnnotation escapes workflow command characters", () => {
     formatAnnotation("warning", message),
     "::warning title=Mutation sampling::bad 100%25%0A" + "next",
   );
+});
+
+test("strykerEnv disables GITHUB_ACTIONS without mutating the input or dropping CI", () => {
+  const inherited = { GITHUB_ACTIONS: "true", CI: "true", PATH: "/usr/bin" };
+  const child = strykerEnv(inherited);
+
+  assert.equal(child.GITHUB_ACTIONS, "false");
+  assert.equal(child.CI, "true");
+  assert.equal(child.PATH, "/usr/bin");
+  assert.equal(inherited.GITHUB_ACTIONS, "true");
 });
 
 test("formatMutantDetail wraps replacements in safe code spans and labels empty ones", () => {

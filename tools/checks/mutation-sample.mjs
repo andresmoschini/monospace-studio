@@ -813,6 +813,21 @@ export function formatSummary(ranges, summary, scope) {
 }
 
 /**
+ * Environment for spawning Stryker.
+ *
+ * Vitest enables its `github-actions` reporter whenever `GITHUB_ACTIONS === "true"`, turning
+ * expected mutant-kill failures inside `.stryker-tmp/` into `::error` annotations on the PR.
+ * Clearing `GITHUB_ACTIONS` for the child process keeps those annotations off the Checks tab
+ * while this sampler still emits its own summary annotation.
+ *
+ * @param {NodeJS.ProcessEnv} [env] Inherited environment.
+ * @returns {NodeJS.ProcessEnv} Shallow copy safe to hand to Stryker.
+ */
+export function strykerEnv(env = process.env) {
+  return { ...env, GITHUB_ACTIONS: "false" };
+}
+
+/**
  * Emits a workflow annotation when running under GitHub Actions.
  *
  * @param {"warning" | "notice"} level Annotation level.
@@ -869,7 +884,11 @@ function main() {
     fs.rmSync(path.join(root, REPORT_FILE), { force: true });
     fs.rmSync(path.join(root, HTML_REPORT_FILE), { force: true });
 
-    const result = spawnSync(process.execPath, [entry, ...args], { cwd: root, stdio: "inherit" });
+    const result = spawnSync(process.execPath, [entry, ...args], {
+      cwd: root,
+      stdio: "inherit",
+      env: strykerEnv(process.env),
+    });
     if (result.status !== 0) {
       throw new Error(`Stryker exited with status ${String(result.status ?? "null")}`);
     }

@@ -94,9 +94,27 @@ jobs:
             printf '\n<sub>Run: %s</sub>\n' "$run_url"
           } > "$body"
 
-          comment_id=$(gh api --paginate --slurp \
-            "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --jq "[.[][] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id] | first // empty")
+          # `gh api` rejects `--slurp` together with `--jq`, so parse the paginated JSON in Node.
+          comment_id=$(
+            gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" |
+              node --input-type=module -e '
+                import fs from "node:fs";
+                const marker = process.argv[1];
+                const pages = JSON.parse(fs.readFileSync(0, "utf8"));
+                for (const page of pages) {
+                  for (const comment of page) {
+                    if (
+                      comment.user?.login === "github-actions[bot]" &&
+                      typeof comment.body === "string" &&
+                      comment.body.startsWith(marker)
+                    ) {
+                      console.log(comment.id);
+                      process.exit(0);
+                    }
+                  }
+                }
+              ' "$marker"
+          )
 
           if [ -n "$comment_id" ]; then
             gh api --method PATCH \
