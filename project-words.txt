@@ -6,6 +6,7 @@
 # unless it is a large dictionary pulled in for a single word.
 andresmoschini
 cacheinfo
+Excalidraw
 fieldsets
 fmax
 fmin
@@ -22,6 +23,7 @@ Shipmas
 submode
 submodes
 taskkill
+trackpad
 undoable
 unopenable
 unparseable
