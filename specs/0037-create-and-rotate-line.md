@@ -1,7 +1,7 @@
 ---
 id: 0037
 title: Create and rotate lines
-status: implemented
+status: superseded
 ---
 
 # 0037 — Create and rotate lines
