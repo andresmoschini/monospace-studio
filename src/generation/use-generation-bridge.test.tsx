@@ -207,4 +207,19 @@ describe("useGenerationBridge", () => {
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalledTimes(1);
     expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalledTimes(1);
   });
+
+  it("submits cleanly when cancelPointerInteraction is omitted from editing actions", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const bridge = setup();
+    const { cancelPointerInteraction: omitted, ...actionsWithoutPointer } = bridge.editingActions;
+    void omitted;
+    bridge.editingActionsRef.current = actionsWithoutPointer;
+    const { event } = submitEvent();
+    await act(async () => {
+      await bridge.result.current.handlePromptSubmit(event);
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

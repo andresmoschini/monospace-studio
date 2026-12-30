@@ -321,4 +321,105 @@ describe("pointer machine — direct creation (spec 0045)", () => {
     expect(dragBadgeForState(invalidPlan.state)).toEqual({ text: "invalid", invalid: true });
     expect(finishPointerInteraction(invalidPlan.state).creation).toEqual({ kind: "noop" });
   });
+
+  it("0045-A2 0045-A5 0045-A7: pendingCreate tracks sub-threshold cell shifts and draggingCreate updates across valid and invalid cells", () => {
+    const pending = started("connector", { cell: { x: 4, y: 1 } });
+    const sameCellMove = movePointerInteraction(pending, {
+      pointerId: 1,
+      client: { x: 101, y: 101 },
+      point: { x: 101, y: 101 },
+      cell: { x: 4, y: 1 },
+      geometry: GEOMETRY,
+    });
+    expect(sameCellMove.state).toBe(pending);
+    expect(sameCellMove.capture).toBe(false);
+    expect(sameCellMove.previewCommand).toBeNull();
+
+    const shiftedPending = movePointerInteraction(pending, {
+      pointerId: 1,
+      client: { x: 102, y: 101 },
+      point: { x: 102, y: 101 },
+      cell: { x: 5, y: 1 },
+      geometry: GEOMETRY,
+    });
+    expect(shiftedPending.state).toMatchObject({
+      kind: "pendingCreate",
+      currentCell: { x: 5, y: 1 },
+      pointerPoint: { x: 102, y: 101 },
+    });
+    expect(shiftedPending.capture).toBe(false);
+    expect(shiftedPending.previewCommand).toBeNull();
+
+    const crossed = movePointerInteraction(shiftedPending.state, {
+      pointerId: 1,
+      client: { x: 140, y: 100 },
+      point: { x: 140, y: 100 },
+      cell: { x: 12, y: 1 },
+      geometry: GEOMETRY,
+    });
+    expect(crossed.capture).toBe(true);
+    expect(crossed.state).toMatchObject({ kind: "draggingCreate", status: "pending" });
+    if (crossed.previewCommand === null) {
+      throw new Error("expected an initial connector preview command");
+    }
+    const applied = applyPreviewToPointer(crossed.state, crossed.previewCommand, appliedPreview());
+
+    const equivalentMove = movePointerInteraction(applied, {
+      pointerId: 1,
+      client: { x: 135, y: 100 },
+      point: { x: 135, y: 100 },
+      cell: { x: 11, y: 1 },
+      geometry: GEOMETRY,
+    });
+    expect(equivalentMove.capture).toBe(false);
+    expect(equivalentMove.previewCommand).toEqual(crossed.previewCommand);
+    expect(equivalentMove.state).toMatchObject({
+      kind: "draggingCreate",
+      status: "applied",
+      currentCell: { x: 11, y: 1 },
+      pointerPoint: { x: 135, y: 100 },
+    });
+
+    const movedToTop = movePointerInteraction(equivalentMove.state, {
+      pointerId: 1,
+      client: { x: 150, y: 90 },
+      point: { x: 150, y: 90 },
+      cell: { x: 14, y: 0 },
+      geometry: GEOMETRY,
+    });
+    expect(movedToTop.capture).toBe(false);
+    expect(movedToTop.previewCommand).toMatchObject({
+      kind: "add",
+      shape: {
+        kind: "connector",
+        to: { at: { kind: "reference", shape: 2, anchor: "top" } },
+      },
+    });
+    expect(movedToTop.state).toMatchObject({
+      kind: "draggingCreate",
+      status: "pending",
+      preview: null,
+      currentCell: { x: 14, y: 0 },
+      pointerPoint: { x: 150, y: 90 },
+    });
+
+    const invalidDrag = movePointerInteraction(movedToTop.state, {
+      pointerId: 1,
+      client: { x: 104, y: 100 },
+      point: { x: 104, y: 100 },
+      cell: { x: 4, y: 1 },
+      geometry: GEOMETRY,
+    });
+    expect(invalidDrag.capture).toBe(false);
+    expect(invalidDrag.previewCommand).toBeNull();
+    expect(invalidDrag.state).toMatchObject({
+      kind: "draggingCreate",
+      status: "invalid",
+      preview: null,
+      currentCell: { x: 4, y: 1 },
+      pointerPoint: { x: 104, y: 100 },
+    });
+    expect(dragBadgeForState(invalidDrag.state)).toEqual({ text: "invalid", invalid: true });
+    expect(finishPointerInteraction(invalidDrag.state).creation).toEqual({ kind: "noop" });
+  });
 });
