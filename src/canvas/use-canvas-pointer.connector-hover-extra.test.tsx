@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useRef } from "react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -409,6 +409,161 @@ describe("useCanvasPointer connector hover mutation coverage (spec 0047)", () =>
     });
     expect(latest!.pointerState.kind).toBe("idle");
     expect(onToolChange).toHaveBeenCalledWith("select");
+  });
+
+  it("0047-A4: native pointerup finishes an active drag through the consolidated callbacks", () => {
+    const onToolChange = vi.fn();
+    const options = {
+      ...baseOptions(boxGeometry({ x: 0, y: 0, width: 6, height: 3 })),
+      onToolChange,
+    };
+    let latest: CanvasPointer | null = null;
+    render(
+      <PointerHarness
+        options={options}
+        onRender={(pointer) => {
+          latest = pointer;
+        }}
+      />,
+    );
+    const stage = stageElement();
+    const point = pointForCell(1, 5);
+    act(() => {
+      stage.dispatchEvent(createPointerEvent("pointerdown", { pointerId: 1, button: 0, ...point }));
+    });
+    expect(latest!.pointerState.kind).toBe("pendingCreate");
+    const farPoint = pointForCell(3, 5);
+    act(() => {
+      window.dispatchEvent(createPointerEvent("pointermove", { pointerId: 1, ...farPoint }));
+    });
+    expect(latest!.pointerState.kind).toBe("draggingCreate");
+    act(() => {
+      window.dispatchEvent(
+        createPointerEvent("pointerup", { pointerId: 1, button: 0, ...farPoint }),
+      );
+    });
+    expect(latest!.pointerState.kind).toBe("idle");
+    expect(onToolChange).toHaveBeenCalledWith("select");
+  });
+
+  const guardCases: ReadonlyArray<
+    [string, (geometry: PictureGeometry) => Omit<CanvasPointerOptions, "stageRef">]
+  > = [
+    [
+      "active tool is not connector",
+      (geometry) => ({ ...baseOptions(geometry), activeTool: "select" as const }),
+    ],
+    ["mutations are locked", (geometry) => ({ ...baseOptions(geometry), mutationsLocked: true })],
+    [
+      "camera is panning",
+      (geometry) => ({ ...baseOptions(geometry), camera: fakeCamera({ isPanning: true }) }),
+    ],
+    [
+      "Space is pressed",
+      (geometry) => ({ ...baseOptions(geometry), camera: fakeCamera({ isSpacePressed: true }) }),
+    ],
+  ];
+
+  it.each(guardCases)(
+    "0047-A4: pointermove is ignored while %s and does not revive hover",
+    (_name, guardedOptions) => {
+      const geometry = boxGeometry({ x: 0, y: 0, width: 6, height: 3 });
+      let latest: CanvasPointer | null = null;
+      const onRender = (pointer: CanvasPointer): void => {
+        latest = pointer;
+      };
+      const { rerender } = render(
+        <PointerHarness options={guardedOptions(geometry)} onRender={onRender} />,
+      );
+      const stage = stageElement();
+      const mockedHover = vi.mocked(connectorHoverForCell);
+      mockedHover.mockClear();
+      act(() => {
+        stage.dispatchEvent(
+          createPointerEvent("pointermove", { pointerId: 1, ...pointForCell(1, 5) }),
+        );
+      });
+      expect(mockedHover).not.toHaveBeenCalled();
+      expect(latest!.connectorHover).toBeNull();
+
+      rerender(<PointerHarness options={baseOptions(geometry)} onRender={onRender} />);
+      expect(latest!.connectorHover).toBeNull();
+      expect(mockedHover).not.toHaveBeenCalled();
+    },
+  );
+
+  it("0047-A4: clearing a null hover forgets the cached cell so the next move recomputes", () => {
+    const geometry = boxGeometry({ x: 0, y: 0, width: 6, height: 3 });
+    const options = baseOptions(geometry);
+    let latest: CanvasPointer | null = null;
+    render(
+      <PointerHarness
+        options={options}
+        onRender={(pointer) => {
+          latest = pointer;
+        }}
+      />,
+    );
+    const stage = stageElement();
+    const mockedHover = vi.mocked(connectorHoverForCell);
+    mockedHover.mockClear();
+    const moveTo = (row: number, column: number): void => {
+      act(() => {
+        stage.dispatchEvent(
+          createPointerEvent("pointermove", { pointerId: 1, ...pointForCell(row, column) }),
+        );
+      });
+    };
+
+    moveTo(10, 20);
+    expect(latest!.connectorHover).toBeNull();
+    expect(mockedHover).toHaveBeenCalledTimes(1);
+
+    fireEvent.pointerOut(stage, { relatedTarget: document.body, pointerId: 1 });
+    moveTo(10, 20);
+    expect(latest!.connectorHover).toBeNull();
+    expect(mockedHover).toHaveBeenCalledTimes(2);
+  });
+
+  it("0047-A2: reads geometry only for an unlocked connector idle pointer without selection", () => {
+    const geometry = boxGeometry({ x: 0, y: 0, width: 6, height: 3 });
+    const geometrySpy = vi.fn(() => geometry);
+    const session = {
+      geometry: geometrySpy,
+      render: () => ({ text: "", owners: [] }),
+    } as unknown as DiagramSession;
+    const options = { ...baseOptions(geometry), getSession: () => session };
+    const renderPointer = (
+      overrides: Partial<Omit<CanvasPointerOptions, "stageRef">>,
+    ): { latest: CanvasPointer | null; unmount: () => void } => {
+      let latest: CanvasPointer | null = null;
+      const { unmount } = render(
+        <PointerHarness
+          options={{ ...options, ...overrides }}
+          onRender={(pointer) => {
+            latest = pointer;
+          }}
+        />,
+      );
+      return { latest, unmount };
+    };
+
+    const select = renderPointer({ activeTool: "select" });
+    expect(geometrySpy).not.toHaveBeenCalled();
+    expect(select.latest!.effectiveGeometry).toBeNull();
+    select.unmount();
+
+    geometrySpy.mockClear();
+    const locked = renderPointer({ activeTool: "connector", mutationsLocked: true });
+    expect(geometrySpy).not.toHaveBeenCalled();
+    expect(locked.latest!.effectiveGeometry).toBeNull();
+    locked.unmount();
+
+    geometrySpy.mockClear();
+    const connector = renderPointer({ activeTool: "connector", mutationsLocked: false });
+    expect(geometrySpy).toHaveBeenCalled();
+    expect(connector.latest!.effectiveGeometry).not.toBeNull();
+    connector.unmount();
   });
 
   it("0047-A4: a camera change clears hover without a pointer move", () => {

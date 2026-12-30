@@ -220,6 +220,7 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     const { container } = renderOverlay(CREATION_BOXES, null, IDLE_POINTER_STATE, null);
     expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(0);
     expect(container.querySelector("[data-snap-anchor]")).toBeNull();
+    expect(container.querySelectorAll("circle")).toHaveLength(0);
   });
 
   it("0047-A2: hides snap highlights for an invalid connector creation preview", () => {
