@@ -269,6 +269,40 @@ describe("history and canvas shortcut guards", () => {
     expect(mobileHost.handleDeleteShape).not.toHaveBeenCalled();
   });
 
+  it("0045-A1 0045-A9: activates B/L/C tool shortcuts only when unlocked with an active session", () => {
+    for (const [key, tool] of [
+      ["b", "box"],
+      ["l", "line"],
+      ["c", "connector"],
+    ] as const) {
+      const host = makeHost();
+      const event = dispatchOn(document.body, { key }, host);
+      expect(host.onToolChange).toHaveBeenCalledWith(tool);
+      expect(event.defaultPrevented).toBe(true);
+
+      const lockedHost = makeHost({ runUserMutation: vi.fn(() => false), hasActiveSession: true });
+      const lockedEvent = dispatchOn(document.body, { key }, lockedHost);
+      expect(lockedHost.onToolChange).not.toHaveBeenCalled();
+      expect(lockedEvent.defaultPrevented).toBe(false);
+
+      const noSessionHost = makeHost({
+        runUserMutation: vi.fn(() => true),
+        hasActiveSession: false,
+      });
+      const noSessionEvent = dispatchOn(document.body, { key }, noSessionHost);
+      expect(noSessionHost.onToolChange).not.toHaveBeenCalled();
+      expect(noSessionEvent.defaultPrevented).toBe(false);
+
+      const bothBlockedHost = makeHost({
+        runUserMutation: vi.fn(() => false),
+        hasActiveSession: false,
+      });
+      const bothBlockedEvent = dispatchOn(document.body, { key }, bothBlockedHost);
+      expect(bothBlockedHost.onToolChange).not.toHaveBeenCalled();
+      expect(bothBlockedEvent.defaultPrevented).toBe(false);
+    }
+  });
+
   it("ignores composing and already-prevented keydown events", () => {
     const host = makeHost({ selectedShapeId: 1 });
     dispatchOn(document.body, { key: "ArrowUp", isComposing: true }, host);
