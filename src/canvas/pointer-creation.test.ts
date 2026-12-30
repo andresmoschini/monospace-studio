@@ -7,6 +7,7 @@ import {
   buildDefaultLine,
   buildDraggedBox,
   buildDraggedLine,
+  buildDraggedLineSpan,
   formatBoxCreationBadge,
   formatConnectorCreationBadge,
   formatLineCreationBadge,
@@ -293,5 +294,80 @@ describe("pointer creation geometry (spec 0045)", () => {
         buildConnectorCreationPlan(null, { x: 0, y: 0 }, { x: 5, y: 1 }),
       ),
     ).toBe("from (0, 0) → to (5, 1)");
+  });
+});
+
+describe("shared line-span geometry (spec 0048)", () => {
+  it("0048-A1: matches buildDraggedLine for dominant-axis spans, reverse drags, and length 1", () => {
+    const pairs: [{ x: number; y: number }, { x: number; y: number }][] = [
+      [
+        { x: 10, y: 5 },
+        { x: 4, y: 6 },
+      ],
+      [
+        { x: 10, y: 5 },
+        { x: 11, y: 12 },
+      ],
+      [
+        { x: 10, y: 5 },
+        { x: 10, y: 5 },
+      ],
+      [
+        { x: 10, y: 5 },
+        { x: 10, y: 1 },
+      ],
+      [
+        { x: 10, y: 5 },
+        { x: 5, y: 8 },
+      ],
+    ];
+    for (const [pivot, current] of pairs) {
+      const span = buildDraggedLineSpan(pivot, current);
+      const shape = buildDraggedLine(pivot, current);
+      expect(span).toEqual({
+        at: shape.at,
+        len: shape.len,
+        orientation: shape.orientation,
+      });
+    }
+    expect(buildDraggedLineSpan({ x: 10, y: 5 }, { x: 11, y: 12 })).toMatchObject({
+      at: { x: 10, y: 5 },
+      len: 8,
+      orientation: "vertical",
+    });
+    expect(buildDraggedLineSpan({ x: 10, y: 5 }, { x: 5, y: 8 })).toMatchObject({
+      at: { x: 5, y: 5 },
+      len: 6,
+      orientation: "horizontal",
+    });
+  });
+
+  it("0048-A1: preserves zeroDeltaOrientation at the pivot and clamps to i16/u16 with len >= 1", () => {
+    expect(buildDraggedLineSpan({ x: 4, y: 7 }, { x: 4, y: 7 })).toEqual({
+      at: { x: 4, y: 7 },
+      len: 1,
+      orientation: "horizontal",
+    });
+    expect(buildDraggedLineSpan({ x: 4, y: 7 }, { x: 4, y: 7 }, "vertical")).toEqual({
+      at: { x: 4, y: 7 },
+      len: 1,
+      orientation: "vertical",
+    });
+    // Off-axis zero delta still picks the default horizontal orientation.
+    expect(buildDraggedLineSpan({ x: 4, y: 7 }, { x: 4, y: 7 }, "horizontal")).toEqual({
+      at: { x: 4, y: 7 },
+      len: 1,
+      orientation: "horizontal",
+    });
+    expect(buildDraggedLineSpan({ x: 32_767, y: 0 }, { x: 0, y: 0 })).toMatchObject({
+      at: { x: 0, y: 0 },
+      len: 32_768,
+      orientation: "horizontal",
+    });
+    expect(buildDraggedLineSpan({ x: 0, y: 0 }, { x: -40_000, y: 0 })).toMatchObject({
+      at: { x: -32_768, y: 0 },
+      len: 32_769,
+      orientation: "horizontal",
+    });
   });
 });

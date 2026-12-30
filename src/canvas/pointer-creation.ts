@@ -114,33 +114,41 @@ function lineLength(raw: number, origin: number): number {
   return clamp(raw, 1, Math.max(1, maxLength));
 }
 
-// Spec 0045: a Line drag picks the dominant axis, supports reverse drags from the top-left
-// cell of the span, and enforces a minimum length of 1.
-export function buildDraggedLine(startCell: Pos, currentCell: Pos): CreationLineShape {
-  const start = clampCell(startCell);
+export interface LineSpan {
+  at: Pos;
+  len: number;
+  orientation: "horizontal" | "vertical";
+}
+
+// Spec 0045 0048: a Line span picks the dominant axis, supports reverse drags from the top-left
+// cell of the span, enforces a minimum length of 1, and preserves `zeroDeltaOrientation` when the
+// current cell equals the pivot.
+export function buildDraggedLineSpan(
+  pivotCell: Pos,
+  currentCell: Pos,
+  zeroDeltaOrientation: "horizontal" | "vertical" = "horizontal",
+): LineSpan {
+  const start = clampCell(pivotCell);
   const current = clampCell(currentCell);
   const dx = current.x - start.x;
   const dy = current.y - start.y;
+  if (dx === 0 && dy === 0) {
+    return { at: { x: start.x, y: start.y }, len: 1, orientation: zeroDeltaOrientation };
+  }
   if (Math.abs(dx) >= Math.abs(dy)) {
     const x = Math.min(start.x, current.x);
     const len = lineLength(Math.abs(dx) + 1, x);
-    return {
-      kind: "line",
-      at: { x, y: start.y },
-      len,
-      orientation: "horizontal",
-      stroke: "light",
-    };
+    return { at: { x, y: start.y }, len, orientation: "horizontal" };
   }
   const y = Math.min(start.y, current.y);
   const len = lineLength(Math.abs(dy) + 1, y);
-  return {
-    kind: "line",
-    at: { x: start.x, y },
-    len,
-    orientation: "vertical",
-    stroke: "light",
-  };
+  return { at: { x: start.x, y }, len, orientation: "vertical" };
+}
+
+// Spec 0045: a Line drag delegates to the shared line-span geometry.
+export function buildDraggedLine(startCell: Pos, currentCell: Pos): CreationLineShape {
+  const span = buildDraggedLineSpan(startCell, currentCell);
+  return { kind: "line", ...span, stroke: "light" };
 }
 
 // Spec 0045: a Line single-click inserts the default vertical light line of length 5.

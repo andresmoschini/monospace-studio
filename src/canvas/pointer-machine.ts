@@ -34,10 +34,11 @@ import {
   formatTerminalBadge,
   hitTestConnectorTerminal,
   hitTestResizeHandle,
+  planLineEndpointDrag,
   pointerOverlaySelection,
   resizedBounds,
 } from "./pointer-overlay.ts";
-import type { PointerOverlaySelection, ResizeHandle } from "./pointer-overlay.ts";
+import type { LineHandle, PointerOverlaySelection, ResizeHandle } from "./pointer-overlay.ts";
 
 export const DRAG_THRESHOLD_PX = 4;
 
@@ -580,13 +581,21 @@ function moveDragUpdate(
   return { state: next, capture: false, previewCommand: command };
 }
 
+function resizeCommandFor(state: DraggingResizeState, cell: Pos): Command | null {
+  if (state.selection.kind === "line") {
+    return planLineEndpointDrag(state.shapeId, state.selection, state.handle as LineHandle, cell)
+      .command;
+  }
+  const raw = { dx: cell.x - state.startCell.x, dy: cell.y - state.startCell.y };
+  return buildResizeCommand(state.shapeId, state.selection, state.handle, raw);
+}
+
 function resizeDragUpdate(
   state: DraggingResizeState,
   cell: Pos,
   point: ScreenPoint,
 ): PointerMoveResult {
-  const raw = { dx: cell.x - state.startCell.x, dy: cell.y - state.startCell.y };
-  const command = buildResizeCommand(state.shapeId, state.selection, state.handle, raw);
+  const command = resizeCommandFor(state, cell);
   if (command === null) {
     const cleared: DraggingResizeState = {
       ...state,
@@ -842,12 +851,24 @@ function moveBadgeTarget(state: DraggingMoveState): Pos {
 }
 
 function resizeBadge(state: DraggingResizeState): DragBadge {
+  if (state.selection.kind === "line") {
+    const target = planLineEndpointDrag(
+      state.shapeId,
+      state.selection,
+      state.handle as LineHandle,
+      state.currentCell,
+    ).target;
+    const bounds: Bounds =
+      target.orientation === "horizontal"
+        ? { x: target.at.x, y: target.at.y, width: target.len, height: 1 }
+        : { x: target.at.x, y: target.at.y, width: 1, height: target.len };
+    return {
+      text: formatLineResizeBadge(target.orientation, bounds),
+      invalid: state.status === "invalid",
+    };
+  }
   const bounds = resizedBounds(state.selection, state.command);
-  const text =
-    state.selection.kind === "box"
-      ? formatBoxResizeBadge(bounds)
-      : formatLineResizeBadge(state.selection.orientation ?? "horizontal", bounds);
-  return { text, invalid: state.status === "invalid" };
+  return { text: formatBoxResizeBadge(bounds), invalid: state.status === "invalid" };
 }
 
 // Effective preview for the overlay and the picture: the active preview, or null.

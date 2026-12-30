@@ -17,9 +17,11 @@ import {
   hitTestLineHandle,
   hitTestResizeHandle,
   isBoxHandle,
+  linePivotCell,
   normalizeZero,
   overlayDragFrame,
   placeBadge,
+  planLineEndpointDrag,
   pointerOverlaySelection,
   resizeDeltaFromCommand,
   resizedBounds,
@@ -288,18 +290,23 @@ describe("pointer overlay geometry (spec 0043)", () => {
       by: { dx: 32766, dy: 0 },
     });
     const tinyLine = horizontalLine({ x: 2, y: 0, width: 1, height: 1 });
+    // Extreme deltas split into i16-safe steps inside one batch (0048-A2).
     expect(buildResizeCommand(1, tinyLine, "w", { dx: -I16_MAX * 4, dy: 0 })).toEqual({
       kind: "batch",
       commands: [
-        { kind: "move", id: 1, by: { dx: -I16_MAX, dy: 0 } },
+        { kind: "move", id: 1, by: { dx: I16_MIN, dy: 0 } },
+        { kind: "move", id: 1, by: { dx: -2, dy: 0 } },
         { kind: "resize", id: 1, by: { dx: I16_MAX, dy: 0 } },
+        { kind: "resize", id: 1, by: { dx: 3, dy: 0 } },
       ],
     });
     const negativeOriginLine = horizontalLine({ x: -100, y: 0, width: 4, height: 1 });
     expect(buildResizeCommand(1, negativeOriginLine, "e", { dx: 1e6, dy: 0 })).toEqual({
-      kind: "resize",
-      id: 1,
-      by: { dx: I16_MAX, dy: 0 },
+      kind: "batch",
+      commands: [
+        { kind: "resize", id: 1, by: { dx: I16_MAX, dy: 0 } },
+        { kind: "resize", id: 1, by: { dx: 97, dy: 0 } },
+      ],
     });
     expect(buildMoveCommand(1, { x: -I16_MAX, y: I16_MAX }, { x: I16_MAX, y: -I16_MAX })).toEqual({
       kind: "move",
@@ -310,19 +317,20 @@ describe("pointer overlay geometry (spec 0043)", () => {
     expect(normalizeZero(-0)).toBe(0);
   });
 
-  it("0043-A4 0043-A5: clamps line endpoints along the active axis with minLen 1", () => {
+  it("0043-A4 0043-A5 0048-A2: keeps line drags on the same axis minimal with minLen 1 at the pivot", () => {
     const horizontal = horizontalLine({ x: 3, y: 2, width: 5, height: 1 });
-    expect(buildResizeCommand(4, horizontal, "e", { dx: 2, dy: 9 })).toEqual({
+    expect(buildResizeCommand(4, horizontal, "e", { dx: 2, dy: 0 })).toEqual({
       kind: "resize",
       id: 4,
       by: { dx: 2, dy: 0 },
     });
-    expect(buildResizeCommand(4, horizontal, "e", { dx: -9, dy: 0 })).toEqual({
+    expect(buildResizeCommand(4, horizontal, "e", { dx: -2, dy: 0 })).toEqual({
       kind: "resize",
       id: 4,
-      by: { dx: -4, dy: 0 },
+      by: { dx: -2, dy: 0 },
     });
-    expect(buildResizeCommand(4, horizontal, "w", { dx: 9, dy: 0 })).toEqual({
+    // Dragging an endpoint onto the opposite pivot collapses the line to len 1.
+    expect(buildResizeCommand(4, horizontal, "w", { dx: 4, dy: 0 })).toEqual({
       kind: "batch",
       commands: [
         { kind: "move", id: 4, by: { dx: 4, dy: 0 } },
@@ -344,11 +352,6 @@ describe("pointer overlay geometry (spec 0043)", () => {
       id: 5,
       by: { dx: 0, dy: 2 },
     });
-    expect(buildResizeCommand(5, vertical, "s", { dx: 0, dy: -9 })).toEqual({
-      kind: "resize",
-      id: 5,
-      by: { dx: 0, dy: -4 },
-    });
     expect(buildResizeCommand(5, vertical, "n", { dx: 0, dy: -2 })).toEqual({
       kind: "batch",
       commands: [
@@ -356,14 +359,50 @@ describe("pointer overlay geometry (spec 0043)", () => {
         { kind: "resize", id: 5, by: { dx: 0, dy: 2 } },
       ],
     });
+    expect(buildResizeCommand(5, vertical, "e", { dx: 1, dy: 0 })).toBeNull();
+  });
+
+  it("0043-A4 0043-A5 0048-A2: cross-axis and reverse line endpoint drags rotate or mirror around the pivot", () => {
+    const horizontal = horizontalLine({ x: 3, y: 2, width: 5, height: 1 });
+    // Dragging the east endpoint across axes rotates to vertical around the west pivot.
+    expect(buildResizeCommand(4, horizontal, "e", { dx: 2, dy: 9 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "rotateLine", id: 4 },
+        { kind: "resize", id: 4, by: { dx: 0, dy: 5 } },
+      ],
+    });
+    // Dragging past the pivot flips the line to the other side on the same axis.
+    expect(buildResizeCommand(4, horizontal, "e", { dx: -9, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 4, by: { dx: -5, dy: 0 } },
+        { kind: "resize", id: 4, by: { dx: 1, dy: 0 } },
+      ],
+    });
+    expect(buildResizeCommand(4, horizontal, "w", { dx: 9, dy: 0 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 4, by: { dx: 4, dy: 0 } },
+        { kind: "resize", id: 4, by: { dx: 1, dy: 0 } },
+      ],
+    });
+
+    const vertical = verticalLine({ x: 2, y: 4, width: 1, height: 5 });
+    expect(buildResizeCommand(5, vertical, "s", { dx: 0, dy: -9 })).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 5, by: { dx: 0, dy: -5 } },
+        { kind: "resize", id: 5, by: { dx: 0, dy: 1 } },
+      ],
+    });
     expect(buildResizeCommand(5, vertical, "n", { dx: 0, dy: 9 })).toEqual({
       kind: "batch",
       commands: [
         { kind: "move", id: 5, by: { dx: 0, dy: 4 } },
-        { kind: "resize", id: 5, by: { dx: 0, dy: -4 } },
+        { kind: "resize", id: 5, by: { dx: 0, dy: 1 } },
       ],
     });
-    expect(buildResizeCommand(5, vertical, "e", { dx: 1, dy: 0 })).toBeNull();
   });
 
   it("0043-A2: builds move commands from start and target cells and returns null for zero delta", () => {
@@ -522,6 +561,155 @@ describe("pointer overlay geometry (spec 0043)", () => {
       y: 0,
       flipX: true,
       flipY: true,
+    });
+  });
+});
+
+describe("line endpoint auto-orientation planning (spec 0048)", () => {
+  it("0048-A2: selects the fixed opposite pivot for each endpoint and the sole cell of len 1", () => {
+    const horizontal = horizontalLine({ x: 3, y: 2, width: 5, height: 1 });
+    expect(linePivotCell(horizontal, "e")).toEqual({ x: 3, y: 2 });
+    expect(linePivotCell(horizontal, "w")).toEqual({ x: 7, y: 2 });
+    const vertical = verticalLine({ x: 2, y: 4, width: 1, height: 5 });
+    expect(linePivotCell(vertical, "s")).toEqual({ x: 2, y: 4 });
+    expect(linePivotCell(vertical, "n")).toEqual({ x: 2, y: 8 });
+    const unit = horizontalLine({ x: 5, y: 5, width: 1, height: 1 });
+    expect(linePivotCell(unit, "e")).toEqual({ x: 5, y: 5 });
+    expect(linePivotCell(unit, "w")).toEqual({ x: 5, y: 5 });
+    const unitVertical = verticalLine({ x: 5, y: 5, width: 1, height: 1 });
+    expect(linePivotCell(unitVertical, "s")).toEqual({ x: 5, y: 5 });
+    expect(linePivotCell(unitVertical, "n")).toEqual({ x: 5, y: 5 });
+  });
+
+  it("0048-A2: returns no command when the target matches the original line span", () => {
+    const horizontal = horizontalLine({ x: 3, y: 2, width: 5, height: 1 });
+    const plan = planLineEndpointDrag(4, horizontal, "e", { x: 7, y: 2 });
+    expect(plan.command).toBeNull();
+    expect(plan.target).toEqual({ at: { x: 3, y: 2 }, len: 5, orientation: "horizontal" });
+    expect(planLineEndpointDrag(4, horizontal, "n", { x: 3, y: 5 })).toEqual({
+      command: null,
+      target: { at: { x: 3, y: 2 }, len: 5, orientation: "horizontal" },
+    });
+
+    const vertical = verticalLine({ x: 5, y: 0, width: 1, height: 5 });
+    expect(planLineEndpointDrag(5, vertical, "s", { x: 5, y: 4 }).command).toBeNull();
+    expect(planLineEndpointDrag(5, vertical, "e", { x: 8, y: 0 })).toEqual({
+      command: null,
+      target: { at: { x: 5, y: 0 }, len: 5, orientation: "vertical" },
+    });
+  });
+
+  it("0048-A2: emits rotateLine alone, batch([rotateLine, resize, move]), or reverse moves minimally", () => {
+    // Horizontal len 5 at (0, 0) dragged vertically to (0, 4): same len, only rotation.
+    const horizontal = horizontalLine({ x: 0, y: 0, width: 5, height: 1 });
+    expect(planLineEndpointDrag(1, horizontal, "e", { x: 0, y: 4 })).toEqual({
+      command: { kind: "rotateLine", id: 1 },
+      target: { at: { x: 0, y: 0 }, len: 5, orientation: "vertical" },
+    });
+    // Dragged to (-3, 4): vertical target at (-3, 0)? No: pivot is west (0, 0), so dx=-3, dy=4
+    // picks vertical at (0, 0) len 5; drag to (3, 6) picks vertical len 7 with no move.
+    expect(planLineEndpointDrag(1, horizontal, "e", { x: 0, y: 6 })).toEqual({
+      command: {
+        kind: "batch",
+        commands: [
+          { kind: "rotateLine", id: 1 },
+          { kind: "resize", id: 1, by: { dx: 0, dy: 2 } },
+        ],
+      },
+      target: { at: { x: 0, y: 0 }, len: 7, orientation: "vertical" },
+    });
+    // Vertical at (0, 0) len 5 dragged to (3, 0): horizontal at (0, 0) len 4 (dx 3, dy 0).
+    const vertical = verticalLine({ x: 0, y: 0, width: 1, height: 5 });
+    expect(planLineEndpointDrag(2, vertical, "s", { x: 3, y: 0 })).toEqual({
+      command: {
+        kind: "batch",
+        commands: [
+          { kind: "rotateLine", id: 2 },
+          { kind: "resize", id: 2, by: { dx: -1, dy: 0 } },
+        ],
+      },
+      target: { at: { x: 0, y: 0 }, len: 4, orientation: "horizontal" },
+    });
+    // Reverse drag past the pivot mirrors the same length: move only.
+    const mirrored = planLineEndpointDrag(3, horizontal, "e", { x: -4, y: 0 });
+    expect(mirrored.command).toEqual({ kind: "move", id: 3, by: { dx: -4, dy: 0 } });
+    expect(mirrored.target).toEqual({ at: { x: -4, y: 0 }, len: 5, orientation: "horizontal" });
+  });
+
+  it("0048-A2: preserves a vertical line orientation when the drag returns to the pivot", () => {
+    const vertical = verticalLine({ x: 5, y: 0, width: 1, height: 5 });
+    const plan = planLineEndpointDrag(6, vertical, "s", { x: 5, y: 0 });
+    expect(plan.target).toEqual({ at: { x: 5, y: 0 }, len: 1, orientation: "vertical" });
+    expect(plan.command).toEqual({ kind: "resize", id: 6, by: { dx: 0, dy: -4 } });
+  });
+
+  it("0048-A2: extends a unit line in all four directions with one atomic command", () => {
+    const unit = horizontalLine({ x: 5, y: 5, width: 1, height: 1 });
+    const pivot = linePivotCell(unit, "e");
+    expect(pivot).toEqual({ x: 5, y: 5 });
+    expect(planLineEndpointDrag(7, unit, "e", { x: 9, y: 5 })).toEqual({
+      command: { kind: "resize", id: 7, by: { dx: 4, dy: 0 } },
+      target: { at: { x: 5, y: 5 }, len: 5, orientation: "horizontal" },
+    });
+    expect(planLineEndpointDrag(7, unit, "e", { x: 1, y: 5 })).toEqual({
+      command: {
+        kind: "batch",
+        commands: [
+          { kind: "move", id: 7, by: { dx: -4, dy: 0 } },
+          { kind: "resize", id: 7, by: { dx: 4, dy: 0 } },
+        ],
+      },
+      target: { at: { x: 1, y: 5 }, len: 5, orientation: "horizontal" },
+    });
+    expect(planLineEndpointDrag(7, unit, "e", { x: 5, y: 9 })).toEqual({
+      command: {
+        kind: "batch",
+        commands: [
+          { kind: "rotateLine", id: 7 },
+          { kind: "resize", id: 7, by: { dx: 0, dy: 4 } },
+        ],
+      },
+      target: { at: { x: 5, y: 5 }, len: 5, orientation: "vertical" },
+    });
+    expect(planLineEndpointDrag(7, unit, "e", { x: 5, y: 1 })).toEqual({
+      command: {
+        kind: "batch",
+        commands: [
+          { kind: "rotateLine", id: 7 },
+          { kind: "resize", id: 7, by: { dx: 0, dy: 4 } },
+          { kind: "move", id: 7, by: { dx: 0, dy: -4 } },
+        ],
+      },
+      target: { at: { x: 5, y: 1 }, len: 5, orientation: "vertical" },
+    });
+  });
+
+  it("0048-A2: splits extreme move and resize deltas into i16-safe steps inside one batch", () => {
+    const huge = horizontalLine({ x: -32_768, y: 0, width: 1, height: 1 });
+    // East endpoint to x = 32767: len grows from 1 to 65535, a 65534 delta split in two steps.
+    expect(planLineEndpointDrag(8, huge, "e", { x: 32_767, y: 0 })).toEqual({
+      command: {
+        kind: "batch",
+        commands: [
+          { kind: "resize", id: 8, by: { dx: I16_MAX, dy: 0 } },
+          { kind: "resize", id: 8, by: { dx: I16_MAX, dy: 0 } },
+        ],
+      },
+      target: { at: { x: -32_768, y: 0 }, len: 65_535, orientation: "horizontal" },
+    });
+
+    const longLine = horizontalLine({ x: -30_000, y: 0, width: 60_000, height: 1 });
+    // West endpoint dragged past the east pivot: move +59999 and resize -57231 both split.
+    const plan = planLineEndpointDrag(9, longLine, "w", { x: 32_767, y: 0 });
+    expect(plan.target).toEqual({ at: { x: 29_999, y: 0 }, len: 2_769, orientation: "horizontal" });
+    expect(plan.command).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 9, by: { dx: I16_MAX, dy: 0 } },
+        { kind: "move", id: 9, by: { dx: 27_232, dy: 0 } },
+        { kind: "resize", id: 9, by: { dx: I16_MIN, dy: 0 } },
+        { kind: "resize", id: 9, by: { dx: -24_463, dy: 0 } },
+      ],
     });
   });
 });
