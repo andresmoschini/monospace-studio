@@ -6,39 +6,43 @@ serves the built assets and a same-origin generation API (`/api/*`). The client 
 one generation contract from `shared/`. This document describes the internal layout produced by the
 refactors in specs `0010` (source layout) and `0011` (generation modules and hook), updated for Wave
 2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), Wave 3 (`0036`–`0040`), the Wave B
-composition-root refactor, Block S1 (`0041`–`0042`), and Block S2 (`0043`–`0044`). Behavior is
-specified by specs `0006` (generation, amended by `0032`), `0021` (keyboard shortcuts, amended by
-`0036`, `0037`, `0040`, and `0042`), `0025` (manual creation, amended by `0037` and `0038`), `0027`
-(draft autosave), `0029` (generation mutation guard), `0033` (connector endpoint editor, amended by
-`0038` and `0041`), `0036` (resize), `0037` (add/rotate line), `0038` (attach/retarget connector
-endpoints), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
-(`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
-camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
-`0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), and `0044`
-(direct pointer connector terminals, anchor snapping, and free connector body dragging). The quality
-gate in `CONTRIBUTING.md` is the only definition of green.
+composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`), and Block S3
+(`0045`–`0046`). Behavior is specified by specs `0006` (generation, amended by `0032`), `0021`
+(keyboard shortcuts, amended by `0036`, `0037`, `0040`, `0042`, and `0045`), `0027` (draft
+autosave), `0029` (generation mutation guard), `0033` (connector endpoint editor, amended by `0038`
+and `0041`, with the `0038` pick-mode controls retired by `0046`), `0036` (resize), `0039` (endpoint
+position/offset/standoff/reset), `0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0` session
+contract, `PictureGeometry` cache, and atomic undo), `0042` (free camera, discrete pan/zoom,
+synchronized rulers, and AI/keyboard navigation — superseding `0009`, `0030`, and `0031`), `0043`
+(direct pointer move and resize through the SVG overlay), `0044` (direct pointer connector
+terminals, anchor snapping, and free connector body dragging), `0045` (direct pointer creation tools
+— Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`), and `0046` (retire legacy
+endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`). The quality gate in
+`CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
 
 `src/main.tsx` renders `App` in `StrictMode`. `App.tsx` is a thin composition root: it injects the
-concrete WASM session opener and wires `use-workspace-chrome`, `use-viewport-renderer`,
-`use-generation-bridge`, `use-shape-editing`, `use-connector-editing`, `use-document-io`,
+concrete WASM session opener, owns the active creation tool (`activeTool`: `select`, `box`, `line`,
+or `connector`), and wires `use-workspace-chrome`, `use-viewport-renderer`, `use-generation-bridge`,
+`use-shape-editing`, `use-connector-editing`, `use-canvas-pointer`, `use-document-io`,
 `use-new-diagram-dialog`, `use-edit-text-dialog`, and `use-global-shortcuts`, then renders
 `WorkspaceShell`. The render pipeline lives in `use-viewport-renderer` (which composes
 `useDiagramSession` and `useCanvasCamera`), the mutation/generation funnel and its `browserFetch`
 wrapper in `use-generation-bridge`, workspace chrome (`roadmapOpen`, `showGrid`,
-`highlightFeedback`) in `use-workspace-chrome`, and pure view-model helpers in
-`workspace/workspace-view-model.ts`. `WorkspaceShell` invokes those view-model helpers and renders
-the presentational components in `src/workspace/` (including `CanvasZoomControls` via `Toolbar`) and
-`src/canvas/` with props and callbacks. With no `#d=` link, the initial session opens the autosaved
-`localStorage` draft (or the empty description when there is none or it cannot open) and centers the
-camera on its footprint; with a `#d=` link, the initial session starts empty while the link decodes
-asynchronously and is adopted by replacement, and an invalid link falls back to the draft by
-replacement.
+`highlightFeedback`) in `use-workspace-chrome`, pointer interaction and creation previews in
+`use-canvas-pointer`, and pure view-model helpers in `workspace/workspace-view-model.ts`.
+`WorkspaceShell` invokes those view-model helpers and renders the presentational components in
+`src/workspace/` (including `Toolbar`, which hosts `ToolPalette` with **Select**, **Box**, **Line**,
+**Connector**, and **Rotate line**, plus `CanvasZoomControls`) and `src/canvas/` with props and
+callbacks. With no `#d=` link, the initial session opens the autosaved `localStorage` draft (or the
+empty description when there is none or it cannot open) and centers the camera on its footprint;
+with a `#d=` link, the initial session starts empty while the link decodes asynchronously and is
+adopted by replacement, and an invalid link falls back to the draft by replacement.
 
 ```mermaid
 flowchart LR
-  User["User"] --> App["App.tsx<br/>composition root"]
+  User["User"] --> App["App.tsx<br/>composition root · active tool"]
   App --> Chrome["workspace/use-workspace-chrome<br/>roadmap · grid · feedback"]
   App --> Shell["workspace/WorkspaceShell<br/>presentational composition"]
   App --> ViewportHook["canvas/use-viewport-renderer<br/>render pipeline"]
@@ -47,34 +51,47 @@ flowchart LR
   App --> DocHooks["workspace/use-document-io<br/>workspace/use-new-diagram-dialog<br/>workspace/use-edit-text-dialog"]
   App --> ShortcutHook["workspace/use-global-shortcuts"]
   App --> PointerHook["canvas/use-canvas-pointer<br/>pointer state machine · preview drags"]
+  App -.->|"CreationTool type"| PointerCreation["canvas/pointer-creation<br/>pure creation geometry · badges"]
   PointerHook --> PointerMachine["canvas/pointer-machine<br/>pure pointer interaction state"]
   PointerHook --> PointerOverlay["canvas/pointer-overlay<br/>pure overlay handles · badges"]
+  PointerHook -.->|"CreationTool type"| PointerCreation
+  PointerMachine --> PointerCreation
   PointerMachine --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
+  PointerCreation --> ConnectorSnap
+  PointerCreation --> CameraPure["canvas/camera<br/>pure camera math"]
+  PointerCreation --> CreateShape["editing/create-shape<br/>default shape builders"]
+  PointerCreation -.-> Port["session/diagram-session<br/>DiagramSession port"]
   Shell --> CanvasViewport["canvas/CanvasViewport.tsx<br/>stage · rulers · overlay host"]
   CanvasViewport --> CanvasOverlay["canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
+  CanvasViewport -.->|"CreationTool type"| PointerCreation
   CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
   Shell --> Components["workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
+  Components --> ToolPalette["workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
+  ToolPalette -.->|"CreationTool type"| PointerCreation
+  Shell -.->|"CreationTool type"| PointerCreation
   ViewportHook --> SessionHook["session/use-diagram-session<br/>session lifecycle"]
   ViewportHook --> CameraHook["canvas/use-canvas-camera<br/>free camera · pan · zoom"]
-  CameraHook --> CameraPure["canvas/camera<br/>pure camera math"]
+  CameraHook --> CameraPure
   ViewportHook --> ViewportOutcome["canvas/viewport-outcome<br/>pure render state"]
+  SessionHook --> Port
   SessionHook --> WasmAdapter["session/wasm-session<br/>WasmDiagramSession"]
   WasmAdapter --> PictureGeo["session/picture-geometry<br/>pure bounds cache"]
+  WasmAdapter -.-> Port
   WasmAdapter --> WasmPkg["monospace-wasm 0.2.0<br/>package"]
   GenBridge --> Fetch["browserFetch<br/>fetch wrapper"]
   GenBridge --> GenHook["generation/use-generation<br/>generation UI state"]
   GenHook --> Client["generation/client"]
   Client --> Validate["generation/validate"]
-  Validate -.->|"DiagramSession port"| SessionHook
+  Validate -.-> Port
   Client -->|"POST /api/generate"| Worker["worker/index<br/>routing"]
   Worker --> Handler["worker/handler<br/>validate · profile · rate limit"]
   Handler --> AiClient["worker/ai-client<br/>one upstream fetch"]
   Handler --> WorkerConfig["worker/config<br/>profile table · AI_DEFAULT_PROFILE"]
   AiClient --> Upstream["AI provider"]
   Worker --> Assets["dist assets<br/>ASSETS binding"]
-  Client -.-> Shared["shared/generate-contract"]
-  Handler -.-> Shared
+  Client --> Shared["shared/generate-contract"]
+  Handler --> Shared
 ```
 
 ## Module dependencies
@@ -84,10 +101,10 @@ enforced by lint and tests: only `session/wasm-session.ts` may import the `Monos
 (package types flow through the port re-exports in `session/diagram-session.ts`, including
 `DescriptionLineShape`, `Delta`, `PerformResult`, and `ShapeGeometry`), and the pure modules listed
 in `PURE_MODULES` (`eslint.config.ts` — `canvas/camera.ts`, `canvas/complete-text.ts`,
-`canvas/connector-snap.ts`, `canvas/geometry.ts`, `canvas/pointer-machine.ts`,
-`canvas/pointer-overlay.ts`, `canvas/rulers.ts`, `canvas/selection.ts`,
+`canvas/connector-snap.ts`, `canvas/geometry.ts`, `canvas/pointer-creation.ts`,
+`canvas/pointer-machine.ts`, `canvas/pointer-overlay.ts`, `canvas/rulers.ts`, `canvas/selection.ts`,
 `canvas/viewport-outcome.ts`, `editing/connector-commands.ts`, `editing/connector-endpoint.ts`,
-`editing/create-shape.ts`, `editing/pick-mode.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
+`editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
 `generation/candidate.ts`, `generation/diagnostics.ts`, `session/picture-geometry.ts`,
 `share/url-codec.ts`, `workspace/connector-endpoint-options.ts`,
 `workspace/workspace-view-model.ts`) use no DOM, network, React or session runtime — `candidate.ts`
@@ -111,6 +128,7 @@ flowchart TD
     App --> GenBridge["src/generation/use-generation-bridge.ts"]
     App --> ShapeHook["src/editing/use-shape-editing.ts"]
     App --> ConnectorHook["src/editing/use-connector-editing.ts"]
+    App -.-> PointerCreation
 
     Shell --> Components["src/workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
     Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
@@ -118,15 +136,21 @@ flowchart TD
     Shell --> ViewModel["src/workspace/workspace-view-model.ts"]
     Shell --> Camera
     Shell -.-> CameraHook
+    Shell -.-> PointerCreation
     Components --> Config["src/config.ts"]
     Components --> ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
     Components --> ConnectorEndpoint["src/editing/connector-endpoint.ts"]
     Components --> Shortcuts["src/shortcuts.ts"]
-    Components -.-> Shared["shared/generate-contract.ts"]
+    Components --> ToolPalette["src/workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
+    Components --> ResizeShape["src/editing/resize-shape.ts"]
+    Components -.-> ZOrder["src/editing/z-order.ts"]
+    Components -.-> PointerCreation
+    Components -.-> Port
+    Components --> Shared["shared/generate-contract.ts"]
+    ToolPalette -.-> PointerCreation
 
     ConnectorOptions --> ConnectorEndpoint
     ViewModel --> CreateShape["src/editing/create-shape.ts"]
-    ViewModel --> ConnectorEndpoint
     ViewModel --> Camera
     ViewModel --> Rulers
     ViewModel -.-> ViewportOutcome
@@ -138,11 +162,12 @@ flowchart TD
 
     ShortcutHook --> ShortcutDispatch["src/workspace/shortcut-dispatch.ts"]
     ShortcutHook --> ViewModel
-    ShortcutDispatch --> ResizeShape["src/editing/resize-shape.ts"]
-    ShortcutDispatch --> ZOrder["src/editing/z-order.ts"]
+    ShortcutDispatch --> ResizeShape
+    ShortcutDispatch --> ZOrder
     ShortcutDispatch --> Shortcuts
     ShortcutDispatch --> Media
-    ShortcutDispatch -.-> ConnectorEndpoint
+    ShortcutDispatch -.->|"MoveBy type"| Components
+    ShortcutDispatch -.-> PointerCreation
     ShortcutDispatch -.-> Port
 
     DocIo --> Storage
@@ -175,23 +200,17 @@ flowchart TD
     ZOrder -.-> Port
     ConnectorCommands["src/editing/connector-commands.ts<br/>single + relaxed hang dispatcher"] --> ConnectorEndpoint
     ConnectorCommands -.-> Port
-    PickMode["src/editing/pick-mode.ts"] --> ConnectorEndpoint
-    PickMode -.-> Port
     ConnectorEndpoint -.-> Port
-    ConnectorHook --> CreateShape
     ConnectorHook --> ConnectorCommands
     ConnectorHook --> ConnectorEndpoint
-    ConnectorHook --> PickMode
-    ConnectorHook --> Selection
     ConnectorHook -.-> Port
     ShapeHook --> CreateShape
     ShapeHook --> ResizeShape
     ShapeHook --> ZOrder
-    ShapeHook --> PickMode
     ShapeHook --> Selection
     ShapeHook --> Storage
     ShapeHook --> DiagramHash["src/share/diagram-hash.ts"]
-    ShapeHook -.-> ConnectorEndpoint
+    ShapeHook -.->|"MoveBy type"| Components
     ShapeHook -.-> Port
   end
 
@@ -199,9 +218,14 @@ flowchart TD
     Camera["canvas/camera.ts<br/>pan/zoom · windowRectForCamera · AI framing"]
     ConnectorSnap["canvas/connector-snap.ts<br/>anchor proximity · deterministic snap"]
     Geometry["canvas/geometry.ts<br/>footprintRect"]
+    PointerCreation["src/canvas/pointer-creation.ts<br/>creation geometry · badges"]
     PointerMachine["canvas/pointer-machine.ts<br/>pointer interaction state machine"]
     PointerOverlay["canvas/pointer-overlay.ts<br/>overlay handles · resize · badges"]
     Rulers["canvas/rulers.ts"]
+    PointerCreation --> CreateShape
+    PointerCreation --> Camera
+    PointerCreation --> ConnectorSnap
+    PointerCreation -.-> Port
     Camera --> Config
     Camera -.-> Geometry
     Camera -.-> Port
@@ -218,6 +242,7 @@ flowchart TD
     CanvasViewport -.-> Geometry
     CanvasViewport -.-> Rulers
     CanvasViewport -.-> PointerMachine
+    CanvasViewport -.-> PointerCreation
     CanvasViewport -.-> Port
     CanvasOverlay --> Camera
     CanvasOverlay --> PointerMachine
@@ -228,12 +253,14 @@ flowchart TD
     PointerHook --> PointerOverlay
     PointerHook --> Selection
     PointerHook --> Camera
+    PointerHook -.-> PointerCreation
     PointerHook -.-> ViewportOutcome
     PointerHook -.-> CameraHook
     PointerHook -.-> Port
     PointerMachine --> Camera
     PointerMachine --> PointerOverlay
     PointerMachine --> ConnectorSnap
+    PointerMachine --> PointerCreation
     PointerMachine -.-> Port
     PointerOverlay --> Camera
     PointerOverlay -.-> Port
@@ -255,10 +282,10 @@ flowchart TD
     Client --> Candidate
     Client --> Validate
     Client -.-> Port
-    Client -.-> Shared
+    Client --> Shared
     GenHook --> Client
-    GenHook -.-> Port
-    GenHook -.-> Shared
+    GenHook --> Port
+    GenHook --> Shared
     GenBridge --> GenHook
     GenBridge --> Apply
     GenBridge --> Storage
@@ -266,6 +293,7 @@ flowchart TD
     GenBridge -.-> Shared
     GenBridge -.-> ViewportOutcome
     GenBridge -.-> Port
+    Apply --> Port
   end
 
   subgraph Session["Session port + adapter"]
@@ -294,13 +322,16 @@ flowchart TD
     WorkerConfig["worker/config.ts<br/>Env · profile table · AI_DEFAULT_PROFILE"]
     Schema["worker/description-schema.ts"]
     WorkerIndex --> Handler
+    WorkerIndex -.-> WorkerConfig
     Handler --> AiClient
     Handler --> WorkerConfig
-    Handler -.-> Shared
+    Handler --> Shared
     AiClient --> WorkerPrompt
     AiClient --> WorkerConfig
     AiClient --> Schema
     AiClient -.-> Shared
+    WorkerPrompt -.-> Shared
+    WorkerConfig --> Shared
   end
 
   Client -->|"POST /api/generate"| WorkerIndex
@@ -308,25 +339,25 @@ flowchart TD
 
 ## State ownership
 
-| State                                               | Owner                                                                 | Notes                                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Document, history, footprint, cached geometry       | `DiagramSession` / `WasmDiagramSession` (WASM)                        | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                     |
-| Visible window and picture                          | `useViewportRenderer` outcome state                                   | Derived by the render pipeline through the session hook's render callback.                                   |
-| Free camera (pan, 8-step discrete zoom, stage size) | `useCanvasCamera` (composed by `useViewportRenderer`)                 | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.             |
-| Session lifecycle                                   | `useDiagramSession` (composed by `useViewportRenderer`)               | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                |
-| Startup source (empty, draft, `#d=` link)           | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer`       | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                  |
-| Autosaved draft                                     | `session/diagram-storage` (`localStorage`)                            | Written after recorded session changes; invalid drafts are removed silently.                                 |
-| Generation mutation lock                            | `useGenerationBridge` ref + state                                     | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                     |
-| Generation profile                                  | `useGenerationBridge` (`generationProfile`)                           | Prompt-bar selection captured at submit and reused for its repair round; not persisted.                      |
-| Generation UI (spinner, error, telemetry badge)     | `useGeneration` reducer (invoked by `useGenerationBridge`)            | Prompt text is ordinary form state beside the reducer.                                                       |
-| Prompt text                                         | `useGeneration` (`useState`)                                          | Beside the reducer, not part of it.                                                                          |
-| Connector editor drafts                             | `ConnectorEndpointEditor` local state                                 | Glyph draft resets per connector/terminal scope; no persistence across selections.                           |
-| Pointer interaction (move, resize, terminals)       | `useCanvasPointer` (`pointerState`)                                   | Pure transitions in `pointer-machine.ts`; previews use the session, commits run once on release (0043/0044). |
-| Generation mode and starter reset                   | `useGenerationBridge` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success.             |
-| Active canvas pick modes                            | `useConnectorEditing` (`addConnectorMode`, `endpointPick`)            | Mutually exclusive; cleared on Escape, selection/shape change, generation, or session replace.               |
-| Roadmap drawer, grid overlay, ghost-tool highlight  | `useWorkspaceChrome`                                                  | View state only (`roadmapOpen`, `showGrid`, `highlightFeedback`).                                            |
-| Share/copy feedback ("copied" for 2 s)              | `useDocumentIo` via `ui/use-timed-feedback`                           | One timer-plus-reset pattern for all timed feedback.                                                         |
-| Styles                                              | `src/styles/*.css` via `src/index.css`                                | Import order is the cascade order; future feature styles import before `responsive.css`.                     |
+| State                                                   | Owner                                                                 | Notes                                                                                                                                                                                                             |
+| ------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document, history, footprint, cached geometry           | `DiagramSession` / `WasmDiagramSession` (WASM)                        | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                                                                                                                          |
+| Visible window and picture                              | `useViewportRenderer` outcome state                                   | Derived by the render pipeline through the session hook's render callback.                                                                                                                                        |
+| Free camera (pan, 8-step discrete zoom, stage size)     | `useCanvasCamera` (composed by `useViewportRenderer`)                 | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.                                                                                                                  |
+| Session lifecycle                                       | `useDiagramSession` (composed by `useViewportRenderer`)               | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                                                                                                                     |
+| Startup source (empty, draft, `#d=` link)               | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer`       | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                                                                                                                       |
+| Autosaved draft                                         | `session/diagram-storage` (`localStorage`)                            | Written after recorded session changes; invalid drafts are removed silently.                                                                                                                                      |
+| Generation mutation lock                                | `useGenerationBridge` ref + state                                     | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                                                                                                                          |
+| Generation profile                                      | `useGenerationBridge` (`generationProfile`)                           | Prompt-bar selection captured at submit and reused for its repair round; not persisted.                                                                                                                           |
+| Generation UI (spinner, error, telemetry badge)         | `useGeneration` reducer (invoked by `useGenerationBridge`)            | Prompt text is ordinary form state beside the reducer.                                                                                                                                                            |
+| Prompt text                                             | `useGeneration` (`useState`)                                          | Beside the reducer, not part of it.                                                                                                                                                                               |
+| Connector editor drafts                                 | `ConnectorEndpointEditor` local state                                 | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                |
+| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (`pointerState`)                                   | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, commits run once on release (0043–0045).                                                       |
+| Generation mode and starter reset                       | `useGenerationBridge` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success.                                                                                                                  |
+| Active creation tool                                    | `App` (`activeTool`)                                                  | `select`, `box`, `line`, or `connector`; every creation returns to `select`; Box/Line/Connector stay disabled while `mutationsLocked`; cleared on Escape, blur, right-click, generation lock, and New/Open/Clear. |
+| Roadmap drawer, grid overlay, ghost-tool highlight      | `useWorkspaceChrome`                                                  | View state only (`roadmapOpen`, `showGrid`, `highlightFeedback`).                                                                                                                                                 |
+| Share/copy feedback ("copied" for 2 s)                  | `useDocumentIo` via `ui/use-timed-feedback`                           | One timer-plus-reset pattern for all timed feedback.                                                                                                                                                              |
+| Styles                                                  | `src/styles/*.css` via `src/index.css`                                | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                          |
 
 ## Session contract (`monospace-wasm` 0.2.0)
 
@@ -362,10 +393,11 @@ Spec `0042` replaces the native scroll viewport with a free camera over a fixed 
 - `src/workspace/CanvasZoomControls.tsx` renders the discrete zoom controls (`−`, `{zoomPercent}%`
   reset to `100%`, `+`) and **Center view** inside `Toolbar`.
 
-## Direct pointer manipulation (`0043`–`0044`)
+## Direct pointer manipulation (`0043`–`0045`)
 
 Specs `0043` and `0044` add direct mouse manipulation of shapes, lines, connector terminals, and
-free connectors through a screen-space SVG overlay:
+free connectors through a screen-space SVG overlay, and spec `0045` adds direct creation tools
+(Select, Box, Line, Connector) backed by live previews:
 
 - `src/canvas/pointer-overlay.ts` is a pure module (listed in `PURE_MODULES`) for pointer-to-stage
   clamping, resize-handle hit testing, overlay frames, connector terminal handles (`filled` for
@@ -375,14 +407,35 @@ free connectors through a screen-space SVG overlay:
   anchor detection within 3 cells, deterministic snap priority (exact `anchor.cell` before adjacent
   `anchor.cell + leaving`, higher Z-order, then `top > right > bottom > left`), original-reference
   detection, and `hang` / `setEndpointPoint` command planning.
+- `src/canvas/pointer-creation.ts` is a pure module (listed in `PURE_MODULES`) for creation geometry
+  and badges: `CreationTool` (`select`, `box`, `line`, `connector`), `buildDraggedBox` (all four
+  quadrants from the start cell, minimum `2×2`, signed `i16` / unsigned `u16` clamping),
+  `buildDefaultBox` (`11×3` light `"Box"`), `buildDraggedLine` (dominant axis, minimum length `1`,
+  top-left of the span), `buildDefaultLine` (vertical light line of length `5`),
+  `buildConnectorCreationPlan` (reuses `connector-snap.ts` for both endpoints, infers free-point
+  `leaving` from the drag vector, defaults `from` arm and `to` solid, flags a same-anchor reference
+  as invalid), and the `W × H`, `len N`, and `from ... → to ...` badge formatters.
 - `src/canvas/pointer-machine.ts` is a pure module (listed in `PURE_MODULES`) implementing the
-  pointer interaction state machine: `idle`, pending move, move, resize, and terminal drag states;
-  threshold gating, preview application, commit/cancel transitions, and connection of terminal drags
-  to `connector-snap.ts`.
-- `src/canvas/use-canvas-pointer.ts` wires DOM pointer events, pointer capture, preview requests,
-  selection, undo-step settling (`settleRecordedStep(..., "keep")`), and cancellation (Escape, blur,
-  right-click, generation lock, session replacement). `App.tsx` passes the hook's runtime to
-  `CanvasViewport`, which renders `CanvasOverlay.tsx` beside the `<pre>` canvas.
+  pointer interaction state machine: `idle`, `pendingMove`, `draggingMove`, `draggingResize`,
+  `draggingTerminal`, `pendingCreate`, and `draggingCreate`; `DRAG_THRESHOLD_PX = 4` gating, preview
+  application, commit/cancel transitions, creation commands (`{ kind: "add", shape }`) and connector
+  creation plans for anchor illumination, and connection of terminal drags to `connector-snap.ts`.
+  Releasing a creation commits the last valid command, or a single-click default for Box/Line or a
+  no-op for Connector; an invalid preview commits nothing.
+- `src/canvas/use-canvas-pointer.ts` wires DOM pointer events, pointer capture, preview requests
+  (`session.preview(command, window)`), selection, undo-step settling
+  (`settleRecordedStep(..., "keep")` for direct manipulations and `"follow"` for creations), and
+  cancellation. While a creation tool is active it ignores move/resize/terminal drags on existing
+  shapes, renders the crosshair cursor (`data-active-tool`), suppresses double-click text editing,
+  and keeps pan priority (`Space + drag`, middle button, wheel). A valid creation release commits
+  once through `runUserMutation`, selects the new shape, calls `ensureBoundsVisible` for a
+  single-click Box/Line default, and returns `activeTool` to `select`; a Connector single click is a
+  no-op. Escape (`cancelPointerDrag`), window blur, right-click/`contextmenu`, generation submit or
+  flight lock, New/Open/Clear, and session replacement cancel any active drag and return the tool to
+  `select` through `cancelPointerInteraction`. `App.tsx` owns `activeTool` and passes it to the
+  pointer hook, shortcut dispatcher, and `WorkspaceShell`; `CanvasViewport.tsx` and
+  `CanvasOverlay.tsx` render the live preview picture, creation badges, and nearby/snapped anchors
+  beside the `<pre>` canvas.
 
 ## Startup, autosave and session lifecycle
 
@@ -430,26 +483,27 @@ flowchart TD
 ## Generation flow
 
 `useGeneration` owns the prompt, reducer, and request lifecycle, while `useGenerationBridge` owns
-the submit flow and adoption funnel: it supplies `browserFetch`, cancels pick modes, prepares the
-payload, applies validated candidates, and wires the session hook's render and replace callbacks.
-The prompt bar's **Profile** select stores one of the fixed keys (`luna-medium` default, `luna-low`,
-`mini-low`) in `useGenerationBridge`; the key is captured at submit, sent on the initial and repair
-bodies, and never accompanied by a model id or effort. The Worker owns the profile table in
-`worker/config.ts`, validates the key before rate limiting or any upstream call, and resolves the
-model id and reasoning effort server-side (`reasoning_effort` only for the OpenAI host; non-OpenAI
-hosts omit it). The success response telemetry carries the resolved `profile` and `effort` beside
-upstream `model`, `latencyMs` and `tokensPerSec`; the client rejects malformed telemetry through the
-existing invalid-response path. The adoption funnel inside the hook is internal — when the
-replacement callback returns `false` it has already freed the candidate, so the hook records no
-telemetry, keeps the previous badge and sets no generation error (the render failure already
-surfaced through the render outcome). Unmounting during a flight frees a late successful candidate
-exactly once and dispatches nothing afterwards, using only the injected `isMounted` guard from the
-session hook. After a successful adoption, `useGenerationBridge` applies camera framing via
-`cameraForAiCandidate` (`src/canvas/camera.ts`, spec `0042`), resets `generationMode` back to
-`"modify"` when `starterReplacePendingRef` marks a one-shot starter chip `Replace` (preserving
-manual `Replace` selections), and persists the draft; recorded edits clear the telemetry badge and
-`#d=` hash. `replaceWithCandidate` in `src/generation/apply.ts` performs an atomic single-step
-`batch([clear, import])` (spec `0041`).
+the submit flow and adoption funnel: it supplies `browserFetch`, cancels any active pointer drag and
+creation tool (`cancelPointerInteraction`) on submit, flight lock, adoption, and session
+replacement, prepares the payload, applies validated candidates, and wires the session hook's render
+and replace callbacks. The prompt bar's **Profile** select stores one of the fixed keys
+(`luna-medium` default, `luna-low`, `mini-low`) in `useGenerationBridge`; the key is captured at
+submit, sent on the initial and repair bodies, and never accompanied by a model id or effort. The
+Worker owns the profile table in `worker/config.ts`, validates the key before rate limiting or any
+upstream call, and resolves the model id and reasoning effort server-side (`reasoning_effort` only
+for the OpenAI host; non-OpenAI hosts omit it). The success response telemetry carries the resolved
+`profile` and `effort` beside upstream `model`, `latencyMs` and `tokensPerSec`; the client rejects
+malformed telemetry through the existing invalid-response path. The adoption funnel inside the hook
+is internal — when the replacement callback returns `false` it has already freed the candidate, so
+the hook records no telemetry, keeps the previous badge and sets no generation error (the render
+failure already surfaced through the render outcome). Unmounting during a flight frees a late
+successful candidate exactly once and dispatches nothing afterwards, using only the injected
+`isMounted` guard from the session hook. After a successful adoption, `useGenerationBridge` applies
+camera framing via `cameraForAiCandidate` (`src/canvas/camera.ts`, spec `0042`), resets
+`generationMode` back to `"modify"` when `starterReplacePendingRef` marks a one-shot starter chip
+`Replace` (preserving manual `Replace` selections), and persists the draft; recorded edits clear the
+telemetry badge and `#d=` hash. `replaceWithCandidate` in `src/generation/apply.ts` performs an
+atomic single-step `batch([clear, import])` (spec `0041`).
 
 ```mermaid
 sequenceDiagram
@@ -464,7 +518,7 @@ sequenceDiagram
 
   User ->> Bar: choose Profile, edit prompt, submit
   Bar ->> Bridge: handlePromptSubmit(event)
-  Bridge->>Bridge: cancel pick modes · resolve mode, profile, payload
+  Bridge->>Bridge: cancel pointer drag/tool · resolve mode, profile, payload
   Bridge->>Hook: submit(event, {mode, profile, occupied, currentDiagram})
   alt empty or whitespace prompt
     Hook-->>Bar: failed(length error from shared contract)
@@ -540,62 +594,91 @@ flowchart TD
 
 When the selected shape is a connector, `Toolbar` renders `ConnectorEndpointEditor` directly after
 the `.selected-shape` summary and before Stroke. The editor is absent for no selection, boxes and
-lines. The endpoint domain lives in `editing/connector-endpoint.ts`: endpoint kind, attachable
-target eligibility (`isAttachableTargetShape` for `box` and `line`), default attach anchors
-(`defaultAttachAnchor`), attached offset/standoff/reset helpers (`endpointOffset`, `endpointOut`,
-`canResetEndpoint`), single-grapheme validation (`Intl.Segmenter` with `Array.from` fallback) and
-the exact command builders. `workspace/connector-endpoint-options.ts` imports that module and holds
-only what the editor draws: anchor and exit options, the endpoint summary line and the tip options,
-including the selected disabled fallback for an unknown symbol style. The direction is
-`workspace -> editing`, never the reverse. Local state in the editor holds only the custom-glyph
-draft, scoped by connector id and current terminal keys so selection and Undo/Redo resynchronize it
-without an effect.
+lines. The endpoint domain lives in `editing/connector-endpoint.ts`: endpoint kind (`endpointKind`),
+attached offset/standoff/reset helpers (`endpointOffset`, `endpointOut`, `canResetEndpoint`),
+single-grapheme validation (`isSingleGrapheme` using `Intl.Segmenter` with an `Array.from`
+fallback), `SYMBOL_STYLES`, and the exact command builders (`buildDetachEndpointCommand`,
+`buildHangCommand`, `buildSetEndpointLeavingCommand`, `buildSetEndpointTerminalCommand`,
+`buildInvertTerminalsCommand`, `buildMoveEndpointCommand`, `buildResetEndpointCommand`).
+`workspace/connector-endpoint-options.ts` imports that module and holds only what the editor draws:
+anchor and exit options, the endpoint summary line, and the tip options, including the selected
+disabled fallback for an unknown symbol style. The direction is `workspace -> editing`, never the
+reverse. Local state in the editor holds only the custom-glyph draft, scoped by connector id and
+current terminal keys so selection and Undo/Redo resynchronize it without an effect.
 
-For free endpoints, the editor exposes an exit select, 4-way position buttons (`←`/`↑`/`→`/`↓`,
-`moveEndpoint`), and an **Attach** button that enters canvas endpoint pick mode (`endpointPick` in
-`use-connector-editing.ts`, mutually exclusive with `addConnectorMode`). Clicking a `box` or `line`
-on the canvas dispatches a single `hang` command using `defaultAttachAnchor`. For attached
-endpoints, the editor exposes an anchor select, 4-way offset controls, `Out −`/`Out +` standoff
-controls, **Reset** (`resetEndpoint` when offset or `out` is non-zero), **Make free point**
-(`detachEndpoint`), and **Change target** (entering `"retarget"` pick mode when at least one other
-attachable target exists; clicking another `box` or `line` runs `runConnectorAnchorChange`, which
-dispatches a single relaxed `hang` command as one atomic Undo/Redo step under spec `0041`).
+For free endpoints (`point`), the editor exposes the endpoint summary, an exit select, 4-way
+position buttons (`←`/`↑`/`→`/`↓`, `moveEndpoint`), the terminal tip select/custom-glyph input, and
+**Swap ends**. For attached endpoints (`reference`), it exposes the endpoint summary, an anchor
+select (retargeting the same target's anchor through `runConnectorAnchorChange`), the displayed
+offset, 4-way offset controls, `Out −`/`Out +` standoff controls, **Reset** (`resetEndpoint` when
+offset or `out` is non-zero), **Make free point** (`detachEndpoint`), the terminal tip
+select/custom-glyph input, and **Swap ends** (`invertTerminals`). Attaching a free endpoint or
+retargeting an attached endpoint is exclusively mouse-driven through direct connector-terminal
+dragging (`0044`) or the **Connector** creation tool (`0045`): `ConnectorEndpointEditor` has no
+**Attach** or **Change target** buttons, no target dropdown, and no canvas pick-mode banner or
+`endpointPick` state (`0046` retires the `0038` pick controls and the deleted
+`editing/pick-mode.ts`, `derivePickModeBanner`, and `.connector-status` banner).
 
 Every connector mutation goes through `editing/connector-commands.ts` and the spec 0029 gate.
 `runConnectorCommand` performs one command and settles through
 `settleRecordedStep(session, result.affected, "keep")` when `perform` returns `applied`; a `noop`
 return is a silent snap-back, an `invalid` result shows its reason and snaps back, and a throw shows
-the alert without changing state. `runConnectorAnchorChange` delegates directly to
-`runConnectorCommand` with a relaxed `hang` command (one atomic Undo/Redo step) and propagates the
-`boolean` return from `settleRecordedStep`. Accepted edits preserve origin/scroll and selection,
-persist the draft, clear the generation badge and `#d=` hash, and repaint Undo/Redo availability.
-Anchor/exit changes, free-point moves, attached offset/standoff/reset commands, tip selects (arm,
-seven symbol styles, custom glyph) and Swap ends (`invertTerminals`) all follow this path; mobile
-styles move the editor into the horizontal tool rail.
+the alert and snaps back without changing session state, picture or history.
+`runConnectorAnchorChange` delegates directly to `runConnectorCommand` with a relaxed `hang` command
+(one atomic Undo/Redo step) and propagates the `boolean` return from `settleRecordedStep`. Accepted
+edits preserve origin/scroll and selection, persist the draft, clear the generation badge and `#d=`
+hash, and repaint Undo/Redo availability. Anchor/exit changes, free-point moves, attached
+offset/standoff/reset commands, tip selects (arm, seven symbol styles, custom glyph) and Swap ends
+(`invertTerminals`) all follow this path; mobile styles move the editor into the horizontal tool
+rail.
 
 ## Editing helpers and keyboard shortcuts
 
-Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands:
+Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands, and spec `0045`
+replaces immediate Add buttons and the legacy connector pick mode with creation tools:
 
-- `src/editing/create-shape.ts` adds `buildCenteredLine` (length-5 vertical light line centered in
-  the current window within signed 16-bit bounds) alongside `buildCenteredBox`, `buildAnchoredBox`
-  (reading the selected shape through `findShape(session, selectedShapeId)` exposed by
-  `use-shape-editing.ts`), `buildAttachedConnector`, `canDuplicateShape`, and `buildDuplicateShape`.
+- `src/editing/create-shape.ts` exports the default dimensions and coordinate constants
+  (`BOX_WIDTH`, `BOX_HEIGHT`, `LINE_LEN`, `MIN_COORDINATE`, `MAX_COORDINATE`, `DUPLICATE_DX`,
+  `DUPLICATE_DY`), `buildCenteredBox` (`11×3` light `"Box"` centered in the current window),
+  `buildCenteredLine` (length-5 vertical light line centered in the window), `canDuplicateShape`
+  (`box`, `line`, or a connector whose endpoints are both free `point`s), and `buildDuplicateShape`
+  (clones shifted by `(+2, +1)` clamped to signed 16-bit bounds; attached connectors are rejected).
+  `findShape(session, selectedShapeId)` lives in `src/editing/use-shape-editing.ts`. The old
+  `buildAnchoredBox` and `buildAttachedConnector` helpers retired with the superseded manual-insert
+  and legacy pick-mode flows.
 - `src/editing/resize-shape.ts` provides `canResizeShape`, `lineResizeDelta`, `resizeDeltaForKey`,
   and `buildResizeCommand` backing contextual `W−`/`W+`/`H−`/`H+` (box) and `Len−`/`Len+` (line)
   controls in `Toolbar.tsx` plus `Shift+Arrow` shortcuts.
 - `src/editing/z-order.ts` provides `ZOrderAction`, `zOrderActionForKey`, and `buildZOrderCommand`
   backing **Bring forward**, **Send backward**, **Bring to front**, and **Send to back** toolbar
   buttons and `PageUp`/`PageDown`/`Home`/`End` shortcuts.
-- **Rotate line** (`Toolbar.tsx` + `R` shortcut defined in `src/shortcuts.ts`, dispatched by
-  `workspace/shortcut-dispatch.ts` through `useGlobalShortcuts`) dispatches `rotateLine` for a
-  selected `line`.
+- **Duplicate** clones the selected `box`, `line`, or unattached `connector`, selects the clone,
+  pans minimally with `ensureBoundsVisible`, and is disabled when nothing is selected or the
+  selected connector has an attached endpoint.
+- **Tool palette** (`workspace/ToolPalette.tsx`, rendered inside `Toolbar.tsx`) exposes a creation
+  tool group with **Select** (`V`), **Box** (`B`), **Line** (`L`), and **Connector** (`C`)
+  (`aria-pressed`, `aria-keyshortcuts`), disabling the three creation tools while there is no active
+  session or `mutationsLocked` applies. **Rotate line** is the only other tool there; `App.tsx` owns
+  `activeTool` and `selectTool` blocks non-select tools under the same conditions.
+- **Rotate line** (`ToolPalette.tsx` + plain `R` shortcut defined in `src/shortcuts.ts`, dispatched
+  by `workspace/shortcut-dispatch.ts` through `useGlobalShortcuts`) dispatches `rotateLine` for a
+  selected `line`, keeps it selected, calls `ensureBoundsVisible`, and is guarded by
+  `rotateLineDisabled`, `mutationsLocked`, roadmap focus, and `creationToolActive`.
+- **Creation tools and keyboard parity**: `V` always returns to `Select`; `B`/`L`/`C` activate
+  `Box`/`Line`/`Connector` only when unlocked with an active session and outside editable fields,
+  modals, and blocking roadmap focus. With `Box` or `Line` active, plain `Enter` inserts the default
+  centered shape (`handleCreateCenteredShape` -> `buildCenteredBox`/`buildCenteredLine`), selects it
+  in one undoable step, calls `ensureBoundsVisible`, and returns to `Select`. With `Select` active,
+  `Enter` edits the selected box's text; `Connector` has no keyboard creation gesture. Arrows,
+  `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool is active.
 - `dispatchGlobalKeyDown` in `workspace/shortcut-dispatch.ts` (registered by `useGlobalShortcuts`)
   enforces spec `0021`/`0029` guards (`isEditableTarget`, `runUserMutation()`,
-  `roadmapBlocksCanvas`, `pickModeActive`, and `isInteractiveControlTarget` for `Enter`) and handles
-  `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) -> `newDiagramModalOpen`
-  modal -> text edit dialog (`editingShapeId`) -> `addConnectorMode` -> `activeEndpointPick` ->
-  `roadmapOpen` drawer -> `selectedShapeId` deselection.
+  `roadmapBlocksCanvas`, `creationToolActive`, and `isInteractiveControlTarget` for `Enter`) and
+  handles `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) ->
+  `newDiagramModalOpen` modal -> text edit dialog (`editingShapeId`) -> active creation tool
+  (`activeTool !== "select"` returns to `select`) -> `roadmapOpen` drawer -> `selectedShapeId`
+  deselection. No pick-mode branches remain (`pickModeActive`, `addConnectorMode`, and
+  `activeEndpointPick` are removed by `0045`/`0046`).
 
 ```mermaid
 flowchart TD
@@ -630,11 +713,12 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
   filesystem would otherwise hide a path Linux cannot resolve.
 
 After Wave B, `App.tsx` carries no entries in either baseline; the structural baseline records only
-the remaining over-budget functions in `Toolbar.tsx` and `ConnectorEndpointEditor.tsx`, and no layer
-inversion: `collectDiagnostics` (15) and `handleGenerate` (16) left it after their decomposition,
-and `editing/connector-endpoint.ts` removed the only inversion. Each later refactor that removes one
-lowers the baseline in the same change; leaving it stale is a failure, not a mercy. The CRAP
-baseline no longer keeps `App.tsx` entries.
+`Toolbar` (25) in `Toolbar.tsx`, and no layer inversion: `collectDiagnostics` (15) and
+`handleGenerate` (16) left it after their decomposition, and `editing/connector-endpoint.ts` removed
+the only inversion. Spec `0046` removed the stale `ConnectorEndpointEditor` complexity entry, so
+that component sits within the `<= 20` ceiling as well. Each later refactor that removes one lowers
+the baseline in the same change; leaving it stale is a failure, not a mercy. The CRAP baseline no
+longer keeps `App.tsx` entries.
 
 `CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and
