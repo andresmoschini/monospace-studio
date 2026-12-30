@@ -28,6 +28,9 @@ const ELIGIBLE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts"]);
 /** Where Stryker writes the JSON report, relative to the root (matches `stryker.config.mjs`). */
 export const REPORT_FILE = "reports/mutation/mutation.json";
 
+/** Where Stryker writes the HTML report, relative to the root (matches `stryker.config.mjs`). */
+export const HTML_REPORT_FILE = "reports/mutation/mutation.html";
+
 /** How many changed ranges a run samples unless told otherwise. */
 export const DEFAULT_MAX_RANGES = 30;
 
@@ -41,13 +44,19 @@ export const DEFAULT_MAX_LINES = 60;
  * @typedef {{path: string, start?: number, end?: number}} Range A block, or a whole file when
  *   `start` and `end` are absent.
  * @typedef {{path: string, start: number, end: number}} LineRange A block with a line range.
- * @typedef {{mutatorName: string, status: string, location?: {start: {line: number}}}} Mutant
+ * @typedef {{mutatorName: string, status: string,
+ *   location?: {start: {line: number, column?: number}}, replacement?: string,
+ *   statusReason?: string}} Mutant
  * @typedef {Mutant & {file: string}} Survivor A mutant the tests did not notice, with its file.
  * @typedef {{files: Record<string, {mutants: Mutant[]}>}} MutationReport
  * @typedef {{ranges: Range[], maxRanges: number, maxLines: number | undefined, seed: string,
  *   base: string | undefined, head: string, summaryFile: string | undefined}} Options
+ * @typedef {{mode: "diff" | "mutate", base: string | undefined, head: string, seed: string,
+ *   maxRanges: number, maxLines: number | undefined, eligibleCount: number,
+ *   sampledCount: number}} Scope
  * @typedef {{killed: number, total: number, survivors: Survivor[], verdict: string,
- *   low: number, high: number, score: number}} Summary
+ *   low: number, high: number, score: number, statusCounts: Record<string, number>,
+ *   nonScoring: Record<string, number>}} Summary
  */
 
 /**
@@ -368,15 +377,21 @@ const VALID_STATUSES = new Set(["Killed", "Timeout", "Survived", "NoCoverage"]);
 export function summarize(report, floors = {}) {
   /** @type {Survivor[]} */
   const survivors = [];
+  /** @type {Record<string, number>} */
+  const statusCounts = {};
+  /** @type {Record<string, number>} */
+  const nonScoring = {};
   let killed = 0;
   let total = 0;
 
   for (const [filePath, file] of Object.entries(report.files)) {
     for (const mutant of file.mutants) {
       if (!VALID_STATUSES.has(mutant.status)) {
+        nonScoring[mutant.status] = (nonScoring[mutant.status] ?? 0) + 1;
         continue;
       }
       total += 1;
+      statusCounts[mutant.status] = (statusCounts[mutant.status] ?? 0) + 1;
       if (mutant.status === "Killed" || mutant.status === "Timeout") {
         killed += 1;
       } else {
@@ -395,6 +410,8 @@ export function summarize(report, floors = {}) {
     low: result.low,
     high: result.high,
     score: result.score,
+    statusCounts,
+    nonScoring,
   };
 }
 
@@ -540,12 +557,175 @@ export function parseArgs(argv) {
 }
 
 /**
+ * Escapes text for a single Markdown table cell or inline line.
+ *
+ * @param {string} text Raw text.
+ * @returns {string} Text with newlines collapsed and pipes escaped.
+ */
+export function markdownCell(text) {
+  return text.replace(/\r?\n/gu, " ").replace(/\|/gu, "\\|").trim();
+}
+
+/**
+ * Formats a mutant detail safely as an inline code span inside a Markdown table cell.
+ *
+ * Collapses newlines, escapes pipes (GFM splits table cells before parsing inline code), and uses
+ * a backtick fence longer than any run in `text`.
+ *
+ * @param {string} text Raw detail text.
+ * @returns {string} Markdown inline code span, or `(empty)` when `text` is blank.
+ */
+export function formatMutantDetail(text) {
+  const normalized = markdownCell(text);
+  if (normalized === "") {
+    return "(empty)";
+  }
+  const longest = Math.max(0, ...(normalized.match(/`+/gu) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const pad = normalized.startsWith("`") || normalized.endsWith("`") ? " " : "";
+  return `${fence}${pad}${normalized}${pad}${fence}`;
+}
+
+/**
+ * Formats the sampling scope as Markdown lines.
+ *
+ * @param {Scope} scope What was sampled and how.
+ * @returns {string[]} Markdown lines.
+ */
+function formatScope(scope) {
+  const mode = scope.mode === "mutate" ? "explicit `--mutate` targets" : "diff";
+  const base = scope.base === undefined ? "(none)" : `\`${scope.base}\``;
+  const limits = `${String(scope.maxRanges)} ranges, ${
+    scope.maxLines === undefined ? "unbounded" : `${String(scope.maxLines)} lines`
+  }`;
+  return [
+    "### Scope",
+    "",
+    `- Mode: ${mode}`,
+    `- Base: ${base}`,
+    `- Head: \`${scope.head}\``,
+    `- Seed: \`${scope.seed}\``,
+    `- Ranges: ${String(scope.sampledCount)} sampled of ${String(scope.eligibleCount)} eligible`,
+    `- Limits: ${limits}`,
+  ];
+}
+
+/**
  * The note a run writes when the diff has nothing to mutate.
  *
+ * @param {Scope} scope What was sampled and how.
  * @returns {string} Markdown.
  */
-export function formatEmptySummary() {
-  return "## Mutation sampling\n\n- No eligible changed ranges; nothing to mutate.\n";
+export function formatEmptySummary(scope) {
+  return [
+    "## Mutation sampling",
+    "",
+    "Nothing was mutated: the diff has no eligible changed ranges.",
+    "",
+    ...formatScope(scope),
+    "",
+    "No Stryker report was produced, so no `mutation-report` artifact was uploaded for this run.",
+    "",
+  ].join("\n");
+}
+
+/**
+ * The note a run writes when Stryker produced no valid (scoring) mutants.
+ *
+ * A score of 0% over an empty sample would be a lie, so the score and interval are omitted and
+ * the report says only what happened: no valid mutant was evaluated.
+ *
+ * @param {Range[]} ranges The sample.
+ * @param {Summary} summary Its result.
+ * @param {Scope} scope What was sampled and how.
+ * @returns {string} Markdown.
+ */
+export function formatZeroMutantsSummary(ranges, summary, scope) {
+  /** @type {string[]} */
+  const lines = [
+    "## Mutation sampling",
+    "",
+    "**No valid mutants were produced or evaluated** in the sampled ranges.",
+    "",
+    ...formatScope(scope),
+    "",
+    "### Results",
+    "",
+    "- Mutants evaluated: 0",
+  ];
+  const nonScoring = Object.entries(summary.nonScoring);
+  if (nonScoring.length > 0) {
+    lines.push(
+      `- Non-scoring mutants: ${nonScoring
+        .map(([status, count]) => `${status}: ${String(count)}`)
+        .join(", ")}`,
+    );
+  }
+  lines.push("", ...formatRangeTable(ranges));
+  lines.push(
+    "",
+    "The full mutation report is attached as the `mutation-report` artifact " +
+      `(\`${HTML_REPORT_FILE}\` and \`${REPORT_FILE}\`), when produced.`,
+  );
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * The note a run writes when Stryker failed or wrote no readable report.
+ *
+ * @param {string} message What went wrong.
+ * @param {Scope | undefined} [scope] What was sampled, when parsing got that far.
+ * @returns {string} Markdown.
+ */
+export function formatFailureSummary(message, scope = undefined) {
+  /** @type {string[]} */
+  const lines = [
+    "## Mutation sampling",
+    "",
+    "**Mutation sampling failed.** No usable mutation report was produced.",
+    "",
+    `- Error: ${markdownCell(message)}`,
+  ];
+  if (scope !== undefined) {
+    lines.push("", ...formatScope(scope));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Formats a GitHub Actions workflow annotation.
+ *
+ * @param {"warning" | "notice"} level Annotation level.
+ * @param {string} message Plain single-line message.
+ * @returns {string} The workflow command.
+ */
+export function formatAnnotation(level, message) {
+  const safe = message.replace(/%/gu, "%25").replace(/\r/gu, "%0D").replace(/\n/gu, "%0A");
+  return `::${level} title=Mutation sampling::${safe}`;
+}
+
+/**
+ * The sample ranges as a two-column Markdown table.
+ *
+ * @param {Range[]} ranges The sample.
+ * @returns {string[]} Markdown lines.
+ */
+function formatRangeTable(ranges) {
+  return [
+    "### Sampled ranges",
+    "",
+    "| File | Lines |",
+    "| ---- | ----- |",
+    ...ranges.map(
+      (range) =>
+        `| \`${range.path}\` | ` +
+        `${
+          range.start === undefined || range.end === undefined
+            ? "all"
+            : `${String(range.start)}–${String(range.end)}`
+        } |`,
+    ),
+  ];
 }
 
 /**
@@ -566,62 +746,118 @@ export function appendSummary(file, markdown) {
  *
  * @param {Range[]} ranges The sample.
  * @param {Summary} summary Its result.
+ * @param {Scope} scope What was sampled and how.
  * @returns {string} Markdown.
  */
-export function formatSummary(ranges, summary) {
+export function formatSummary(ranges, summary, scope) {
   const percent = (/** @type {number} */ value) => `${(value * 100).toFixed(1)}%`;
+  const count = (/** @type {string} */ status) => summary.statusCounts[status] ?? 0;
+  /** @type {string[]} */
   const lines = [
     "## Mutation sampling",
     "",
-    `- Ranges sampled: ${String(ranges.length)}`,
-    `- Mutants: ${String(summary.killed)} killed of ${String(summary.total)}`,
+    `**Verdict: ${summary.verdict}** — advisory; it does not block the merge.`,
+    "",
+    ...formatScope(scope),
+    "",
+    "### Results",
+    "",
+    `- Mutants detected: ${String(summary.killed)} of ${String(summary.total)} ` +
+      `(Killed: ${String(count("Killed"))}, Timeout: ${String(count("Timeout"))}, ` +
+      `Survived: ${String(count("Survived"))}, NoCoverage: ${String(count("NoCoverage"))})`,
+  ];
+  const nonScoring = Object.entries(summary.nonScoring);
+  if (nonScoring.length > 0) {
+    lines.push(
+      `- Non-scoring mutants: ${nonScoring
+        .map(([status, value]) => `${status}: ${String(value)}`)
+        .join(", ")}`,
+    );
+  }
+  lines.push(
     `- Score: ${percent(summary.score)}`,
     `- Wilson 95%: ${percent(summary.low)} – ${percent(summary.high)}`,
-    `- Verdict: **${summary.verdict}**`,
     "",
-    "| File | Lines |",
-    "| ---- | ----- |",
-    ...ranges.map(
-      (range) =>
-        `| \`${range.path}\` | ` +
-        `${
-          range.start === undefined || range.end === undefined
-            ? "all"
-            : `${String(range.start)}–${String(range.end)}`
-        } |`,
-    ),
-  ];
+    ...formatRangeTable(ranges),
+  );
 
   if (summary.survivors.length > 0) {
-    lines.push("", "### Survivors", "");
+    lines.push(
+      "",
+      "### Surviving mutants",
+      "",
+      "| Location | Status | Mutator | Detail |",
+      "| -------- | ------ | ------- | ------ |",
+    );
     for (const mutant of summary.survivors) {
       const line = mutant.location?.start.line ?? 0;
+      const column = mutant.location?.start.column;
+      const location = `${mutant.file}:${String(line)}${
+        column === undefined ? "" : `:${String(column)}`
+      }`;
+      const rawDetail = mutant.replacement ?? mutant.statusReason;
+      const detail = rawDetail === undefined ? "—" : formatMutantDetail(rawDetail);
       lines.push(
-        `- \`${mutant.file}:${String(line)}\` — \`${mutant.mutatorName}\` (\`${mutant.status}\`)`,
+        `| \`${markdownCell(location)}\` | ${markdownCell(mutant.status)} | ` +
+          `${markdownCell(mutant.mutatorName)} | ${detail} |`,
       );
     }
   }
 
+  lines.push(
+    "",
+    "The full mutation report is attached as the `mutation-report` artifact " +
+      `(\`${HTML_REPORT_FILE}\` and \`${REPORT_FILE}\`), when produced.`,
+  );
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Emits a workflow annotation when running under GitHub Actions.
+ *
+ * @param {"warning" | "notice"} level Annotation level.
+ * @param {string} message Plain single-line message.
+ */
+function annotate(level, message) {
+  if (process.env.GITHUB_ACTIONS === "true") {
+    console.log(formatAnnotation(level, message));
+  }
 }
 
 /** Runs the sampler as a program. */
 function main() {
   const root = workspaceRoot();
+  /** @type {Options | undefined} */
+  let options;
+  /** @type {Scope | undefined} */
+  let scope;
 
   try {
-    const options = parseArgs(process.argv.slice(2));
-    const changed =
-      options.ranges.length > 0
-        ? options.ranges
-        : changedRanges(root, options.base ?? "origin/main", options.head);
+    options = parseArgs(process.argv.slice(2));
+    const isDiff = options.ranges.length === 0;
+    const base = isDiff ? (options.base ?? "origin/main") : options.base;
+    const changed = isDiff
+      ? changedRanges(root, base ?? "origin/main", options.head)
+      : options.ranges;
     const ranges = sampleRanges(changed, options.maxRanges, options.seed, options.maxLines);
+    scope = {
+      mode: isDiff ? "diff" : "mutate",
+      base,
+      head: options.head,
+      seed: options.seed,
+      maxRanges: options.maxRanges,
+      maxLines: options.maxLines,
+      eligibleCount: changed.length,
+      sampledCount: ranges.length,
+    };
 
     if (ranges.length === 0) {
       console.log("mutation-sample: no eligible changed ranges; nothing to mutate.");
+      const markdown = formatEmptySummary(scope);
       if (options.summaryFile !== undefined) {
-        appendSummary(options.summaryFile, formatEmptySummary());
+        appendSummary(options.summaryFile, markdown);
       }
+      annotate("notice", "No eligible changed ranges; nothing was mutated.");
       process.exitCode = 0;
       return;
     }
@@ -629,9 +865,9 @@ function main() {
     const entry = toolEntryPoint(root, "@stryker-mutator/core", "stryker");
     const args = buildStrykerArgs(ranges);
 
-    // Remove the previous report, so a run that writes nothing cannot be read as this run's result.
-    const reportPath = path.join(root, REPORT_FILE);
-    fs.rmSync(reportPath, { force: true });
+    // Remove previous reports, so a run that writes nothing cannot be read as this run's result.
+    fs.rmSync(path.join(root, REPORT_FILE), { force: true });
+    fs.rmSync(path.join(root, HTML_REPORT_FILE), { force: true });
 
     const result = spawnSync(process.execPath, [entry, ...args], { cwd: root, stdio: "inherit" });
     if (result.status !== 0) {
@@ -639,7 +875,25 @@ function main() {
     }
 
     const summary = summarize(readReport(root));
-    const markdown = formatSummary(ranges, summary);
+    /** @type {string} */
+    let markdown;
+    if (summary.total === 0) {
+      markdown = formatZeroMutantsSummary(ranges, summary, scope);
+      annotate("notice", "No valid mutants were produced or evaluated.");
+    } else {
+      markdown = formatSummary(ranges, summary, scope);
+      if (summary.verdict === "NO-GO") {
+        annotate(
+          "warning",
+          `Verdict: NO-GO (${String(summary.killed)} of ${String(summary.total)} mutants detected; advisory).`,
+        );
+      } else if (summary.verdict === "INCONCLUSIVE") {
+        annotate(
+          "notice",
+          `Verdict: INCONCLUSIVE (${String(summary.killed)} of ${String(summary.total)} mutants detected; advisory).`,
+        );
+      }
+    }
     console.log(`\n${markdown}`);
     if (options.summaryFile !== undefined) {
       appendSummary(options.summaryFile, markdown);
@@ -648,6 +902,10 @@ function main() {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`mutation-sample: ${message}`);
+    if (options?.summaryFile !== undefined) {
+      appendSummary(options.summaryFile, formatFailureSummary(message, scope));
+    }
+    annotate("warning", `Mutation sampling failed: ${message}`);
     process.exitCode = 1;
   }
 }

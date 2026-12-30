@@ -11,9 +11,11 @@ on:
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
-# The check reads the repository and writes only its ignored report directory.
+# The check reads the repository, writes only its ignored report directory, and posts one sticky
+# pull request comment (skipped for fork pull requests).
 permissions:
   contents: read
+  pull-requests: write
 
 # A new push to the same branch makes the previous run pointless.
 concurrency:
@@ -53,6 +55,64 @@ jobs:
         run: |
           base="${BASE_SHA:-origin/main}"
           seed="${HEAD_SHA:-mutation-sample}"
-          # Only the Markdown summary goes to the step summary; Stryker's live output stays in the log.
+          summary="$RUNNER_TEMP/mutation-summary.md"
+          rm -f "$summary"
+          status=0
+          # Only the Markdown summary goes to the step summary and PR comment; Stryker's live
+          # output stays in the log.
           npm run test:mutation -- --base "$base" --head "${HEAD_SHA:-HEAD}" \
-            --seed "$seed" --summary-file "$GITHUB_STEP_SUMMARY"
+            --seed "$seed" --summary-file "$summary" || status=$?
+          if [ -s "$summary" ]; then
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+      - name: Post or update the pull request comment
+        if: >-
+          ${{
+            !cancelled() &&
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository
+          }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          summary="$RUNNER_TEMP/mutation-summary.md"
+          if [ ! -s "$summary" ]; then
+            echo "No mutation summary file produced; skipping PR comment."
+            exit 0
+          fi
+
+          marker="<!-- monospace-studio:mutation-sampling -->"
+          body="$RUNNER_TEMP/mutation-comment.md"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          {
+            printf '%s\n' "$marker"
+            cat "$summary"
+            printf '\n<sub>Run: %s</sub>\n' "$run_url"
+          } > "$body"
+
+          comment_id=$(gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            --jq "[.[][] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id] | first // empty")
+
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH \
+              "repos/${GITHUB_REPOSITORY}/issues/comments/${comment_id}" \
+              -F "body=@${body}" > /dev/null
+          else
+            gh api --method POST \
+              "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -F "body=@${body}" > /dev/null
+          fi
+
+      - name: Upload the mutation report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          retention-days: 30
+          if-no-files-found: ignore

@@ -29,3 +29,4 @@ unopenable
 unparseable
 unstub
 xhigh
+browsable
