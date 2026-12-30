@@ -14,6 +14,7 @@ import {
 import type { DragFrame } from "./pointer-overlay.ts";
 import { dragBadgeForState, pointerPointForState } from "./pointer-machine.ts";
 import type { PointerState } from "./pointer-machine.ts";
+import type { ConnectorHoverPreview } from "./connector-snap.ts";
 
 export interface CanvasOverlayProps {
   camera: Camera;
@@ -22,6 +23,7 @@ export interface CanvasOverlayProps {
   geometry: PictureGeometry | null;
   selectedShapeId: number | null;
   pointerState: PointerState;
+  connectorHover?: ConnectorHoverPreview | null;
 }
 
 interface FrameRect {
@@ -136,20 +138,34 @@ function snapKeysForState(pointerState: PointerState, invalid: boolean): Set<str
   return new Set<string>();
 }
 
+function hoverSnapKeys(connectorHover: ConnectorHoverPreview): Set<string> {
+  const snap = connectorHover.snap;
+  return new Set<string>(snap === null ? [] : [`${String(snap.targetId)}-${snap.anchor}`]);
+}
+
 function nearbyAnchorViews(
   pointerState: PointerState,
+  connectorHover: ConnectorHoverPreview | null,
   camera: Camera,
   metrics: CellMetrics,
 ): NearbyAnchorView[] {
   let nearby: readonly { targetId: number; anchor: string; cell: { x: number; y: number } }[];
-  if (pointerState.kind === "draggingTerminal") {
+  let snapKeys: Set<string>;
+  if (pointerState.kind === "idle") {
+    if (connectorHover === null) {
+      return [];
+    }
+    nearby = connectorHover.nearby;
+    snapKeys = hoverSnapKeys(connectorHover);
+  } else if (pointerState.kind === "draggingTerminal") {
     nearby = pointerState.nearby;
+    snapKeys = snapKeysForState(pointerState, pointerState.status === "invalid");
   } else if (pointerState.kind === "draggingCreate" && pointerState.connectorPlan !== null) {
     nearby = pointerState.connectorPlan.nearby;
+    snapKeys = snapKeysForState(pointerState, pointerState.status === "invalid");
   } else {
     return [];
   }
-  const snapKeys = snapKeysForState(pointerState, pointerState.status === "invalid");
   return nearby.map((anchor) => {
     const center = cellCenter(anchor.cell, camera, metrics);
     const key = `${String(anchor.targetId)}-${anchor.anchor}`;
@@ -184,6 +200,7 @@ export function CanvasOverlay({
   geometry,
   selectedShapeId,
   pointerState,
+  connectorHover = null,
 }: CanvasOverlayProps): ReactElement | null {
   if (geometry === null) {
     return null;
@@ -195,7 +212,7 @@ export function CanvasOverlay({
   const badge = badgeView(pointerState, stageSize);
   const terminals = connectorTerminalHandles(selectedGeometry);
   const anchorRings = connectorAnchorRings(selectedGeometry);
-  const nearbyAnchors = nearbyAnchorViews(pointerState, camera, metrics);
+  const nearbyAnchors = nearbyAnchorViews(pointerState, connectorHover, camera, metrics);
 
   return (
     <>

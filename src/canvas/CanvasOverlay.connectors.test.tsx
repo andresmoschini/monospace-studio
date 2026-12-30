@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createPictureGeometry } from "../session/picture-geometry.ts";
 import { CanvasOverlay } from "./CanvasOverlay.tsx";
 import { buildConnectorCreationPlan } from "./pointer-creation.ts";
+import { connectorHoverForCell } from "./connector-snap.ts";
+import type { ConnectorHoverPreview } from "./connector-snap.ts";
 import type {
   DraggingCreateState,
   DraggingTerminalState,
@@ -18,6 +20,7 @@ function renderOverlay(
   geometry: Parameters<typeof createPictureGeometry>[0] | null,
   selectedShapeId: number | null,
   pointerState: PointerState = IDLE_POINTER_STATE,
+  connectorHover: ConnectorHoverPreview | null = null,
 ) {
   return render(
     <CanvasOverlay
@@ -27,6 +30,7 @@ function renderOverlay(
       geometry={geometry === null ? null : createPictureGeometry(geometry)}
       selectedShapeId={selectedShapeId}
       pointerState={pointerState}
+      connectorHover={connectorHover}
     />,
   );
 }
@@ -198,5 +202,23 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     expect(container.querySelector('[data-snap-anchor="1-right"]')).toBeTruthy();
     expect(container.querySelector('[data-snap-anchor="2-left"]')).toBeTruthy();
     expect(container.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
+  });
+
+  it("0047-A2: renders idle hover rings and the snap highlight without a drag badge", () => {
+    const geometry = createPictureGeometry(CREATION_BOXES);
+    const hover = connectorHoverForCell(geometry, { x: 4, y: 1 });
+    expect(hover?.snap).toMatchObject({ targetId: 1, anchor: "right", exact: true });
+    const { container } = renderOverlay(CREATION_BOXES, null, IDLE_POINTER_STATE, hover);
+    expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(4);
+    const snap = container.querySelector('[data-snap-anchor="1-right"]');
+    expect(snap?.getAttribute("r")).toBe("5");
+    expect(container.querySelector('[data-near-anchor="1-top"]')?.getAttribute("r")).toBe("3");
+    expect(container.querySelector('[data-testid="drag-badge"]')).toBeNull();
+  });
+
+  it("0047-A2: renders no hover rings on idle when connectorHover is null", () => {
+    const { container } = renderOverlay(CREATION_BOXES, null, IDLE_POINTER_STATE, null);
+    expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(0);
+    expect(container.querySelector("[data-snap-anchor]")).toBeNull();
   });
 });

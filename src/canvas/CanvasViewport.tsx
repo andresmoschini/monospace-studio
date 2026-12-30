@@ -15,6 +15,7 @@ import { selectionLines, shapeIdAtCell } from "./selection.ts";
 import { CanvasOverlay } from "./CanvasOverlay.tsx";
 import type { PointerState } from "./pointer-machine.ts";
 import type { CreationTool } from "./pointer-creation.ts";
+import type { ConnectorHoverPreview } from "./connector-snap.ts";
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
@@ -42,6 +43,8 @@ export interface CanvasViewportProps {
   onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
+  connectorHover?: ConnectorHoverPreview | null;
   onCellPress?: (cell: { row: number; column: number }) => void;
   onCellDoubleClick?: (cell: { row: number; column: number }) => void;
   pointerState?: PointerState;
@@ -103,6 +106,8 @@ export function CanvasViewport({
   onPointerMove,
   onPointerUp,
   onPointerCancel,
+  onPointerLeave,
+  connectorHover = null,
   onCellPress,
   onCellDoubleClick,
   pointerState = { kind: "idle" },
@@ -239,6 +244,7 @@ export function CanvasViewport({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerCancel}
+            onPointerLeave={onPointerLeave}
             onClick={handleClick}
             onDoubleClick={handleDoubleClick}
             onMouseMove={handleMouseMove}
@@ -278,6 +284,7 @@ export function CanvasViewport({
                 geometry={overlayGeometry}
                 selectedShapeId={selectedShapeId}
                 pointerState={pointerState}
+                connectorHover={connectorHover}
               />
             ) : null}
           </div>

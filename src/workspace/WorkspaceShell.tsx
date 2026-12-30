@@ -121,6 +121,8 @@ export interface WorkspaceViewport {
   onPointerMove: CanvasViewportProps["onPointerMove"];
   onPointerUp: CanvasViewportProps["onPointerUp"];
   onPointerCancel: CanvasViewportProps["onPointerCancel"];
+  onPointerLeave: CanvasViewportProps["onPointerLeave"];
+  connectorHover: CanvasViewportProps["connectorHover"];
   consumeSuppressedClick: CanvasViewportProps["consumeSuppressedClick"];
 }
 
@@ -270,6 +272,8 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               onPointerMove={viewport.onPointerMove}
               onPointerUp={viewport.onPointerUp}
               onPointerCancel={viewport.onPointerCancel}
+              onPointerLeave={viewport.onPointerLeave}
+              connectorHover={viewport.connectorHover}
               onCellPress={shapeEditing.handleCellPress}
               onCellDoubleClick={shapeEditing.handleCellDoubleClick}
               activeTool={activeTool}
