@@ -39,6 +39,12 @@ export interface TerminalDropPlan {
   noop: boolean;
 }
 
+export interface ConnectorHoverPreview {
+  cell: Pos;
+  nearby: NearbyAnchor[];
+  snap: SnapTarget | null;
+}
+
 interface RankedCandidate extends SnapTarget {
   z: number;
   anchorIndex: number;
@@ -187,6 +193,52 @@ export function snapTargetForCell(geometry: PictureGeometry, cell: Pos): SnapTar
     return null;
   }
   return { targetId: best.targetId, anchor: best.anchor, cell: best.cell, exact: best.exact };
+}
+
+// 0047-A1: connector tool hover preview for a discrete cell, or null when nothing is nearby.
+export function connectorHoverForCell(
+  geometry: PictureGeometry | null,
+  cell: Pos,
+): ConnectorHoverPreview | null {
+  if (geometry === null) {
+    return null;
+  }
+  const nearby = nearbyAnchors(geometry, cell);
+  const snap = snapTargetForCell(geometry, cell);
+  if (nearby.length === 0 && snap === null) {
+    return null;
+  }
+  return { cell: { x: cell.x, y: cell.y }, nearby, snap };
+}
+
+function nearbyAnchorKey(entry: NearbyAnchor): string {
+  return `${String(entry.targetId)}-${entry.anchor}@${String(entry.cell.x)},${String(entry.cell.y)}`;
+}
+
+function sameNearbyAnchors(a: readonly NearbyAnchor[], b: readonly NearbyAnchor[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  const keys = new Set(a.map(nearbyAnchorKey));
+  return b.every((entry) => keys.has(nearbyAnchorKey(entry)));
+}
+
+function sameSnapTarget(a: SnapTarget | null, b: SnapTarget | null): boolean {
+  if (a === null || b === null) {
+    return a === b;
+  }
+  return a.targetId === b.targetId && a.anchor === b.anchor && a.exact === b.exact;
+}
+
+// 0047-A1: compares the rendered anchor set and snap target so callers skip unchanged updates.
+export function sameConnectorHover(
+  a: ConnectorHoverPreview | null,
+  b: ConnectorHoverPreview | null,
+): boolean {
+  if (a === null || b === null) {
+    return a === b;
+  }
+  return sameNearbyAnchors(a.nearby, b.nearby) && sameSnapTarget(a.snap, b.snap);
 }
 
 // 0044-A4: reads the connector endpoint's original reference, or null for a free point.

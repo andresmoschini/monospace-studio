@@ -13,10 +13,12 @@ import {
   buildHangCommand,
   buildSetEndpointPointCommand,
   cellDistanceToBounds,
+  connectorHoverForCell,
   leavingVector,
   nearbyAnchors,
   originalEndpointReference,
   planTerminalDrop,
+  sameConnectorHover,
   snapTargetForCell,
 } from "./connector-snap.ts";
 
@@ -306,5 +308,124 @@ describe("connector snap (spec 0044)", () => {
       at: { x: 12, y: 8 },
     });
     expect(freePlan.command !== null && "leaving" in freePlan.command).toBe(false);
+  });
+});
+
+describe("connector hover preview (spec 0047)", () => {
+  const boxes = [
+    boxShape(1, { x: 0, y: 0, width: 5, height: 3 }),
+    boxShape(2, { x: 10, y: 0, width: 5, height: 3 }),
+    { id: 3, kind: "connector" as const, from: null, to: null },
+  ];
+
+  it("0047-A1: computes nearby anchors within 3 cells, excludes connectors, and returns null when nothing is near", () => {
+    const geometry = createPictureGeometry(boxes);
+    expect(connectorHoverForCell(null, { x: 0, y: 0 })).toBeNull();
+    expect(connectorHoverForCell(geometry, { x: 20, y: 20 })).toBeNull();
+
+    const hover = connectorHoverForCell(geometry, { x: 4, y: 1 });
+    expect(hover?.cell).toEqual({ x: 4, y: 1 });
+    expect(hover?.nearby.filter((entry) => entry.targetId === 1)).toHaveLength(4);
+    expect(hover?.nearby.some((entry) => entry.targetId === 3)).toBe(false);
+    expect(hover?.snap).toEqual({
+      targetId: 1,
+      anchor: "right",
+      cell: { x: 4, y: 1 },
+      exact: true,
+    });
+
+    // Near a box without touching any anchor cell: nearby rings but no snap target.
+    const nearOnly = connectorHoverForCell(geometry, { x: 2, y: 1 });
+    expect(nearOnly?.nearby.length).toBe(4);
+    expect(nearOnly?.snap).toBeNull();
+
+    // Distance to box 2 is 3 from x = 7, so both boxes' anchors are nearby.
+    const both = connectorHoverForCell(geometry, { x: 7, y: 0 });
+    expect(new Set(both?.nearby.map((entry) => entry.targetId))).toEqual(new Set([1, 2]));
+  });
+
+  it("0047-A1: reuses S2/S3 snap precedence for the winning snap target", () => {
+    const overlap = createPictureGeometry([
+      boxShape(1, { x: 4, y: 4, width: 1, height: 1 }, [
+        anchor("left", 5, 5, "left"),
+        anchor("bottom", 5, 5, "down"),
+        anchor("right", 5, 5, "right"),
+        anchor("top", 5, 5, "up"),
+      ]),
+      boxShape(2, { x: 4, y: 4, width: 1, height: 1 }, [
+        anchor("top", 5, 5, "up"),
+        anchor("right", 5, 5, "right"),
+        anchor("bottom", 5, 5, "down"),
+        anchor("left", 5, 5, "left"),
+      ]),
+    ]);
+    expect(connectorHoverForCell(overlap, { x: 5, y: 5 })?.snap).toMatchObject({
+      targetId: 2,
+      anchor: "top",
+      exact: true,
+    });
+
+    const exactBeatsAdjacent = createPictureGeometry([
+      boxShape(1, { x: 4, y: 4, width: 1, height: 1 }, [
+        anchor("top", 5, 5, "up"),
+        anchor("right", 40, 40, "right"),
+        anchor("bottom", 50, 50, "down"),
+        anchor("left", 60, 60, "left"),
+      ]),
+      boxShape(2, { x: 5, y: 6, width: 1, height: 1 }, [
+        anchor("top", 5, 6, "up"),
+        anchor("right", 41, 41, "right"),
+        anchor("bottom", 51, 51, "down"),
+        anchor("left", 61, 61, "left"),
+      ]),
+    ]);
+    expect(connectorHoverForCell(exactBeatsAdjacent, { x: 5, y: 5 })?.snap).toMatchObject({
+      targetId: 1,
+      anchor: "top",
+      exact: true,
+    });
+  });
+
+  it("0047-A1: sameConnectorHover detects equivalent hover results without comparing cell identity", () => {
+    const geometry = createPictureGeometry(boxes);
+    const a = connectorHoverForCell(geometry, { x: 4, y: 1 });
+    const b = connectorHoverForCell(geometry, { x: 4, y: 1 });
+    expect(a).not.toBeNull();
+    expect(sameConnectorHover(a, b)).toBe(true);
+    expect(sameConnectorHover(null, null)).toBe(true);
+    expect(sameConnectorHover(a, null)).toBe(false);
+    expect(sameConnectorHover(null, a)).toBe(false);
+
+    // Same anchor set and snap, different hover cell: still equivalent for rendering.
+    const movedCell = a === null ? null : { ...a, cell: { x: 4, y: 2 } };
+    expect(sameConnectorHover(a, movedCell)).toBe(true);
+
+    // Different snap target.
+    const otherSnap = connectorHoverForCell(geometry, { x: 2, y: -1 });
+    expect(sameConnectorHover(a, otherSnap)).toBe(false);
+
+    // Different nearby anchor set.
+    const otherNearby = connectorHoverForCell(geometry, { x: 10, y: 1 });
+    expect(sameConnectorHover(a, otherNearby)).toBe(false);
+    const fewerNearby = a === null ? null : { ...a, nearby: a.nearby.slice(0, 1) };
+    expect(sameConnectorHover(a, fewerNearby)).toBe(false);
+  });
+
+  it("0047-A1: sameConnectorHover treats a null snap and null nearby consistently", () => {
+    const base = connectorHoverForCell(createPictureGeometry(boxes), { x: 2, y: 1 });
+    expect(base?.snap).toBeNull();
+    expect(sameConnectorHover(base, base)).toBe(true);
+    const withSnap = {
+      cell: { x: 2, y: 1 },
+      nearby: base?.nearby ?? [],
+      snap: { targetId: 1, anchor: "top" as const, cell: { x: 2, y: 0 }, exact: true },
+    };
+    expect(sameConnectorHover(base, withSnap)).toBe(false);
+    expect(
+      sameConnectorHover(
+        { cell: { x: 0, y: 0 }, nearby: [], snap: null },
+        { cell: { x: 1, y: 1 }, nearby: [], snap: null },
+      ),
+    ).toBe(true);
   });
 });
