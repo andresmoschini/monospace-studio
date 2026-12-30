@@ -56,3 +56,12 @@ jobs:
           # Only the Markdown summary goes to the step summary; Stryker's live output stays in the log.
           npm run test:mutation -- --base "$base" --head "${HEAD_SHA:-HEAD}" \
             --seed "$seed" --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the mutation report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          retention-days: 30
+          if-no-files-found: ignore

@@ -14,17 +14,33 @@ import {
   buildStrykerArgs,
   chunkRanges,
   DEFAULT_MAX_LINES,
+  formatAnnotation,
   formatEmptySummary,
+  formatFailureSummary,
   formatSummary,
+  formatZeroMutantsSummary,
   hashSeed,
   isEligible,
   limitRanges,
+  markdownCell,
   parseArgs,
   parseDiff,
   parseMutateSpec,
   sampleRanges,
   summarize,
 } from "./mutation-sample.mjs";
+
+/** A scope for the formatting tests. */
+const scope = {
+  mode: /** @type {"diff" | "mutate"} */ ("diff"),
+  base: "origin/main",
+  head: "HEAD",
+  seed: "test-seed",
+  maxRanges: 30,
+  maxLines: 60,
+  eligibleCount: 5,
+  sampledCount: 1,
+};
 
 test("isEligible accepts product sources and rejects tests, helpers and other files", () => {
   assert.equal(isEligible("src/editing/z-order.ts"), true);
@@ -280,6 +296,13 @@ test("summarize counts killed and survivors and classifies the sample", () => {
   assert.equal(summary.killed, 2);
   assert.equal(summary.total, 4);
   assert.equal(summary.survivors.length, 2);
+  assert.deepEqual(summary.statusCounts, { Killed: 1, Timeout: 1, Survived: 1, NoCoverage: 1 });
+  assert.deepEqual(summary.nonScoring, {
+    CompileError: 1,
+    Ignored: 1,
+    RuntimeError: 1,
+    Pending: 1,
+  });
   // Each survivor carries the file it came from, which the report keys by path.
   assert.deepEqual(
     summary.survivors.map((survivor) => survivor.file),
@@ -303,46 +326,123 @@ test("summarize counts killed and survivors and classifies the sample", () => {
   assert.equal(allSurvived.verdict, "NO-GO");
 });
 
-test("formatSummary names the ranges, the interval and the survivors", () => {
-  const markdown = formatSummary([{ path: "src/a.ts", start: 1, end: 4 }], {
-    killed: 9,
-    total: 10,
-    survivors: [
-      {
-        file: "src/a.ts",
-        mutatorName: "BooleanLiteral",
-        status: "Survived",
-        location: { start: { line: 3 } },
-      },
-    ],
-    verdict: "INCONCLUSIVE",
-    low: 0.6,
-    high: 0.98,
-    score: 0.9,
-  });
+test("formatSummary names the scope, counts, interval and survivors", () => {
+  const markdown = formatSummary(
+    [{ path: "src/a.ts", start: 1, end: 4 }],
+    {
+      killed: 9,
+      total: 10,
+      survivors: [
+        {
+          file: "src/a.ts",
+          mutatorName: "BooleanLiteral",
+          status: "Survived",
+          location: { start: { line: 3, column: 7 } },
+          replacement: "true | false\nnext",
+        },
+      ],
+      verdict: "INCONCLUSIVE",
+      low: 0.6,
+      high: 0.98,
+      score: 0.9,
+      statusCounts: { Killed: 8, Timeout: 1, Survived: 1 },
+      nonScoring: { Ignored: 2 },
+    },
+    scope,
+  );
 
   assert.match(markdown, /Mutation sampling/u);
-  assert.match(markdown, /Verdict: \*\*INCONCLUSIVE\*\*/u);
-  assert.match(markdown, /src\/a\.ts/u);
-  assert.match(markdown, /`src\/a\.ts:3` — `BooleanLiteral` \(`Survived`\)/u);
+  assert.match(markdown, /\*\*Verdict: INCONCLUSIVE\*\* — advisory/u);
+  assert.match(markdown, /- Mode: diff/u);
+  assert.match(markdown, /- Base: `origin\/main`/u);
+  assert.match(markdown, /- Head: `HEAD`/u);
+  assert.match(markdown, /- Seed: `test-seed`/u);
+  assert.match(markdown, /- Ranges: 1 sampled of 5 eligible/u);
+  assert.match(markdown, /- Limits: 30 ranges, 60 lines/u);
+  assert.match(markdown, /Mutants detected: 9 of 10/u);
+  assert.match(markdown, /Non-scoring mutants: Ignored: 2/u);
+  assert.match(markdown, /\| `src\/a\.ts` \| 1–4 \|/u);
+  assert.match(
+    markdown,
+    /\| `src\/a\.ts:3:7` \| Survived \| BooleanLiteral \| true \\\| false next \|/u,
+  );
+  assert.match(markdown, /`reports\/mutation\/mutation\.html`/u);
+  assert.match(markdown, /`reports\/mutation\/mutation\.json`/u);
 });
 
 test("formatSummary renders a whole-file range as all lines", () => {
-  const markdown = formatSummary([{ path: "src/a.ts" }], {
-    killed: 1,
-    total: 1,
-    survivors: [],
-    verdict: "INCONCLUSIVE",
-    low: 0.2,
-    high: 1,
-    score: 1,
-  });
+  const markdown = formatSummary(
+    [{ path: "src/a.ts" }],
+    {
+      killed: 1,
+      total: 1,
+      survivors: [],
+      verdict: "INCONCLUSIVE",
+      low: 0.2,
+      high: 1,
+      score: 1,
+      statusCounts: { Killed: 1 },
+      nonScoring: {},
+    },
+    scope,
+  );
 
   assert.match(markdown, /\| `src\/a\.ts` \| all \|/u);
 });
 
-test("formatEmptySummary says the diff had nothing to mutate", () => {
-  assert.match(formatEmptySummary(), /No eligible changed ranges/u);
+test("formatEmptySummary says the diff had nothing to mutate and shows the scope", () => {
+  const markdown = formatEmptySummary({ ...scope, sampledCount: 0 });
+
+  assert.match(markdown, /Nothing was mutated/u);
+  assert.match(markdown, /no eligible changed ranges/u);
+  assert.match(markdown, /origin\/main/u);
+  assert.match(markdown, /No Stryker report was produced/u);
+});
+
+test("formatZeroMutantsSummary omits score and interval and reports non-scoring counts", () => {
+  const markdown = formatZeroMutantsSummary(
+    [{ path: "src/a.ts", start: 1, end: 4 }],
+    {
+      killed: 0,
+      total: 0,
+      survivors: [],
+      verdict: "INCONCLUSIVE",
+      low: 0,
+      high: 1,
+      score: 0,
+      statusCounts: {},
+      nonScoring: { Ignored: 3, CompileError: 1 },
+    },
+    scope,
+  );
+
+  assert.match(markdown, /No valid mutants were produced or evaluated/u);
+  assert.doesNotMatch(markdown, /Score:/u);
+  assert.doesNotMatch(markdown, /Wilson 95%:/u);
+  assert.match(markdown, /Ignored: 3, CompileError: 1/u);
+  assert.match(markdown, /\| `src\/a\.ts` \| 1–4 \|/u);
+  assert.match(markdown, /mutation\.html/u);
+});
+
+test("formatFailureSummary includes the error and scope when known", () => {
+  const markdown = formatFailureSummary("Stryker exited with status 1", scope);
+
+  assert.match(markdown, /Mutation sampling failed/u);
+  assert.match(markdown, /Stryker exited with status 1/u);
+  assert.match(markdown, /- Seed: `test-seed`/u);
+  assert.doesNotMatch(formatFailureSummary("boom"), /### Scope/u);
+});
+
+test("formatAnnotation escapes workflow command characters", () => {
+  const message = ["bad 100%", "next"].join("\n");
+  assert.equal(
+    formatAnnotation("warning", message),
+    "::warning title=Mutation sampling::bad 100%25%0A" + "next",
+  );
+});
+
+test("markdownCell collapses newlines and escapes pipes", () => {
+  assert.equal(markdownCell("a | b\nc\r\nd"), "a \\| b c d");
 });
 
 test("appendSummary adds Markdown to the file GitHub appends to", () => {
