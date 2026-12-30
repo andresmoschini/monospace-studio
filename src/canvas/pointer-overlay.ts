@@ -8,6 +8,8 @@ import type {
 } from "../session/diagram-session.ts";
 import { I16_MAX, I16_MIN, U16_MAX } from "./camera.ts";
 import type { ScreenPoint, StageSize } from "./camera.ts";
+import { buildDraggedLineSpan } from "./pointer-creation.ts";
+import type { LineSpan } from "./pointer-creation.ts";
 
 /** A box resize handle, corner first in deterministic hit-test order. */
 export type BoxHandle = "nw" | "ne" | "sw" | "se" | "n" | "e" | "s" | "w";
@@ -73,6 +75,11 @@ export interface ConnectorAnchorRing {
 export interface TerminalBadge {
   text: string;
   invalid: boolean;
+}
+
+export interface LineEndpointDragPlan {
+  command: Command | null;
+  target: LineSpan;
 }
 
 function sameCell(a: Pos, b: Pos): boolean {
@@ -393,44 +400,107 @@ function boxResizeDeltas(bounds: Bounds, handle: BoxHandle, raw: Delta): ResizeD
   };
 }
 
-function lineResizeDeltas(
-  orientation: "horizontal" | "vertical",
-  bounds: Bounds,
-  handle: LineHandle,
-  raw: Delta,
-): ResizeDeltas {
-  let moveX = 0;
-  let moveY = 0;
-  let resizeW = 0;
-  let resizeH = 0;
-  const rawDx = finiteOrZero(raw.dx);
-  const rawDy = finiteOrZero(raw.dy);
-
+// 0048-A2: the fixed opposite endpoint of a line handle drag; a unit line uses its sole cell.
+export function linePivotCell(selection: PointerOverlaySelection, handle: LineHandle): Pos {
+  const { bounds } = selection;
+  const orientation = selection.orientation ?? "horizontal";
   if (orientation === "horizontal") {
     if (handle === "w") {
-      const dx = clampOriginDelta(bounds.x, bounds.width, MIN_LINE_LEN, rawDx);
-      moveX = dx;
-      resizeW = -dx;
-    } else if (handle === "e") {
-      resizeW = clampFarDelta(bounds.x, bounds.width, MIN_LINE_LEN, rawDx);
+      return { x: bounds.x + bounds.width - 1, y: bounds.y };
     }
-  } else if (handle === "n") {
-    const dy = clampOriginDelta(bounds.y, bounds.height, MIN_LINE_LEN, rawDy);
-    moveY = dy;
-    resizeH = -dy;
-  } else if (handle === "s") {
-    resizeH = clampFarDelta(bounds.y, bounds.height, MIN_LINE_LEN, rawDy);
+    return { x: bounds.x, y: bounds.y };
   }
-
-  return {
-    move: { dx: normalizeZero(moveX), dy: normalizeZero(moveY) },
-    resize: { dx: normalizeZero(resizeW), dy: normalizeZero(resizeH) },
-  };
+  if (handle === "n") {
+    return { x: bounds.x, y: bounds.y + bounds.height - 1 };
+  }
+  return { x: bounds.x, y: bounds.y };
 }
 
-// 0043-A4 0043-A5: builds the clamped resize command for one handle drag. Edges that do not
-// move the origin emit `resize`; edges that do emit one atomic `batch([move, resize])`; a
-// zero net change emits null.
+function lineHandleCell(selection: PointerOverlaySelection, handle: LineHandle): Pos {
+  const { bounds } = selection;
+  const orientation = selection.orientation ?? "horizontal";
+  if (orientation === "horizontal") {
+    if (handle === "e") {
+      return { x: bounds.x + bounds.width - 1, y: bounds.y };
+    }
+    return { x: bounds.x, y: bounds.y };
+  }
+  if (handle === "s") {
+    return { x: bounds.x, y: bounds.y + bounds.height - 1 };
+  }
+  return { x: bounds.x, y: bounds.y };
+}
+
+// 0048-A2: splits a delta into signed 16-bit steps so WASM never rejects an out-of-range value.
+function splitI16Steps(dx: number, dy: number): Delta[] {
+  const steps: Delta[] = [];
+  let remainingX = Math.trunc(dx);
+  let remainingY = Math.trunc(dy);
+  while (remainingX !== 0 || remainingY !== 0) {
+    const stepX = clampToRange(remainingX, I16_MIN, I16_MAX);
+    const stepY = clampToRange(remainingY, I16_MIN, I16_MAX);
+    steps.push({ dx: normalizeZero(stepX), dy: normalizeZero(stepY) });
+    remainingX -= stepX;
+    remainingY -= stepY;
+  }
+  return steps;
+}
+
+function lineMoveCommands(id: number, dx: number, dy: number): Command[] {
+  return splitI16Steps(dx, dy).map((by) => ({ kind: "move", id, by }));
+}
+
+function lineResizeCommands(
+  id: number,
+  orientation: "horizontal" | "vertical",
+  deltaLen: number,
+): Command[] {
+  const steps =
+    orientation === "horizontal" ? splitI16Steps(deltaLen, 0) : splitI16Steps(0, deltaLen);
+  return steps.map((by) => ({ kind: "resize", id, by }));
+}
+
+// 0048-A2: plans the minimal atomic command from the fixed opposite pivot to a dragged line
+// endpoint, rotating when the dominant axis changes and splitting extreme deltas into i16 steps.
+export function planLineEndpointDrag(
+  id: number,
+  selection: PointerOverlaySelection,
+  handle: LineHandle,
+  currentCell: Pos,
+): LineEndpointDragPlan {
+  const orientation = selection.orientation ?? "horizontal";
+  const originAt: Pos = { x: selection.bounds.x, y: selection.bounds.y };
+  const originLen = orientation === "horizontal" ? selection.bounds.width : selection.bounds.height;
+  const validHandle =
+    orientation === "horizontal"
+      ? handle === "w" || handle === "e"
+      : handle === "n" || handle === "s";
+  if (!validHandle) {
+    return { command: null, target: { at: originAt, len: originLen, orientation } };
+  }
+  const target = buildDraggedLineSpan(linePivotCell(selection, handle), currentCell, orientation);
+  const orientationChanged = target.orientation !== orientation;
+  const lenChanged = target.len !== originLen;
+  const moveDx = target.at.x - originAt.x;
+  const moveDy = target.at.y - originAt.y;
+  const atChanged = moveDx !== 0 || moveDy !== 0;
+  if (!orientationChanged && !atChanged && !lenChanged) {
+    return { command: null, target };
+  }
+  const rotate: Command[] = orientationChanged ? [{ kind: "rotateLine", id }] : [];
+  const resizes = lenChanged
+    ? lineResizeCommands(id, target.orientation, target.len - originLen)
+    : [];
+  const moves = atChanged ? lineMoveCommands(id, moveDx, moveDy) : [];
+  const commands = orientationChanged ? [...rotate, ...resizes, ...moves] : [...moves, ...resizes];
+  if (commands.length === 1) {
+    return { command: commands[0] ?? null, target };
+  }
+  return { command: { kind: "batch", commands }, target };
+}
+
+// 0043-A4 0043-A5: builds the clamped resize command for one handle drag. Boxes clamp edges
+// against their origin; lines delegate to the shared endpoint planner.
 export function buildResizeCommand(
   id: number,
   selection: PointerOverlaySelection,
@@ -441,13 +511,13 @@ export function buildResizeCommand(
     const deltas = boxResizeDeltas(selection.bounds, handle, raw);
     return resizeOrBatchCommand(id, deltas);
   }
-  const deltas = lineResizeDeltas(
-    selection.orientation ?? "horizontal",
-    selection.bounds,
-    handle as LineHandle,
-    raw,
-  );
-  return resizeOrBatchCommand(id, deltas);
+  const lineHandle = handle as LineHandle;
+  const startCell = lineHandleCell(selection, lineHandle);
+  const currentCell = {
+    x: startCell.x + Math.trunc(finiteOrZero(raw.dx)),
+    y: startCell.y + Math.trunc(finiteOrZero(raw.dy)),
+  };
+  return planLineEndpointDrag(id, selection, lineHandle, currentCell).command;
 }
 
 function resizeOrBatchCommand(id: number, deltas: ResizeDeltas): Command | null {

@@ -470,3 +470,77 @@ describe("pointer interaction state machine (spec 0043)", () => {
     ).toBe(false);
   });
 });
+
+describe("pointer interaction line endpoint auto-orientation (spec 0048)", () => {
+  it("0048-A2 0048-A3: rotates around the fixed pivot and reports the target len while keeping the original selection", () => {
+    // Horizontal line id 2 spans (0,0)-(4,0); dragging the east handle to (0,7) makes it vertical.
+    const resizing = started({ selectedShapeId: 2, cell: { x: 4, y: 0 }, ownerShapeId: 2 });
+    const rotated = movePointerInteraction(resizing, moveInput({ cell: { x: 0, y: 7 } }));
+    expect(rotated.previewCommand).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "rotateLine", id: 2 },
+        { kind: "resize", id: 2, by: { dx: 0, dy: 3 } },
+      ],
+    });
+    expect(dragBadgeForState(rotated.state)).toEqual({ text: "len 8", invalid: false });
+    expect(rotated.state).toMatchObject({
+      kind: "draggingResize",
+      currentCell: { x: 0, y: 7 },
+      selection: { kind: "line", orientation: "horizontal" },
+    });
+
+    // Same length on the new axis: rotateLine alone, badge still reports the target length.
+    const rotatedOnly = movePointerInteraction(resizing, moveInput({ cell: { x: 0, y: 4 } }));
+    expect(rotatedOnly.previewCommand).toEqual({ kind: "rotateLine", id: 2 });
+    expect(dragBadgeForState(rotatedOnly.state)).toEqual({ text: "len 5", invalid: false });
+
+    const invalid = applyPreviewToPointer(rotated.state, rotated.previewCommand as Command, {
+      kind: "invalid",
+      reason: "blocked",
+    });
+    expect(dragBadgeForState(invalid)).toEqual({ text: "len 8", invalid: true });
+  });
+
+  it("0048-A2 0048-A4: flips a line past its pivot and extends a unit line in multiple directions", () => {
+    // East handle of horizontal line id 2 dragged left past the west pivot to (-3, 0).
+    const resizing = started({ selectedShapeId: 2, cell: { x: 4, y: 0 }, ownerShapeId: 2 });
+    const flipped = movePointerInteraction(resizing, moveInput({ cell: { x: -3, y: 0 } }));
+    expect(flipped.previewCommand).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "move", id: 2, by: { dx: -3, dy: 0 } },
+        { kind: "resize", id: 2, by: { dx: -1, dy: 0 } },
+      ],
+    });
+    expect(dragBadgeForState(flipped.state)).toEqual({ text: "len 4", invalid: false });
+
+    const unitGeometry = createPictureGeometry([
+      {
+        id: 4,
+        kind: "line",
+        bounds: { x: 0, y: 4, width: 1, height: 1 },
+        orientation: "vertical",
+        anchors: [] as never,
+      },
+    ]);
+    const unit = started({
+      selectedShapeId: 4,
+      cell: { x: 0, y: 4 },
+      ownerShapeId: 4,
+      geometry: unitGeometry,
+    });
+    const extended = movePointerInteraction(unit, moveInput({ cell: { x: 0, y: 8 } }));
+    expect(extended.previewCommand).toEqual({ kind: "resize", id: 4, by: { dx: 0, dy: 4 } });
+    expect(dragBadgeForState(extended.state)).toEqual({ text: "len 5", invalid: false });
+    const sideways = movePointerInteraction(unit, moveInput({ cell: { x: 3, y: 4 } }));
+    expect(sideways.previewCommand).toEqual({
+      kind: "batch",
+      commands: [
+        { kind: "rotateLine", id: 4 },
+        { kind: "resize", id: 4, by: { dx: 3, dy: 0 } },
+      ],
+    });
+    expect(dragBadgeForState(sideways.state)).toEqual({ text: "len 4", invalid: false });
+  });
+});
