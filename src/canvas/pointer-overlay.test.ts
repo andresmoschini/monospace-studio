@@ -586,9 +586,17 @@ describe("line endpoint auto-orientation planning (spec 0048)", () => {
     const plan = planLineEndpointDrag(4, horizontal, "e", { x: 7, y: 2 });
     expect(plan.command).toBeNull();
     expect(plan.target).toEqual({ at: { x: 3, y: 2 }, len: 5, orientation: "horizontal" });
+    expect(planLineEndpointDrag(4, horizontal, "n", { x: 3, y: 5 })).toEqual({
+      command: null,
+      target: { at: { x: 3, y: 2 }, len: 5, orientation: "horizontal" },
+    });
 
     const vertical = verticalLine({ x: 5, y: 0, width: 1, height: 5 });
     expect(planLineEndpointDrag(5, vertical, "s", { x: 5, y: 4 }).command).toBeNull();
+    expect(planLineEndpointDrag(5, vertical, "e", { x: 8, y: 0 })).toEqual({
+      command: null,
+      target: { at: { x: 5, y: 0 }, len: 5, orientation: "vertical" },
+    });
   });
 
   it("0048-A2: emits rotateLine alone, batch([rotateLine, resize, move]), or reverse moves minimally", () => {
