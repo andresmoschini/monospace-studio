@@ -12,7 +12,6 @@ import { StatusBar } from "./StatusBar.tsx";
 import { NewDiagramDialog } from "./NewDiagramDialog.tsx";
 import {
   deriveOwnersSummary,
-  derivePickModeBanner,
   deriveSelectionFlags,
   deriveViewportDisplay,
   readHistoryAvailability,
@@ -49,8 +48,6 @@ export interface WorkspaceShapeEditing {
 }
 
 export interface WorkspaceConnectorEditing {
-  activeEndpointPick: ToolbarProps["endpointPick"];
-  handleToggleEndpointPick: ToolbarProps["onToggleEndpointPick"];
   handleConnectorAnchorChange: ToolbarProps["onConnectorAnchorChange"];
   handleConnectorMakeFreePoint: ToolbarProps["onConnectorMakeFreePoint"];
   handleConnectorExitChange: ToolbarProps["onConnectorExitChange"];
@@ -154,9 +151,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const preview = viewport.preview;
   const pictureText = preview?.picture.text ?? outcome.picture?.text ?? null;
   const owners = preview?.picture.owners ?? outcome.owners;
-  const banner = derivePickModeBanner({
-    activeEndpointPick: connectorEditing.activeEndpointPick,
-  });
   const canvasStyle = { "--zoom": String(camera.zoomScale) } as CSSProperties;
   const gridBackgroundStyle = gridBackgroundStyleForCamera(camera.camera, camera.metrics);
 
@@ -192,9 +186,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             selectedShape={flags.selectedShape}
             strokeDisabled={flags.strokeDisabled}
             onStrokeChange={shapeEditing.handleStrokeChange}
-            attachableTargetIds={flags.attachableTargetIds}
-            endpointPick={connectorEditing.activeEndpointPick}
-            onToggleEndpointPick={connectorEditing.handleToggleEndpointPick}
             onConnectorAnchorChange={connectorEditing.handleConnectorAnchorChange}
             onConnectorMakeFreePoint={connectorEditing.handleConnectorMakeFreePoint}
             onConnectorExitChange={connectorEditing.handleConnectorExitChange}
@@ -248,11 +239,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
                 void bridge.handlePromptSubmit(event);
               }}
             />
-            {banner !== null ? (
-              <p className="connector-status" role="status">
-                {banner}
-              </p>
-            ) : null}
             <CanvasViewport
               viewportRef={viewport.viewportRef}
               stageRef={viewport.stageRef}

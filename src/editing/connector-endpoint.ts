@@ -3,23 +3,15 @@ import type {
   Command,
   Delta,
   DescriptionConnectorShape,
-  DescriptionShape,
   Direction,
   End,
   Terminal,
 } from "../session/diagram-session.ts";
 
-// Pure connector-endpoint domain: what an endpoint is, which shapes it may attach to, and the
-// command builders that change it. The `<select>` labels and option lists that the editor draws
-// live in `workspace/connector-endpoint-options.ts`, which imports down from here; nothing in
+// Pure connector-endpoint domain: what an endpoint is and the command builders that change it.
+// The `<select>` labels and option lists that the editor draws live in
+// `workspace/connector-endpoint-options.ts`, which imports down from here; nothing in
 // `editing/` imports `workspace/`.
-
-export type EndpointPickMode = "attach" | "retarget";
-
-export interface ActiveEndpointPick {
-  end: ConnectorEnd;
-  mode: EndpointPickMode;
-}
 
 export type ConnectorEndpoint = DescriptionConnectorShape["from"];
 export type ConnectorAnchor = Anchor;
@@ -42,24 +34,6 @@ export type KnownSymbolStyle = (typeof SYMBOL_STYLES)[number];
 
 export function endpointKind(endpoint: ConnectorEndpoint): "reference" | "point" {
   return endpoint.at.kind;
-}
-
-export function isAttachableTargetShape(shape: DescriptionShape): boolean {
-  return shape.kind === "box" || shape.kind === "line";
-}
-
-const OPPOSITE_ANCHOR: Record<ConnectorDirection, ConnectorAnchor> = {
-  right: "left",
-  left: "right",
-  down: "top",
-  up: "bottom",
-};
-
-export function defaultAttachAnchor(endpoint: ConnectorEndpoint): ConnectorAnchor {
-  if (endpoint.at.kind === "reference") {
-    return endpoint.at.anchor;
-  }
-  return endpoint.leaving === undefined ? "left" : OPPOSITE_ANCHOR[endpoint.leaving];
 }
 
 export function endpointOffset(endpoint: ConnectorEndpoint): ConnectorDelta {

@@ -1,6 +1,5 @@
 import type { DescriptionShape, DiagramSession } from "../session/diagram-session.ts";
 import type { CreationTool } from "../canvas/pointer-creation.ts";
-import type { ActiveEndpointPick } from "../editing/connector-endpoint.ts";
 import { resizeDeltaForKey } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
 import { zOrderActionForKey } from "../editing/z-order.ts";
@@ -19,8 +18,6 @@ export interface ShortcutHost {
   onToolChange: (tool: CreationTool) => void;
   hasActiveSession: boolean;
   handleCreateCenteredShape: (tool: "box" | "line") => void;
-  activeEndpointPick: ActiveEndpointPick | null;
-  cancelEndpointPickMode: () => void;
   cancelPointerDrag?: () => boolean;
   roadmapOpen: boolean;
   closeRoadmap: () => void;
@@ -46,7 +43,6 @@ interface ShortcutContext {
   canMutate: boolean;
   key: string;
   plainModifier: boolean;
-  pickModeActive: boolean;
   creationToolActive: boolean;
   roadmapBlocksCanvas: boolean;
 }
@@ -117,11 +113,6 @@ function handleEscape(event: KeyboardEvent, host: ShortcutHost): void {
     host.onToolChange("select");
     return;
   }
-  if (host.activeEndpointPick !== null) {
-    event.preventDefault();
-    host.cancelEndpointPickMode();
-    return;
-  }
   if (host.roadmapOpen) {
     event.preventDefault();
     host.closeRoadmap();
@@ -148,7 +139,6 @@ function handleArrowKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutC
     ctx.plainModifier ||
     host.selectedShapeId === null ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive ||
     ctx.creationToolActive
   ) {
     return;
@@ -175,7 +165,6 @@ function handleDeleteKey(event: KeyboardEvent, host: ShortcutHost, ctx: Shortcut
     ctx.plainModifier ||
     host.selectedShapeId === null ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive ||
     ctx.creationToolActive
   ) {
     return;
@@ -192,7 +181,6 @@ function handleEnterKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutC
       event.shiftKey ||
       !host.hasActiveSession ||
       ctx.roadmapBlocksCanvas ||
-      ctx.pickModeActive ||
       isInteractiveControlTarget(event.target)
     ) {
       return;
@@ -210,7 +198,6 @@ function handleEnterKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutC
     event.shiftKey ||
     host.editTextDisabled ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive ||
     isInteractiveControlTarget(event.target)
   ) {
     return;
@@ -232,7 +219,7 @@ function handleToolKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutCo
   if (key !== "b" && key !== "l" && key !== "c") {
     return;
   }
-  if (!ctx.canMutate || !host.hasActiveSession || ctx.pickModeActive) {
+  if (!ctx.canMutate || !host.hasActiveSession) {
     return;
   }
   event.preventDefault();
@@ -247,7 +234,6 @@ function handleRotateKey(event: KeyboardEvent, host: ShortcutHost, ctx: Shortcut
     event.shiftKey ||
     host.rotateLineDisabled ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive ||
     ctx.creationToolActive
   ) {
     return;
@@ -268,7 +254,6 @@ function handleZOrderKey(
     event.shiftKey ||
     host.selectedShapeId === null ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive ||
     ctx.creationToolActive
   ) {
     return;
@@ -305,7 +290,6 @@ function handleCanvasKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
     canMutate,
     key,
     plainModifier: event.ctrlKey || event.metaKey || event.altKey,
-    pickModeActive: host.activeEndpointPick !== null,
     creationToolActive: host.activeTool !== "select",
     roadmapBlocksCanvas:
       (host.roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer"),

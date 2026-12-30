@@ -541,7 +541,7 @@ describe("App direct pointer connectors (spec 0044)", () => {
     up(stage, 4, endPoint);
   });
 
-  it("0044-A9: AI flight and endpoint pick mode block connector drags while pan stays live", async () => {
+  it("0044-A9: AI flight blocks connector drags while pan stays live", async () => {
     const pending = stubDeferredFetch();
     const { container } = render(
       <App openSession={() => openWasmSession(attachedConnectorDiagram())} />,
@@ -574,18 +574,5 @@ describe("App direct pointer connectors (spec 0044)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
     });
-
-    fireEvent.click(button("Attach To endpoint"));
-    expect(screen.getByRole("status").textContent).toContain("attach To");
-    const pickOrigin = readRenderedOrigin();
-    const afterPan = pictureText();
-    const terminal = clientPointForCell(1, 10);
-    down(stage, 3, terminal);
-    move(stage, 3, clientPointForCell(1, 14));
-    expect(pictureText()).toBe(afterPan);
-    expect(screen.queryByTestId("drag-badge")).toBeNull();
-    up(stage, 3, clientPointForCell(1, 14));
-    expect(readRenderedOrigin()).toEqual(pickOrigin);
-    fireEvent.keyDown(window, { key: "Escape" });
   });
 });

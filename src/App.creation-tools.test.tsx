@@ -215,7 +215,6 @@ describe("App creation tools (spec 0045)", () => {
       "src/editing/use-connector-editing.ts",
       "src/editing/use-shape-editing.ts",
       "src/editing/create-shape.ts",
-      "src/editing/pick-mode.ts",
       "src/workspace/shortcut-dispatch.ts",
       "src/workspace/workspace-view-model.ts",
       "src/generation/use-generation-bridge.ts",

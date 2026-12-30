@@ -51,7 +51,6 @@ function startInput(overrides: Partial<PointerStartInput> = {}): PointerStartInp
     button: 0,
     spacePressed: false,
     mutationsLocked: false,
-    pickModeActive: false,
     activeTool: "select",
     selectedShapeId: null,
     selectedDescription: null,

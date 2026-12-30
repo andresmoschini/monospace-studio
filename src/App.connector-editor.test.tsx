@@ -186,6 +186,43 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(screen.queryByTestId("connector-editor")).toBeNull();
   });
 
+  it("0046-A1: omits Attach and Change target buttons while keeping all direct fine-editing controls", async () => {
+    render(<App openSession={openConnectorDescription()} />);
+    await flushStartup();
+    selectShape(3);
+
+    const editor = connectorEditor();
+    expect(within(editor).queryByRole("button", { name: /Attach/i })).toBeNull();
+    expect(within(editor).queryByRole("button", { name: /Change .* target/i })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    expect(anchorSelect("From anchor").value).toBe("right");
+    expect(anchorSelect("To anchor").value).toBe("left");
+    expect(within(editor).getByRole("group", { name: "Offset From endpoint" })).toBeTruthy();
+    expect(within(editor).getByRole("group", { name: "Offset To endpoint" })).toBeTruthy();
+    expect(within(editor).getByRole("group", { name: "From standoff" })).toBeTruthy();
+    expect(within(editor).getByRole("group", { name: "To standoff" })).toBeTruthy();
+    expect(within(editor).getByRole("button", { name: "Reset From endpoint" })).toBeTruthy();
+    expect(within(editor).getByRole("button", { name: "Reset To endpoint" })).toBeTruthy();
+    expect(
+      within(editor).getByRole("button", { name: "Make From endpoint a free point" }),
+    ).toBeTruthy();
+    expect(
+      within(editor).getByRole("button", { name: "Make To endpoint a free point" }),
+    ).toBeTruthy();
+    expect(tipSelect("From tip")).toBeTruthy();
+    expect(tipSelect("To tip")).toBeTruthy();
+    expect(within(editor).getByRole("button", { name: /Swap ends/u })).toBeTruthy();
+
+    fireEvent.click(
+      within(editor).getByRole("button", { name: "Make From endpoint a free point" }),
+    );
+    expect(exitSelect("From exit")).toBeTruthy();
+    expect(within(editor).getByRole("group", { name: "Move From endpoint" })).toBeTruthy();
+    fireEvent.change(tipSelect("From tip"), { target: { value: "glyph" } });
+    expect(within(editor).getByLabelText("From custom glyph")).toBeTruthy();
+  });
+
   it("0033-A2 0041-A7: changes a reference anchor with a single relaxed hang and records one atomic undo step", async () => {
     const performSpy = vi.spyOn(
       (await import("monospace-wasm")).MonospaceSession.prototype,

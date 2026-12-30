@@ -25,9 +25,6 @@ import { buildResizeCommand } from "./resize-shape.ts";
 import type { ResizeDelta } from "./resize-shape.ts";
 import { buildZOrderCommand } from "./z-order.ts";
 import type { ZOrderAction } from "./z-order.ts";
-import type { ActiveEndpointPick } from "./connector-endpoint.ts";
-import { reconcileEndpointPick } from "./pick-mode.ts";
-import type { EndpointPickTarget } from "./pick-mode.ts";
 import type { MoveBy } from "../workspace/Toolbar.tsx";
 
 interface ShapeOutcome {
@@ -40,10 +37,6 @@ export interface ShapeEditingBridge {
   openTextEditorForBox: (shape: DescriptionShape) => void;
   clearTelemetryBadge: () => void;
   clearGenerationState: () => void;
-  endpointPick: EndpointPickTarget | null;
-  activeEndpointPick: ActiveEndpointPick | null;
-  cancelEndpointPickMode: () => void;
-  handleEndpointPick: (cell: { row: number; column: number }) => void;
 }
 
 export interface ShapeEditingOptions {
@@ -109,10 +102,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (bridge === null) {
       return;
     }
-    if (bridge.activeEndpointPick !== null) {
-      bridge.handleEndpointPick(cell);
-      return;
-    }
     const current = getOutcome();
     setSelectedShapeId(shapeIdAtCell(current.owners, current.window, cell));
   }
@@ -122,14 +111,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
   // badge, and settle the selection. `"whole"` names no single shape, so the
   // selection clears; `"follow"` looks up a returned shape id, while `"keep"`
   // leaves the current selection alone.
-  function describeShapesSafe(session: DiagramSession): readonly DescriptionShape[] | null {
-    try {
-      return session.describe().shapes;
-    } catch {
-      return null;
-    }
-  }
-
   function settleRecordedStep(
     session: DiagramSession,
     touched: number | "whole",
@@ -145,14 +126,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     persistSessionDraft(session);
     clearDiagramHash();
     bridge.clearTelemetryBadge();
-    if (
-      bridge.endpointPick !== null &&
-      reconcileEndpointPick(bridge.endpointPick, touched, selection, () =>
-        describeShapesSafe(session),
-      )
-    ) {
-      bridge.cancelEndpointPickMode();
-    }
     if (touched === "whole") {
       setSelectedShapeId(null);
       return true;
@@ -320,9 +293,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (bridge === null) {
       return;
     }
-    if (bridge.activeEndpointPick !== null) {
-      return;
-    }
     const session = getSession();
     if (session === null) {
       return;
@@ -419,7 +389,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (touched === null) {
       setSelectedShapeId(null);
       bridge?.resetTextEditor();
-      bridge?.cancelEndpointPickMode();
       return;
     }
     bridge?.resetTextEditor();
@@ -450,7 +419,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (settleRecordedStep(session, touched, "follow")) {
       centerOnFootprint(null);
     }
-    bridge.cancelEndpointPickMode();
     clearStarterReplacePending();
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.

@@ -86,24 +86,6 @@ function connectorAndTargetDiagram(): Description {
   };
 }
 
-function cellOwnedBy(description: Description, id: number): { row: number; column: number } {
-  const session = openWasmSession(description);
-  try {
-    const picture = session.render({ x: -10, y: -10, width: 60, height: 30 });
-    for (let localRow = 0; localRow < picture.owners.length; localRow += 1) {
-      const cells = picture.owners[localRow] ?? [];
-      for (let localCol = 0; localCol < cells.length; localCol += 1) {
-        if (cells[localCol] === id) {
-          return { row: -10 + localRow, column: -10 + localCol };
-        }
-      }
-    }
-  } finally {
-    session.free();
-  }
-  throw new Error(`No cell owned by shape ${String(id)}`);
-}
-
 describe("App free-camera viewport integration (spec 0042)", () => {
   setupPointerEventsSupport();
 
@@ -511,7 +493,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(readRenderedOrigin()).toEqual(beforeDelete);
   });
 
-  it("0042-A8 0045-A9: Connector creation tool and endpointPick work under non-zero pan and non-100% zoom", () => {
+  it("0042-A8 0045-A9: Connector creation tool works under non-zero pan and non-100% zoom", () => {
     const diagram = connectorAndTargetDiagram();
     render(<App openSession={() => openWasmSession(diagram)} />);
     const viewport = viewportMain();
@@ -526,18 +508,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
       panViewportByWheel(viewport, 45, 35);
     });
 
-    // Attach connector 3's free `to` endpoint to box 2 via endpointPick under pan + 150% zoom.
-    const connectorCell = cellOwnedBy(diagram, 3);
-    clickDiagramCell(connectorCell.row, connectorCell.column);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 3");
-
-    fireEvent.click(screen.getByRole("button", { name: "Attach To endpoint" }));
-    expect(screen.getByRole("status").textContent).toContain("Click a box or line to attach To");
-    clickDiagramCell(0, 14);
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 3");
-
-    // Create a second connector via the Connector tool drag under the same pan + 150% zoom.
+    // Create a second connector via the Connector tool drag under pan + 150% zoom.
     const stage = stubStageRect();
     fireEvent.click(screen.getByRole("button", { name: "Connector" }));
     expect(screen.getByRole("button", { name: "Connector" }).getAttribute("aria-pressed")).toBe(

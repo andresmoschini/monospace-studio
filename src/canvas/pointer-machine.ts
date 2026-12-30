@@ -156,7 +156,6 @@ export interface PointerStartInput {
   button: number;
   spacePressed: boolean;
   mutationsLocked: boolean;
-  pickModeActive: boolean;
   activeTool?: CreationTool;
   selectedShapeId: number | null;
   selectedDescription: DescriptionShape | null;
@@ -239,8 +238,8 @@ function selectionFor(
   return pointerOverlaySelection(geometry.get(shapeId) ?? null);
 }
 
-// 0043-A2 0043-A10: only box and line bodies start a pending move; locks and pick modes
-// disable starting any drag, while clicks keep selecting.
+// 0043-A2 0043-A10: only box and line bodies start a pending move; locks disable starting
+// any drag, while clicks keep selecting.
 export interface BodyTarget {
   shapeId: number;
   moveKind: MoveKind;
@@ -306,7 +305,7 @@ export function startPointerInteraction(input: PointerStartInput): PointerStartR
   if (input.button !== 0) {
     return { kind: "ignored" };
   }
-  if (input.cell === null || input.mutationsLocked || input.pickModeActive) {
+  if (input.cell === null || input.mutationsLocked) {
     return { kind: "started", state: IDLE_POINTER_STATE };
   }
   const tool = input.activeTool ?? "select";

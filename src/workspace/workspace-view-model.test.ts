@@ -3,10 +3,8 @@ import { emptyOutcome } from "../canvas/viewport-outcome.ts";
 import type { RenderOutcome } from "../canvas/viewport-outcome.ts";
 import type { DescriptionShape, DiagramSession } from "../session/diagram-session.ts";
 import { FakeSession } from "../test/support/fake-session.ts";
-import type { ActiveEndpointPick } from "../editing/connector-endpoint.ts";
 import {
   deriveOwnersSummary,
-  derivePickModeBanner,
   deriveSelectionFlags,
   deriveViewportDisplay,
   readHistoryAvailability,
@@ -106,7 +104,7 @@ describe("deriveViewportDisplay", () => {
 });
 
 describe("deriveSelectionFlags", () => {
-  it("derives button flags, shape counts and attachment targets for a box selection", () => {
+  it("derives button flags and shape counts for a box selection", () => {
     const flags = deriveSelectionFlags({
       shapesById: SHAPES,
       selectedShapeId: 1,
@@ -120,7 +118,6 @@ describe("deriveSelectionFlags", () => {
     expect(flags.copyDisabled).toBe(false);
     expect(flags.deleteDisabled).toBe(false);
     expect(flags.selectedShape).toBe(BOX_1);
-    expect(flags.attachableTargetIds).toEqual([1, 2, 3]);
     expect(flags.editTextDisabled).toBe(false);
     expect(flags.rotateLineDisabled).toBe(true);
     expect(flags.creationToolsDisabled).toBe(false);
@@ -182,7 +179,6 @@ describe("deriveSelectionFlags", () => {
     expect(flags.copyDisabled).toBe(true);
     expect(flags.deleteDisabled).toBe(true);
     expect(flags.selectedShape).toBeNull();
-    expect(flags.attachableTargetIds).toEqual([]);
     expect(flags.editTextDisabled).toBe(true);
     expect(flags.rotateLineDisabled).toBe(true);
     expect(flags.creationToolsDisabled).toBe(true);
@@ -246,37 +242,5 @@ describe("deriveOwnersSummary", () => {
         { x: 4, y: 5, width: 3, height: 2 },
       ),
     ).toEqual({ rows: 2, columns: 3, originX: 4, originY: 5 });
-  });
-});
-
-describe("derivePickModeBanner", () => {
-  it("returns null when no pick mode is active", () => {
-    expect(
-      derivePickModeBanner({
-        activeEndpointPick: null,
-      }),
-    ).toBeNull();
-  });
-
-  it("describes attach and retarget endpoint picks for both ends", () => {
-    const picks: Array<[ActiveEndpointPick, string]> = [
-      [{ end: "from", mode: "attach" }, "Click a box or line to attach From (Esc to cancel)"],
-      [{ end: "to", mode: "attach" }, "Click a box or line to attach To (Esc to cancel)"],
-      [
-        { end: "from", mode: "retarget" },
-        "Click a different box or line for From target (Esc to cancel)",
-      ],
-      [
-        { end: "to", mode: "retarget" },
-        "Click a different box or line for To target (Esc to cancel)",
-      ],
-    ];
-    for (const [activeEndpointPick, expected] of picks) {
-      expect(
-        derivePickModeBanner({
-          activeEndpointPick,
-        }),
-      ).toBe(expected);
-    }
   });
 });

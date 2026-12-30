@@ -47,7 +47,6 @@ function startInput(overrides: Partial<PointerStartInput> = {}): PointerStartInp
     button: 0,
     spacePressed: false,
     mutationsLocked: false,
-    pickModeActive: false,
     selectedShapeId: null,
     selectedDescription: null,
     ownerShapeId: 1,
@@ -143,9 +142,8 @@ describe("pointer interaction state machine (spec 0043)", () => {
     expect(lineBody).toMatchObject({ kind: "pendingMove", shapeId: 2 });
   });
 
-  it("0043-A10: locks, pick modes, empty cells and connectors never start a drag", () => {
+  it("0043-A10: locks, empty cells and connectors never start a drag", () => {
     expect(started({ mutationsLocked: true })).toEqual(IDLE_POINTER_STATE);
-    expect(started({ pickModeActive: true })).toEqual(IDLE_POINTER_STATE);
     expect(started({ cell: null })).toEqual(IDLE_POINTER_STATE);
     expect(started({ ownerShapeId: null })).toEqual(IDLE_POINTER_STATE);
     expect(started({ selectedShapeId: 3, ownerShapeId: 3 })).toEqual(IDLE_POINTER_STATE);

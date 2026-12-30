@@ -40,7 +40,6 @@ function setup(overrides: SetupOptions = {}) {
   const editingActions = {
     setSelectedShapeId: vi.fn(),
     resetTextEditor: vi.fn(),
-    cancelEndpointPickMode: vi.fn(),
     cancelPointerInteraction: vi.fn(),
   };
   const editingActionsRef: RefObject<GenerationEditingActions | null> = {
@@ -103,7 +102,6 @@ describe("useGenerationBridge", () => {
     const action = vi.fn();
     expect(bridge.result.current.runUserMutation(action)).toBe(false);
     expect(action).not.toHaveBeenCalled();
-    expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalled();
 
     await act(async () => {
@@ -180,7 +178,6 @@ describe("useGenerationBridge", () => {
     );
     expect(bridge.editingActions.setSelectedShapeId).toHaveBeenCalledWith(null);
     expect(bridge.editingActions.resetTextEditor).toHaveBeenCalledTimes(1);
-    expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalled();
   });
 
@@ -204,7 +201,6 @@ describe("useGenerationBridge", () => {
       error: "Error: serialize failed",
     });
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalledTimes(1);
     expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalledTimes(1);
   });
 
