@@ -137,8 +137,8 @@ export function formatSummary(summary, crapOutcome = undefined) {
       `| ${label} | ${formatPct(entry.pct)} | ${String(entry.covered)} / ${String(entry.total)} |`,
     );
   }
-  if (crapOutcome !== undefined) {
-    lines.push("", `- CRAP check outcome: \`${crapOutcome}\``);
+  if (crapOutcome !== undefined && crapOutcome.trim() !== "") {
+    lines.push("", `- CRAP check outcome: \`${crapOutcome.trim()}\``);
   }
   lines.push(
     "",

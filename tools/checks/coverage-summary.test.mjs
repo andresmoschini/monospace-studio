@@ -57,10 +57,10 @@ test("formatSummary renders the four metrics and the CRAP outcome", () => {
   assert.match(markdown, /coverage-report/u);
 });
 
-test("formatSummary omits the CRAP line when no outcome is given", () => {
-  const markdown = formatSummary(summary);
-
-  assert.doesNotMatch(markdown, /CRAP check outcome/u);
+test("formatSummary omits the CRAP line when no outcome or a blank one is given", () => {
+  assert.doesNotMatch(formatSummary(summary), /CRAP check outcome/u);
+  assert.doesNotMatch(formatSummary(summary, ""), /CRAP check outcome/u);
+  assert.doesNotMatch(formatSummary(summary, "   "), /CRAP check outcome/u);
 });
 
 test("formatMissingSummary says the coverage report was not produced", () => {
