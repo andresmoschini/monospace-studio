@@ -1,7 +1,7 @@
 ---
 id: 0048
 title: Auto-orient lines horizontally or vertically when dragging an endpoint
-status: draft
+status: implemented
 ---
 
 # 0048 — Auto-orient lines horizontally or vertically when dragging an endpoint
