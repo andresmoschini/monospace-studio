@@ -724,7 +724,9 @@ longer keeps `App.tsx` entries.
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and
 runs `tools/checks/crap.mjs`, whose ratchet lives in `tools/crap-baseline.json` with a ceiling of 30
 and two points of hysteresis for platform noise. It is not a gate step, because coverage adds 3.7 s
-to 8.2 s to the test step; `.github/workflows/crap.yml` runs it on every pull request.
+to 8.2 s to the test step; `.github/workflows/crap.yml` runs it on every pull request and push to
+`main`, writes the coverage totals to the job summary, and uploads the `coverage-report` artifact
+(`coverage/index.html` and the JSON reports, kept 30 days) even when a later check fails.
 
 Mutation sampling closes the last gap, between "this line ran" and "a test would notice it is
 wrong". `stryker.config.mjs` mutates only quick pure modules by default (`editing/z-order.ts`,
@@ -732,7 +734,9 @@ wrong". `stryker.config.mjs` mutates only quick pure modules by default (`editin
 changed (`--base <ref>`) or to one `file:start-end` block such as a function in `App.tsx`, samples
 them deterministically, and reports a Wilson 95% interval with a `GO` / `NO-GO` / `INCONCLUSIVE`
 verdict. `.github/workflows/mutation.yml` runs it advisory against the pull request's base commit,
-so it never blocks a merge while the floors are calibrated.
+writes the expanded summary (scope, counts, sampled ranges, survivors, and every outcome) to the job
+summary, and uploads the `mutation-report` artifact (`mutation.html` and `mutation.json`, kept 30
+days) when produced, so it never blocks a merge while the floors are calibrated.
 
 Full audit snapshots of the test baseline live under `docs/test-audits/`
 (`docs/test-audits/2026-12-27.md` with its `summary.csv` and `inventory.csv`), and the reusable

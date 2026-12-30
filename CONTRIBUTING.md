@@ -46,13 +46,16 @@ node tools/gate.mjs check <step...> # run a subset of gate steps in canonical or
 
 `tools/gate.mjs` is the single definition of green. `.github/workflows/ci.yml` runs `npm run check`
 and nothing else, and the `pre-commit` hook runs the same command, so the two cannot disagree.
-`.github/workflows/crap.yml` additionally runs `npm run check:crap` on every pull request. Locally,
-`npm run verify` runs `fix` followed by `check` (short-circuiting only on missing or stale Node
-tooling, so `check` still surfaces every remaining failure after an unfixable lint error) and
-returns non-zero if either phase fails. Every step runs even after a failure, and a step passes or
-fails on its exit code alone. Passing step names to `check` (`node tools/gate.mjs check <step...>`
-or `npm run check -- <step...>`) runs only those steps in their canonical `GATE` order, lists the
-skipped steps, and warns that a partial run does not replace the full gate.
+`.github/workflows/crap.yml` additionally runs coverage and the CRAP ratchet on every pull request
+and push to `main`. It writes the coverage totals to the job summary and uploads the
+`coverage-report` artifact (`coverage/index.html` plus the JSON reports, kept 30 days), even when a
+later check fails, so the report is always available. Locally, `npm run verify` runs `fix` followed
+by `check` (short-circuiting only on missing or stale Node tooling, so `check` still surfaces every
+remaining failure after an unfixable lint error) and returns non-zero if either phase fails. Every
+step runs even after a failure, and a step passes or fails on its exit code alone. Passing step
+names to `check` (`node tools/gate.mjs check <step...>` or `npm run check -- <step...>`) runs only
+those steps in their canonical `GATE` order, lists the skipped steps, and warns that a partial run
+does not replace the full gate.
 
 | Step           | What it runs                                                     | What it owns                                               |
 | -------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -104,9 +107,12 @@ sample by `--max-ranges` and by a total line budget (`--max-lines`, default 60 i
 unbounded for explicit `--mutate` targets unless passed), deterministic for `--seed`.
 `tools/checks/mutation-sample.mjs` reads Stryker's JSON report, counts killed and surviving mutants,
 and reports a Wilson 95% interval with a `GO`, `NO-GO` or `INCONCLUSIVE` verdict (floors 0.75 and
-0.80). `.github/workflows/mutation.yml` runs it on every pull request against the base commit and
-writes the table to the step summary; it is advisory and never blocks a merge while the floors are
-calibrated.
+0.80). `.github/workflows/mutation.yml` runs it on every pull request against the base commit. It
+writes an expanded job summary (scope, counts, score, sampled ranges, surviving mutants, and a clear
+note for every outcome, including no eligible ranges or no valid mutants) and uploads the
+`mutation-report` artifact (`mutation.html` and `mutation.json`, kept 30 days) when produced. It is
+advisory and never blocks a merge while the floors are calibrated; a workflow annotation still shows
+the outcome on the Checks tab.
 
 Full audit snapshots live in `docs/test-audits/<date>.md` with structured CSVs under
 `docs/test-audits/<date>/` (`summary.csv` and `inventory.csv`, English headers). To produce the next
