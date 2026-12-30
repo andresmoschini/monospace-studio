@@ -5,8 +5,10 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      reporter: ["text-summary", "json"],
+      reporter: ["text-summary", "json", "json-summary", "html"],
       reportsDirectory: "coverage",
+      // Still try to write the reports when a test fails, so the artifact and summary show the gap.
+      reportOnFailure: true,
       // The same extensions and directories `tools/checks/ast-metrics.mjs` measures: a measured file
       // that the report does not cover counts as 0%, so a missing extension would fail the check.
       include: [
