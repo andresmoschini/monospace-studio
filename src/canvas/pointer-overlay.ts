@@ -487,12 +487,13 @@ export function planLineEndpointDrag(
   if (!orientationChanged && !atChanged && !lenChanged) {
     return { command: null, target };
   }
-  const rotate: Command[] = orientationChanged ? [{ kind: "rotateLine", id }] : [];
   const resizes = lenChanged
     ? lineResizeCommands(id, target.orientation, target.len - originLen)
     : [];
   const moves = atChanged ? lineMoveCommands(id, moveDx, moveDy) : [];
-  const commands = orientationChanged ? [...rotate, ...resizes, ...moves] : [...moves, ...resizes];
+  const commands: Command[] = orientationChanged
+    ? [{ kind: "rotateLine", id }, ...resizes, ...moves]
+    : [...moves, ...resizes];
   if (commands.length === 1) {
     return { command: commands[0] ?? null, target };
   }
