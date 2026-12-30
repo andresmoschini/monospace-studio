@@ -5,7 +5,7 @@ import type { Command, Description, OpenSession } from "./session/diagram-sessio
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
-import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
+import { clickDiagramCell, doubleClickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -556,6 +556,22 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-badge");
     expect(screen.getByText(/^Attached · shape \d+$/).textContent).toBe(attachedBefore);
+  });
+
+  it("0038-A5: endpoint pick mode suppresses double-click box text editing", async () => {
+    render(<App openSession={openDescription(SINGLE_BOX_ATTACHED)} />);
+    await flushStartup();
+    selectShape(2, SINGLE_BOX_ATTACHED);
+    fireEvent.click(namedButton("Attach To endpoint"));
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    const boxCell = cellOwnedBy(SINGLE_BOX_ATTACHED, 1);
+    doubleClickDiagramCell(boxCell.row, boxCell.column);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 2");
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("0038-A5: endpoint pick mode blocks shortcuts, respects Escape precedence, and cancels on generation, clear, and session replacement", async () => {
