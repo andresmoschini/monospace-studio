@@ -10,11 +10,7 @@ import { ToolPalette } from "./ToolPalette.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
-import {
-  ConnectorEndpointEditor,
-  type ActiveEndpointPick,
-  type EndpointPickMode,
-} from "./ConnectorEndpointEditor.tsx";
+import { ConnectorEndpointEditor } from "./ConnectorEndpointEditor.tsx";
 import type {
   ConnectorAnchor,
   ConnectorDelta,
@@ -46,9 +42,6 @@ export interface ToolbarProps {
   selectedShape: DescriptionShape | null;
   strokeDisabled: boolean;
   onStrokeChange: (stroke: string) => void;
-  attachableTargetIds: readonly number[];
-  endpointPick: ActiveEndpointPick | null;
-  onToggleEndpointPick: (end: ConnectorEnd, mode: EndpointPickMode) => void;
   onConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
   onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
@@ -102,9 +95,6 @@ export function Toolbar({
   selectedShape,
   strokeDisabled,
   onStrokeChange,
-  attachableTargetIds,
-  endpointPick,
-  onToggleEndpointPick,
   onConnectorAnchorChange,
   onConnectorMakeFreePoint,
   onConnectorExitChange,
@@ -263,9 +253,6 @@ export function Toolbar({
             key={selectedShape.id}
             shape={selectedShape}
             disabled={mutationsLocked}
-            attachableTargetIds={attachableTargetIds}
-            activePick={endpointPick}
-            onToggleEndpointPick={onToggleEndpointPick}
             onAnchorChange={onConnectorAnchorChange}
             onMakeFreePoint={onConnectorMakeFreePoint}
             onExitChange={onConnectorExitChange}

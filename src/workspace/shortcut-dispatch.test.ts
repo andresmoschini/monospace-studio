@@ -13,8 +13,6 @@ function makeHost(overrides: Partial<ShortcutHost> = {}): ShortcutHost {
     onToolChange: vi.fn(),
     hasActiveSession: true,
     handleCreateCenteredShape: vi.fn(),
-    activeEndpointPick: null,
-    cancelEndpointPickMode: vi.fn(),
     roadmapOpen: false,
     closeRoadmap: vi.fn(),
     selectedShapeId: null,
@@ -158,16 +156,22 @@ describe("modal focus trap and modal key handling", () => {
 });
 
 describe("Escape cascade outside the modal", () => {
-  it("consumes Escape in precedence order and prevents default at every level", () => {
+  it("0046-A3: consumes Escape in precedence order and prevents default at every level", () => {
     const host = makeHost({
+      newDiagramModalOpen: true,
       editingShapeId: 1,
       activeTool: "box",
-      activeEndpointPick: { end: "from", mode: "attach" },
       roadmapOpen: true,
       selectedShapeId: 7,
     });
 
     let event = dispatchOn(document.body, { key: "Escape" }, host);
+    expect(event.defaultPrevented).toBe(true);
+    expect(host.handleCancelNewDiagram).toHaveBeenCalledTimes(1);
+    expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
+    host.newDiagramModalOpen = false;
+
+    event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
     expect(host.handleCancelTextEdit).toHaveBeenCalledTimes(1);
     expect(host.onToolChange).not.toHaveBeenCalled();
@@ -176,14 +180,8 @@ describe("Escape cascade outside the modal", () => {
     event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
     expect(host.onToolChange).toHaveBeenCalledWith("select");
-    expect(host.cancelEndpointPickMode).not.toHaveBeenCalled();
-    host.activeTool = "select";
-
-    event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
-    expect(host.cancelEndpointPickMode).toHaveBeenCalledTimes(1);
     expect(host.closeRoadmap).not.toHaveBeenCalled();
-    host.activeEndpointPick = null;
+    host.activeTool = "select";
 
     event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
@@ -196,13 +194,12 @@ describe("Escape cascade outside the modal", () => {
     expect(host.setSelectedShapeId).toHaveBeenCalledWith(null);
   });
 
-  it("0043-A8: cancels an active pointer drag with maximum precedence, above modals, text edit, pick modes, and deselection", () => {
+  it("0043-A8: cancels an active pointer drag with maximum precedence, above modals, text edit, creation tool, and deselection", () => {
     const cancelPointerDrag = vi.fn(() => true);
     const host = makeHost({
       newDiagramModalOpen: true,
       editingShapeId: 1,
       activeTool: "box",
-      activeEndpointPick: { end: "from", mode: "attach" },
       roadmapOpen: true,
       selectedShapeId: 7,
       cancelPointerDrag,
@@ -214,7 +211,6 @@ describe("Escape cascade outside the modal", () => {
     expect(host.handleCancelNewDiagram).not.toHaveBeenCalled();
     expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
     expect(host.onToolChange).not.toHaveBeenCalled();
-    expect(host.cancelEndpointPickMode).not.toHaveBeenCalled();
     expect(host.closeRoadmap).not.toHaveBeenCalled();
     expect(host.setSelectedShapeId).not.toHaveBeenCalled();
   });
@@ -271,6 +267,40 @@ describe("history and canvas shortcut guards", () => {
     const mobile = dispatchOn(document.body, { key: "Delete" }, mobileHost);
     expect(mobile.defaultPrevented).toBe(false);
     expect(mobileHost.handleDeleteShape).not.toHaveBeenCalled();
+  });
+
+  it("0045-A1 0045-A9: activates B/L/C tool shortcuts only when unlocked with an active session", () => {
+    for (const [key, tool] of [
+      ["b", "box"],
+      ["l", "line"],
+      ["c", "connector"],
+    ] as const) {
+      const host = makeHost();
+      const event = dispatchOn(document.body, { key }, host);
+      expect(host.onToolChange).toHaveBeenCalledWith(tool);
+      expect(event.defaultPrevented).toBe(true);
+
+      const lockedHost = makeHost({ runUserMutation: vi.fn(() => false), hasActiveSession: true });
+      const lockedEvent = dispatchOn(document.body, { key }, lockedHost);
+      expect(lockedHost.onToolChange).not.toHaveBeenCalled();
+      expect(lockedEvent.defaultPrevented).toBe(false);
+
+      const noSessionHost = makeHost({
+        runUserMutation: vi.fn(() => true),
+        hasActiveSession: false,
+      });
+      const noSessionEvent = dispatchOn(document.body, { key }, noSessionHost);
+      expect(noSessionHost.onToolChange).not.toHaveBeenCalled();
+      expect(noSessionEvent.defaultPrevented).toBe(false);
+
+      const bothBlockedHost = makeHost({
+        runUserMutation: vi.fn(() => false),
+        hasActiveSession: false,
+      });
+      const bothBlockedEvent = dispatchOn(document.body, { key }, bothBlockedHost);
+      expect(bothBlockedHost.onToolChange).not.toHaveBeenCalled();
+      expect(bothBlockedEvent.defaultPrevented).toBe(false);
+    }
   });
 
   it("ignores composing and already-prevented keydown events", () => {

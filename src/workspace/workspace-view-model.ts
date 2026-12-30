@@ -2,8 +2,6 @@ import type { DescriptionShape, DiagramSession } from "../session/diagram-sessio
 import type { RenderOutcome } from "../canvas/viewport-outcome.ts";
 import type { GenerationMode } from "../../shared/generate-contract.ts";
 import { canDuplicateShape } from "../editing/create-shape.ts";
-import { isAttachableTargetShape } from "../editing/connector-endpoint.ts";
-import type { ActiveEndpointPick } from "../editing/connector-endpoint.ts";
 import { rowRulerDigitsForWindow } from "../canvas/camera.ts";
 import type { ColumnRuler } from "../canvas/rulers.ts";
 import { buildColumnRuler, buildRowRulerForDigits } from "../canvas/rulers.ts";
@@ -66,29 +64,12 @@ export interface SelectionFlags {
   copyDisabled: boolean;
   deleteDisabled: boolean;
   selectedShape: DescriptionShape | null;
-  attachableTargetIds: number[];
   editTextDisabled: boolean;
   rotateLineDisabled: boolean;
   creationToolsDisabled: boolean;
   duplicateDisabled: boolean;
   strokeDisabled: boolean;
   effectiveGenerationMode: GenerationMode;
-}
-
-function attachableTargets(
-  activeSession: DiagramSession | null,
-  shapesById: ReadonlyMap<number, DescriptionShape>,
-): number[] {
-  if (activeSession === null) {
-    return [];
-  }
-  const attachableTargetIds: number[] = [];
-  for (const shape of shapesById.values()) {
-    if (isAttachableTargetShape(shape)) {
-      attachableTargetIds.push(shape.id);
-    }
-  }
-  return attachableTargetIds;
 }
 
 export function deriveSelectionFlags(args: SelectionFlagsInput): SelectionFlags {
@@ -102,7 +83,6 @@ export function deriveSelectionFlags(args: SelectionFlagsInput): SelectionFlags 
     activeSession !== null && selectedShapeId !== null
       ? (shapesById.get(selectedShapeId) ?? null)
       : null;
-  const attachableTargetIds = attachableTargets(activeSession, shapesById);
   const editTextDisabled = selectedShape?.kind !== "box";
   const rotateLineDisabled = selectedShape?.kind !== "line";
   const creationToolsDisabled = activeSession === null;
@@ -116,7 +96,6 @@ export function deriveSelectionFlags(args: SelectionFlagsInput): SelectionFlags 
     copyDisabled,
     deleteDisabled,
     selectedShape,
-    attachableTargetIds,
     editTextDisabled,
     rotateLineDisabled,
     creationToolsDisabled,
@@ -168,19 +147,4 @@ export function deriveOwnersSummary(
         originY: renderedWindow.y,
       }
     : null;
-}
-
-export interface PickModeBannerInput {
-  activeEndpointPick: ActiveEndpointPick | null;
-}
-
-export function derivePickModeBanner(input: PickModeBannerInput): string | null {
-  const { activeEndpointPick } = input;
-  if (activeEndpointPick !== null) {
-    const endLabel = activeEndpointPick.end === "from" ? "From" : "To";
-    return activeEndpointPick.mode === "attach"
-      ? `Click a box or line to attach ${endLabel} (Esc to cancel)`
-      : `Click a different box or line for ${endLabel} target (Esc to cancel)`;
-  }
-  return null;
 }

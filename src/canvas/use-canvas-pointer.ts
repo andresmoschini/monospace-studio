@@ -45,7 +45,6 @@ export interface CanvasPointerOptions {
   ) => boolean;
   showSessionActionError: (error: unknown) => void;
   mutationsLocked: boolean;
-  pickModeActive: boolean;
   activeTool?: CreationTool;
   onToolChange?: (tool: CreationTool) => void;
   ensureBoundsVisible?: (bounds: Bounds | null) => void;
@@ -80,7 +79,6 @@ interface PointerRuntime {
   settleRecordedStep: CanvasPointerOptions["settleRecordedStep"];
   showSessionActionError: (error: unknown) => void;
   mutationsLocked: boolean;
-  pickModeActive: boolean;
   activeTool: CreationTool;
   onToolChange: (tool: CreationTool) => void;
   ensureBoundsVisible: (bounds: Bounds | null) => void;
@@ -179,7 +177,6 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     settleRecordedStep: options.settleRecordedStep,
     showSessionActionError: options.showSessionActionError,
     mutationsLocked,
-    pickModeActive: options.pickModeActive,
     activeTool: options.activeTool ?? "select",
     onToolChange: options.onToolChange ?? (() => {}),
     ensureBoundsVisible: options.ensureBoundsVisible ?? (() => {}),
@@ -198,7 +195,6 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       settleRecordedStep: options.settleRecordedStep,
       showSessionActionError: options.showSessionActionError,
       mutationsLocked,
-      pickModeActive: options.pickModeActive,
       activeTool: options.activeTool ?? "select",
       onToolChange: options.onToolChange ?? (() => {}),
       ensureBoundsVisible: options.ensureBoundsVisible ?? (() => {}),
@@ -435,7 +431,6 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       button: event.button,
       spacePressed: runtime.camera.isSpacePressed,
       mutationsLocked: runtime.mutationsLocked,
-      pickModeActive: runtime.pickModeActive,
       activeTool: runtime.activeTool,
       selectedShapeId: runtime.selectedShapeId,
       selectedDescription:

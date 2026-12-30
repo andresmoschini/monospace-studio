@@ -156,7 +156,7 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(container.querySelector("form.prompt-bar")).not.toBeNull();
   });
 
-  it("0026-A2: confirming clears generation telemetry and the text editor/pick mode", async () => {
+  it("0026-A2: confirming clears generation telemetry and the text editor", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(

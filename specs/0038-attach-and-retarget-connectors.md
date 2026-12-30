@@ -1,7 +1,7 @@
 ---
 id: 0038
 title: Attach and retarget connector endpoints
-status: implemented
+status: superseded
 ---
 
 # 0038 — Attach and retarget connector endpoints

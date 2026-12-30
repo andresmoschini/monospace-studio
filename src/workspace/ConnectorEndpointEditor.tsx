@@ -7,13 +7,11 @@ import {
   endpointOffset,
   endpointOut,
   isSingleGrapheme,
-  type ActiveEndpointPick,
   type ConnectorAnchor,
   type ConnectorDelta,
   type ConnectorDirection,
   type ConnectorEnd,
   type ConnectorTerminal,
-  type EndpointPickMode,
 } from "../editing/connector-endpoint.ts";
 import {
   ANCHOR_OPTIONS,
@@ -23,14 +21,9 @@ import {
   tipValueForTerminal,
 } from "./connector-endpoint-options.ts";
 
-export type { ActiveEndpointPick, EndpointPickMode } from "../editing/connector-endpoint.ts";
-
 export interface ConnectorEndpointEditorProps {
   shape: DescriptionConnectorShape;
   disabled: boolean;
-  attachableTargetIds: readonly number[];
-  activePick: ActiveEndpointPick | null;
-  onToggleEndpointPick: (end: ConnectorEnd, mode: EndpointPickMode) => void;
   onAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   onMakeFreePoint: (end: ConnectorEnd) => void;
   onExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
@@ -80,9 +73,6 @@ interface GlyphEditingState {
 export function ConnectorEndpointEditor({
   shape,
   disabled,
-  attachableTargetIds,
-  activePick,
-  onToggleEndpointPick,
   onAnchorChange,
   onMakeFreePoint,
   onExitChange,
@@ -138,12 +128,6 @@ export function ConnectorEndpointEditor({
               : "";
         const glyphValid = isSingleGrapheme(glyphValue);
         const tipValue = editing !== null ? "glyph" : tipValueForTerminal(endpoint.terminal);
-        const attachActive = activePick?.end === end && activePick.mode === "attach";
-        const retargetActive = activePick?.end === end && activePick.mode === "retarget";
-        const canAttach = attachableTargetIds.length > 0;
-        const currentTarget = endpoint.at.kind === "reference" ? endpoint.at.shape : null;
-        const canChangeTarget =
-          currentTarget !== null && attachableTargetIds.some((id) => id !== currentTarget);
         const applyGlyphValue = (): void => {
           applyGlyph(end, glyphValue);
         };
@@ -251,16 +235,6 @@ export function ConnectorEndpointEditor({
                 >
                   Make free point
                 </button>
-                <button
-                  type="button"
-                  className={`connector-button${retargetActive ? " is-active" : ""}`}
-                  aria-pressed={retargetActive}
-                  disabled={disabled || !canChangeTarget}
-                  aria-label={`Change ${label} target`}
-                  onClick={() => onToggleEndpointPick(end, "retarget")}
-                >
-                  Change target
-                </button>
               </>
             ) : (
               <>
@@ -304,16 +278,6 @@ export function ConnectorEndpointEditor({
                     ))}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className={`connector-button${attachActive ? " is-active" : ""}`}
-                  aria-pressed={attachActive}
-                  disabled={disabled || !canAttach}
-                  aria-label={`Attach ${label} endpoint`}
-                  onClick={() => onToggleEndpointPick(end, "attach")}
-                >
-                  Attach
-                </button>
               </>
             )}
             <div className="connector-field">

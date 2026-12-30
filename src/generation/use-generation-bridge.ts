@@ -28,7 +28,6 @@ export interface ReplacementOptions {
 export interface GenerationEditingActions {
   setSelectedShapeId: (id: number | null) => void;
   resetTextEditor: () => void;
-  cancelEndpointPickMode: () => void;
   cancelPointerInteraction?: () => void;
 }
 
@@ -99,7 +98,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       mutationsLockedRef.current = locked;
       setMutationsLocked(locked);
       if (locked) {
-        editingActionsRef.current?.cancelEndpointPickMode();
         editingActionsRef.current?.cancelPointerInteraction?.();
       }
     },
@@ -121,7 +119,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
         const editing = editingActionsRef.current;
         editing?.setSelectedShapeId(null);
         editing?.resetTextEditor();
-        editing?.cancelEndpointPickMode();
         editing?.cancelPointerInteraction?.();
         clearStarterReplacePending();
         if (replacementOptions.clearHash) {
@@ -199,7 +196,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       const editing = editingActionsRef.current;
       editing?.setSelectedShapeId(null);
       editing?.resetTextEditor();
-      editing?.cancelEndpointPickMode();
       editing?.cancelPointerInteraction?.();
       if (starterReplacePendingRef.current) {
         starterReplacePendingRef.current = false;
@@ -238,7 +234,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
 
   async function handlePromptSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     const editing = editingActionsRef.current;
-    editing?.cancelEndpointPickMode();
     editing?.cancelPointerInteraction?.();
     const mode = effectiveGenerationMode;
     const profile = generationProfile;

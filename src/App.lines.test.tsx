@@ -530,7 +530,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     cleanup();
 
     // Creation tool guard: while a creation tool is active, R does not rotate the line
-    const pickModeFake = new FakeSession({
+    const creationToolFake = new FakeSession({
       description: {
         next_id: 4,
         shapes: [
@@ -546,18 +546,18 @@ describe("App line tool and rotation (spec 0045)", () => {
         ],
       },
       owners: ownersWith([[0, 0, 3]]),
-      renderText: (window) => `${"pick".padEnd(window.width, " ")}\n`,
+      renderText: (window) => `${"tool".padEnd(window.width, " ")}\n`,
       onPerform: (command) =>
         command.kind === "rotateLine"
           ? { kind: "applied", affected: command.id }
           : { kind: "noop" },
     });
-    render(<App openSession={() => pickModeFake} />);
+    render(<App openSession={() => creationToolFake} />);
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 3");
     fireEvent.click(namedButton("Box"));
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
-    expect(pickModeFake.commands).toEqual([]);
+    expect(creationToolFake.commands).toEqual([]);
   });
 
   it("0045-A11: Rotate line button and R obey the generation mutation lock, treat null as silent no-op, and alert on throw", async () => {

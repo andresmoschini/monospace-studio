@@ -101,8 +101,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     runUserMutation: bridge.runUserMutation,
     getSession: renderer.getSession,
     selectedShapeId: shapeEditing.selectedShapeId,
-    getOutcome: renderer.getOutcome,
-    findShape: shapeEditing.findShape,
     settleRecordedStep: shapeEditing.settleRecordedStep,
     showSessionActionError,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
@@ -120,7 +118,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep: shapeEditing.settleRecordedStep,
     showSessionActionError,
     mutationsLocked: bridge.mutationsLocked,
-    pickModeActive: connectorEditing.activeEndpointPick !== null,
     activeTool,
     onToolChange: selectTool,
     ensureBoundsVisible: renderer.ensureBoundsVisible,
@@ -160,7 +157,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     editingActionsRef.current = {
       setSelectedShapeId: shapeEditing.setSelectedShapeId,
       resetTextEditor: editText.resetTextEditor,
-      cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
       cancelPointerInteraction: pointer.cancelPointerInteraction,
     };
   });
@@ -171,10 +167,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       openTextEditorForBox: editText.openTextEditorForBox,
       clearTelemetryBadge: bridge.generation.clearTelemetryBadge,
       clearGenerationState: bridge.generation.clearGenerationState,
-      endpointPick: connectorEditing.endpointPick,
-      activeEndpointPick: connectorEditing.activeEndpointPick,
-      cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
-      handleEndpointPick: connectorEditing.handleEndpointPick,
     };
   });
 
@@ -196,8 +188,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         selectTool("select");
       }
     },
-    activeEndpointPick: connectorEditing.activeEndpointPick,
-    cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
     cancelPointerDrag: pointer.cancelPointerDrag,
     roadmapOpen: chrome.roadmapOpen,
     closeRoadmap: () => chrome.setRoadmapOpen(false),
