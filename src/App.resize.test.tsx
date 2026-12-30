@@ -493,7 +493,7 @@ describe("App resize controls (spec 0036)", () => {
     fireEvent.click(namedButton("Close roadmap"));
     vi.unstubAllGlobals();
 
-    // Add connector pick mode guard (requires two boxes)
+    // Creation tool guard: while a creation tool is active, Shift+Arrow does not resize
     cleanup();
     const twoBoxesFake = new FakeSession({
       description: {
@@ -522,7 +522,7 @@ describe("App resize controls (spec 0036)", () => {
     });
     render(<App openSession={() => twoBoxesFake} />);
     clickCell(0, 0);
-    fireEvent.click(namedButton("Add connector"));
+    fireEvent.click(namedButton("Box"));
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
     expect(twoBoxesFake.commands).toEqual([]);
 

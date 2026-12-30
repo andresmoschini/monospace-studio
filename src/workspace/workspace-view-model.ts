@@ -66,41 +66,29 @@ export interface SelectionFlags {
   copyDisabled: boolean;
   deleteDisabled: boolean;
   selectedShape: DescriptionShape | null;
-  boxCount: number;
   attachableTargetIds: number[];
   editTextDisabled: boolean;
   rotateLineDisabled: boolean;
-  addBoxDisabled: boolean;
-  addLineDisabled: boolean;
-  addConnectorDisabled: boolean;
+  creationToolsDisabled: boolean;
   duplicateDisabled: boolean;
   strokeDisabled: boolean;
   effectiveGenerationMode: GenerationMode;
 }
 
-interface ShapeSummary {
-  boxCount: number;
-  attachableTargetIds: number[];
-}
-
-function summarizeShapes(
+function attachableTargets(
   activeSession: DiagramSession | null,
   shapesById: ReadonlyMap<number, DescriptionShape>,
-): ShapeSummary {
+): number[] {
   if (activeSession === null) {
-    return { boxCount: 0, attachableTargetIds: [] };
+    return [];
   }
-  let boxCount = 0;
   const attachableTargetIds: number[] = [];
   for (const shape of shapesById.values()) {
-    if (shape.kind === "box") {
-      boxCount += 1;
-    }
     if (isAttachableTargetShape(shape)) {
       attachableTargetIds.push(shape.id);
     }
   }
-  return { boxCount, attachableTargetIds };
+  return attachableTargetIds;
 }
 
 export function deriveSelectionFlags(args: SelectionFlagsInput): SelectionFlags {
@@ -114,12 +102,10 @@ export function deriveSelectionFlags(args: SelectionFlagsInput): SelectionFlags 
     activeSession !== null && selectedShapeId !== null
       ? (shapesById.get(selectedShapeId) ?? null)
       : null;
-  const { boxCount, attachableTargetIds } = summarizeShapes(activeSession, shapesById);
+  const attachableTargetIds = attachableTargets(activeSession, shapesById);
   const editTextDisabled = selectedShape?.kind !== "box";
   const rotateLineDisabled = selectedShape?.kind !== "line";
-  const addBoxDisabled = activeSession === null;
-  const addLineDisabled = activeSession === null;
-  const addConnectorDisabled = activeSession === null || boxCount < 2;
+  const creationToolsDisabled = activeSession === null;
   const duplicateDisabled =
     activeSession === null || selectedShape === null || !canDuplicateShape(selectedShape);
   const strokeDisabled = activeSession === null || selectedShape === null || isGenerating;
@@ -130,13 +116,10 @@ export function deriveSelectionFlags(args: SelectionFlagsInput): SelectionFlags 
     copyDisabled,
     deleteDisabled,
     selectedShape,
-    boxCount,
     attachableTargetIds,
     editTextDisabled,
     rotateLineDisabled,
-    addBoxDisabled,
-    addLineDisabled,
-    addConnectorDisabled,
+    creationToolsDisabled,
     duplicateDisabled,
     strokeDisabled,
     effectiveGenerationMode,
@@ -188,18 +171,11 @@ export function deriveOwnersSummary(
 }
 
 export interface PickModeBannerInput {
-  addConnectorMode: boolean;
-  connectorSourceId: number | null;
   activeEndpointPick: ActiveEndpointPick | null;
 }
 
 export function derivePickModeBanner(input: PickModeBannerInput): string | null {
-  const { addConnectorMode, connectorSourceId, activeEndpointPick } = input;
-  if (addConnectorMode) {
-    return connectorSourceId === null
-      ? "Click source box (Esc to cancel)"
-      : "Click target box (Esc to cancel)";
-  }
+  const { activeEndpointPick } = input;
   if (activeEndpointPick !== null) {
     const endLabel = activeEndpointPick.end === "from" ? "From" : "To";
     return activeEndpointPick.mode === "attach"

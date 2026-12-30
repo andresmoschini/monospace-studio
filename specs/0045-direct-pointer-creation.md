@@ -1,7 +1,7 @@
 ---
 id: 0045
 title: Direct pointer creation tools (Select, Box, Line, Connector)
-status: draft
+status: implemented
 ---
 
 # 0045 — Direct pointer creation tools (Select, Box, Line, Connector)

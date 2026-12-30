@@ -5,7 +5,7 @@ import type { DiagramSession } from "../session/diagram-session.ts";
 import { useShapeEditing } from "./use-shape-editing.ts";
 import type { ShapeEditingOptions } from "./use-shape-editing.ts";
 
-function setup(session: DiagramSession) {
+function setup(session: DiagramSession, overrides: Partial<ShapeEditingOptions> = {}) {
   const showSessionActionError = vi.fn();
   const snapBack = vi.fn();
   const options: ShapeEditingOptions = {
@@ -18,7 +18,9 @@ function setup(session: DiagramSession) {
     snapBack,
     showSessionActionError,
     clearStarterReplacePending: vi.fn(),
+    cancelCreationTool: vi.fn(),
     getBridge: () => null,
+    ...overrides,
   };
   const { result } = renderHook(() => useShapeEditing(options));
   act(() => {
@@ -76,5 +78,24 @@ describe("useShapeEditing stroke handling (spec 0041)", () => {
     expect(showSessionActionError).toHaveBeenCalledTimes(1);
     expect(showSessionActionError).toHaveBeenCalledWith(error);
     expect(snapBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("0045-A8 0045-A9: handleCreateCenteredShape returns false without mutating when mutations are locked", () => {
+    const performSpy = vi.fn();
+    const session = new FakeSession({
+      onPerform: () => {
+        performSpy();
+        return { kind: "applied", affected: 1 };
+      },
+    });
+    const { result } = setup(session, { runUserMutation: vi.fn(() => false) });
+
+    let created = true;
+    act(() => {
+      created = result.current.handleCreateCenteredShape("box");
+    });
+
+    expect(created).toBe(false);
+    expect(performSpy).not.toHaveBeenCalled();
   });
 });

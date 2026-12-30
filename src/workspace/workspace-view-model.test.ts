@@ -120,13 +120,10 @@ describe("deriveSelectionFlags", () => {
     expect(flags.copyDisabled).toBe(false);
     expect(flags.deleteDisabled).toBe(false);
     expect(flags.selectedShape).toBe(BOX_1);
-    expect(flags.boxCount).toBe(2);
     expect(flags.attachableTargetIds).toEqual([1, 2, 3]);
     expect(flags.editTextDisabled).toBe(false);
     expect(flags.rotateLineDisabled).toBe(true);
-    expect(flags.addBoxDisabled).toBe(false);
-    expect(flags.addLineDisabled).toBe(false);
-    expect(flags.addConnectorDisabled).toBe(false);
+    expect(flags.creationToolsDisabled).toBe(false);
     expect(flags.duplicateDisabled).toBe(false);
     expect(flags.strokeDisabled).toBe(false);
     expect(flags.effectiveGenerationMode).toBe("modify");
@@ -185,13 +182,10 @@ describe("deriveSelectionFlags", () => {
     expect(flags.copyDisabled).toBe(true);
     expect(flags.deleteDisabled).toBe(true);
     expect(flags.selectedShape).toBeNull();
-    expect(flags.boxCount).toBe(0);
     expect(flags.attachableTargetIds).toEqual([]);
     expect(flags.editTextDisabled).toBe(true);
     expect(flags.rotateLineDisabled).toBe(true);
-    expect(flags.addBoxDisabled).toBe(true);
-    expect(flags.addLineDisabled).toBe(true);
-    expect(flags.addConnectorDisabled).toBe(true);
+    expect(flags.creationToolsDisabled).toBe(true);
     expect(flags.duplicateDisabled).toBe(true);
     expect(flags.strokeDisabled).toBe(true);
     expect(flags.effectiveGenerationMode).toBe("replace");
@@ -259,28 +253,9 @@ describe("derivePickModeBanner", () => {
   it("returns null when no pick mode is active", () => {
     expect(
       derivePickModeBanner({
-        addConnectorMode: false,
-        connectorSourceId: null,
         activeEndpointPick: null,
       }),
     ).toBeNull();
-  });
-
-  it("describes both add-connector steps", () => {
-    expect(
-      derivePickModeBanner({
-        addConnectorMode: true,
-        connectorSourceId: null,
-        activeEndpointPick: null,
-      }),
-    ).toBe("Click source box (Esc to cancel)");
-    expect(
-      derivePickModeBanner({
-        addConnectorMode: true,
-        connectorSourceId: 1,
-        activeEndpointPick: null,
-      }),
-    ).toBe("Click target box (Esc to cancel)");
   });
 
   it("describes attach and retarget endpoint picks for both ends", () => {
@@ -299,8 +274,6 @@ describe("derivePickModeBanner", () => {
     for (const [activeEndpointPick, expected] of picks) {
       expect(
         derivePickModeBanner({
-          addConnectorMode: false,
-          connectorSourceId: null,
           activeEndpointPick,
         }),
       ).toBe(expected);

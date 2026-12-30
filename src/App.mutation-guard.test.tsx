@@ -135,8 +135,9 @@ const LOCKED_BUTTON_NAMES = [
   "Move right",
   "Delete",
   "Edit text",
-  "Add box",
-  "Add connector",
+  "Box",
+  "Line",
+  "Connector",
   "Duplicate",
 ];
 
@@ -196,7 +197,9 @@ describe("App generation mutation guard (spec 0029)", () => {
     expectMutatingControlsDisabled(false);
     expect(button("New diagram").disabled).toBe(false);
     expect(button("Delete").disabled).toBe(false);
-    expect(button("Add box").disabled).toBe(false);
+    expect(button("Box").disabled).toBe(false);
+    expect(button("Line").disabled).toBe(false);
+    expect(button("Connector").disabled).toBe(false);
   });
 
   it("0029-A1: stays locked through the repair round and re-enables after success", async () => {
@@ -239,11 +242,12 @@ describe("App generation mutation guard (spec 0029)", () => {
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(button("New diagram").disabled).toBe(false);
     expect(button("Clear").disabled).toBe(false);
-    expect(button("Add box").disabled).toBe(false);
+    expect(button("Box").disabled).toBe(false);
     // Adoption clears selection and leaves one box, so selection-dependent controls stay disabled.
     expect(button("Delete").disabled).toBe(true);
     expect(button("Move up").disabled).toBe(true);
-    expect(button("Add connector").disabled).toBe(true);
+    expect(button("Duplicate").disabled).toBe(true);
+    expect(button("Rotate line").disabled).toBe(true);
   });
 
   it("0029-A2: the lock engages synchronously for same-tick mutations and releases on provider error", async () => {
@@ -306,7 +310,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(button("New diagram").disabled).toBe(false);
-    expect(button("Add box").disabled).toBe(false);
+    expect(button("Box").disabled).toBe(false);
   });
 
   it("0029-A3 0042-A8: non-mutating actions including pan, zoom, Center view, Grid & Rulers, and selection stay usable during flight", async () => {
@@ -541,12 +545,13 @@ describe("App generation mutation guard (spec 0029)", () => {
     // Controls re-enable per the settled state: selection was cleared and the adoption is undoable.
     expect(button("New diagram").disabled).toBe(false);
     expect(button("Clear").disabled).toBe(false);
-    expect(button("Add box").disabled).toBe(false);
+    expect(button("Box").disabled).toBe(false);
     expect(button("Undo").disabled).toBe(false);
     expect(button("Redo").disabled).toBe(true);
     expect(button("Delete").disabled).toBe(true);
     expect(button("Edit text").disabled).toBe(true);
     expect((screen.getByLabelText("Stroke") as unknown as HTMLSelectElement).disabled).toBe(true);
-    expect(button("Add connector").disabled).toBe(true);
+    expect(button("Duplicate").disabled).toBe(true);
+    expect(button("Rotate line").disabled).toBe(true);
   });
 });

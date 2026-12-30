@@ -1,14 +1,11 @@
 import { useCallback, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
 import type {
   DescriptionShape,
   DiagramSession,
   RenderedPicture,
-  ShapeInput,
   WindowRect,
 } from "../session/diagram-session.ts";
 import { shapeIdAtCell } from "../canvas/selection.ts";
-import { buildAttachedConnector } from "./create-shape.ts";
 import { runConnectorAnchorChange, runConnectorCommand } from "./connector-commands.ts";
 import type { ConnectorCommandRuntime } from "./connector-commands.ts";
 import {
@@ -43,7 +40,6 @@ export interface ConnectorEditingOptions {
   selectedShapeId: number | null;
   getOutcome: () => ConnectorOutcome;
   findShape: (session: DiagramSession, id: number) => DescriptionShape | null;
-  performAddShape: (session: DiagramSession, shape: ShapeInput) => boolean;
   settleRecordedStep: (
     session: DiagramSession,
     touched: number | "whole",
@@ -54,12 +50,8 @@ export interface ConnectorEditingOptions {
 }
 
 export interface ConnectorEditingState {
-  addConnectorMode: boolean;
-  connectorSourceId: number | null;
   endpointPick: EndpointPickTarget | null;
-  setConnectorSourceId: Dispatch<SetStateAction<number | null>>;
   activeEndpointPick: ActiveEndpointPick | null;
-  cancelConnectorPickMode: () => void;
   cancelEndpointPickMode: () => void;
   handleConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
   handleConnectorMakeFreePoint: (end: ConnectorEnd) => void;
@@ -70,13 +62,11 @@ export interface ConnectorEditingState {
   handleConnectorSwapEnds: () => void;
   handleToggleEndpointPick: (end: ConnectorEnd, mode: EndpointPickMode) => void;
   handleEndpointPick: (cell: { row: number; column: number }) => void;
-  handleToggleAddConnector: () => void;
-  handleConnectorPick: (cell: { row: number; column: number }) => void;
 }
 
-// Connector endpoint edits and both connector pick modes (add-connector and endpoint
-// attach/retarget): state, mutual exclusion, and the payload passed into the connector command
-// runtime. `activeEndpointPick` is derived only while the picked connector stays selected.
+// Connector endpoint edits and the endpoint attach/retarget pick mode: state and the payload
+// passed into the connector command runtime. `activeEndpointPick` is derived only while the
+// picked connector stays selected.
 export function useConnectorEditing(options: ConnectorEditingOptions): ConnectorEditingState {
   const {
     runUserMutation,
@@ -84,23 +74,15 @@ export function useConnectorEditing(options: ConnectorEditingOptions): Connector
     selectedShapeId,
     getOutcome,
     findShape,
-    performAddShape,
     settleRecordedStep,
     showSessionActionError,
     snapBack,
   } = options;
-  const [addConnectorMode, setAddConnectorMode] = useState<boolean>(false);
   const [endpointPick, setEndpointPick] = useState<EndpointPickTarget | null>(null);
   const activeEndpointPick: ActiveEndpointPick | null =
     endpointPick !== null && endpointPick.connectorId === selectedShapeId
       ? { end: endpointPick.end, mode: endpointPick.mode }
       : null;
-  const [connectorSourceId, setConnectorSourceId] = useState<number | null>(null);
-
-  const cancelConnectorPickMode = useCallback((): void => {
-    setAddConnectorMode(false);
-    setConnectorSourceId(null);
-  }, []);
 
   const cancelEndpointPickMode = useCallback((): void => {
     setEndpointPick(null);
@@ -211,7 +193,6 @@ export function useConnectorEditing(options: ConnectorEditingOptions): Connector
     if (!canStartEndpointPick(shape, end, mode, shapes)) {
       return;
     }
-    cancelConnectorPickMode();
     setEndpointPick({ connectorId: selectedShapeId, end, mode });
   }
 
@@ -277,74 +258,9 @@ export function useConnectorEditing(options: ConnectorEditingOptions): Connector
     }
   }
 
-  function handleToggleAddConnector(): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    if (addConnectorMode) {
-      cancelConnectorPickMode();
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    let boxes: number;
-    try {
-      boxes = session.describe().shapes.filter((shape) => shape.kind === "box").length;
-    } catch (error) {
-      showSessionActionError(error);
-      return;
-    }
-    if (boxes < 2) {
-      return;
-    }
-    cancelEndpointPickMode();
-    setAddConnectorMode(true);
-    setConnectorSourceId(null);
-  }
-
-  function handleConnectorPick(cell: { row: number; column: number }): void {
-    if (!runUserMutation()) {
-      return;
-    }
-    const session = getSession();
-    if (session === null) {
-      return;
-    }
-    const current = getOutcome();
-    const shapeId = shapeIdAtCell(current.owners, current.window, cell);
-    if (shapeId === null) {
-      return;
-    }
-    const shape = findShape(session, shapeId);
-    if (shape === null || shape.kind !== "box") {
-      return;
-    }
-    if (connectorSourceId === null) {
-      setConnectorSourceId(shapeId);
-      return;
-    }
-    if (shapeId === connectorSourceId) {
-      return;
-    }
-    const source = findShape(session, connectorSourceId);
-    if (source === null || source.kind !== "box") {
-      setConnectorSourceId(null);
-      return;
-    }
-    if (performAddShape(session, buildAttachedConnector(source, shape))) {
-      cancelConnectorPickMode();
-    }
-  }
-
   return {
-    addConnectorMode,
-    connectorSourceId,
     endpointPick,
-    setConnectorSourceId,
     activeEndpointPick,
-    cancelConnectorPickMode,
     cancelEndpointPickMode,
     handleConnectorAnchorChange,
     handleConnectorMakeFreePoint,
@@ -355,7 +271,5 @@ export function useConnectorEditing(options: ConnectorEditingOptions): Connector
     handleConnectorSwapEnds,
     handleToggleEndpointPick,
     handleEndpointPick,
-    handleToggleAddConnector,
-    handleConnectorPick,
   };
 }

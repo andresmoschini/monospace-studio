@@ -223,14 +223,6 @@ const BOX_TWO = {
   size: { width: 4, height: 3 },
   stroke: "light" as const,
 };
-const BOX_THREE = {
-  kind: "box" as const,
-  id: 3,
-  at: { x: 20, y: 0 },
-  size: { width: 4, height: 3 },
-  stroke: "light" as const,
-};
-const THREE_BOXES: Description = { next_id: 4, shapes: [BOX_ONE, BOX_TWO, BOX_THREE] };
 const LINE_TWO = {
   kind: "line" as const,
   id: 2,
@@ -263,81 +255,6 @@ const BOX_LINE_CONNECTOR: Description = {
 };
 
 describe("settleRecordedStep pick-mode reconciliation characterization", () => {
-  it("cancels add connector mode when the recorded step leaves fewer than two boxes", () => {
-    let current: Description = { next_id: 3, shapes: [BOX_ONE, BOX_TWO] };
-    const session = new FakeSession({
-      description: current,
-      owners: ownersByCell({ "0,0": 1, "0,10": 2 }),
-      onDescribe: () => current,
-      onPerform: (command) => {
-        if (command.kind === "remove" && command.id === 1) {
-          current = { next_id: 3, shapes: [BOX_TWO] };
-          return { kind: "applied", affected: 1 };
-        }
-        return { kind: "noop" };
-      },
-    });
-    render(<App openSession={() => session} />);
-
-    clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
-    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(session.commands).toEqual([{ kind: "remove", id: 1 }]);
-    expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("clears the connector source without leaving add connector mode when the source box is removed", () => {
-    let current: Description = THREE_BOXES;
-    const session = new FakeSession({
-      description: current,
-      owners: ownersByCell({ "0,0": 1, "0,10": 2, "0,20": 3 }),
-      onDescribe: () => current,
-      onPerform: (command) => {
-        if (command.kind === "remove" && command.id === 1) {
-          current = { next_id: 4, shapes: [BOX_TWO, BOX_THREE] };
-          return { kind: "applied", affected: 1 };
-        }
-        return { kind: "noop" };
-      },
-    });
-    render(<App openSession={() => session} />);
-
-    clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
-    clickCell(0, 0);
-    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
-  });
-
-  it("keeps the connector source when a recorded step removes a different box", () => {
-    let current: Description = THREE_BOXES;
-    const session = new FakeSession({
-      description: current,
-      owners: ownersByCell({ "0,0": 1, "0,10": 2, "0,20": 3 }),
-      onDescribe: () => current,
-      onPerform: (command) => {
-        if (command.kind === "remove" && command.id === 2) {
-          current = { next_id: 4, shapes: [BOX_ONE, BOX_THREE] };
-          return { kind: "applied", affected: 2 };
-        }
-        return { kind: "noop" };
-      },
-    });
-    render(<App openSession={() => session} />);
-
-    clickCell(0, 10);
-    fireEvent.click(screen.getByRole("button", { name: "Add connector" }));
-    clickCell(0, 0);
-    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(screen.getByRole("status").textContent).toBe("Click target box (Esc to cancel)");
-  });
-
   it("cancels an endpoint pick whose connector is no longer present after a recorded step", () => {
     let current: Description = BOX_LINE_CONNECTOR;
     const session = new FakeSession({

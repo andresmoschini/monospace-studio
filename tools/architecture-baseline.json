@@ -6,7 +6,7 @@
   },
   "complexity": {
     "src/workspace/ConnectorEndpointEditor.tsx::ConnectorEndpointEditor<anonymous#0>": 22,
-    "src/workspace/Toolbar.tsx::Toolbar": 30
+    "src/workspace/Toolbar.tsx::Toolbar": 25
   },
   "fanOut": {},
   "hooks": {},

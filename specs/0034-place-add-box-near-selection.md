@@ -1,7 +1,7 @@
 ---
 id: 0034
 title: Place Add box near the selected box
-status: implemented
+status: superseded
 ---
 
 # 0034 — Place Add box near the selected box

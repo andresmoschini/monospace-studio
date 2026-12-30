@@ -4,7 +4,9 @@ import { canResizeShape, lineResizeDelta } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
+import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { CanvasZoomControls } from "./CanvasZoomControls.tsx";
+import { ToolPalette } from "./ToolPalette.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
@@ -56,11 +58,9 @@ export interface ToolbarProps {
   onConnectorSwapEnds: () => void;
   deleteDisabled: boolean;
   editTextDisabled: boolean;
+  activeTool: CreationTool;
+  creationToolsDisabled: boolean;
   rotateLineDisabled: boolean;
-  addBoxDisabled: boolean;
-  addLineDisabled: boolean;
-  addConnectorDisabled: boolean;
-  addConnectorActive: boolean;
   duplicateDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -69,10 +69,8 @@ export interface ToolbarProps {
   onResize: (by: ResizeDelta) => void;
   onDelete: () => void;
   onEditText: () => void;
-  onAddBox: () => void;
-  onAddLine: () => void;
+  onSelectTool: (tool: CreationTool) => void;
   onRotateLine: () => void;
-  onAddConnector: () => void;
   onDuplicate: () => void;
   onZOrder: (action: ZOrderAction) => void;
   onUndo: () => void;
@@ -116,11 +114,9 @@ export function Toolbar({
   onConnectorSwapEnds,
   deleteDisabled,
   editTextDisabled,
+  activeTool,
+  creationToolsDisabled,
   rotateLineDisabled,
-  addBoxDisabled,
-  addLineDisabled,
-  addConnectorDisabled,
-  addConnectorActive,
   duplicateDisabled,
   canUndo,
   canRedo,
@@ -129,10 +125,8 @@ export function Toolbar({
   onResize,
   onDelete,
   onEditText,
-  onAddBox,
-  onAddLine,
+  onSelectTool,
   onRotateLine,
-  onAddConnector,
   onDuplicate,
   onZOrder,
   onUndo,
@@ -483,59 +477,15 @@ export function Toolbar({
             {shortcuts.editText}
           </kbd>
         </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={addBoxDisabled || mutationsLocked}
-          onClick={onAddBox}
-          title="Add a box centered in the visible canvas"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ＋
-          </span>
-          <span className="tool-label">Add box</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={addLineDisabled || mutationsLocked}
-          onClick={onAddLine}
-          title="Add a vertical line centered in the visible canvas"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            │
-          </span>
-          <span className="tool-label">Add line</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={rotateLineDisabled || mutationsLocked}
-          onClick={onRotateLine}
-          aria-keyshortcuts="r"
-          title="Rotate the selected line between vertical and horizontal (R)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ↻
-          </span>
-          <span className="tool-label">Rotate line</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.rotateLine}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className={`tool-btn ${addConnectorActive ? "is-active" : ""}`}
-          aria-pressed={addConnectorActive}
-          disabled={addConnectorDisabled || mutationsLocked}
-          onClick={onAddConnector}
-          title="Connect two boxes: click the source box, then the target box"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            ⇢
-          </span>
-          <span className="tool-label">Add connector</span>
-        </button>
+        <ToolPalette
+          activeTool={activeTool}
+          creationToolsDisabled={creationToolsDisabled}
+          rotateLineDisabled={rotateLineDisabled}
+          rotateShortcut={shortcuts.rotateLine}
+          mutationsLocked={mutationsLocked}
+          onSelectTool={onSelectTool}
+          onRotateLine={onRotateLine}
+        />
         <button
           type="button"
           className="tool-btn"

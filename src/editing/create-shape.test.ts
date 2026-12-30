@@ -7,8 +7,6 @@ import type {
 } from "../session/diagram-session.ts";
 import {
   LINE_LEN,
-  buildAnchoredBox,
-  buildAttachedConnector,
   buildCenteredBox,
   buildCenteredLine,
   buildDuplicateShape,
@@ -86,8 +84,8 @@ const HALF_ATTACHED_TO_REF: DescriptionConnectorShape = {
   stroke: "light",
 };
 
-describe("manual shape creation helpers (spec 0025)", () => {
-  it("0025-A1: buildCenteredBox places an 11x3 light box labeled Box deterministically at the window center, clamped", () => {
+describe("manual shape creation helpers (spec 0045)", () => {
+  it("0045-A8: buildCenteredBox places an 11x3 light box labeled Box deterministically at the window center, clamped", () => {
     const window = { x: 0, y: 0, width: 100, height: 50 };
     const first = buildCenteredBox(window);
     expect(first).toEqual({
@@ -109,7 +107,7 @@ describe("manual shape creation helpers (spec 0025)", () => {
     });
   });
 
-  it("0037-A1: buildCenteredLine places a vertical light line of length 5 centered in the viewport, supporting negative origins and 16-bit bounds", () => {
+  it("0045-A8: buildCenteredLine places a vertical light line of length 5 centered in the viewport, supporting negative origins and 16-bit bounds", () => {
     const window = { x: 0, y: 0, width: 100, height: 50 };
     const first = buildCenteredLine(window);
     expect(first).toEqual({
@@ -156,100 +154,7 @@ describe("manual shape creation helpers (spec 0025)", () => {
     }
   });
 
-  it("0034-A1: buildAnchoredBox places an 11x3 light box one empty row below the selected box, clamped and flipped above at the lower bound", () => {
-    expect(buildAnchoredBox(box(1, 4, 6, 11, 3))).toEqual({
-      kind: "box",
-      at: { x: 4, y: 10 },
-      size: { width: 11, height: 3 },
-      stroke: "light",
-      text: "Box",
-    });
-    expect(buildAnchoredBox(box(1, -3, -10, 5, 4))).toMatchObject({
-      at: { x: -3, y: -5 },
-    });
-    expect(buildAnchoredBox(box(1, 32_760, 6))).toMatchObject({
-      at: { x: 32_756, y: 10 },
-    });
-    expect(buildAnchoredBox(box(1, 5, 32_765))).toMatchObject({
-      at: { x: 5, y: 32_761 },
-    });
-    // When a box spans so tall that neither below nor above fits in signed 16-bit bounds, clamp to the upper coordinate bound.
-    expect(buildAnchoredBox(box(1, 5, -32_768, 11, 65_535))).toMatchObject({
-      at: { x: 5, y: 32_764 },
-    });
-  });
-
-  it("0025-A2: buildAttachedConnector picks opposite anchors from center deltas and is accepted by MonospaceSession", () => {
-    expect(buildAttachedConnector(box(1, 0, 0), box(2, 30, 0))).toEqual({
-      kind: "connector",
-      from: {
-        at: { kind: "reference", shape: 1, anchor: "right" },
-        terminal: { kind: "arm" },
-      },
-      to: {
-        at: { kind: "reference", shape: 2, anchor: "left" },
-        terminal: { kind: "symbol", style: "solid" },
-      },
-      stroke: "light",
-    });
-    expect(buildAttachedConnector(box(1, 30, 0), box(2, 0, 0))).toMatchObject({
-      from: { at: { anchor: "left" } },
-      to: { at: { anchor: "right" } },
-    });
-    expect(buildAttachedConnector(box(1, 0, 0), box(2, 0, 12))).toMatchObject({
-      from: { at: { anchor: "bottom" } },
-      to: { at: { anchor: "top" } },
-    });
-    expect(buildAttachedConnector(box(1, 0, 12), box(2, 0, 0))).toMatchObject({
-      from: { at: { anchor: "top" } },
-      to: { at: { anchor: "bottom" } },
-    });
-    expect(buildAttachedConnector(box(1, 0, 0), box(2, 10, 10))).toMatchObject({
-      from: { at: { anchor: "right" } },
-      to: { at: { anchor: "left" } },
-    });
-    // Mixed even/odd dimensions use exact half-cell centers without floor tie-break bias.
-    expect(buildAttachedConnector(box(1, 0, 0, 10, 3), box(2, 9, 10, 11, 3))).toMatchObject({
-      from: { at: { anchor: "bottom" } },
-      to: { at: { anchor: "top" } },
-    });
-    expect(buildAttachedConnector(box(1, 10, 0, 10, 3), box(2, 0, 10, 11, 3))).toMatchObject({
-      from: { at: { anchor: "bottom" } },
-      to: { at: { anchor: "top" } },
-    });
-    expect(buildAttachedConnector(box(1, 10, 0, 10, 3), box(2, 20, 10, 11, 3))).toMatchObject({
-      from: { at: { anchor: "right" } },
-      to: { at: { anchor: "left" } },
-    });
-    expect(buildAttachedConnector(box(1, 0, 10, 3, 4), box(2, 9, 0, 3, 5))).toMatchObject({
-      from: { at: { anchor: "top" } },
-      to: { at: { anchor: "bottom" } },
-    });
-
-    const session = MonospaceSession.open(
-      JSON.stringify({
-        next_id: 3,
-        shapes: [box(1, 0, 0, 11, 3), box(2, 20, 0, 11, 3)],
-      }),
-    );
-    try {
-      const [first, second] = session.describe().shapes as [
-        DescriptionBoxShape,
-        DescriptionBoxShape,
-      ];
-      const result = session.perform({
-        kind: "add",
-        shape: buildAttachedConnector(first, second),
-      });
-      expect(result).toEqual({ kind: "applied", affected: 3 });
-      const rendered = session.render({ x: 0, y: 0, width: 35, height: 5 });
-      expect(rendered.text).toContain("▶");
-    } finally {
-      session.free();
-    }
-  });
-
-  it("0025-A4: canDuplicateShape accepts boxes, lines and point connectors only", () => {
+  it("0045-A11: canDuplicateShape accepts boxes, lines and point connectors only", () => {
     const line: DescriptionShape = {
       kind: "line",
       id: 5,
@@ -267,7 +172,7 @@ describe("manual shape creation helpers (spec 0025)", () => {
     expect(canDuplicateShape(HALF_ATTACHED_TO_REF)).toBe(false);
   });
 
-  it("0025-A4: buildDuplicateShape strips id, shifts (+2, +1), clamps to 16-bit bounds, deep-copies nested fields, and refuses attached connectors", () => {
+  it("0045-A11: buildDuplicateShape strips id, shifts (+2, +1), clamps to 16-bit bounds, deep-copies nested fields, and refuses attached connectors", () => {
     const filledBox: DescriptionBoxShape = {
       kind: "box",
       id: 9,

@@ -1,4 +1,5 @@
 import type { DescriptionShape, DiagramSession } from "../session/diagram-session.ts";
+import type { CreationTool } from "../canvas/pointer-creation.ts";
 import type { ActiveEndpointPick } from "../editing/connector-endpoint.ts";
 import { resizeDeltaForKey } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
@@ -14,8 +15,10 @@ export interface ShortcutHost {
   handleCancelNewDiagram: () => void;
   editingShapeId: number | null;
   handleCancelTextEdit: () => void;
-  addConnectorMode: boolean;
-  cancelConnectorPickMode: () => void;
+  activeTool: CreationTool;
+  onToolChange: (tool: CreationTool) => void;
+  hasActiveSession: boolean;
+  handleCreateCenteredShape: (tool: "box" | "line") => void;
   activeEndpointPick: ActiveEndpointPick | null;
   cancelEndpointPickMode: () => void;
   cancelPointerDrag?: () => boolean;
@@ -44,6 +47,7 @@ interface ShortcutContext {
   key: string;
   plainModifier: boolean;
   pickModeActive: boolean;
+  creationToolActive: boolean;
   roadmapBlocksCanvas: boolean;
 }
 
@@ -108,9 +112,9 @@ function handleEscape(event: KeyboardEvent, host: ShortcutHost): void {
     host.handleCancelTextEdit();
     return;
   }
-  if (host.addConnectorMode) {
+  if (host.activeTool !== "select") {
     event.preventDefault();
-    host.cancelConnectorPickMode();
+    host.onToolChange("select");
     return;
   }
   if (host.activeEndpointPick !== null) {
@@ -144,7 +148,8 @@ function handleArrowKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutC
     ctx.plainModifier ||
     host.selectedShapeId === null ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive
+    ctx.pickModeActive ||
+    ctx.creationToolActive
   ) {
     return;
   }
@@ -170,7 +175,8 @@ function handleDeleteKey(event: KeyboardEvent, host: ShortcutHost, ctx: Shortcut
     ctx.plainModifier ||
     host.selectedShapeId === null ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive
+    ctx.pickModeActive ||
+    ctx.creationToolActive
   ) {
     return;
   }
@@ -179,6 +185,25 @@ function handleDeleteKey(event: KeyboardEvent, host: ShortcutHost, ctx: Shortcut
 }
 
 function handleEnterKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
+  if (host.activeTool === "box" || host.activeTool === "line") {
+    if (
+      !ctx.canMutate ||
+      ctx.plainModifier ||
+      event.shiftKey ||
+      !host.hasActiveSession ||
+      ctx.roadmapBlocksCanvas ||
+      ctx.pickModeActive ||
+      isInteractiveControlTarget(event.target)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    host.handleCreateCenteredShape(host.activeTool);
+    return;
+  }
+  if (host.activeTool !== "select") {
+    return;
+  }
   if (
     !ctx.canMutate ||
     ctx.plainModifier ||
@@ -194,6 +219,26 @@ function handleEnterKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutC
   host.handleEditText();
 }
 
+function handleToolKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
+  if (event.repeat || ctx.plainModifier || event.shiftKey || ctx.roadmapBlocksCanvas) {
+    return;
+  }
+  const key = ctx.key.toLowerCase();
+  if (key === "v") {
+    event.preventDefault();
+    host.onToolChange("select");
+    return;
+  }
+  if (key !== "b" && key !== "l" && key !== "c") {
+    return;
+  }
+  if (!ctx.canMutate || !host.hasActiveSession || ctx.pickModeActive) {
+    return;
+  }
+  event.preventDefault();
+  host.onToolChange(key === "b" ? "box" : key === "l" ? "line" : "connector");
+}
+
 function handleRotateKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
   if (
     event.repeat ||
@@ -202,7 +247,8 @@ function handleRotateKey(event: KeyboardEvent, host: ShortcutHost, ctx: Shortcut
     event.shiftKey ||
     host.rotateLineDisabled ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive
+    ctx.pickModeActive ||
+    ctx.creationToolActive
   ) {
     return;
   }
@@ -222,7 +268,8 @@ function handleZOrderKey(
     event.shiftKey ||
     host.selectedShapeId === null ||
     ctx.roadmapBlocksCanvas ||
-    ctx.pickModeActive
+    ctx.pickModeActive ||
+    ctx.creationToolActive
   ) {
     return;
   }
@@ -258,7 +305,8 @@ function handleCanvasKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
     canMutate,
     key,
     plainModifier: event.ctrlKey || event.metaKey || event.altKey,
-    pickModeActive: host.addConnectorMode || host.activeEndpointPick !== null,
+    pickModeActive: host.activeEndpointPick !== null,
+    creationToolActive: host.activeTool !== "select",
     roadmapBlocksCanvas:
       (host.roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer"),
   };
@@ -278,6 +326,7 @@ function handleCanvasKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
     handleRotateKey(event, host, ctx);
     return;
   }
+  handleToolKey(event, host, ctx);
   const zOrderAction = zOrderActionForKey(key);
   if (zOrderAction !== null) {
     handleZOrderKey(event, host, ctx, zOrderAction);

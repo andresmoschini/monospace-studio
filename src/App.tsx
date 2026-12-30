@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import type { OpenSession } from "./session/diagram-session.ts";
+import type { CreationTool } from "./canvas/pointer-creation.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { useConnectorEditing } from "./editing/use-connector-editing.ts";
 import { useShapeEditing } from "./editing/use-shape-editing.ts";
@@ -32,9 +33,11 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   // the first paint already shows the recovered diagram, never an empty frame.
   const [startupDraft] = useState<string | null>(resolveStartupDraft);
 
+  const [activeTool, setActiveTool] = useState<CreationTool>("select");
   const shapeBridgeRef = useRef<ShapeEditingBridge | null>(null);
   const editingActionsRef = useRef<GenerationEditingActions | null>(null);
   const viewportBridgeRef = useRef<ViewportBridge | null>(null);
+  const cancelPointerRef = useRef<() => boolean>(() => false);
   const chrome = useWorkspaceChrome();
   const renderer = useViewportRenderer({
     openSession,
@@ -63,6 +66,13 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     editingActionsRef,
   });
 
+  function selectTool(tool: CreationTool): void {
+    if (tool !== "select" && (bridge.mutationsLocked || activeSession === null)) {
+      return;
+    }
+    setActiveTool(tool);
+  }
+
   const shapeEditing = useShapeEditing({
     runUserMutation: bridge.runUserMutation,
     getSession: renderer.getSession,
@@ -73,6 +83,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
     showSessionActionError,
     clearStarterReplacePending: bridge.clearStarterReplacePending,
+    cancelCreationTool: () => {
+      cancelPointerRef.current();
+    },
     getBridge: () => shapeBridgeRef.current,
   });
 
@@ -90,7 +103,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     selectedShapeId: shapeEditing.selectedShapeId,
     getOutcome: renderer.getOutcome,
     findShape: shapeEditing.findShape,
-    performAddShape: shapeEditing.performAddShape,
     settleRecordedStep: shapeEditing.settleRecordedStep,
     showSessionActionError,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
@@ -108,8 +120,10 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     settleRecordedStep: shapeEditing.settleRecordedStep,
     showSessionActionError,
     mutationsLocked: bridge.mutationsLocked,
-    pickModeActive:
-      connectorEditing.addConnectorMode || connectorEditing.activeEndpointPick !== null,
+    pickModeActive: connectorEditing.activeEndpointPick !== null,
+    activeTool,
+    onToolChange: selectTool,
+    ensureBoundsVisible: renderer.ensureBoundsVisible,
   });
 
   const newDiagram = useNewDiagramDialog({
@@ -142,12 +156,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   });
 
   useLayoutEffect(() => {
+    cancelPointerRef.current = pointer.cancelPointerInteraction;
     editingActionsRef.current = {
       setSelectedShapeId: shapeEditing.setSelectedShapeId,
       resetTextEditor: editText.resetTextEditor,
-      cancelConnectorPickMode: connectorEditing.cancelConnectorPickMode,
       cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
-      cancelPointerInteraction: pointer.cancelPointerDrag,
+      cancelPointerInteraction: pointer.cancelPointerInteraction,
     };
   });
 
@@ -157,14 +171,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       openTextEditorForBox: editText.openTextEditorForBox,
       clearTelemetryBadge: bridge.generation.clearTelemetryBadge,
       clearGenerationState: bridge.generation.clearGenerationState,
-      addConnectorMode: connectorEditing.addConnectorMode,
       endpointPick: connectorEditing.endpointPick,
-      connectorSourceId: connectorEditing.connectorSourceId,
-      setConnectorSourceId: connectorEditing.setConnectorSourceId,
       activeEndpointPick: connectorEditing.activeEndpointPick,
-      cancelConnectorPickMode: connectorEditing.cancelConnectorPickMode,
       cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
-      handleConnectorPick: connectorEditing.handleConnectorPick,
       handleEndpointPick: connectorEditing.handleEndpointPick,
     };
   });
@@ -179,8 +188,14 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     handleCancelNewDiagram: newDiagram.handleCancelNewDiagram,
     editingShapeId: editText.editingShapeId,
     handleCancelTextEdit: editText.handleCancelTextEdit,
-    addConnectorMode: connectorEditing.addConnectorMode,
-    cancelConnectorPickMode: connectorEditing.cancelConnectorPickMode,
+    activeTool,
+    onToolChange: selectTool,
+    hasActiveSession: activeSession !== null,
+    handleCreateCenteredShape: (tool) => {
+      if (shapeEditing.handleCreateCenteredShape(tool)) {
+        selectTool("select");
+      }
+    },
     activeEndpointPick: connectorEditing.activeEndpointPick,
     cancelEndpointPickMode: connectorEditing.cancelEndpointPickMode,
     cancelPointerDrag: pointer.cancelPointerDrag,
@@ -235,11 +250,19 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         onPointerCancel: pointer.handlers.onPointerCancel,
         consumeSuppressedClick,
       }}
+      activeTool={activeTool}
+      onSelectTool={selectTool}
       chrome={chrome}
       shapeEditing={shapeEditing}
       connectorEditing={connectorEditing}
       editText={editText}
-      newDiagram={newDiagram}
+      newDiagram={{
+        ...newDiagram,
+        handleNewDiagramClick: () => {
+          cancelPointerRef.current();
+          newDiagram.handleNewDiagramClick();
+        },
+      }}
       documentIo={documentIo}
       generation={bridge.generation}
       bridge={bridge}

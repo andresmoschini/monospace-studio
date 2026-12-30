@@ -14,6 +14,17 @@ import { exceedsPanThreshold } from "./camera.ts";
 import { originalEndpointReference, nearbyAnchors, planTerminalDrop } from "./connector-snap.ts";
 import type { NearbyAnchor, OriginalEndpointReference, SnapTarget } from "./connector-snap.ts";
 import {
+  buildConnectorCreationPlan,
+  buildDefaultBox,
+  buildDefaultLine,
+  buildDraggedBox,
+  buildDraggedLine,
+  formatBoxCreationBadge,
+  formatConnectorCreationBadge,
+  formatLineCreationBadge,
+} from "./pointer-creation.ts";
+import type { ConnectorCreationPlan, CreationShapeTool, CreationTool } from "./pointer-creation.ts";
+import {
   buildMoveCommand,
   buildResizeCommand,
   formatBoxResizeBadge,
@@ -99,14 +110,41 @@ export interface DraggingTerminalState {
   nearby: NearbyAnchor[];
 }
 
+export interface PendingCreateState {
+  kind: "pendingCreate";
+  pointerId: number;
+  tool: CreationShapeTool;
+  startClient: ScreenPoint;
+  startCell: Pos;
+  currentCell: Pos;
+  pointerPoint: ScreenPoint;
+}
+
+export interface DraggingCreateState {
+  kind: "draggingCreate";
+  pointerId: number;
+  tool: CreationShapeTool;
+  startClient: ScreenPoint;
+  startCell: Pos;
+  currentCell: Pos;
+  pointerPoint: ScreenPoint;
+  status: DragStatus;
+  command: Command | null;
+  preview: ActivePreview | null;
+  connectorPlan: ConnectorCreationPlan | null;
+}
+
 export type PointerState =
   | IdlePointerState
   | PendingMoveState
+  | PendingCreateState
   | DraggingMoveState
   | DraggingResizeState
-  | DraggingTerminalState;
+  | DraggingTerminalState
+  | DraggingCreateState;
 
-export type DraggingPointerState = DraggingMoveState | DraggingResizeState | DraggingTerminalState;
+export type DraggingPointerState =
+  DraggingMoveState | DraggingResizeState | DraggingTerminalState | DraggingCreateState;
 
 export const IDLE_POINTER_STATE: PointerState = { kind: "idle" };
 
@@ -119,6 +157,7 @@ export interface PointerStartInput {
   spacePressed: boolean;
   mutationsLocked: boolean;
   pickModeActive: boolean;
+  activeTool?: CreationTool;
   selectedShapeId: number | null;
   selectedDescription: DescriptionShape | null;
   ownerShapeId: number | null;
@@ -142,12 +181,16 @@ export interface PointerMoveResult {
   previewCommand: Command | null;
 }
 
+export type PointerFinishCreation =
+  { kind: "add"; command: Command; ensureVisible: boolean } | { kind: "noop" };
+
 export interface PointerFinishResult {
   state: PointerState;
   release: boolean;
   suppressClick: boolean;
   commit: { command: Command; shapeId: number } | null;
   selectShapeId: number | null;
+  creation: PointerFinishCreation | null;
 }
 
 export interface PointerCancelResult {
@@ -169,7 +212,8 @@ export function isDraggingPointer(state: PointerState): state is DraggingPointer
   return (
     state.kind === "draggingMove" ||
     state.kind === "draggingResize" ||
-    state.kind === "draggingTerminal"
+    state.kind === "draggingTerminal" ||
+    state.kind === "draggingCreate"
   );
 }
 
@@ -252,9 +296,9 @@ export function bodyShapeFor(
   return bodyTargetFor(geometry, ownerShapeId)?.shapeId ?? null;
 }
 
-// 0043-A7 0043-A10 0044-A1: classifies a pointerdown. Pan wins over everything; a selected
-// box/line handle starts a resize, a selected connector terminal starts a terminal drag, a
-// body enters pendingMove; everything else is left for native click and double-click.
+// 0043-A7 0043-A10 0044-A1 0045-A2 0045-A4 0045-A5: classifies a pointerdown. Pan wins over
+// everything; an active creation tool enters pendingCreate instead of touching existing shapes;
+// otherwise a selected handle/terminal/body starts its drag.
 export function startPointerInteraction(input: PointerStartInput): PointerStartResult {
   if (shouldPanPointer(input.button, input.spacePressed)) {
     return { kind: "pan" };
@@ -265,7 +309,27 @@ export function startPointerInteraction(input: PointerStartInput): PointerStartR
   if (input.cell === null || input.mutationsLocked || input.pickModeActive) {
     return { kind: "started", state: IDLE_POINTER_STATE };
   }
+  const tool = input.activeTool ?? "select";
+  if (tool !== "select") {
+    return { kind: "started", state: startPendingCreate(input, input.cell, tool) };
+  }
   return startHandleOrBody(input, input.cell);
+}
+
+function startPendingCreate(
+  input: PointerStartInput,
+  cell: Pos,
+  tool: CreationShapeTool,
+): PointerState {
+  return {
+    kind: "pendingCreate",
+    pointerId: input.pointerId,
+    tool,
+    startClient: input.client,
+    startCell: cell,
+    currentCell: cell,
+    pointerPoint: input.point,
+  };
 }
 
 function startTerminalState(input: PointerStartInput, cell: Pos, end: End): DraggingTerminalState {
@@ -373,13 +437,119 @@ function advancePendingMove(state: PendingMoveState, input: PointerMoveInput): P
 }
 
 function preservedPreview(
-  previous: DraggingMoveState | DraggingResizeState | DraggingTerminalState,
+  previous: DraggingMoveState | DraggingResizeState | DraggingTerminalState | DraggingCreateState,
   command: Command,
 ): { status: DragStatus; preview: ActivePreview | null } {
   if (samePointerCommand(previous.command, command)) {
     return { status: previous.status, preview: previous.preview };
   }
   return { status: "pending", preview: null };
+}
+
+interface CreationBuild {
+  command: Command;
+  connectorPlan: ConnectorCreationPlan | null;
+  invalid: boolean;
+}
+
+function buildCreationCommand(
+  tool: CreationShapeTool,
+  startCell: Pos,
+  currentCell: Pos,
+  geometry: PictureGeometry | null,
+): CreationBuild {
+  if (tool === "box") {
+    return {
+      command: { kind: "add", shape: buildDraggedBox(startCell, currentCell) },
+      connectorPlan: null,
+      invalid: false,
+    };
+  }
+  if (tool === "line") {
+    return {
+      command: { kind: "add", shape: buildDraggedLine(startCell, currentCell) },
+      connectorPlan: null,
+      invalid: false,
+    };
+  }
+  const plan = buildConnectorCreationPlan(geometry, startCell, currentCell);
+  return {
+    command: { kind: "add", shape: plan.shape },
+    connectorPlan: plan,
+    invalid: plan.invalid,
+  };
+}
+
+function advancePendingCreate(
+  state: PendingCreateState,
+  input: PointerMoveInput,
+): PointerMoveResult {
+  if (!exceedsPanThreshold(state.startClient, input.client, DRAG_THRESHOLD_PX)) {
+    const currentCell = input.cell ?? state.startCell;
+    if (sameCell(currentCell, state.currentCell)) {
+      return { state, capture: false, previewCommand: null };
+    }
+    return {
+      state: { ...state, currentCell, pointerPoint: input.point },
+      capture: false,
+      previewCommand: null,
+    };
+  }
+  const cell = input.cell ?? state.startCell;
+  const built = buildCreationCommand(state.tool, state.startCell, cell, input.geometry ?? null);
+  const next: DraggingCreateState = {
+    kind: "draggingCreate",
+    pointerId: state.pointerId,
+    tool: state.tool,
+    startClient: state.startClient,
+    startCell: state.startCell,
+    currentCell: cell,
+    pointerPoint: input.point,
+    status: built.invalid ? "invalid" : "pending",
+    command: built.command,
+    preview: null,
+    connectorPlan: built.connectorPlan,
+  };
+  return {
+    state: next,
+    capture: true,
+    previewCommand: built.invalid ? null : built.command,
+  };
+}
+
+function creationDragUpdate(
+  state: DraggingCreateState,
+  cell: Pos,
+  point: ScreenPoint,
+  geometry: PictureGeometry | null,
+): PointerMoveResult {
+  const built = buildCreationCommand(state.tool, state.startCell, cell, geometry);
+  if (built.invalid) {
+    return {
+      state: {
+        ...state,
+        currentCell: cell,
+        pointerPoint: point,
+        status: "invalid",
+        command: built.command,
+        preview: null,
+        connectorPlan: built.connectorPlan,
+      },
+      capture: false,
+      previewCommand: null,
+    };
+  }
+  const { status, preview } = preservedPreview(state, built.command);
+  const next: DraggingCreateState = {
+    ...state,
+    currentCell: cell,
+    pointerPoint: point,
+    status,
+    command: built.command,
+    preview,
+    connectorPlan: built.connectorPlan,
+  };
+  return { state: next, capture: false, previewCommand: built.command };
 }
 
 function moveDragUpdate(
@@ -453,6 +623,9 @@ export function movePointerInteraction(
   if (state.kind === "pendingMove") {
     return advancePendingMove(state, input);
   }
+  if (state.kind === "pendingCreate") {
+    return advancePendingCreate(state, input);
+  }
   if (input.cell === null || sameCell(input.cell, state.currentCell)) {
     return { state, capture: false, previewCommand: null };
   }
@@ -461,6 +634,9 @@ export function movePointerInteraction(
   }
   if (state.kind === "draggingResize") {
     return resizeDragUpdate(state, input.cell, input.point);
+  }
+  if (state.kind === "draggingCreate") {
+    return creationDragUpdate(state, input.cell, input.point, input.geometry ?? null);
   }
   return terminalDragUpdate(state, input.cell, input.point, input.geometry ?? null);
 }
@@ -530,8 +706,27 @@ export function applyPreviewToPointer(
   return { ...state, status, command, preview: null };
 }
 
-// 0043-A2 0043-A3 0043-A4 0043-A9: releasing an active drag requests one commit of the last
-// valid command; a short click below the threshold commits nothing and keeps native click.
+function singleClickCreation(tool: CreationShapeTool, cell: Pos): PointerFinishCreation {
+  if (tool === "box") {
+    return {
+      kind: "add",
+      command: { kind: "add", shape: buildDefaultBox(cell) },
+      ensureVisible: true,
+    };
+  }
+  if (tool === "line") {
+    return {
+      kind: "add",
+      command: { kind: "add", shape: buildDefaultLine(cell) },
+      ensureVisible: true,
+    };
+  }
+  return { kind: "noop" };
+}
+
+// 0043-A2 0043-A3 0043-A4 0043-A9 0045-A2 0045-A3 0045-A4 0045-A5: releasing an active drag
+// requests one commit of the last valid command; a short move click keeps native click, while a
+// creation click inserts Box/Line defaults or cancels Connector as a no-op.
 export function finishPointerInteraction(state: PointerState): PointerFinishResult {
   if (state.kind === "idle" || state.kind === "pendingMove") {
     return {
@@ -540,6 +735,30 @@ export function finishPointerInteraction(state: PointerState): PointerFinishResu
       suppressClick: false,
       commit: null,
       selectShapeId: null,
+      creation: null,
+    };
+  }
+  if (state.kind === "pendingCreate") {
+    return {
+      state: IDLE_POINTER_STATE,
+      release: false,
+      suppressClick: true,
+      commit: null,
+      selectShapeId: null,
+      creation: singleClickCreation(state.tool, state.startCell),
+    };
+  }
+  if (state.kind === "draggingCreate") {
+    return {
+      state: IDLE_POINTER_STATE,
+      release: true,
+      suppressClick: true,
+      commit: null,
+      selectShapeId: null,
+      creation:
+        state.status === "applied" && state.command !== null
+          ? { kind: "add", command: state.command, ensureVisible: false }
+          : { kind: "noop" },
     };
   }
   const commit =
@@ -552,6 +771,7 @@ export function finishPointerInteraction(state: PointerState): PointerFinishResu
     suppressClick: true,
     commit,
     selectShapeId: state.shapeId,
+    creation: null,
   };
 }
 
@@ -575,6 +795,26 @@ export function dragBadgeForState(state: PointerState): DragBadge | null {
       state.snap,
       state.status === "invalid",
     );
+  }
+  if (state.kind === "draggingCreate") {
+    return creationBadge(state);
+  }
+  return null;
+}
+
+function creationBadge(state: DraggingCreateState): DragBadge | null {
+  if (state.status === "invalid") {
+    return { text: "invalid", invalid: true };
+  }
+  const shape = state.command?.kind === "add" ? state.command.shape : null;
+  if (shape?.kind === "box") {
+    return { text: formatBoxCreationBadge(shape), invalid: false };
+  }
+  if (shape?.kind === "line") {
+    return { text: formatLineCreationBadge(shape), invalid: false };
+  }
+  if (state.connectorPlan !== null) {
+    return { text: formatConnectorCreationBadge(state.connectorPlan), invalid: false };
   }
   return null;
 }

@@ -12,6 +12,7 @@ const PURE_MODULES = [
   "src/canvas/complete-text.ts",
   "src/canvas/connector-snap.ts",
   "src/canvas/geometry.ts",
+  "src/canvas/pointer-creation.ts",
   "src/canvas/pointer-machine.ts",
   "src/canvas/pointer-overlay.ts",
   "src/canvas/rulers.ts",

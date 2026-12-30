@@ -314,6 +314,7 @@ describe("pointer interaction state machine (spec 0043)", () => {
       suppressClick: false,
       commit: null,
       selectShapeId: null,
+      creation: null,
     });
     expect(finishPointerInteraction(started())).toEqual({
       state: IDLE_POINTER_STATE,
@@ -321,6 +322,7 @@ describe("pointer interaction state machine (spec 0043)", () => {
       suppressClick: false,
       commit: null,
       selectShapeId: null,
+      creation: null,
     });
 
     const command: Command = { kind: "move", id: 1, by: { dx: 2, dy: 0 } };
@@ -335,6 +337,7 @@ describe("pointer interaction state machine (spec 0043)", () => {
       suppressClick: true,
       commit: null,
       selectShapeId: 1,
+      creation: null,
     });
     const applied = applyPreviewToPointer(dragging, command, previewApplied());
     expect(finishPointerInteraction(applied).commit).toEqual({ command, shapeId: 1 });

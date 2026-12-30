@@ -389,7 +389,8 @@ describe("App autosave in localStorage (spec 0027)", () => {
     });
     render(<App />);
     expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add box" }));
+    fireEvent.click(screen.getByRole("button", { name: "Box" }));
+    fireEvent.keyDown(window, { key: "Enter" });
     expect(screen.getByTestId("diagram-output").textContent).toContain("┌");
   });
 

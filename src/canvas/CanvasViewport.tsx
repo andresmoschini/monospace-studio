@@ -14,6 +14,7 @@ import type { ColumnRuler } from "./rulers.ts";
 import { selectionLines, shapeIdAtCell } from "./selection.ts";
 import { CanvasOverlay } from "./CanvasOverlay.tsx";
 import type { PointerState } from "./pointer-machine.ts";
+import type { CreationTool } from "./pointer-creation.ts";
 
 export interface CanvasViewportProps {
   viewportRef: RefObject<HTMLElement | null>;
@@ -44,6 +45,7 @@ export interface CanvasViewportProps {
   onCellPress?: (cell: { row: number; column: number }) => void;
   onCellDoubleClick?: (cell: { row: number; column: number }) => void;
   pointerState?: PointerState;
+  activeTool?: CreationTool;
   overlayGeometry?: PictureGeometry | null;
   overlayCamera?: Camera;
   overlayMetrics?: CellMetrics;
@@ -104,6 +106,7 @@ export function CanvasViewport({
   onCellPress,
   onCellDoubleClick,
   pointerState = { kind: "idle" },
+  activeTool = "select",
   overlayGeometry = null,
   overlayCamera = { panX: 0, panY: 0, zoomIndex: 0 },
   overlayMetrics = { charWidth: 10, lineHeight: 20 },
@@ -143,7 +146,7 @@ export function CanvasViewport({
   }
 
   function handleDoubleClick(event: MouseEvent<HTMLElement>): void {
-    if (onCellDoubleClick === undefined) {
+    if (activeTool !== "select" || onCellDoubleClick === undefined) {
       return;
     }
     const cell = cellFromMouseEvent(event);
@@ -228,6 +231,7 @@ export function CanvasViewport({
           <div
             className={`diagram-stage ${showGrid ? "has-grid" : ""}`}
             data-pointer-state={pointerState.kind}
+            data-active-tool={activeTool}
             data-testid="diagram-stage"
             ref={stageRef}
             style={showGrid ? gridBackgroundStyle : undefined}

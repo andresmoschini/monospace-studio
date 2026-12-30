@@ -2,7 +2,12 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createPictureGeometry } from "../session/picture-geometry.ts";
 import { CanvasOverlay } from "./CanvasOverlay.tsx";
-import type { DraggingTerminalState, PointerState } from "./pointer-machine.ts";
+import { buildConnectorCreationPlan } from "./pointer-creation.ts";
+import type {
+  DraggingCreateState,
+  DraggingTerminalState,
+  PointerState,
+} from "./pointer-machine.ts";
 import { IDLE_POINTER_STATE } from "./pointer-machine.ts";
 
 const CAMERA = { panX: 0, panY: 0, zoomIndex: 2 };
@@ -34,6 +39,47 @@ const RESOLVED_CONNECTOR = [
     to: { terminalCell: { x: 12, y: 4 }, anchorCell: null, leaving: "left" as const },
   },
 ];
+
+const CREATION_BOXES = [
+  {
+    id: 1,
+    kind: "box" as const,
+    bounds: { x: 0, y: 0, width: 5, height: 3 },
+    anchors: [
+      { anchor: "top" as const, cell: { x: 2, y: 0 }, leaving: "up" as const },
+      { anchor: "right" as const, cell: { x: 4, y: 1 }, leaving: "right" as const },
+      { anchor: "bottom" as const, cell: { x: 2, y: 2 }, leaving: "down" as const },
+      { anchor: "left" as const, cell: { x: 0, y: 1 }, leaving: "left" as const },
+    ] as never,
+  },
+  {
+    id: 2,
+    kind: "box" as const,
+    bounds: { x: 12, y: 0, width: 5, height: 3 },
+    anchors: [
+      { anchor: "top" as const, cell: { x: 14, y: 0 }, leaving: "up" as const },
+      { anchor: "right" as const, cell: { x: 16, y: 1 }, leaving: "right" as const },
+      { anchor: "bottom" as const, cell: { x: 14, y: 2 }, leaving: "down" as const },
+      { anchor: "left" as const, cell: { x: 12, y: 1 }, leaving: "left" as const },
+    ] as never,
+  },
+];
+
+function creationState(connectorPlan: DraggingCreateState["connectorPlan"]): DraggingCreateState {
+  return {
+    kind: "draggingCreate",
+    pointerId: 1,
+    tool: "connector",
+    startClient: { x: 0, y: 0 },
+    startCell: { x: 4, y: 1 },
+    currentCell: { x: 12, y: 1 },
+    pointerPoint: { x: 25, y: 30 },
+    status: "applied",
+    command: null,
+    preview: null,
+    connectorPlan,
+  };
+}
 
 function terminalState(overrides: Partial<DraggingTerminalState> = {}): DraggingTerminalState {
   return {
@@ -139,5 +185,18 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     );
     expect(container.querySelector("[data-snap-anchor]")).toBeNull();
     expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(3);
+  });
+
+  it("0045-A5: illuminates nearby and snapped anchors during a connector creation drag", () => {
+    const plan = buildConnectorCreationPlan(
+      createPictureGeometry(CREATION_BOXES),
+      { x: 4, y: 1 },
+      { x: 12, y: 1 },
+    );
+    expect(plan.invalid).toBe(false);
+    const { container } = renderOverlay(CREATION_BOXES, null, creationState(plan));
+    expect(container.querySelector('[data-snap-anchor="1-right"]')).toBeTruthy();
+    expect(container.querySelector('[data-snap-anchor="2-left"]')).toBeTruthy();
+    expect(container.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
   });
 });

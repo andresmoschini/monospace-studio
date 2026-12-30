@@ -5,7 +5,7 @@ import type { Command, Description, OpenSession } from "./session/diagram-sessio
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
-import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
+import { clickDiagramCell, doubleClickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -269,22 +269,15 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(namedButton("Attach To endpoint").disabled).toBe(false);
   });
 
-  it("0038-A6: Add connector stays box-only even when lines exist", async () => {
-    const first = render(<App openSession={openDescription(BOX_LINE_AND_CONNECTOR)} />);
+  it("0038-A6 0045-A10: endpoint editing remains intact with lines while legacy Add connector is retired", async () => {
+    render(<App openSession={openDescription(BOX_LINE_AND_CONNECTOR)} />);
     await flushStartup();
-    expect(namedButton("Add connector").disabled).toBe(true);
-    first.unmount();
-
-    render(<App openSession={openDescription(TWO_BOXES_AND_LINE)} />);
-    await flushStartup();
-    const addConnector = namedButton("Add connector");
-    expect(addConnector.disabled).toBe(false);
-    fireEvent.click(addConnector);
-    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
-
-    selectShape(3, TWO_BOXES_AND_LINE);
-    expect(screen.getByRole("status").textContent).toBe("Click source box (Esc to cancel)");
-    expect(namedButton("Undo").disabled).toBe(true);
+    selectShape(3, BOX_LINE_AND_CONNECTOR);
+    expect(screen.queryByRole("button", { name: "Add connector" })).toBeNull();
+    expect(namedButton("Attach To endpoint").disabled).toBe(false);
+    expect(namedButton("Change From target").disabled).toBe(false);
+    fireEvent.click(namedButton("Attach To endpoint"));
+    expect(screen.getByRole("status").textContent).toContain("attach To");
   });
 
   it("0038-A2: Attach pick mode hangs a free endpoint onto a box or line in one undoable step and ignores empty cells and connectors", async () => {
@@ -565,7 +558,23 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(screen.getByText(/^Attached · shape \d+$/).textContent).toBe(attachedBefore);
   });
 
-  it("0038-A5: endpoint pick mode is mutually exclusive with Add connector, blocks shortcuts, respects Escape precedence, and cancels on generation, clear, and session replacement", async () => {
+  it("0038-A5: endpoint pick mode suppresses double-click box text editing", async () => {
+    render(<App openSession={openDescription(SINGLE_BOX_ATTACHED)} />);
+    await flushStartup();
+    selectShape(2, SINGLE_BOX_ATTACHED);
+    fireEvent.click(namedButton("Attach To endpoint"));
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    const boxCell = cellOwnedBy(SINGLE_BOX_ATTACHED, 1);
+    doubleClickDiagramCell(boxCell.row, boxCell.column);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 2");
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("0038-A5: endpoint pick mode blocks shortcuts, respects Escape precedence, and cancels on generation, clear, and session replacement", async () => {
     const performSpy = vi.spyOn(
       (await import("monospace-wasm")).MonospaceSession.prototype,
       "perform",
@@ -600,17 +609,11 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     await flushStartup();
     selectShape(3, description);
 
-    // Mutual exclusion: Attach cancels Add connector and vice versa.
-    fireEvent.click(namedButton("Add connector"));
-    expect(namedButton("Add connector").getAttribute("aria-pressed")).toBe("true");
+    // Endpoint pick modes remain mutually exclusive.
     fireEvent.click(namedButton("Attach To endpoint"));
-    expect(namedButton("Add connector").getAttribute("aria-pressed")).toBe("false");
     expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(namedButton("Add connector"));
-    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
-    expect(namedButton("Add connector").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(namedButton("Change From target"));
-    expect(namedButton("Add connector").getAttribute("aria-pressed")).toBe("false");
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
     expect(namedButton("Change From target").getAttribute("aria-pressed")).toBe("true");
 
     // Canvas keyboard mutation shortcuts are blocked while endpoint pick mode is active.
@@ -711,9 +714,26 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<App openSession={openDescription(BOX_LINE_AND_CONNECTOR)} />);
+    const description: Description = {
+      next_id: 4,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+        {
+          kind: "connector",
+          id: 3,
+          from: { at: { kind: "point", x: 8, y: 1 }, leaving: "right", terminal: { kind: "arm" } },
+          to: {
+            at: { kind: "point", x: 14, y: 1 },
+            leaving: "left",
+            terminal: { kind: "symbol", style: "solid" },
+          },
+          stroke: "light",
+        },
+      ],
+    };
+    render(<App openSession={openDescription(description)} />);
     await flushStartup();
-    selectShape(3, BOX_LINE_AND_CONNECTOR);
+    selectShape(3, description);
 
     // Prompt submission cancels endpoint pick mode even when the prompt is empty and no request starts.
     fireEvent.click(namedButton("Attach To endpoint"));
@@ -724,18 +744,19 @@ describe("App connector attach and retarget controls (spec 0038)", () => {
     expect(screen.queryByTestId("prompt-spinner")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    // Selection change away from the connector (Add box selects the new box via settleRecordedStep) cancels endpoint pick mode.
+    // Selection change away from the connector (Duplicate selects the cloned connector) cancels endpoint pick mode.
     fireEvent.click(namedButton("Attach To endpoint"));
     expect(screen.getByRole("status")).toBeTruthy();
-    fireEvent.click(namedButton("Add box"));
+    fireEvent.click(namedButton("Duplicate"));
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 4");
     expect(screen.queryByRole("status")).toBeNull();
+    expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
 
     // Candidate application leaves endpoint pick mode cancelled and clears selection.
-    // Undo the newly centered box so connector 3 is uncovered, then re-select connector 3 to
-    // confirm endpointPick was cleared, not merely hidden.
+    // Undo the duplicated connector so the original connector is reachable again, then re-enter
+    // endpoint pick to confirm candidate application clears it.
     fireEvent.click(namedButton("Undo"));
-    selectShape(3, BOX_LINE_AND_CONNECTOR);
+    selectShape(3, description);
     expect(namedButton("Attach To endpoint").getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(namedButton("Attach To endpoint"));

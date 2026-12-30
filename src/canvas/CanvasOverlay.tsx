@@ -115,23 +115,49 @@ interface NearbyAnchorView {
   snap: boolean;
 }
 
+function snapKeysForState(pointerState: PointerState, invalid: boolean): Set<string> {
+  if (invalid) {
+    return new Set<string>();
+  }
+  if (pointerState.kind === "draggingTerminal") {
+    const snap = pointerState.snap;
+    return new Set(snap === null ? [] : [`${String(snap.targetId)}-${snap.anchor}`]);
+  }
+  if (pointerState.kind === "draggingCreate" && pointerState.connectorPlan !== null) {
+    const { fromSnap, toSnap } = pointerState.connectorPlan;
+    const keys = new Set<string>();
+    for (const snap of [fromSnap, toSnap]) {
+      if (snap !== null) {
+        keys.add(`${String(snap.targetId)}-${snap.anchor}`);
+      }
+    }
+    return keys;
+  }
+  return new Set<string>();
+}
+
 function nearbyAnchorViews(
   pointerState: PointerState,
   camera: Camera,
   metrics: CellMetrics,
 ): NearbyAnchorView[] {
-  if (pointerState.kind !== "draggingTerminal") {
+  let nearby: readonly { targetId: number; anchor: string; cell: { x: number; y: number } }[];
+  if (pointerState.kind === "draggingTerminal") {
+    nearby = pointerState.nearby;
+  } else if (pointerState.kind === "draggingCreate" && pointerState.connectorPlan !== null) {
+    nearby = pointerState.connectorPlan.nearby;
+  } else {
     return [];
   }
-  const invalid = pointerState.status === "invalid";
-  const snap = invalid ? null : pointerState.snap;
-  return pointerState.nearby.map((anchor) => {
+  const snapKeys = snapKeysForState(pointerState, pointerState.status === "invalid");
+  return nearby.map((anchor) => {
     const center = cellCenter(anchor.cell, camera, metrics);
+    const key = `${String(anchor.targetId)}-${anchor.anchor}`;
     return {
-      key: `${anchor.targetId}-${anchor.anchor}`,
+      key,
       cx: center.x,
       cy: center.y,
-      snap: snap !== null && snap.targetId === anchor.targetId && snap.anchor === anchor.anchor,
+      snap: snapKeys.has(key),
     };
   });
 }

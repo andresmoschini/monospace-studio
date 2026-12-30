@@ -1,5 +1,4 @@
 import type {
-  DescriptionBoxShape,
   DescriptionConnectorShape,
   DescriptionShape,
   ShapeInput,
@@ -13,8 +12,6 @@ export const MAX_COORDINATE = 32_767;
 export const MIN_COORDINATE = -32_768;
 export const DUPLICATE_DX = 2;
 export const DUPLICATE_DY = 1;
-
-type BoxAnchor = "top" | "right" | "bottom" | "left";
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
@@ -71,74 +68,6 @@ export function buildCenteredLine(window: WindowRect): ShapeInput {
     at: { x, y },
     len: LINE_LEN,
     orientation: "vertical",
-    stroke: "light",
-  };
-}
-
-/**
- * Builds the same 11x3 light-stroke "Box" one empty row below `box`, aligned to
- * its left edge. Clamps to signed 16-bit bounds and flips above `box` when the
- * lower bound is reached.
- */
-export function buildAnchoredBox(box: DescriptionBoxShape): ShapeInput {
-  const x = clamp(box.at.x, MIN_COORDINATE, MAX_COORDINATE - BOX_WIDTH);
-  const belowY = box.at.y + box.size.height + 1;
-  const aboveY = box.at.y - BOX_HEIGHT - 1;
-  const y =
-    belowY <= MAX_COORDINATE - BOX_HEIGHT
-      ? belowY
-      : aboveY >= MIN_COORDINATE
-        ? aboveY
-        : clamp(belowY, MIN_COORDINATE, MAX_COORDINATE - BOX_HEIGHT);
-  return {
-    kind: "box",
-    at: { x, y },
-    size: { width: BOX_WIDTH, height: BOX_HEIGHT },
-    stroke: "light",
-    text: "Box",
-  };
-}
-
-function boxCenter(shape: DescriptionBoxShape): { x: number; y: number } {
-  return {
-    x: shape.at.x + (shape.size.width - 1) / 2,
-    y: shape.at.y + (shape.size.height - 1) / 2,
-  };
-}
-
-function pickConnectorAnchors(
-  source: DescriptionBoxShape,
-  target: DescriptionBoxShape,
-): { from: BoxAnchor; to: BoxAnchor } {
-  const sourceCenter = boxCenter(source);
-  const targetCenter = boxCenter(target);
-  const dx = targetCenter.x - sourceCenter.x;
-  const dy = targetCenter.y - sourceCenter.y;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx >= 0 ? { from: "right", to: "left" } : { from: "left", to: "right" };
-  }
-  return dy >= 0 ? { from: "bottom", to: "top" } : { from: "top", to: "bottom" };
-}
-
-/**
- * Builds an attached light connector from `source` to `target`, picking opposite
- * side anchors from their center delta and adding a solid arrow terminal on `to`.
- */
-export function buildAttachedConnector(
-  source: DescriptionBoxShape,
-  target: DescriptionBoxShape,
-): ShapeInput {
-  const anchors = pickConnectorAnchors(source, target);
-  return {
-    kind: "connector",
-    from: {
-      at: { kind: "reference", shape: source.id, anchor: anchors.from },
-      terminal: { kind: "arm" },
-    },
-    to: {
-      at: { kind: "reference", shape: target.id, anchor: anchors.to },
-      terminal: { kind: "symbol", style: "solid" },
-    },
     stroke: "light",
   };
 }

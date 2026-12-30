@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DescriptionConnectorShape, DescriptionShape } from "../session/diagram-session.ts";
-import {
-  canStartEndpointPick,
-  reconcileAddConnectorMode,
-  reconcileEndpointPick,
-} from "./pick-mode.ts";
+import { canStartEndpointPick, reconcileEndpointPick } from "./pick-mode.ts";
 
 const BOX_ONE = {
   kind: "box",
@@ -60,27 +56,6 @@ function connectorWith(kind: "attach" | "retarget" | "point"): DescriptionConnec
     stroke: "light",
   };
 }
-
-describe("reconcileAddConnectorMode", () => {
-  it("cancels when the description is unreadable", () => {
-    expect(reconcileAddConnectorMode(null, 1)).toBe("cancel");
-  });
-
-  it("cancels when fewer than two boxes remain", () => {
-    expect(reconcileAddConnectorMode([], 1)).toBe("cancel");
-    expect(reconcileAddConnectorMode([BOX_ONE], 1)).toBe("cancel");
-    expect(reconcileAddConnectorMode([BOX_ONE, LINE_TWO], null)).toBe("cancel");
-  });
-
-  it("clears the source when it is gone but at least two boxes remain", () => {
-    expect(reconcileAddConnectorMode([BOX_ONE, BOX_TWO], 9)).toBe("clearSource");
-  });
-
-  it("keeps the mode when the source is present or not yet chosen", () => {
-    expect(reconcileAddConnectorMode([BOX_ONE, BOX_TWO], 1)).toBe("keep");
-    expect(reconcileAddConnectorMode([BOX_ONE, BOX_TWO], null)).toBe("keep");
-  });
-});
 
 describe("reconcileEndpointPick", () => {
   const attachPick = { connectorId: 3, end: "from" as const, mode: "attach" as const };

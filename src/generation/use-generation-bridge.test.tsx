@@ -40,7 +40,6 @@ function setup(overrides: SetupOptions = {}) {
   const editingActions = {
     setSelectedShapeId: vi.fn(),
     resetTextEditor: vi.fn(),
-    cancelConnectorPickMode: vi.fn(),
     cancelEndpointPickMode: vi.fn(),
     cancelPointerInteraction: vi.fn(),
   };
@@ -104,7 +103,6 @@ describe("useGenerationBridge", () => {
     const action = vi.fn();
     expect(bridge.result.current.runUserMutation(action)).toBe(false);
     expect(action).not.toHaveBeenCalled();
-    expect(bridge.editingActions.cancelConnectorPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalled();
 
@@ -182,7 +180,6 @@ describe("useGenerationBridge", () => {
     );
     expect(bridge.editingActions.setSelectedShapeId).toHaveBeenCalledWith(null);
     expect(bridge.editingActions.resetTextEditor).toHaveBeenCalledTimes(1);
-    expect(bridge.editingActions.cancelConnectorPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalled();
     expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalled();
   });
@@ -207,7 +204,22 @@ describe("useGenerationBridge", () => {
       error: "Error: serialize failed",
     });
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(bridge.editingActions.cancelConnectorPickMode).toHaveBeenCalledTimes(1);
     expect(bridge.editingActions.cancelEndpointPickMode).toHaveBeenCalledTimes(1);
+    expect(bridge.editingActions.cancelPointerInteraction).toHaveBeenCalledTimes(1);
+  });
+
+  it("submits cleanly when cancelPointerInteraction is omitted from editing actions", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const bridge = setup();
+    const { cancelPointerInteraction: omitted, ...actionsWithoutPointer } = bridge.editingActions;
+    void omitted;
+    bridge.editingActionsRef.current = actionsWithoutPointer;
+    const { event } = submitEvent();
+    await act(async () => {
+      await bridge.result.current.handlePromptSubmit(event);
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
