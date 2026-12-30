@@ -1,7 +1,7 @@
 ---
 id: 0047
 title: Connector hover anchor preview before drag start
-status: draft
+status: implemented
 ---
 
 # 0047 — Connector hover anchor preview before drag start
