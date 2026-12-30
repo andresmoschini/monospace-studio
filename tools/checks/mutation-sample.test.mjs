@@ -17,6 +17,7 @@ import {
   formatAnnotation,
   formatEmptySummary,
   formatFailureSummary,
+  formatMutantDetail,
   formatSummary,
   formatZeroMutantsSummary,
   hashSeed,
@@ -364,8 +365,9 @@ test("formatSummary names the scope, counts, interval and survivors", () => {
   assert.match(markdown, /\| `src\/a\.ts` \| 1–4 \|/u);
   assert.match(
     markdown,
-    /\| `src\/a\.ts:3:7` \| Survived \| BooleanLiteral \| true \\\| false next \|/u,
+    /\| `src\/a\.ts:3:7` \| Survived \| BooleanLiteral \| `true \\\| false next` \|/u,
   );
+  assert.doesNotMatch(markdown, /^- Verdict:/mu);
   assert.match(markdown, /`reports\/mutation\/mutation\.html`/u);
   assert.match(markdown, /`reports\/mutation\/mutation\.json`/u);
 });
@@ -439,6 +441,48 @@ test("formatAnnotation escapes workflow command characters", () => {
     formatAnnotation("warning", message),
     "::warning title=Mutation sampling::bad 100%25%0A" + "next",
   );
+});
+
+test("formatMutantDetail wraps replacements in safe code spans and labels empty ones", () => {
+  assert.equal(formatMutantDetail(""), "(empty)");
+  assert.equal(formatMutantDetail("   \n  "), "(empty)");
+  assert.equal(formatMutantDetail("<Tag />"), "`<Tag />`");
+  assert.equal(formatMutantDetail("`a` | ``b``"), "``` `a` \\| ``b`` ```");
+});
+
+test("formatSummary shows (empty) for an empty replacement and — when detail is absent", () => {
+  const markdown = formatSummary(
+    [{ path: "src/a.ts", start: 1, end: 4 }],
+    {
+      killed: 0,
+      total: 2,
+      survivors: [
+        {
+          file: "src/a.ts",
+          mutatorName: "BlockStatement",
+          status: "Survived",
+          location: { start: { line: 2 } },
+          replacement: "",
+        },
+        {
+          file: "src/a.ts",
+          mutatorName: "ConditionalExpression",
+          status: "NoCoverage",
+          location: { start: { line: 3 } },
+        },
+      ],
+      verdict: "NO-GO",
+      low: 0,
+      high: 0.65,
+      score: 0,
+      statusCounts: { Survived: 1, NoCoverage: 1 },
+      nonScoring: {},
+    },
+    scope,
+  );
+
+  assert.match(markdown, /\| `src\/a\.ts:2` \| Survived \| BlockStatement \| \(empty\) \|/u);
+  assert.match(markdown, /\| `src\/a\.ts:3` \| NoCoverage \| ConditionalExpression \| — \|/u);
 });
 
 test("markdownCell collapses newlines and escapes pipes", () => {

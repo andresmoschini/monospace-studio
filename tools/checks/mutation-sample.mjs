@@ -567,6 +567,26 @@ export function markdownCell(text) {
 }
 
 /**
+ * Formats a mutant detail safely as an inline code span inside a Markdown table cell.
+ *
+ * Collapses newlines, escapes pipes (GFM splits table cells before parsing inline code), and uses
+ * a backtick fence longer than any run in `text`.
+ *
+ * @param {string} text Raw detail text.
+ * @returns {string} Markdown inline code span, or `(empty)` when `text` is blank.
+ */
+export function formatMutantDetail(text) {
+  const normalized = markdownCell(text);
+  if (normalized === "") {
+    return "(empty)";
+  }
+  const longest = Math.max(0, ...(normalized.match(/`+/gu) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const pad = normalized.startsWith("`") || normalized.endsWith("`") ? " " : "";
+  return `${fence}${pad}${normalized}${pad}${fence}`;
+}
+
+/**
  * Formats the sampling scope as Markdown lines.
  *
  * @param {Scope} scope What was sampled and how.
@@ -757,7 +777,6 @@ export function formatSummary(ranges, summary, scope) {
   lines.push(
     `- Score: ${percent(summary.score)}`,
     `- Wilson 95%: ${percent(summary.low)} – ${percent(summary.high)}`,
-    `- Verdict: **${summary.verdict}**`,
     "",
     ...formatRangeTable(ranges),
   );
@@ -776,10 +795,11 @@ export function formatSummary(ranges, summary, scope) {
       const location = `${mutant.file}:${String(line)}${
         column === undefined ? "" : `:${String(column)}`
       }`;
-      const detail = mutant.replacement ?? mutant.statusReason ?? "";
+      const rawDetail = mutant.replacement ?? mutant.statusReason;
+      const detail = rawDetail === undefined ? "—" : formatMutantDetail(rawDetail);
       lines.push(
         `| \`${markdownCell(location)}\` | ${markdownCell(mutant.status)} | ` +
-          `${markdownCell(mutant.mutatorName)} | ${markdownCell(detail) || "—"} |`,
+          `${markdownCell(mutant.mutatorName)} | ${detail} |`,
       );
     }
   }
