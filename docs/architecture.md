@@ -725,8 +725,10 @@ whose tests pass but never enter its worst branches. `npm run check:crap` writes
 runs `tools/checks/crap.mjs`, whose ratchet lives in `tools/crap-baseline.json` with a ceiling of 30
 and two points of hysteresis for platform noise. It is not a gate step, because coverage adds 3.7 s
 to 8.2 s to the test step; `.github/workflows/crap.yml` runs it on every pull request and push to
-`main`, writes the coverage totals to the job summary, and uploads the `coverage-report` artifact
-(`coverage/index.html` and the JSON reports, kept 30 days) even when a later check fails.
+`main`, saves `coverage/crap.json`, writes coverage totals, changed-file coverage, and CRAP scores
+to the job summary, posts or updates one sticky pull request comment (skipped for fork pull requests
+and non-PR runs), and uploads the `coverage-report` artifact (`coverage/index.html`, coverage JSONs,
+and `crap.json`, kept 30 days) even when a later check fails.
 
 Mutation sampling closes the last gap, between "this line ran" and "a test would notice it is
 wrong". `stryker.config.mjs` mutates only quick pure modules by default (`editing/z-order.ts`,
