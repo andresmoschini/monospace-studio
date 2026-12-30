@@ -305,4 +305,46 @@ describe("App connector hover anchor preview (spec 0047)", () => {
     const hookCalls = source.match(/\buse(?:State|Ref|Reducer|Effect|Callback|Memo)\s*\(/gu) ?? [];
     expect(hookCalls.length).toBeLessThanOrEqual(12);
   });
+
+  it("0047-A4: switching away and back without moving does not revive hover", async () => {
+    const stage = await renderConnectorHoverApp();
+    hoverBoxRightAnchor(stage);
+    expect(nearAnchors()).toHaveLength(4);
+
+    fireEvent.keyDown(window, { key: "v" });
+    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
+    expect(nearAnchors()).toHaveLength(0);
+
+    fireEvent.click(button("Connector"));
+    expect(nearAnchors()).toHaveLength(0);
+
+    hoverBoxRightAnchor(stage);
+    expect(nearAnchors()).toHaveLength(4);
+  });
+
+  it("0047-A4: zooming while hovering clears hover until the pointer moves again", async () => {
+    const stage = await renderConnectorHoverApp();
+    hoverBoxRightAnchor(stage);
+    expect(nearAnchors()).toHaveLength(4);
+
+    fireEvent.click(button("Zoom in"));
+    expect(nearAnchors()).toHaveLength(0);
+
+    hoverBoxRightAnchor(stage);
+    expect(nearAnchors()).toHaveLength(4);
+  });
+
+  it("0047-A4: pointerdown clears hover and cancelling the press leaves no rings", async () => {
+    const stage = await renderConnectorHoverApp();
+    hoverBoxRightAnchor(stage);
+    expect(nearAnchors()).toHaveLength(4);
+
+    const start = clientPointForCell(1, 5);
+    pointerDown(stage, 1, start);
+    expect(nearAnchors()).toHaveLength(0);
+
+    pointerUp(stage, 1, start);
+    expect(nearAnchors()).toHaveLength(0);
+    expect(stage.getAttribute("data-pointer-state")).toBe("idle");
+  });
 });

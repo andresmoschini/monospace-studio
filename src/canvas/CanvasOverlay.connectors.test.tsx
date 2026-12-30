@@ -221,4 +221,28 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(0);
     expect(container.querySelector("[data-snap-anchor]")).toBeNull();
   });
+
+  it("0047-A2: hides snap highlights for an invalid connector creation preview", () => {
+    const plan = buildConnectorCreationPlan(
+      createPictureGeometry(CREATION_BOXES),
+      { x: 4, y: 1 },
+      { x: 4, y: 1 },
+    );
+    expect(plan.invalid).toBe(true);
+    const state = { ...creationState(plan), status: "invalid" as const };
+    const { container } = renderOverlay(CREATION_BOXES, null, state);
+    expect(container.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
+    expect(container.querySelector("[data-snap-anchor]")).toBeNull();
+  });
+
+  it("0047-A2: renders idle hover nearby anchors without a snap highlight", () => {
+    const geometry = createPictureGeometry(CREATION_BOXES);
+    const hover = connectorHoverForCell(geometry, { x: 2, y: 1 });
+    expect(hover).not.toBeNull();
+    expect(hover?.snap).toBeNull();
+    expect(hover?.nearby.length ?? 0).toBeGreaterThan(0);
+    const { container } = renderOverlay(CREATION_BOXES, null, IDLE_POINTER_STATE, hover);
+    expect(container.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
+    expect(container.querySelector("[data-snap-anchor]")).toBeNull();
+  });
 });
