@@ -1,7 +1,7 @@
 ---
 id: 0046
 title: Retire legacy endpoint pick mode and simplify pointer/shortcut guards
-status: draft
+status: implemented
 ---
 
 # 0046 — Retire legacy endpoint pick mode and simplify pointer/shortcut guards
