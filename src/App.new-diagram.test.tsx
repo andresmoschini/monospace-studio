@@ -80,7 +80,8 @@ describe("App new empty diagram (spec 0026)", () => {
     const button = newDiagramButton();
     expect(button.disabled).toBe(false);
     expect(button.getAttribute("title")).toBe("Start a new empty diagram");
-    expect(button.textContent).toContain("✦");
+    expect(button.querySelector('svg[data-icon="new"]')).not.toBeNull();
+    expect(button.textContent).not.toContain("✦");
     expect(button.classList.contains("tool-btn-ghost")).toBe(false);
   });
 

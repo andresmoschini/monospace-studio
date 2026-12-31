@@ -66,13 +66,14 @@ describe("App copy as Markdown (spec 0022)", () => {
     expect(copyButton().disabled).toBe(true);
   });
 
-  it("0022-A2: copies the complete diagram wrapped in a text fence and shows confirmation", async () => {
+  it("0022-A2 0049-A2: copies the complete diagram wrapped in a text fence and shows a toast", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
       configurable: true,
     });
     render(<App openSession={openSampleSession} />);
+    const labelBefore = copyButton().textContent;
 
     const session = openWasmSession(drawing);
     let completeText: string;
@@ -93,8 +94,11 @@ describe("App copy as Markdown (spec 0022)", () => {
       screen.getByTestId("diagram-output").textContent ?? "",
     );
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Copied as Markdown/i })).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Copied as Markdown");
     });
+    expect(copyButton().textContent).toBe(labelBefore);
+    expect(copyButton().textContent).toContain("Copy as Markdown");
+    expect(screen.queryByRole("button", { name: /Copied as Markdown/i })).toBeNull();
   });
 
   it("0022-A3: Save diagram as text keeps exporting raw plain text without fences", async () => {
@@ -132,7 +136,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     expect(saved).not.toContain("```");
   });
 
-  it("0022-A4: a clipboard failure shows an alert and no copied confirmation", async () => {
+  it("0022-A4 0049-A2: a clipboard failure shows an error toast and no copied confirmation", async () => {
     const writeText = vi.fn().mockRejectedValue(new Error("clipboard denied"));
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -144,11 +148,13 @@ describe("App copy as Markdown (spec 0022)", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("clipboard denied");
+    expect(alert.className).toContain("toast-error");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: /Copied as Markdown/i })).toBeNull();
     expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
   });
 
-  it("0022-A4: missing Clipboard API shows an alert and no copied confirmation", () => {
+  it("0022-A4 0049-A2: missing Clipboard API shows an error toast and no copied confirmation", () => {
     Object.defineProperty(navigator, "clipboard", {
       value: undefined,
       configurable: true,
@@ -159,10 +165,12 @@ describe("App copy as Markdown (spec 0022)", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Clipboard API is not available");
+    expect(alert.className).toContain("toast-error");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: /Copied as Markdown/i })).toBeNull();
   });
 
-  it("0022-A4: failing during the 2s copied window resets confirmation, and prior errors clear only on success", async () => {
+  it("0022-A4 0049-A2: a later clipboard failure replaces the copied toast and a retry replaces it back", async () => {
     const retry = deferred<void>();
     const writeText = vi
       .fn()
@@ -177,14 +185,15 @@ describe("App copy as Markdown (spec 0022)", () => {
 
     fireEvent.click(copyButton());
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Copied as Markdown/i })).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Copied as Markdown");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Copied as Markdown/i }));
+    fireEvent.click(copyButton());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("second failed");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: /Copied as Markdown/i })).toBeNull();
-    expect(copyButton()).toBeTruthy();
+    expect(copyButton().textContent).toContain("Copy as Markdown");
 
     fireEvent.click(copyButton());
     expect(screen.getByRole("alert").textContent).toContain("second failed");
@@ -192,7 +201,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     retry.resolve();
     await waitFor(() => {
       expect(screen.queryByRole("alert")).toBeNull();
-      expect(screen.getByRole("button", { name: /Copied as Markdown/i })).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Copied as Markdown");
     });
   });
 
@@ -226,15 +235,56 @@ describe("App copy as Markdown (spec 0022)", () => {
 
     fireEvent.click(copyButton());
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Copied as Markdown/i })).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Copied as Markdown");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Copied as Markdown/i }));
+    fireEvent.click(copyButton());
     second.unmount();
 
     const clearTimeoutSpy = vi.spyOn(window, "clearTimeout");
     pendingReject.reject(new Error("late failure"));
     await flushMicrotasks();
     expect(clearTimeoutSpy).not.toHaveBeenCalled();
+  });
+
+  it("0049-A1: replaces toolbar emojis and duplicate glyphs with distinct inline SVG icons", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+
+    const copyIcon = copyButton().querySelector('svg[data-icon="copy"]');
+    const duplicateIcon = screen
+      .getByRole("button", { name: "Duplicate" })
+      .querySelector('svg[data-icon="duplicate"]');
+    const saveJsonIcon = screen
+      .getByRole("button", { name: "Save diagram as JSON" })
+      .querySelector('svg[data-icon="save-json"]');
+    const saveTextIcon = screen
+      .getByRole("button", { name: "Save diagram as text" })
+      .querySelector('svg[data-icon="save-text"]');
+    const openIcon = screen
+      .getByLabelText("Open JSON file")
+      .closest("label")
+      ?.querySelector('svg[data-icon="open"]');
+
+    expect(copyIcon).not.toBeNull();
+    expect(duplicateIcon).not.toBeNull();
+    expect(copyIcon?.getAttribute("data-icon")).not.toBe(duplicateIcon?.getAttribute("data-icon"));
+    expect(saveJsonIcon).not.toBeNull();
+    expect(saveTextIcon).not.toBeNull();
+    expect(saveJsonIcon?.getAttribute("data-icon")).not.toBe(
+      saveTextIcon?.getAttribute("data-icon"),
+    );
+    expect(openIcon).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Zoom out" }).querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Zoom in" }).querySelector("svg")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Center view/i }).querySelector('svg[data-icon="center"]'),
+    ).not.toBeNull();
+
+    expect(toolbar.textContent).not.toContain("📂");
+    expect(toolbar.textContent).not.toContain("⧉");
+    expect(toolbar.textContent).not.toContain("⬇");
+    expect(toolbar.textContent).not.toContain("⊞");
+    expect(toolbar.textContent).not.toContain("⌖");
   });
 });

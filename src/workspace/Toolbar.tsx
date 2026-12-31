@@ -11,6 +11,28 @@ import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
 import { ConnectorEndpointEditor } from "./ConnectorEndpointEditor.tsx";
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  BringForwardIcon,
+  BringToFrontIcon,
+  CloseIcon,
+  CopyIcon,
+  DeleteIcon,
+  DuplicateIcon,
+  EditIcon,
+  GridIcon,
+  NewIcon,
+  OpenIcon,
+  RedoIcon,
+  SaveJsonIcon,
+  SaveTextIcon,
+  SendBackwardIcon,
+  SendToBackIcon,
+  UndoIcon,
+} from "../ui/icons.tsx";
 import type {
   ConnectorAnchor,
   ConnectorDelta,
@@ -25,7 +47,6 @@ export interface MoveBy {
 }
 
 export interface ToolbarProps {
-  diagramCopied: boolean;
   diagramDisabled: boolean;
   copyDisabled: boolean;
   onCopyDiagram: () => void;
@@ -78,7 +99,6 @@ export interface ToolbarProps {
 }
 
 export function Toolbar({
-  diagramCopied,
   diagramDisabled,
   copyDisabled,
   onCopyDiagram,
@@ -148,17 +168,15 @@ export function Toolbar({
         <p className="toolbar-heading">Canvas</p>
         <button
           type="button"
-          className={`tool-btn ${diagramCopied ? "is-active" : ""}`}
+          className="tool-btn"
           disabled={copyDisabled}
           onClick={onCopyDiagram}
           title="Copy as Markdown fenced text"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⧉
+            <CopyIcon />
           </span>
-          <span className="tool-label">
-            {diagramCopied ? "Copied as Markdown" : "Copy as Markdown"}
-          </span>
+          <span className="tool-label">Copy as Markdown</span>
         </button>
 
         <CanvasZoomControls
@@ -179,7 +197,7 @@ export function Toolbar({
           title="Toggle drafting dot grid and cell rulers"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⊞
+            <GridIcon />
           </span>
           <span className="tool-label">Grid &amp; Rulers</span>
         </button>
@@ -195,7 +213,7 @@ export function Toolbar({
           title="Start a new empty diagram"
         >
           <span className="tool-icon" aria-hidden="true">
-            ✦
+            <NewIcon />
           </span>
           <span className="tool-label">New diagram</span>
         </button>
@@ -205,7 +223,7 @@ export function Toolbar({
           title="Open a saved diagram description (.json) from your device"
         >
           <span className="tool-icon" aria-hidden="true">
-            📂
+            <OpenIcon />
           </span>
           <span className="tool-label">Open JSON file</span>
           <input
@@ -225,7 +243,7 @@ export function Toolbar({
           title="Download the current diagram as a JSON description file"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⬇
+            <SaveJsonIcon />
           </span>
           <span className="tool-label">Save diagram as JSON</span>
         </button>
@@ -237,7 +255,7 @@ export function Toolbar({
           title="Download the complete current diagram as plain text"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⬇
+            <SaveTextIcon />
           </span>
           <span className="tool-label">Save diagram as text</span>
         </button>
@@ -377,7 +395,7 @@ export function Toolbar({
           title="Move the selected shape up one cell (↑)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ↑
+            <ArrowUpIcon />
           </span>
           <span className="tool-label">Move up</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -393,7 +411,7 @@ export function Toolbar({
           title="Move the selected shape down one cell (↓)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ↓
+            <ArrowDownIcon />
           </span>
           <span className="tool-label">Move down</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -409,7 +427,7 @@ export function Toolbar({
           title="Move the selected shape left one cell (←)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ←
+            <ArrowLeftIcon />
           </span>
           <span className="tool-label">Move left</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -425,7 +443,7 @@ export function Toolbar({
           title="Move the selected shape right one cell (→)"
         >
           <span className="tool-icon" aria-hidden="true">
-            →
+            <ArrowRightIcon />
           </span>
           <span className="tool-label">Move right</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -441,7 +459,7 @@ export function Toolbar({
           title="Delete the selected shape (Del / Backspace; undo restores it)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⌫
+            <DeleteIcon />
           </span>
           <span className="tool-label">Delete</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -457,7 +475,7 @@ export function Toolbar({
           title="Edit the selected box's text (Enter or double-click)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ✎
+            <EditIcon />
           </span>
           <span className="tool-label">Edit text</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -481,7 +499,7 @@ export function Toolbar({
           title="Duplicate the selected shape"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⧉
+            <DuplicateIcon />
           </span>
           <span className="tool-label">Duplicate</span>
         </button>
@@ -494,7 +512,7 @@ export function Toolbar({
           title="Bring the selected shape forward one layer (PageUp)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ▲
+            <BringForwardIcon />
           </span>
           <span className="tool-label">Bring forward</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -510,7 +528,7 @@ export function Toolbar({
           title="Send the selected shape backward one layer (PageDown)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ▼
+            <SendBackwardIcon />
           </span>
           <span className="tool-label">Send backward</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -526,7 +544,7 @@ export function Toolbar({
           title="Bring the selected shape to the front layer (Home)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⤒
+            <BringToFrontIcon />
           </span>
           <span className="tool-label">Bring to front</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -542,7 +560,7 @@ export function Toolbar({
           title="Send the selected shape to the back layer (End)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⤓
+            <SendToBackIcon />
           </span>
           <span className="tool-label">Send to back</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -558,7 +576,7 @@ export function Toolbar({
           title="Undo the last edit (Ctrl+Z / Cmd+Z)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⤺
+            <UndoIcon />
           </span>
           <span className="tool-label">Undo</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -574,7 +592,7 @@ export function Toolbar({
           title="Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ⤻
+            <RedoIcon />
           </span>
           <span className="tool-label">Redo</span>
           <kbd className="tool-shortcut" aria-hidden="true">
@@ -589,7 +607,7 @@ export function Toolbar({
           title="Clear the canvas (undo restores it)"
         >
           <span className="tool-icon" aria-hidden="true">
-            ✕
+            <CloseIcon />
           </span>
           <span className="tool-label">Clear</span>
         </button>

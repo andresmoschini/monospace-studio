@@ -1,10 +1,10 @@
 import type { ReactElement } from "react";
 import { DOCS_URL, REPO_URL, SHIPMAS_URL } from "../config.ts";
+import { ShareIcon } from "../ui/icons.tsx";
 
 export interface TopBarProps {
   hasError: boolean;
   roadmapOpen: boolean;
-  shareCopied: boolean;
   shareDisabled: boolean;
   onToggleRoadmap: () => void;
   onShare: () => void;
@@ -13,7 +13,6 @@ export interface TopBarProps {
 export function TopBar({
   hasError,
   roadmapOpen,
-  shareCopied,
   shareDisabled,
   onToggleRoadmap,
   onShare,
@@ -59,7 +58,8 @@ export function TopBar({
             disabled={shareDisabled}
             onClick={onShare}
           >
-            {shareCopied ? "Copied link" : "Share"}
+            <ShareIcon />
+            <span>Share</span>
           </button>
           <a className="text-link top-bar-link" href={DOCS_URL} target="_blank" rel="noreferrer">
             Docs

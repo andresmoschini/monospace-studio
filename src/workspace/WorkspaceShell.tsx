@@ -10,6 +10,8 @@ import { RoadmapDrawer } from "./RoadmapDrawer.tsx";
 import { EditTextDialog } from "./EditTextDialog.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { NewDiagramDialog } from "./NewDiagramDialog.tsx";
+import { Toast } from "../ui/Toast.tsx";
+import type { ToastMessage } from "../ui/Toast.tsx";
 import {
   deriveOwnersSummary,
   deriveSelectionFlags,
@@ -79,8 +81,7 @@ export interface WorkspaceNewDiagram {
 }
 
 export interface WorkspaceDocumentIo {
-  shareCopied: boolean;
-  diagramCopied: boolean;
+  toast: ToastMessage | null;
   handleShare: () => Promise<void>;
   handleCopyDiagram: () => void;
   handleOpenFile: (file: File) => Promise<void>;
@@ -162,7 +163,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
         <TopBar
           hasError={outcome.error !== null}
           roadmapOpen={chrome.roadmapOpen}
-          shareCopied={documentIo.shareCopied}
           shareDisabled={view.activeSession === null}
           onToggleRoadmap={() => chrome.setRoadmapOpen((open) => !open)}
           onShare={() => {
@@ -171,7 +171,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
         />
         <div className="studio-body">
           <Toolbar
-            diagramCopied={documentIo.diagramCopied}
             diagramDisabled={outcome.picture === null}
             copyDisabled={flags.copyDisabled}
             onCopyDiagram={documentIo.handleCopyDiagram}
@@ -305,6 +304,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
           hasError={outcome.error !== null}
         />
       </div>
+      <Toast toast={documentIo.toast} />
       <NewDiagramDialog
         open={newDiagram.open}
         cancelRef={newDiagram.cancelRef}
