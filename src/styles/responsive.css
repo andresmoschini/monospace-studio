@@ -151,6 +151,10 @@
     bottom: 5.4rem;
   }
 
+  .toast-container {
+    bottom: 9.5rem;
+  }
+
   .ai-modal-backdrop {
     padding: 0.6rem;
   }
@@ -199,10 +203,6 @@
     flex-shrink: 0;
     padding: 0.28rem 0.5rem;
     white-space: nowrap;
-  }
-
-  .generation-telemetry {
-    white-space: normal;
   }
 
   .status-bar {
