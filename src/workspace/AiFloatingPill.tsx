@@ -17,7 +17,7 @@ export function AiFloatingPill({ hasShapes, disabled, onOpen }: AiFloatingPillPr
       onClick={onOpen}
       title={hasShapes ? "Modify the current diagram with AI" : "Create a diagram with AI"}
     >
-      <SparklesIcon />
+      <SparklesIcon className="ai-sparkles-icon" />
       <span>Ask AI</span>
     </button>
   );

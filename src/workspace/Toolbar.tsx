@@ -127,7 +127,7 @@ function ToolbarFileSection({
           title="Open the AI prompt to create or replace the diagram"
         >
           <span className="tool-icon" aria-hidden="true">
-            <SparklesIcon />
+            <SparklesIcon className="ai-sparkles-icon" />
           </span>
           <span className="tool-label">New from AI</span>
         </button>

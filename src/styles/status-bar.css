@@ -23,6 +23,16 @@
   min-width: 0;
 }
 
+.status-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 6px rgba(63, 185, 80, 0.6);
+}
+
 .status-item {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -47,6 +47,7 @@ export function StatusBar({
   return (
     <footer className="status-bar">
       <div className="status-bar-left">
+        <span className="status-live-dot" aria-hidden="true" />
         <span className="status-item status-tool" data-testid="status-tool">
           {formatActiveTool(activeTool)}
         </span>
