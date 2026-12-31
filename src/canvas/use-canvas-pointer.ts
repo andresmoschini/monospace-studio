@@ -12,7 +12,9 @@ import type {
 import type { RenderOutcome } from "./viewport-outcome.ts";
 import { shapeIdAtCell } from "./selection.ts";
 import { clampPointerToStage } from "./pointer-overlay.ts";
+import type { CanvasCursor } from "./pointer-overlay.ts";
 import { screenToCell } from "./camera.ts";
+import type { ScreenPoint } from "./camera.ts";
 import type { CanvasCamera } from "./use-canvas-camera.ts";
 import type { CreationTool } from "./pointer-creation.ts";
 import {
@@ -20,11 +22,13 @@ import {
   activePreviewForState,
   applyPreviewToPointer,
   cancelPointerInteraction as cancelPointerState,
+  cursorForPointer,
   finishPointerInteraction,
   hasActivePointerDrag,
   isDraggingPointer,
   movePointerInteraction,
   samePointerCommand,
+  selectCursorTargets,
   startPointerInteraction,
 } from "./pointer-machine.ts";
 import type { ActivePreview, PointerState } from "./pointer-machine.ts";
@@ -65,6 +69,8 @@ export interface CanvasPointer {
   activePreview: ActivePreview | null;
   effectiveGeometry: PictureGeometry | null;
   connectorHover: ConnectorHoverPreview | null;
+  hoveredShapeId: number | null;
+  cursor: CanvasCursor;
   cancelPointerDrag: () => boolean;
   cancelPointerInteraction: () => boolean;
   consumeSuppressedClick: (clientX: number, clientY: number) => boolean;
@@ -100,7 +106,18 @@ interface PointerCallbacks {
   move: (event: PointerEventLike, runtime: PointerRuntime) => void;
   finish: (event: PointerEventLike, runtime: PointerRuntime) => void;
   clearHover: () => void;
+  clearConnectorHover: () => void;
+  clearSelectHover: () => void;
 }
+
+interface SelectHover {
+  outcome: RenderOutcome;
+  point: ScreenPoint;
+  cell: Pos;
+  ownerShapeId: number | null;
+}
+
+const EMPTY_CURSOR_TARGETS = { hoverHandle: null, hoverMovable: false };
 
 interface ConnectorHoverMeta {
   cell: Pos | null;
@@ -135,6 +152,27 @@ function stageLocalPoint(
   }
   const rect = stage.getBoundingClientRect();
   return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function selectHoverAt(event: PointerEventLike, runtime: PointerRuntime): SelectHover | null {
+  const point = stageLocalPoint(runtime.stageRef.current, event.clientX, event.clientY);
+  const snapshot = runtime.camera.getCameraSnapshot();
+  if (
+    point === null ||
+    point.x < 0 ||
+    point.y < 0 ||
+    point.x >= snapshot.stageSize.width ||
+    point.y >= snapshot.stageSize.height
+  ) {
+    return null;
+  }
+  const cell = screenToCell(point, snapshot.camera, snapshot.metrics);
+  const outcome = runtime.getOutcome();
+  const ownerShapeId = shapeIdAtCell(outcome.owners, outcome.window, {
+    row: cell.y,
+    column: cell.x,
+  });
+  return { outcome, point, cell, ownerShapeId };
 }
 
 function tryCapture(element: HTMLElement | null, pointerId: number): void {
@@ -176,6 +214,45 @@ function previewOutcome(
   }
 }
 
+function pointerVisuals(
+  options: CanvasPointerOptions,
+  pointerState: PointerState,
+  selectHover: SelectHover | null,
+) {
+  const { camera, selectedShapeId, mutationsLocked } = options;
+  const activeTool = options.activeTool ?? "select";
+  const activePreview = activePreviewForState(pointerState);
+  const creationPointer =
+    pointerState.kind === "pendingCreate" || pointerState.kind === "draggingCreate";
+  const connectorGeometryActive = activeTool === "connector" && !mutationsLocked;
+  const confirmedGeometry =
+    activePreview === null &&
+    (selectedShapeId !== null || creationPointer || connectorGeometryActive || selectHover !== null)
+      ? readGeometry(options.getSession())
+      : null;
+  const effectiveGeometry = activePreview?.geometry ?? confirmedGeometry;
+  const hoverTargets =
+    selectHover === null || mutationsLocked
+      ? EMPTY_CURSOR_TARGETS
+      : selectCursorTargets(
+          { ...selectHover, projection: camera, geometry: effectiveGeometry, selectedShapeId },
+          selectHover.cell,
+        );
+  const cursor = cursorForPointer(pointerState, {
+    activeTool,
+    isPanning: camera.isPanning,
+    spacePressed: camera.isSpacePressed,
+    ...hoverTargets,
+  });
+  const owner = selectHover?.ownerShapeId ?? null;
+  return {
+    activePreview,
+    effectiveGeometry,
+    cursor,
+    hoveredShapeId: owner === selectedShapeId ? null : owner,
+  };
+}
+
 // Spec 0043: the single pointer coordinator on `.diagram-stage`. Pan (`Space + drag`,
 // middle button) delegates to `useCanvasCamera`; shape drags and resize handles run through
 // the pure pointer machine with live `session.preview` and one recorded commit on release.
@@ -185,6 +262,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   const [connectorHoverPreview, setConnectorHoverPreview] = useState<ConnectorHoverPreview | null>(
     null,
   );
+  const [selectHover, setSelectHover] = useState<SelectHover | null>(null);
   const stateRef = useRef<PointerState>(IDLE_POINTER_STATE);
   const previewedCommandRef = useRef<Command | null>(null);
   const suppressedClickRef = useRef<{ x: number; y: number } | null>(null);
@@ -195,6 +273,8 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     move: () => {},
     finish: () => {},
     clearHover: () => {},
+    clearConnectorHover: () => {},
+    clearSelectHover: () => {},
   });
   const runtimeRef = useRef<PointerRuntime>({
     camera,
@@ -235,7 +315,9 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       cancelInteraction: () => cancelInteraction(runtimeRef.current),
       move: handleMove,
       finish: finishDrag,
-      clearHover: clearConnectorHover,
+      clearHover,
+      clearConnectorHover,
+      clearSelectHover: () => setSelectHover(null),
     };
   });
 
@@ -300,6 +382,21 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   function clearConnectorHover(): void {
     hoverMetaRef.current = EMPTY_CONNECTOR_HOVER_META;
     setConnectorHoverPreview(null);
+  }
+
+  function clearHover(): void {
+    clearConnectorHover();
+    setSelectHover(null);
+  }
+
+  function updateIdleHover(event: PointerEventLike, runtime: PointerRuntime): void {
+    if (runtime.activeTool === "select") {
+      if (!runtime.camera.isPanning && !runtime.camera.isSpacePressed) {
+        setSelectHover(selectHoverAt(event, runtime));
+      }
+      return;
+    }
+    updateConnectorHover(event, runtime);
   }
 
   // Spec 0047: skips same-cell/same-geometry moves and unchanged hover results.
@@ -470,14 +567,17 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     }
     if (result.commit !== null) {
       commitDrag(result.commit, result.selectShapeId, runtime);
-    } else if (result.selectShapeId !== null && state.kind !== "pendingMove") {
-      runtime.setSelectedShapeId(result.selectShapeId);
+    } else {
+      if (result.selectShapeId !== null && state.kind !== "pendingMove") {
+        runtime.setSelectedShapeId(result.selectShapeId);
+      }
+      updateIdleHover(event, runtime);
     }
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLElement>): void {
     const runtime = runtimeRef.current;
-    clearConnectorHover();
+    clearHover();
     if (hasActivePointerDrag(stateRef.current)) {
       if (event.button === 2) {
         event.preventDefault();
@@ -520,6 +620,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
           : (runtime.shapesById.get(runtime.selectedShapeId) ?? null),
       ownerShapeId,
       geometry,
+      projection: snapshot,
     });
     if (start.kind === "pan" || (start.kind === "started" && start.state.kind === "idle")) {
       runtime.camera.handlePointerDown(event);
@@ -541,11 +642,11 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
       return;
     }
     runtime.camera.handlePointerMove(event);
-    updateConnectorHover(event, runtime);
+    updateIdleHover(event, runtime);
   }
 
   function onPointerLeave(): void {
-    clearConnectorHover();
+    clearHover();
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLElement>): void {
@@ -619,30 +720,22 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
   ]);
 
   const activeTool = options.activeTool ?? "select";
-  const canShowConnectorHover =
-    activeTool === "connector" &&
-    pointerState.kind === "idle" &&
-    !mutationsLocked &&
-    !camera.isPanning &&
-    !camera.isSpacePressed;
+  const canShowIdleHover =
+    pointerState.kind === "idle" && !camera.isPanning && !camera.isSpacePressed;
+  const canShowSelectHover = activeTool === "select" && canShowIdleHover;
+  const canShowConnectorHover = activeTool === "connector" && canShowIdleHover && !mutationsLocked;
 
   useEffect(() => {
     if (!canShowConnectorHover) {
-      callbacksRef.current.clearHover();
+      callbacksRef.current.clearConnectorHover();
     }
-  }, [canShowConnectorHover]);
+    if (!canShowSelectHover) {
+      callbacksRef.current.clearSelectHover();
+    }
+  }, [canShowConnectorHover, canShowSelectHover]);
 
-  const activePreview = activePreviewForState(pointerState);
-  const session = getSession();
-  const creationPointer =
-    pointerState.kind === "pendingCreate" || pointerState.kind === "draggingCreate";
-  const connectorGeometryActive = activeTool === "connector" && !mutationsLocked;
-  const confirmedGeometry =
-    activePreview !== null ||
-    (selectedShapeId === null && !creationPointer && !connectorGeometryActive)
-      ? null
-      : readGeometry(session);
-  const effectiveGeometry = activePreview?.geometry ?? confirmedGeometry;
+  const hover =
+    canShowSelectHover && selectHover?.outcome === options.getOutcome() ? selectHover : null;
   const connectorHover = canShowConnectorHover ? connectorHoverPreview : null;
 
   function consumeSuppressedClick(clientX: number, clientY: number): boolean {
@@ -656,8 +749,7 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
 
   return {
     pointerState,
-    activePreview,
-    effectiveGeometry,
+    ...pointerVisuals(options, pointerState, hover),
     connectorHover,
     cancelPointerDrag,
     cancelPointerInteraction,

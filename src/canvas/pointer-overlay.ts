@@ -2,14 +2,16 @@ import type {
   Bounds,
   Command,
   Delta,
+  DescriptionShape,
   End,
   Pos,
   ShapeGeometry,
 } from "../session/diagram-session.ts";
-import { I16_MAX, I16_MIN, U16_MAX } from "./camera.ts";
-import type { ScreenPoint, StageSize } from "./camera.ts";
+import { I16_MAX, I16_MIN, U16_MAX, cellToScreen } from "./camera.ts";
+import type { Camera, ScreenPoint, StageSize } from "./camera.ts";
+import type { CellMetrics } from "./geometry.ts";
 import { buildDraggedLineSpan } from "./pointer-creation.ts";
-import type { LineSpan } from "./pointer-creation.ts";
+import type { CreationTool, LineSpan } from "./pointer-creation.ts";
 
 /** A box resize handle, corner first in deterministic hit-test order. */
 export type BoxHandle = "nw" | "ne" | "sw" | "se" | "n" | "e" | "s" | "w";
@@ -21,30 +23,50 @@ export const MIN_BOX_WIDTH = 2;
 export const MIN_BOX_HEIGHT = 2;
 export const MIN_LINE_LEN = 1;
 export const HANDLE_SIZE_PX = 8;
+const HANDLE_HIT_SIZE_PX = 12;
+const MIDPOINT_MIN_SIDE_PX = 48;
 export const BADGE_OFFSET_PX = 12;
 export const BADGE_VERTICAL_OFFSET_PX = 14;
 export const DEFAULT_BADGE_SIZE = { width: 72, height: 22 };
 
-export const BOX_HANDLES_IN_ORDER: readonly BoxHandle[] = [
-  "nw",
-  "ne",
-  "sw",
-  "se",
-  "n",
-  "e",
-  "s",
-  "w",
-];
-
-export interface OverlayHandle {
+interface OverlayHandle {
   id: ResizeHandle;
   cell: Pos;
 }
 
-export interface DragFrame {
-  bounds: Bounds;
-  handles: OverlayHandle[];
+export interface OverlayRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
+
+export interface ProjectedHandle extends OverlayRect {
+  id: ResizeHandle;
+}
+
+export type CanvasCursor =
+  | "default"
+  | "move"
+  | "nwse-resize"
+  | "nesw-resize"
+  | "ns-resize"
+  | "ew-resize"
+  | "grab"
+  | "grabbing"
+  | "crosshair";
+
+// cspell:words nwse nesw
+const RESIZE_CURSORS = {
+  nw: "nwse-resize",
+  ne: "nesw-resize",
+  sw: "nesw-resize",
+  se: "nwse-resize",
+  n: "ns-resize",
+  e: "ew-resize",
+  s: "ns-resize",
+  w: "ew-resize",
+} as const;
 
 export interface BadgePlacement {
   x: number;
@@ -200,10 +222,6 @@ export function clampPointerToStage(point: ScreenPoint, stageSize: StageSize): S
   };
 }
 
-export function isBoxHandle(handle: ResizeHandle): handle is BoxHandle {
-  return BOX_HANDLES_IN_ORDER.includes(handle);
-}
-
 // 0043-A1: a selected box or line exposes its bounds and resize handles; connectors have none.
 export function pointerOverlaySelection(
   geometry: ShapeGeometry | null,
@@ -222,94 +240,6 @@ export function pointerOverlaySelection(
     };
   }
   return null;
-}
-
-// 0043-A1: box corners (nw > ne > sw > se) win over edges (n > e > s > w).
-export function hitTestBoxHandle(bounds: Bounds, cell: Pos): BoxHandle | null {
-  return hitBoxCorner(bounds, cell) ?? hitBoxEdge(bounds, cell);
-}
-
-function hitBoxCorner(bounds: Bounds, cell: Pos): BoxHandle | null {
-  const left = bounds.x;
-  const right = bounds.x + bounds.width - 1;
-  const top = bounds.y;
-  const bottom = bounds.y + bounds.height - 1;
-  if ((cell.x !== left && cell.x !== right) || (cell.y !== top && cell.y !== bottom)) {
-    return null;
-  }
-  return `${cell.y === top ? "n" : "s"}${cell.x === left ? "w" : "e"}`;
-}
-
-function hitBoxEdge(bounds: Bounds, cell: Pos): BoxHandle | null {
-  const left = bounds.x;
-  const right = bounds.x + bounds.width - 1;
-  const top = bounds.y;
-  const bottom = bounds.y + bounds.height - 1;
-  if (cell.y === top && cell.x > left && cell.x < right) {
-    return "n";
-  }
-  if (cell.x === right && cell.y > top && cell.y < bottom) {
-    return "e";
-  }
-  if (cell.y === bottom && cell.x > left && cell.x < right) {
-    return "s";
-  }
-  if (cell.x === left && cell.y > top && cell.y < bottom) {
-    return "w";
-  }
-  return null;
-}
-
-// 0043-A1: a horizontal line has w/e endpoints, a vertical line has n/s endpoints; a unit
-// segment puts both endpoints on the same cell, so the far end (e for horizontal, s for
-// vertical) wins and lets a drag extend it immediately.
-export function hitTestLineHandle(
-  orientation: "horizontal" | "vertical",
-  bounds: Bounds,
-  cell: Pos,
-): LineHandle | null {
-  if (orientation === "horizontal") {
-    if (cell.y !== bounds.y) {
-      return null;
-    }
-    const near = bounds.x;
-    const far = bounds.x + bounds.width - 1;
-    if (bounds.width <= 1) {
-      return cell.x === near ? "e" : null;
-    }
-    if (cell.x === near) {
-      return "w";
-    }
-    if (cell.x === far) {
-      return "e";
-    }
-    return null;
-  }
-  if (cell.x !== bounds.x) {
-    return null;
-  }
-  const near = bounds.y;
-  const far = bounds.y + bounds.height - 1;
-  if (bounds.height <= 1) {
-    return cell.y === near ? "s" : null;
-  }
-  if (cell.y === near) {
-    return "n";
-  }
-  if (cell.y === far) {
-    return "s";
-  }
-  return null;
-}
-
-export function hitTestResizeHandle(
-  selection: PointerOverlaySelection,
-  cell: Pos,
-): ResizeHandle | null {
-  if (selection.kind === "box") {
-    return hitTestBoxHandle(selection.bounds, cell);
-  }
-  return hitTestLineHandle(selection.orientation ?? "horizontal", selection.bounds, cell);
 }
 
 // 0043-A4: the four square corner handles sit over the box's corner cells.
@@ -343,14 +273,176 @@ function lineEndpointHandles(
   ];
 }
 
-export function overlayDragFrame(selection: PointerOverlaySelection): DragFrame {
-  if (selection.kind === "box") {
-    return { bounds: selection.bounds, handles: boxCornerHandles(selection.bounds) };
-  }
+export function projectBounds(bounds: Bounds, camera: Camera, metrics: CellMetrics): OverlayRect {
+  const origin = cellToScreen(bounds, camera, metrics);
   return {
-    bounds: selection.bounds,
-    handles: lineEndpointHandles(selection.orientation ?? "horizontal", selection.bounds),
+    ...origin,
+    width: bounds.width * metrics.charWidth,
+    height: bounds.height * metrics.lineHeight,
   };
+}
+
+export function cellCenter(cell: Pos, camera: Camera, metrics: CellMetrics): ScreenPoint {
+  const origin = cellToScreen(cell, camera, metrics);
+  return { x: origin.x + metrics.charWidth / 2, y: origin.y + metrics.lineHeight / 2 };
+}
+
+function handleSquare(id: ResizeHandle, center: ScreenPoint): ProjectedHandle {
+  return {
+    id,
+    x: center.x - HANDLE_SIZE_PX / 2,
+    y: center.y - HANDLE_SIZE_PX / 2,
+    width: HANDLE_SIZE_PX,
+    height: HANDLE_SIZE_PX,
+  };
+}
+
+function projectBoxMidpoints(
+  bounds: Bounds,
+  camera: Camera,
+  metrics: CellMetrics,
+): ProjectedHandle[] {
+  const { x, y, width, height } = projectBounds(bounds, camera, metrics);
+  const middleX = x + width / 2;
+  const middleY = y + height / 2;
+  const handles: ProjectedHandle[] = [];
+  if (width >= MIDPOINT_MIN_SIDE_PX) {
+    handles.push(handleSquare("n", { x: middleX, y: y + metrics.lineHeight / 2 }));
+  }
+  if (height >= MIDPOINT_MIN_SIDE_PX) {
+    handles.push(handleSquare("e", { x: x + width - metrics.charWidth / 2, y: middleY }));
+  }
+  if (width >= MIDPOINT_MIN_SIDE_PX) {
+    handles.push(handleSquare("s", { x: middleX, y: y + height - metrics.lineHeight / 2 }));
+  }
+  if (height >= MIDPOINT_MIN_SIDE_PX) {
+    handles.push(handleSquare("w", { x: x + metrics.charWidth / 2, y: middleY }));
+  }
+  return handles;
+}
+
+export function projectResizeHandles(
+  selection: PointerOverlaySelection,
+  camera: Camera,
+  metrics: CellMetrics,
+): ProjectedHandle[] {
+  const cells =
+    selection.kind === "box"
+      ? boxCornerHandles(selection.bounds)
+      : lineEndpointHandles(selection.orientation ?? "horizontal", selection.bounds);
+  const handles = cells.map(({ id, cell }) => handleSquare(id, cellCenter(cell, camera, metrics)));
+  if (selection.kind === "box") {
+    handles.push(...projectBoxMidpoints(selection.bounds, camera, metrics));
+  }
+  return handles;
+}
+
+function handleContains(handle: ProjectedHandle, point: ScreenPoint): boolean {
+  return (
+    Math.abs(point.x - (handle.x + handle.width / 2)) <= HANDLE_HIT_SIZE_PX / 2 &&
+    Math.abs(point.y - (handle.y + handle.height / 2)) <= HANDLE_HIT_SIZE_PX / 2
+  );
+}
+
+export function hitTestProjectedHandle(
+  selection: PointerOverlaySelection,
+  point: ScreenPoint,
+  camera: Camera,
+  metrics: CellMetrics,
+): ResizeHandle | null {
+  const handles = projectResizeHandles(selection, camera, metrics).filter((handle) =>
+    handleContains(handle, point),
+  );
+  if (selection.kind === "box") {
+    // 0043-A1: nw > ne > sw > se, followed by the n > e > s > w midpoints.
+    return handles[0]?.id ?? null;
+  }
+  // Narrow cells can bring both hit regions under the pointer. Pick the nearer end, with
+  // the far end winning ties so the sole cell of a unit line can immediately extend it.
+  let best: ResizeHandle | null = null;
+  let distance = Infinity;
+  for (const handle of handles) {
+    const candidateDistance = Math.hypot(
+      point.x - (handle.x + handle.width / 2),
+      point.y - (handle.y + handle.height / 2),
+    );
+    if (candidateDistance <= distance) {
+      best = handle.id;
+      distance = candidateDistance;
+    }
+  }
+  return best;
+}
+
+interface CursorTargets {
+  activeTool: CreationTool;
+  isPanning: boolean;
+  spacePressed: boolean;
+  resizeHandle: ResizeHandle | null;
+  canMove: boolean;
+}
+
+export function semanticCursor({
+  activeTool,
+  isPanning,
+  spacePressed,
+  resizeHandle,
+  canMove,
+}: CursorTargets): CanvasCursor {
+  if (isPanning) {
+    return "grabbing";
+  }
+  if (spacePressed) {
+    return "grab";
+  }
+  if (activeTool !== "select") {
+    return "crosshair";
+  }
+  if (resizeHandle !== null) {
+    return RESIZE_CURSORS[resizeHandle];
+  }
+  return canMove ? "move" : "default";
+}
+
+export function formatSelectionPill(
+  shape: ShapeGeometry,
+  description: DescriptionShape | null,
+): string {
+  const id = String(shape.id);
+  if (shape.kind === "box") {
+    return `Box #${id} · ${String(shape.bounds.width)}×${String(shape.bounds.height)}`;
+  }
+  if (shape.kind === "line") {
+    return `Line #${id} · ${formatLineResizeBadge(shape.orientation, shape.bounds)}`;
+  }
+  if (
+    description?.kind === "connector" &&
+    description.from.at.kind === "reference" &&
+    description.to.at.kind === "reference"
+  ) {
+    return `Connector #${id} · #${String(description.from.at.shape)} → #${String(description.to.at.shape)}`;
+  }
+  return `Connector #${id} · free`;
+}
+
+export function placeSelectionPill(
+  bounds: OverlayRect | null,
+  stageSize: StageSize,
+): { left?: number; right?: number; top: number; above: boolean } {
+  const gap = 8;
+  if (bounds === null) {
+    return { left: gap, top: gap, above: false };
+  }
+  const center = bounds.x + bounds.width / 2;
+  const horizontal =
+    center > stageSize.width / 2
+      ? { right: Math.max(gap, stageSize.width - (bounds.x + bounds.width)) }
+      : { left: Math.max(gap, bounds.x) };
+  const aboveY = bounds.y - gap;
+  if (aboveY >= 24) {
+    return { ...horizontal, top: aboveY, above: true };
+  }
+  return { ...horizontal, top: Math.max(gap, bounds.y + bounds.height + gap), above: false };
 }
 
 interface ResizeDeltas {
@@ -429,6 +521,20 @@ function lineHandleCell(selection: PointerOverlaySelection, handle: LineHandle):
     return { x: bounds.x, y: bounds.y + bounds.height - 1 };
   }
   return { x: bounds.x, y: bounds.y };
+}
+
+export function planLineResizeDrag(
+  id: number,
+  selection: PointerOverlaySelection,
+  handle: LineHandle,
+  raw: Delta,
+): LineEndpointDragPlan {
+  const startCell = lineHandleCell(selection, handle);
+  const currentCell = {
+    x: startCell.x + Math.trunc(finiteOrZero(raw.dx)),
+    y: startCell.y + Math.trunc(finiteOrZero(raw.dy)),
+  };
+  return planLineEndpointDrag(id, selection, handle, currentCell);
 }
 
 // 0048-A2: splits a delta into signed 16-bit steps so WASM never rejects an out-of-range value.
@@ -512,13 +618,7 @@ export function buildResizeCommand(
     const deltas = boxResizeDeltas(selection.bounds, handle, raw);
     return resizeOrBatchCommand(id, deltas);
   }
-  const lineHandle = handle as LineHandle;
-  const startCell = lineHandleCell(selection, lineHandle);
-  const currentCell = {
-    x: startCell.x + Math.trunc(finiteOrZero(raw.dx)),
-    y: startCell.y + Math.trunc(finiteOrZero(raw.dy)),
-  };
-  return planLineEndpointDrag(id, selection, lineHandle, currentCell).command;
+  return planLineResizeDrag(id, selection, handle as LineHandle, raw).command;
 }
 
 function resizeOrBatchCommand(id: number, deltas: ResizeDeltas): Command | null {

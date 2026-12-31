@@ -9,10 +9,16 @@ import type {
   SessionPreviewResult,
   ShapeGeometry,
 } from "../session/diagram-session.ts";
-import type { ScreenPoint } from "./camera.ts";
+import type { Camera, ScreenPoint } from "./camera.ts";
 import { exceedsPanThreshold } from "./camera.ts";
-import { originalEndpointReference, nearbyAnchors, planTerminalDrop } from "./connector-snap.ts";
+import {
+  cellDistanceToBounds,
+  originalEndpointReference,
+  nearbyAnchors,
+  planTerminalDrop,
+} from "./connector-snap.ts";
 import type { NearbyAnchor, OriginalEndpointReference, SnapTarget } from "./connector-snap.ts";
+import type { CellMetrics } from "./geometry.ts";
 import {
   buildConnectorCreationPlan,
   buildDefaultBox,
@@ -33,12 +39,18 @@ import {
   formatSignedDeltaBadge,
   formatTerminalBadge,
   hitTestConnectorTerminal,
-  hitTestResizeHandle,
-  planLineEndpointDrag,
+  hitTestProjectedHandle,
+  planLineResizeDrag,
   pointerOverlaySelection,
   resizedBounds,
+  semanticCursor,
 } from "./pointer-overlay.ts";
-import type { LineHandle, PointerOverlaySelection, ResizeHandle } from "./pointer-overlay.ts";
+import type {
+  CanvasCursor,
+  LineHandle,
+  PointerOverlaySelection,
+  ResizeHandle,
+} from "./pointer-overlay.ts";
 
 export const DRAG_THRESHOLD_PX = 4;
 
@@ -149,19 +161,41 @@ export type DraggingPointerState =
 
 export const IDLE_POINTER_STATE: PointerState = { kind: "idle" };
 
-export interface PointerStartInput {
+interface PointerCursorInput {
+  activeTool: CreationTool;
+  isPanning: boolean;
+  spacePressed: boolean;
+  hoverHandle: ResizeHandle | null;
+  hoverMovable: boolean;
+}
+
+export function cursorForPointer(state: PointerState, input: PointerCursorInput): CanvasCursor {
+  return semanticCursor({
+    activeTool: input.activeTool,
+    isPanning: input.isPanning,
+    spacePressed: input.spacePressed,
+    resizeHandle: state.kind === "draggingResize" ? state.handle : input.hoverHandle,
+    canMove: state.kind === "draggingMove" || state.kind === "pendingMove" || input.hoverMovable,
+  });
+}
+
+interface SelectTargetInput {
+  point: ScreenPoint;
+  projection: { camera: Camera; metrics: CellMetrics };
+  selectedShapeId: number | null;
+  ownerShapeId: number | null;
+  geometry: PictureGeometry | null;
+}
+
+export interface PointerStartInput extends SelectTargetInput {
   pointerId: number;
   client: ScreenPoint;
-  point: ScreenPoint;
   cell: Pos | null;
   button: number;
   spacePressed: boolean;
   mutationsLocked: boolean;
   activeTool?: CreationTool;
-  selectedShapeId: number | null;
   selectedDescription: DescriptionShape | null;
-  ownerShapeId: number | null;
-  geometry: PictureGeometry | null;
 }
 
 export type PointerStartResult =
@@ -229,14 +263,20 @@ function sameCell(a: Pos, b: Pos): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
-function selectionFor(
-  geometry: PictureGeometry | null,
-  shapeId: number | null,
-): PointerOverlaySelection | null {
-  if (geometry === null || shapeId === null) {
+function resizeTargetFor(input: SelectTargetInput): {
+  selection: PointerOverlaySelection;
+  handle: ResizeHandle;
+} | null {
+  if (input.selectedShapeId === null) {
     return null;
   }
-  return pointerOverlaySelection(geometry.get(shapeId) ?? null);
+  const selection = pointerOverlaySelection(input.geometry?.get(input.selectedShapeId) ?? null);
+  if (selection === null) {
+    return null;
+  }
+  const { camera, metrics } = input.projection;
+  const handle = hitTestProjectedHandle(selection, input.point, camera, metrics);
+  return handle === null ? null : { selection, handle };
 }
 
 // 0043-A2 0043-A10: only box and line bodies start a pending move; locks disable starting
@@ -294,6 +334,36 @@ export function bodyShapeFor(
   ownerShapeId: number | null,
 ): number | null {
   return bodyTargetFor(geometry, ownerShapeId)?.shapeId ?? null;
+}
+
+function bodyTargetAt(input: SelectTargetInput, cell: Pos): BodyTarget | null {
+  if (input.ownerShapeId !== null) {
+    return bodyTargetFor(input.geometry, input.ownerShapeId);
+  }
+  if (input.selectedShapeId === null) {
+    return null;
+  }
+  // A hollow box has unowned interior cells. Give a drag there to the selected box while
+  // preserving the owner lookup for overlapping shapes and for native short clicks.
+  const shape = input.geometry?.get(input.selectedShapeId);
+  if (shape?.kind !== "box" || cellDistanceToBounds(cell, shape.bounds) !== 0) {
+    return null;
+  }
+  return { shapeId: shape.id, moveKind: "shape", bounds: shape.bounds };
+}
+
+export function selectCursorTargets(
+  input: SelectTargetInput,
+  cell: Pos,
+): {
+  hoverHandle: ResizeHandle | null;
+  hoverMovable: boolean;
+} {
+  const resize = resizeTargetFor(input);
+  return {
+    hoverHandle: resize?.handle ?? null,
+    hoverMovable: resize === null && bodyTargetAt(input, cell) !== null,
+  };
 }
 
 // 0043-A7 0043-A10 0044-A1 0045-A2 0045-A4 0045-A5: classifies a pointerdown. Pan wins over
@@ -376,15 +446,14 @@ function startResizeState(
 }
 
 function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartResult {
+  const resize = resizeTargetFor(input);
+  if (resize !== null) {
+    return {
+      kind: "started",
+      state: startResizeState(input, cell, resize.selection, resize.handle),
+    };
+  }
   if (input.selectedShapeId !== null) {
-    const selection = selectionFor(input.geometry, input.selectedShapeId);
-    const handle = selection === null ? null : hitTestResizeHandle(selection, cell);
-    if (selection !== null && handle !== null) {
-      return {
-        kind: "started",
-        state: startResizeState(input, cell, selection, handle),
-      };
-    }
     const connectorGeometry = input.geometry?.get(input.selectedShapeId) ?? null;
     if (connectorGeometry !== null && connectorGeometry.kind === "connector") {
       const end = hitTestConnectorTerminal(connectorGeometry, cell);
@@ -393,7 +462,7 @@ function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartRes
       }
     }
   }
-  const target = bodyTargetFor(input.geometry, input.ownerShapeId);
+  const target = bodyTargetAt(input, cell);
   if (target === null) {
     return { kind: "started", state: IDLE_POINTER_STATE };
   }
@@ -581,13 +650,8 @@ function moveDragUpdate(
   return { state: next, capture: false, previewCommand: command };
 }
 
-function resizeCommandFor(state: DraggingResizeState, cell: Pos): Command | null {
-  if (state.selection.kind === "line") {
-    return planLineEndpointDrag(state.shapeId, state.selection, state.handle as LineHandle, cell)
-      .command;
-  }
-  const raw = { dx: cell.x - state.startCell.x, dy: cell.y - state.startCell.y };
-  return buildResizeCommand(state.shapeId, state.selection, state.handle, raw);
+function resizePointerDelta(state: DraggingResizeState, cell: Pos) {
+  return { dx: cell.x - state.startCell.x, dy: cell.y - state.startCell.y };
 }
 
 function resizeDragUpdate(
@@ -595,7 +659,12 @@ function resizeDragUpdate(
   cell: Pos,
   point: ScreenPoint,
 ): PointerMoveResult {
-  const command = resizeCommandFor(state, cell);
+  const command = buildResizeCommand(
+    state.shapeId,
+    state.selection,
+    state.handle,
+    resizePointerDelta(state, cell),
+  );
   if (command === null) {
     const cleared: DraggingResizeState = {
       ...state,
@@ -852,11 +921,11 @@ function moveBadgeTarget(state: DraggingMoveState): Pos {
 
 function resizeBadge(state: DraggingResizeState): DragBadge {
   if (state.selection.kind === "line") {
-    const target = planLineEndpointDrag(
+    const target = planLineResizeDrag(
       state.shapeId,
       state.selection,
       state.handle as LineHandle,
-      state.currentCell,
+      resizePointerDelta(state, state.currentCell),
     ).target;
     const bounds: Bounds =
       target.orientation === "horizontal"

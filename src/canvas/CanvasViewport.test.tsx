@@ -2,8 +2,10 @@ import type { CSSProperties, RefObject } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Pos, WindowRect } from "../session/diagram-session.ts";
+import { createPictureGeometry } from "../session/picture-geometry.ts";
 import { screenToCell } from "./camera.ts";
 import { CanvasViewport } from "./CanvasViewport.tsx";
+import type { CanvasViewportProps } from "./CanvasViewport.tsx";
 
 function refObject<T extends HTMLElement>(): RefObject<T | null> {
   return { current: null };
@@ -21,6 +23,10 @@ interface RenderViewportOptions {
   isPanning?: boolean;
   isSpacePressed?: boolean;
   consumeSuppressedClick?: (clientX: number, clientY: number) => boolean;
+  overlayGeometry?: CanvasViewportProps["overlayGeometry"];
+  cursor?: CanvasViewportProps["cursor"];
+  hoveredShapeId?: number;
+  activeTool?: CanvasViewportProps["activeTool"];
 }
 
 function viewportElement(
@@ -63,6 +69,10 @@ function viewportElement(
       pictureText={options.pictureText !== undefined ? options.pictureText : "diagram"}
       owners={options.owners ?? []}
       selectedShapeId={options.selectedShapeId ?? null}
+      overlayGeometry={options.overlayGeometry}
+      cursor={options.cursor}
+      hoveredShapeId={options.hoveredShapeId}
+      activeTool={options.activeTool}
       renderedWindow={renderedWindow}
       originX={originX}
       originY={originY}
@@ -241,125 +251,39 @@ describe("CanvasViewport selection highlight", () => {
   });
 });
 
-describe("CanvasViewport pointer cursor", () => {
+describe("CanvasViewport pointer feedback", () => {
   const OWNERS: (number | null)[][] = [
     [1, 2, null, null, null],
     [1, 2, null, null, null],
   ];
 
-  it("0017-A1: hovering owned cells applies has-clickable-cell for selected or unselected shapes", () => {
+  it("0017-A5 0050-A2 0050-A3 0050-A4: applies pointer feedback without disturbing selection marks or text", () => {
     const onCellPress = vi.fn();
-    renderViewport(onCellPress, {
-      pictureText: "AB...",
-      owners: OWNERS,
-      selectedShapeId: null,
-    });
-    const stage = stubStageGeometry();
-    const pre = screen.getByTestId("diagram-output");
-
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-
-    fireEvent.mouseMove(stage, { clientX: 115, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-  });
-
-  it("0017-A2: hovering an unowned cell or outside the grid removes has-clickable-cell", () => {
-    renderViewport(vi.fn(), {
-      pictureText: "AB...",
-      owners: OWNERS,
-      selectedShapeId: null,
-    });
-    const stage = stubStageGeometry();
-    const pre = screen.getByTestId("diagram-output");
-
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-
-    fireEvent.mouseMove(stage, { clientX: 125, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
-
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    fireEvent.mouseMove(stage, { clientX: 200, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
-  });
-
-  it("0017-A3: leaving the stage removes has-clickable-cell", () => {
-    renderViewport(vi.fn(), {
-      pictureText: "AB...",
-      owners: OWNERS,
-      selectedShapeId: null,
-    });
-    const stage = stubStageGeometry();
-    const pre = screen.getByTestId("diagram-output");
-
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-
-    fireEvent.mouseLeave(stage);
-    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
-  });
-
-  it("0017-A4: changing owners or the rendered window clears the hover class until the next move", () => {
-    const onCellPress = vi.fn();
-    const ownersA: (number | null)[][] = [[1, null, null, null, null]];
-    const ownersB: (number | null)[][] = [[1, null, null, null, null]];
-    const windowA: WindowRect = { x: 10, y: 20, width: 5, height: 4 };
-    const windowB: WindowRect = { x: 10, y: 20, width: 5, height: 4 };
-    const result = renderViewport(onCellPress, {
-      pictureText: "A....",
-      owners: ownersA,
-      renderedWindow: windowA,
-    });
-    const stage = stubStageGeometry();
-    const pre = screen.getByTestId("diagram-output");
-
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-
-    result.rerender(
-      viewportElement(onCellPress, {
-        pictureText: "A....",
-        owners: ownersB,
-        renderedWindow: windowA,
-      }),
-    );
-    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
-
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-
-    result.rerender(
-      viewportElement(onCellPress, {
-        pictureText: "A....",
-        owners: ownersB,
-        renderedWindow: windowB,
-      }),
-    );
-    expect(pre.classList.contains("has-clickable-cell")).toBe(false);
-  });
-
-  it("0017-A5: hovering never clicks, changes the text or disturbs the selection mark", () => {
-    const onCellPress = vi.fn();
-    renderViewport(onCellPress, {
+    const options: RenderViewportOptions = {
       pictureText: "AB...",
       owners: OWNERS,
       selectedShapeId: 1,
-    });
-    const stage = stubStageGeometry();
+      overlayGeometry: createPictureGeometry([
+        { id: 1, kind: "box", bounds: { x: 0, y: 2, width: 6, height: 3 }, anchors: [] as never },
+        { id: 2, kind: "box", bounds: { x: 0, y: 8, width: 5, height: 3 }, anchors: [] as never },
+      ]),
+    };
+    const result = renderViewport(onCellPress, { ...options, cursor: "move", hoveredShapeId: 2 });
+    const stage = screen.getByTestId("diagram-stage");
     const pre = screen.getByTestId("diagram-output");
-    const before = pre.textContent;
-    const marksBefore = pre.querySelectorAll("mark.diagram-selection").length;
+    expect(stage.style.cursor).toBe("move");
+    expect(stage.querySelector("[data-hover-outline='2']")).not.toBeNull();
+    expect(screen.getByTestId("selection-pill").textContent).toBe("Box #1 · 6×3");
+    expect(pre.querySelector("mark.diagram-selection")?.textContent).toBe("A");
 
-    fireEvent.mouseMove(stage, { clientX: 105, clientY: 110 });
-    expect(pre.classList.contains("has-clickable-cell")).toBe(true);
+    result.rerender(
+      viewportElement(onCellPress, { ...options, cursor: "crosshair", activeTool: "line" }),
+    );
+    expect(stage.style.cursor).toBe("crosshair");
+    expect(stage.querySelector("[data-hover-outline], [data-handle]")).toBeNull();
+    expect(screen.queryByTestId("selection-pill")).toBeNull();
     expect(onCellPress).not.toHaveBeenCalled();
-    expect(pre.textContent).toBe(before);
-    expect(pre.querySelectorAll("mark.diagram-selection").length).toBe(marksBefore);
-
-    fireEvent.mouseLeave(stage);
-    expect(onCellPress).not.toHaveBeenCalled();
-    expect(pre.textContent).toBe(before);
-    expect(pre.querySelectorAll("mark.diagram-selection").length).toBe(marksBefore);
+    expect(pre.textContent).toBe("AB...");
+    expect(pre.querySelector("mark.diagram-selection")?.textContent).toBe("A");
   });
 });

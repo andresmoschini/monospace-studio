@@ -1,19 +1,22 @@
 import type { ReactElement } from "react";
-import type { PictureGeometry } from "../session/diagram-session.ts";
+import type { DescriptionShape, PictureGeometry } from "../session/diagram-session.ts";
 import type { Camera, ScreenPoint, StageSize } from "./camera.ts";
-import { cellToScreen } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
 import {
-  HANDLE_SIZE_PX,
+  cellCenter,
   connectorAnchorRings,
   connectorTerminalHandles,
-  overlayDragFrame,
+  formatSelectionPill,
   placeBadge,
+  placeSelectionPill,
   pointerOverlaySelection,
+  projectBounds,
+  projectResizeHandles,
 } from "./pointer-overlay.ts";
-import type { DragFrame } from "./pointer-overlay.ts";
+import type { OverlayRect } from "./pointer-overlay.ts";
 import { dragBadgeForState, pointerPointForState } from "./pointer-machine.ts";
 import type { PointerState } from "./pointer-machine.ts";
+import type { CreationTool } from "./pointer-creation.ts";
 import type { ConnectorHoverPreview } from "./connector-snap.ts";
 
 export interface CanvasOverlayProps {
@@ -23,91 +26,16 @@ export interface CanvasOverlayProps {
   geometry: PictureGeometry | null;
   selectedShapeId: number | null;
   pointerState: PointerState;
+  activeTool?: CreationTool;
+  selectedDescription?: DescriptionShape | null;
+  hoveredShapeId?: number | null;
   connectorHover?: ConnectorHoverPreview | null;
-}
-
-interface FrameRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-function frameRect(frame: DragFrame, camera: Camera, metrics: CellMetrics): FrameRect {
-  const origin = cellToScreen({ x: frame.bounds.x, y: frame.bounds.y }, camera, metrics);
-  return {
-    left: origin.x,
-    top: origin.y,
-    width: frame.bounds.width * metrics.charWidth,
-    height: frame.bounds.height * metrics.lineHeight,
-  };
-}
-
-function handleRect(
-  cell: { x: number; y: number },
-  camera: Camera,
-  metrics: CellMetrics,
-): FrameRect {
-  const origin = cellToScreen(cell, camera, metrics);
-  return {
-    left: origin.x + metrics.charWidth / 2 - HANDLE_SIZE_PX / 2,
-    top: origin.y + metrics.lineHeight / 2 - HANDLE_SIZE_PX / 2,
-    width: HANDLE_SIZE_PX,
-    height: HANDLE_SIZE_PX,
-  };
-}
-
-interface EdgeZone {
-  id: "n" | "e" | "s" | "w";
-  rect: FrameRect;
-}
-
-function edgeZones(frame: DragFrame, camera: Camera, metrics: CellMetrics): EdgeZone[] {
-  const box = frameRect(frame, camera, metrics);
-  const thickness = HANDLE_SIZE_PX;
-  return [
-    {
-      id: "n",
-      rect: { left: box.left, top: box.top - thickness / 2, width: box.width, height: thickness },
-    },
-    {
-      id: "e",
-      rect: {
-        left: box.left + box.width - thickness / 2,
-        top: box.top,
-        width: thickness,
-        height: box.height,
-      },
-    },
-    {
-      id: "s",
-      rect: {
-        left: box.left,
-        top: box.top + box.height - thickness / 2,
-        width: box.width,
-        height: thickness,
-      },
-    },
-    {
-      id: "w",
-      rect: { left: box.left - thickness / 2, top: box.top, width: thickness, height: box.height },
-    },
-  ];
 }
 
 interface BadgeView {
   text: string;
   invalid: boolean;
   placement: { x: number; y: number; flipX: boolean; flipY: boolean };
-}
-
-function cellCenter(
-  cell: { x: number; y: number },
-  camera: Camera,
-  metrics: CellMetrics,
-): ScreenPoint {
-  const origin = cellToScreen(cell, camera, metrics);
-  return { x: origin.x + metrics.charWidth / 2, y: origin.y + metrics.lineHeight / 2 };
 }
 
 interface NearbyAnchorView {
@@ -191,6 +119,28 @@ function badgeView(pointerState: PointerState, stageSize: StageSize): BadgeView 
   };
 }
 
+function SelectionPill({
+  text,
+  bounds,
+  stageSize,
+}: {
+  text: string;
+  bounds: OverlayRect | null;
+  stageSize: StageSize;
+}): ReactElement {
+  const { above, ...position } = placeSelectionPill(bounds, stageSize);
+  return (
+    <div
+      className="canvas-selection-pill"
+      data-testid="selection-pill"
+      data-above={above ? "true" : undefined}
+      style={position}
+    >
+      {text}
+    </div>
+  );
+}
+
 // Spec 0043: presentational screen-space SVG overlay and floating drag badge, rendered as a
 // sibling of <pre> outside any translate3d/scale transform. No state and no effects.
 export function CanvasOverlay({
@@ -200,15 +150,24 @@ export function CanvasOverlay({
   geometry,
   selectedShapeId,
   pointerState,
+  activeTool = "select",
+  selectedDescription = null,
+  hoveredShapeId = null,
   connectorHover = null,
 }: CanvasOverlayProps): ReactElement | null {
   if (geometry === null) {
     return null;
   }
-  const selectedGeometry =
-    selectedShapeId === null ? null : (geometry.get(selectedShapeId) ?? null);
+  const selectionId = activeTool === "select" ? selectedShapeId : null;
+  const selectedGeometry = selectionId === null ? null : (geometry.get(selectionId) ?? null);
   const selection = pointerOverlaySelection(selectedGeometry);
-  const frame = selection === null ? null : overlayDragFrame(selection);
+  const selectedBounds = selectionId === null ? null : geometry.boundsOf(selectionId);
+  const frame = selectedBounds === null ? null : projectBounds(selectedBounds, camera, metrics);
+  const handles = selection === null ? [] : projectResizeHandles(selection, camera, metrics);
+  const hoverBounds =
+    activeTool === "select" && hoveredShapeId !== null && hoveredShapeId !== selectedShapeId
+      ? geometry.boundsOf(hoveredShapeId)
+      : null;
   const badge = badgeView(pointerState, stageSize);
   const terminals = connectorTerminalHandles(selectedGeometry);
   const anchorRings = connectorAnchorRings(selectedGeometry);
@@ -223,50 +182,20 @@ export function CanvasOverlay({
         width={stageSize.width}
         height={stageSize.height}
       >
-        {frame !== null ? (
-          <>
-            {(() => {
-              const box = frameRect(frame, camera, metrics);
-              return (
-                <rect
-                  className="canvas-overlay-frame"
-                  data-overlay-frame={selection?.kind}
-                  x={box.left}
-                  y={box.top}
-                  width={box.width}
-                  height={box.height}
-                />
-              );
-            })()}
-            {selection?.kind === "box"
-              ? edgeZones(frame, camera, metrics).map((zone) => (
-                  <rect
-                    key={zone.id}
-                    className="canvas-overlay-edge"
-                    data-edge={zone.id}
-                    x={zone.rect.left}
-                    y={zone.rect.top}
-                    width={zone.rect.width}
-                    height={zone.rect.height}
-                  />
-                ))
-              : null}
-            {frame.handles.map((handle) => {
-              const rect = handleRect(handle.cell, camera, metrics);
-              return (
-                <rect
-                  key={handle.id}
-                  className="canvas-overlay-handle"
-                  data-handle={handle.id}
-                  x={rect.left}
-                  y={rect.top}
-                  width={rect.width}
-                  height={rect.height}
-                />
-              );
-            })}
-          </>
+        {hoverBounds !== null ? (
+          <rect
+            className="canvas-hover-outline"
+            data-hover-outline={hoveredShapeId}
+            strokeDasharray="3 3"
+            {...projectBounds(hoverBounds, camera, metrics)}
+          />
         ) : null}
+        {selection !== null && frame !== null ? (
+          <rect className="canvas-overlay-frame" data-overlay-frame={selection.kind} {...frame} />
+        ) : null}
+        {handles.map(({ id, ...square }) => (
+          <rect key={id} className="canvas-overlay-handle" data-handle={id} {...square} />
+        ))}
         {terminals.map((terminal) => {
           const center = cellCenter(terminal.cell, camera, metrics);
           return (
@@ -314,6 +243,13 @@ export function CanvasOverlay({
           />
         ))}
       </svg>
+      {selectedGeometry !== null ? (
+        <SelectionPill
+          text={formatSelectionPill(selectedGeometry, selectedDescription)}
+          bounds={frame}
+          stageSize={stageSize}
+        />
+      ) : null}
       {badge !== null ? (
         <div
           className={badge.invalid ? "canvas-drag-badge is-invalid" : "canvas-drag-badge"}

@@ -94,11 +94,6 @@ export function doubleClickDiagramCell(row: number, column: number): void {
   fireEvent.doubleClick(stage, clientPointForCell(row, column));
 }
 
-export function moveMouseToDiagramCell(row: number, column: number): void {
-  const stage = stubStageRect();
-  fireEvent.mouseMove(stage, clientPointForCell(row, column));
-}
-
 export function panViewportByWheel(viewport: HTMLElement, deltaX: number, deltaY: number): void {
   viewport.dispatchEvent(
     new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX, deltaY }),

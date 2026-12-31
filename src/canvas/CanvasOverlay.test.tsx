@@ -71,7 +71,7 @@ describe("CanvasOverlay (spec 0043)", () => {
     expect(unselected.querySelector("[data-handle]")).toBeNull();
   });
 
-  it("0043-A1: projects a box frame and four corner handles with screen-space 8x8 rects", () => {
+  it("0043-A1 0050-A1: projects fixed-size handles and hides only the midpoints on the short axis", () => {
     const { container } = renderOverlay(BOX_GEOMETRY.all(), 1);
     const frame = container.querySelector("[data-overlay-frame]");
     expect(frame?.getAttribute("data-overlay-frame")).toBe("box");
@@ -86,6 +86,8 @@ describe("CanvasOverlay (spec 0043)", () => {
       "ne",
       "sw",
       "se",
+      "e",
+      "w",
     ]);
     const nw = handles[0];
     expect(nw?.getAttribute("width")).toBe("8");
@@ -93,8 +95,7 @@ describe("CanvasOverlay (spec 0043)", () => {
     expect(nw?.getAttribute("x")).toBe("21");
     expect(nw?.getAttribute("y")).toBe("26");
 
-    const edges = Array.from(container.querySelectorAll("[data-edge]"));
-    expect(edges.map((edge) => edge.getAttribute("data-edge"))).toEqual(["n", "e", "s", "w"]);
+    expect(container.querySelectorAll("[data-edge], .canvas-overlay-edge")).toHaveLength(0);
     expect(container.querySelectorAll("[data-anchor], [data-terminal]")).toHaveLength(0);
     expect(container.querySelector("[data-testid='drag-badge']")).toBeNull();
   });
