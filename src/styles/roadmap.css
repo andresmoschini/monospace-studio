@@ -181,11 +181,6 @@
     box-shadow 0.2s ease;
 }
 
-.roadmap-horizon.is-highlighted {
-  border-color: var(--accent-sky);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
-}
-
 .horizon-head {
   display: flex;
   align-items: center;
