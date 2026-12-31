@@ -507,7 +507,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("0021-A7: Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
+  it("0021-A7 0049-A7: Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
@@ -574,10 +574,17 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
       expect(button.getAttribute("aria-keyshortcuts")).toBeNull();
     }
 
-    for (const name of ["Bring forward", "Send backward", "Bring to front", "Send to back"]) {
+    const orderShortcuts: Record<string, string> = {
+      "Bring forward": "PgUp",
+      "Send backward": "PgDn",
+      "Bring to front": "Home",
+      "Send to back": "End",
+    };
+    for (const [name, shortcut] of Object.entries(orderShortcuts)) {
       const button = screen.getByRole("button", { name });
       expect(button.querySelector("kbd.tool-shortcut")).toBeNull();
       expect(button.getAttribute("aria-keyshortcuts")).not.toBeNull();
+      expect(button.getAttribute("title")).toContain(shortcut);
     }
 
     cleanup();
