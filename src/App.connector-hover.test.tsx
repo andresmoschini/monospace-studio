@@ -240,7 +240,7 @@ describe("App connector hover anchor preview (spec 0047)", () => {
     });
   });
 
-  it("0047-A5: dragging from a hovered snap cell anchors from the previewed anchor, commits once, and leaves no stale rings", async () => {
+  it("0047-A5 0052-A4: dragging from a hovered snap cell anchors from the previewed anchor, commits once, keeps Connector active, and leaves no stale rings", async () => {
     const stage = await renderConnectorHoverApp();
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     hoverBoxRightAnchor(stage);
@@ -255,7 +255,8 @@ describe("App connector hover anchor preview (spec 0047)", () => {
 
     pointerUp(stage, 1, end);
     expect(stage.getAttribute("data-pointer-state")).toBe("idle");
-    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
     expect(nearAnchors()).toHaveLength(0);
     expect(document.querySelector("[data-snap-anchor]")).toBeNull();
 

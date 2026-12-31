@@ -411,7 +411,7 @@ describe("useCanvasPointer connector hover mutation coverage (spec 0047)", () =>
     expect(onToolChange).toHaveBeenCalledWith("select");
   });
 
-  it("0047-A4: native pointerup finishes an active drag through the consolidated callbacks", () => {
+  it("0047-A4 0052-A4: native pointerup finishes an active drag through the consolidated callbacks and keeps the creation tool", () => {
     const onToolChange = vi.fn();
     const options = {
       ...baseOptions(boxGeometry({ x: 0, y: 0, width: 6, height: 3 })),
@@ -443,7 +443,7 @@ describe("useCanvasPointer connector hover mutation coverage (spec 0047)", () =>
       );
     });
     expect(latest!.pointerState.kind).toBe("idle");
-    expect(onToolChange).toHaveBeenCalledWith("select");
+    expect(onToolChange).not.toHaveBeenCalledWith("select");
   });
 
   const guardCases: ReadonlyArray<

@@ -559,7 +559,6 @@ export function useCanvasPointer(options: CanvasPointerOptions): CanvasPointer {
     }
     updateState(IDLE_POINTER_STATE);
     if (result.creation !== null) {
-      runtime.onToolChange("select");
       if (result.creation.kind === "add") {
         commitCreation(result.creation.command, result.creation.ensureVisible, runtime);
       }
