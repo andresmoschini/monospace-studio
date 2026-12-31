@@ -584,7 +584,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     selectShape(3);
     const originBefore = readRenderedOrigin();
     const swap = namedButton("Swap ends");
-    expect(swap.title).toBe("Swap the tips of both ends");
+    expect(swap.title).toBe("Swap the tips of both ends (X)");
 
     fireEvent.click(swap);
 

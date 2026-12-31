@@ -12,11 +12,15 @@ export interface ShortcutStroke {
   repeat: boolean;
 }
 
-type ShortcutAction =
-  | { kind: "escape" | "arrow" | "delete" | "enter" | "rotate" }
+export type WorkspaceShortcut =
+  "zoomIn" | "zoomOut" | "resetZoom" | "centerView" | "toggleGrid" | "openAi" | "copyMarkdown";
+
+export type ShortcutAction =
+  | { kind: "escape" | "arrow" | "delete" | "enter" | "rotate" | "tab" | "duplicate" | "swapEnds" }
   | { kind: "tool"; tool: CreationTool }
   | { kind: "history"; step: "undo" | "redo" }
-  | { kind: "zOrder"; order: ZOrderAction };
+  | { kind: "zOrder"; order: ZOrderAction }
+  | { kind: "workspace"; action: WorkspaceShortcut };
 
 type Modifiers = "plain" | "command" | "ctrl" | "any";
 
@@ -28,7 +32,18 @@ type ShortcutBinding = ({ keys: readonly string[] } | { codes: readonly string[]
 };
 
 const BINDINGS: readonly ShortcutBinding[] = [
-  { keys: ["Escape"], action: { kind: "escape" }, modifiers: "any" },
+  { keys: ["Escape"], action: { kind: "escape" }, modifiers: "any", noRepeat: true },
+  { codes: ["BracketRight"], action: { kind: "zOrder", order: "forward" } },
+  { codes: ["BracketLeft"], action: { kind: "zOrder", order: "backward" } },
+  { codes: ["BracketRight"], action: { kind: "zOrder", order: "toFront" }, shift: "required" },
+  { codes: ["BracketLeft"], action: { kind: "zOrder", order: "toBack" }, shift: "required" },
+  {
+    codes: ["Equal", "NumpadAdd"],
+    action: { kind: "workspace", action: "zoomIn" },
+    shift: "either",
+  },
+  { codes: ["Minus", "NumpadSubtract"], action: { kind: "workspace", action: "zoomOut" } },
+  { codes: ["Digit0", "Numpad0"], action: { kind: "workspace", action: "resetZoom" } },
   {
     keys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
     action: { kind: "arrow" },
@@ -53,6 +68,18 @@ const BINDINGS: readonly ShortcutBinding[] = [
     shift: "required",
   },
   { keys: ["y"], action: { kind: "history", step: "redo" }, modifiers: "ctrl" },
+  { keys: ["Tab"], action: { kind: "tab" }, shift: "either" },
+  { keys: ["d"], action: { kind: "duplicate" }, modifiers: "command" },
+  { keys: ["x"], action: { kind: "swapEnds" }, noRepeat: true },
+  { keys: ["f"], action: { kind: "workspace", action: "centerView" } },
+  { keys: ["g"], action: { kind: "workspace", action: "toggleGrid" }, noRepeat: true },
+  { keys: ["j"], action: { kind: "workspace", action: "openAi" }, modifiers: "command" },
+  {
+    keys: ["m"],
+    action: { kind: "workspace", action: "copyMarkdown" },
+    modifiers: "command",
+    shift: "required",
+  },
 ];
 
 function matchesModifiers(binding: ShortcutBinding, stroke: ShortcutStroke): boolean {

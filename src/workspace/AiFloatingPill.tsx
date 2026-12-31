@@ -22,7 +22,12 @@ export function AiFloatingPill({
       data-testid="ai-floating-pill"
       disabled={disabled}
       onClick={onOpen}
-      title={hasShapes ? "Modify the current diagram with AI" : "Create a diagram with AI"}
+      title={
+        hasShapes
+          ? "Modify the current diagram with AI (Ctrl+J / ⌘J)"
+          : "Create a diagram with AI (Ctrl+J / ⌘J)"
+      }
+      aria-keyshortcuts="Control+J Meta+J"
     >
       <SparklesIcon className="ai-sparkles-icon" />
       <span>Ask AI</span>

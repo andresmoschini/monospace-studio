@@ -213,7 +213,8 @@ function ToolbarFileSection({
           disabled={copyDisabled}
           onClick={onCopyDiagram}
           aria-label="Copy as Markdown"
-          title="Copy as Markdown fenced text"
+          title="Copy as Markdown fenced text (Ctrl+Shift+M / ⌘⇧M)"
+          aria-keyshortcuts="Control+Shift+M Meta+Shift+M"
         >
           <span className="tool-icon" aria-hidden="true">
             <CopyIcon />
@@ -309,7 +310,8 @@ function ToolbarActionsSection({
           className="tool-btn"
           disabled={duplicateDisabled || mutationsLocked}
           onClick={onDuplicate}
-          title="Duplicate the selected shape"
+          title="Duplicate the selected shape (Ctrl+D / ⌘D)"
+          aria-keyshortcuts="Control+D Meta+D"
         >
           <span className="tool-icon" aria-hidden="true">
             <DuplicateIcon />
@@ -361,8 +363,8 @@ function ToolbarOrderSection({
           disabled={zOrderDisabled}
           onClick={() => onZOrder("forward")}
           aria-label="Bring forward"
-          aria-keyshortcuts="PageUp"
-          title={`Bring the selected shape forward one layer (${shortcuts.bringForward})`}
+          aria-keyshortcuts="PageUp ]"
+          title={`Bring the selected shape forward one layer (${shortcuts.bringForward} or ])`}
         >
           <span className="tool-icon" aria-hidden="true">
             <BringForwardIcon />
@@ -374,8 +376,8 @@ function ToolbarOrderSection({
           disabled={zOrderDisabled}
           onClick={() => onZOrder("backward")}
           aria-label="Send backward"
-          aria-keyshortcuts="PageDown"
-          title={`Send the selected shape backward one layer (${shortcuts.sendBackward})`}
+          aria-keyshortcuts="PageDown ["
+          title={`Send the selected shape backward one layer (${shortcuts.sendBackward} or [)`}
         >
           <span className="tool-icon" aria-hidden="true">
             <SendBackwardIcon />
@@ -387,8 +389,8 @@ function ToolbarOrderSection({
           disabled={zOrderDisabled}
           onClick={() => onZOrder("toFront")}
           aria-label="Bring to front"
-          aria-keyshortcuts="Home"
-          title={`Bring the selected shape to the front layer (${shortcuts.bringToFront})`}
+          aria-keyshortcuts="Home Shift+]"
+          title={`Bring the selected shape to the front layer (${shortcuts.bringToFront} or Shift+])`}
         >
           <span className="tool-icon" aria-hidden="true">
             <BringToFrontIcon />
@@ -400,8 +402,8 @@ function ToolbarOrderSection({
           disabled={zOrderDisabled}
           onClick={() => onZOrder("toBack")}
           aria-label="Send to back"
-          aria-keyshortcuts="End"
-          title={`Send the selected shape to the back layer (${shortcuts.sendToBack})`}
+          aria-keyshortcuts="End Shift+["
+          title={`Send the selected shape to the back layer (${shortcuts.sendToBack} or Shift+[)`}
         >
           <span className="tool-icon" aria-hidden="true">
             <SendToBackIcon />

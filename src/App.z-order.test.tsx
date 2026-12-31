@@ -178,10 +178,10 @@ const Z_ORDER_BUTTONS: ReadonlyArray<{
   name: string;
   keyshortcuts: string;
 }> = [
-  { name: "Bring forward", keyshortcuts: "PageUp" },
-  { name: "Send backward", keyshortcuts: "PageDown" },
-  { name: "Bring to front", keyshortcuts: "Home" },
-  { name: "Send to back", keyshortcuts: "End" },
+  { name: "Bring forward", keyshortcuts: "PageUp ]" },
+  { name: "Send backward", keyshortcuts: "PageDown [" },
+  { name: "Bring to front", keyshortcuts: "Home Shift+]" },
+  { name: "Send to back", keyshortcuts: "End Shift+[" },
 ];
 
 describe("App Z-order layering controls (spec 0040)", () => {

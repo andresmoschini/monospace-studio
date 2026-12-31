@@ -1,9 +1,13 @@
 // cspell:ignore contenteditable textareas
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
-import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
+import {
+  clickDiagramCell,
+  panViewportByWheel,
+  readRenderedOrigin,
+} from "./test/support/stage-hit-test.ts";
 import { getToolbarShortcutLabels, isApplePlatform, isEditableTarget } from "./shortcuts.ts";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
@@ -289,7 +293,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fake.redoCalls).toBe(0);
   });
 
-  it("0021-A5: Escape closes strictly one layer per press in order modal > roadmap > selection", () => {
+  it("0021-A5 0050-A9: Escape closes one layer per press: text modal, selection, then desktop drawer", () => {
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
@@ -313,10 +317,11 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("roadmap")).toBeNull();
-    expect(selectedText()).toBe("Selected shape: 1");
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(selectedText()).toBe("No shape selected");
 
     fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("roadmap")).toBeNull();
     expect(selectedText()).toBe("No shape selected");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(fake.commands).toEqual([]);
@@ -558,20 +563,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
       expect(kbd?.textContent).toBe(item.kbd);
     }
 
-    for (const name of [
-      "New",
-      "Open",
-      "Save",
-      "Export as text",
-      "Copy as Markdown",
-      "Share",
-      "Duplicate",
-      "Zoom out",
-      "Reset zoom (100%)",
-      "Zoom in",
-      "Center view",
-      "Grid & Rulers",
-    ]) {
+    for (const name of ["New", "Open", "Save", "Export as text", "Share"]) {
       const button = screen.getByRole("button", { name });
       expect(button.querySelector("kbd.tool-shortcut")).toBeNull();
       expect(button.getAttribute("aria-keyshortcuts")).toBeNull();
@@ -677,9 +669,251 @@ describe("isEditableTarget", () => {
       fireEvent.keyDown(child, { key: "Delete" });
       fireEvent.keyDown(textNode, { key: "ArrowRight" });
       fireEvent.keyDown(textNode, { key: "Backspace" });
+      expect(fireEvent.keyDown(textNode, { key: "g" })).toBe(true);
+      expect(fireEvent.keyDown(child, { key: "é", code: "BracketRight" })).toBe(true);
       expect(fake.commands).toEqual([]);
     } finally {
       host.remove();
+    }
+  });
+});
+
+const GLYPH_CONNECTOR = {
+  kind: "connector",
+  id: 3,
+  from: { at: { kind: "point", x: 4, y: 4 }, leaving: "right", terminal: { kind: "arm" } },
+  to: {
+    at: { kind: "point", x: 9, y: 4 },
+    leaving: "left",
+    terminal: { kind: "glyph", glyph: ">" },
+  },
+  stroke: "light",
+} as const;
+
+function quickWinSession(): FakeSession {
+  return sessionWith({
+    description: { next_id: 4, shapes: [...TWO_BOXES.shapes, GLYPH_CONNECTOR] },
+    owners: ownersWith([
+      [0, 0, 1],
+      [0, 8, 2],
+      [4, 4, 3],
+    ]),
+  });
+}
+
+describe("keyboard quick wins", () => {
+  it("0050-A8: duplicates a box, accepts physical bracket aliases, and swaps only a selected connector", () => {
+    const fake = quickWinSession();
+    render(<App openSession={() => fake} />);
+    clickCell(0, 0);
+
+    expect(fireEvent.keyDown(window, { key: "x" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "d", ctrlKey: true })).toBe(false);
+    expect(fake.commands).toEqual([expect.objectContaining({ kind: "add" })]);
+    fake.commands.length = 0;
+    for (const shiftKey of [false, true]) {
+      expect(fireEvent.keyDown(window, { key: "ü", code: "BracketRight", shiftKey })).toBe(false);
+      expect(fireEvent.keyDown(window, { key: "å", code: "BracketLeft", shiftKey })).toBe(false);
+    }
+    expect(fake.commands).toEqual([
+      { kind: "forward", id: 1 },
+      { kind: "backward", id: 1 },
+      { kind: "toFront", id: 1 },
+      { kind: "toBack", id: 1 },
+    ]);
+
+    clickCell(4, 4);
+    fireEvent.click(screen.getByRole("tab", { name: "To" }));
+    const glyph = screen.getByLabelText("To custom glyph");
+    for (const init of [
+      { key: "b" },
+      { key: "g" },
+      { key: "f" },
+      { key: "x" },
+      { key: "+", code: "Equal" },
+      { key: "ü", code: "BracketRight" },
+    ]) {
+      expect(fireEvent.keyDown(glyph, init)).toBe(true);
+    }
+    expect(fake.commands).toHaveLength(4);
+    expect(fireEvent.keyDown(window, { key: "X", code: "KeyW" })).toBe(false);
+    expect(fake.commands.at(-1)).toEqual({ kind: "invertTerminals", id: 3 });
+  });
+
+  it("0050-A8: zooms, centers the view and toggles Grid & Rulers through the visible controls' actions", () => {
+    render(<App openSession={() => quickWinSession()} />);
+    const canvas = screen.getByRole("main", { name: "Diagram canvas" });
+    canvas.focus();
+    expect(fireEvent.keyDown(canvas, { key: "+", code: "Equal", shiftKey: true })).toBe(false);
+    expect(screen.queryByRole("button", { name: "Reset zoom (100%)" })).toBeNull();
+    expect(fireEvent.keyDown(canvas, { key: "-", code: "Minus" })).toBe(false);
+    expect(screen.getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
+    expect(fireEvent.keyDown(canvas, { code: "NumpadSubtract" })).toBe(false);
+    expect(screen.queryByRole("button", { name: "Reset zoom (100%)" })).toBeNull();
+    expect(fireEvent.keyDown(canvas, { code: "Numpad0" })).toBe(false);
+    expect(screen.getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
+
+    // Compare with the camera's normal Center view action before and after panning.
+    fireEvent.click(screen.getByRole("button", { name: "Center view" }));
+    const centered = readRenderedOrigin();
+    act(() => panViewportByWheel(canvas, 300, 200));
+    expect(readRenderedOrigin()).not.toEqual(centered);
+    expect(fireEvent.keyDown(canvas, { key: "f" })).toBe(false);
+    expect(readRenderedOrigin()).toEqual(centered);
+
+    const grid = screen.getByRole("button", { name: "Grid & Rulers" });
+    const initial = grid.getAttribute("aria-pressed");
+    expect(fireEvent.keyDown(canvas, { key: "g" })).toBe(false);
+    expect(grid.getAttribute("aria-pressed")).not.toBe(initial);
+    expect(fireEvent.keyDown(canvas, { key: "g" })).toBe(false);
+    expect(grid.getAttribute("aria-pressed")).toBe(initial);
+  });
+
+  it("0050-A8: opens Ask AI in its existing default mode and copies Markdown with a toast", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      render(<App openSession={() => quickWinSession()} />);
+      expect(fireEvent.keyDown(window, { key: "j", metaKey: true })).toBe(false);
+      expect(screen.getByRole<HTMLInputElement>("radio", { name: "Modify" }).checked).toBe(true);
+      const prompt = screen.getByLabelText(/Describe a diagram/i);
+      expect(document.activeElement).toBe(prompt);
+      expect(fireEvent.keyDown(prompt, { key: "Escape" })).toBe(false);
+      expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+      expect(fireEvent.keyDown(window, { key: "M", metaKey: true, shiftKey: true })).toBe(false);
+      expect(await screen.findByText("Copied as Markdown")).toBeTruthy();
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^```text\n/));
+    } finally {
+      if (original !== undefined) {
+        Object.defineProperty(navigator, "clipboard", original);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }])(
+    "0050-A8: saves Edit Text exactly once using Enter with %j",
+    (modifier) => {
+      const fake = quickWinSession();
+      render(<App openSession={() => fake} />);
+      clickCell(0, 0);
+      fireEvent.keyDown(window, { key: "Enter" });
+      const input = screen.getByLabelText("Box text");
+      fireEvent.change(input, { target: { value: "New label" } });
+      expect(fireEvent.keyDown(input, { key: "Enter", ...modifier })).toBe(false);
+      expect(fake.commands).toEqual([{ kind: "setText", id: 1, text: "New label" }]);
+      expect(screen.queryByLabelText("Box text")).toBeNull();
+    },
+  );
+
+  it("0050-A9: cycles inside a focused canvas, leaves Tab to the modal and chrome, and exits with Escape", () => {
+    render(<App openSession={() => quickWinSession()} />);
+    closeRoadmap();
+    const canvas = screen.getByRole("main", { name: "Diagram canvas" });
+    const grid = screen.getByRole("button", { name: "Grid & Rulers" });
+    grid.focus();
+    expect(fireEvent.keyDown(canvas, { key: "Tab" })).toBe(true);
+    expect(selectedText()).toBe("No shape selected");
+
+    fireEvent(
+      screen.getByTestId("diagram-stage"),
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    expect(document.activeElement).toBe(canvas);
+    for (const id of [1, 2, 3, 1]) {
+      expect(fireEvent.keyDown(canvas, { key: "Tab" })).toBe(false);
+      expect(selectedText()).toBe(`Selected shape: ${id}`);
+    }
+    expect(fireEvent.keyDown(canvas, { key: "Tab", shiftKey: true })).toBe(false);
+    expect(selectedText()).toBe("Selected shape: 3");
+
+    const dialog = openAiModal();
+    const close = within(dialog).getByRole("button", { name: /Close/i });
+    close.focus();
+    expect(fireEvent.keyDown(close, { key: "Tab", shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: /Generate/i }));
+    // Even unexpected focus on the canvas must not allow cycling while a modal is open.
+    canvas.focus();
+    expect(fireEvent.keyDown(canvas, { key: "Tab" })).toBe(true);
+    expect(selectedText()).toBe("Selected shape: 3");
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    // Closing the modal restores focus to the Ask AI trigger; return to the canvas.
+    canvas.focus();
+
+    expect(fireEvent.keyDown(canvas, { key: "Escape" })).toBe(false);
+    expect(selectedText()).toBe("No shape selected");
+    expect(document.activeElement).toBe(canvas);
+    expect(fireEvent.keyDown(canvas, { key: "Escape" })).toBe(true);
+    expect(document.activeElement).not.toBe(canvas);
+    expect(fireEvent.keyDown(window, { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Tab", shiftKey: true })).toBe(true);
+  });
+
+  it("0050-A9: leaves Tab alone on an empty canvas and in Edit Text", () => {
+    const empty = sessionWith({ description: { next_id: 1, shapes: [] } });
+    render(<App openSession={() => empty} />);
+    const canvas = screen.getByRole("main", { name: "Diagram canvas" });
+    canvas.focus();
+    expect(fireEvent.keyDown(canvas, { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(canvas, { key: "Tab", shiftKey: true })).toBe(true);
+
+    cleanup();
+    render(<App openSession={() => quickWinSession()} />);
+    clickCell(0, 0);
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(fireEvent.keyDown(screen.getByLabelText("Box text"), { key: "Tab" })).toBe(true);
+    expect(screen.getByLabelText("Box text")).toBeTruthy();
+    expect(selectedText()).toBe("Selected shape: 1");
+  });
+
+  it("0050-A9: Escape dismisses the mobile drawer before the creation tool and selection", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true })),
+    );
+    render(<App openSession={() => quickWinSession()} />);
+    clickCell(0, 0);
+    fireEvent.keyDown(window, { key: "b" });
+    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
+    const stage = screen.getByTestId("diagram-stage");
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(stage.getAttribute("data-active-tool")).toBe("box");
+
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(stage.getAttribute("data-active-tool")).toBe("box");
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
+    expect(stage.getAttribute("data-active-tool")).toBe("select");
+    expect(selectedText()).toBe("Selected shape: 1");
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
+    expect(selectedText()).toBe("No shape selected");
+  });
+
+  it("0050-A10: advertises the new shortcuts on existing controls without changing their names", () => {
+    render(<App openSession={() => quickWinSession()} />);
+    clickCell(4, 4);
+    for (const [name, shortcut, hint] of [
+      ["Duplicate", "Control+D Meta+D", "Ctrl+D"],
+      ["Copy as Markdown", "Control+Shift+M Meta+Shift+M", "Ctrl+Shift+M"],
+      ["Ask AI", "Control+J Meta+J", "Ctrl+J"],
+      ["Zoom out", "-", "(-)"],
+      ["Zoom in", "= Plus", "+ or ="],
+      ["Reset zoom (100%)", "0", "(0)"],
+      ["Center view", "F", "(F)"],
+      ["Grid & Rulers", "G", "(G)"],
+      ["Swap ends", "X", "(X)"],
+      ["Bring forward", "PageUp ]", "or ]"],
+      ["Send backward", "PageDown [", "or ["],
+      ["Bring to front", "Home Shift+]", "Shift+]"],
+      ["Send to back", "End Shift+[", "Shift+["],
+    ]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-keyshortcuts")).toBe(shortcut);
+      expect(button.getAttribute("title")).toContain(hint);
+      expect(button.querySelector("kbd.tool-shortcut")).toBeNull();
     }
   });
 });

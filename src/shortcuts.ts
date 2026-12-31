@@ -18,6 +18,13 @@ export function isTargetInside(target: EventTarget | null, selector: string): bo
   return element !== null && element.closest(selector) !== null;
 }
 
+export function focusedCanvasElement(): HTMLElement | null {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && isTargetInside(focused, ".canvas-viewport")
+    ? focused
+    : null;
+}
+
 // True when the target (or an ancestor) is an interactive control whose
 // native activation uses Enter, so global Enter shortcuts must not hijack it.
 export function isInteractiveControlTarget(target: EventTarget | null): boolean {
@@ -84,7 +91,5 @@ export function isEditableTarget(target: EventTarget | null): boolean {
       return true;
     }
   }
-  return (
-    element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.tagName === "SELECT"
-  );
+  return element.closest("input, textarea, select") !== null;
 }

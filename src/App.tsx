@@ -199,6 +199,26 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     handleRotateLine: shapeEditing.handleRotateLine,
     handleZOrder: shapeEditing.handleZOrder,
     handleHistoryStep: shapeEditing.handleHistoryStep,
+    shapesById: renderer.shapesById,
+    handleDuplicate: shapeEditing.handleDuplicate,
+    handleSwapEnds: connectorEditing.handleConnectorSwapEnds,
+    workspaceActions: {
+      zoomIn: renderer.camera.zoomIn,
+      zoomOut: renderer.camera.zoomOut,
+      resetZoom: renderer.camera.resetZoom,
+      centerView: renderer.centerView,
+      toggleGrid: () => chrome.setShowGrid((visible) => !visible),
+      openAi: () => {
+        if (!bridge.mutationsLocked) {
+          bridge.openAiModal("pill");
+        }
+      },
+      copyMarkdown: () => {
+        if (hasShapes && renderer.outcome.picture !== null) {
+          documentIo.handleCopyDiagram();
+        }
+      },
+    },
   });
 
   function consumeSuppressedClick(clientX: number, clientY: number): boolean {

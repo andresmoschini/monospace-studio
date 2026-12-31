@@ -383,7 +383,8 @@ export function ConnectorEndpointEditor({
       <button
         type="button"
         className="connector-button connector-swap"
-        title="Swap the tips of both ends"
+        title="Swap the tips of both ends (X)"
+        aria-keyshortcuts="X"
         disabled={disabled}
         onClick={onSwapEnds}
       >

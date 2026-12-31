@@ -1,5 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { cycleShapeSelection } from "./shortcut-bindings.ts";
+import { cycleShapeSelection, findShortcutBinding } from "./shortcut-bindings.ts";
+import type { ShortcutStroke } from "./shortcut-bindings.ts";
+
+function match(overrides: Partial<ShortcutStroke>): ReturnType<typeof findShortcutBinding> {
+  return findShortcutBinding({
+    key: "",
+    code: "",
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    repeat: false,
+    ...overrides,
+  });
+}
+
+describe("physical and character shortcut bindings", () => {
+  it("0050-A8: uses the character for letters and the physical key for symbols on ISO layouts", () => {
+    expect(match({ key: "F", code: "KeyG" })).toEqual({ kind: "workspace", action: "centerView" });
+    expect(match({ key: "w", code: "KeyX" })).toBeUndefined();
+    expect(match({ key: "[", code: "IntlBackslash" })).toBeUndefined();
+    expect(match({ key: "+", code: "BracketRight" })).toEqual({ kind: "zOrder", order: "forward" });
+    expect(match({ key: "b", code: "BracketRight" })).toEqual({ kind: "zOrder", order: "forward" });
+    expect(match({ key: "å", code: "BracketLeft" })).toEqual({ kind: "zOrder", order: "backward" });
+    expect(match({ key: "*", code: "BracketRight", shiftKey: true })).toEqual({
+      kind: "zOrder",
+      order: "toFront",
+    });
+    expect(match({ key: "Å", code: "BracketLeft", shiftKey: true })).toEqual({
+      kind: "zOrder",
+      order: "toBack",
+    });
+  });
+
+  it.each([
+    ["Equal", "zoomIn"],
+    ["NumpadAdd", "zoomIn"],
+    ["Minus", "zoomOut"],
+    ["NumpadSubtract", "zoomOut"],
+    ["Digit0", "resetZoom"],
+    ["Numpad0", "resetZoom"],
+  ])("0050-A8: maps %s to %s even when the produced character differs", (code, action) => {
+    expect(match({ key: "Unidentified", code })).toEqual({ kind: "workspace", action });
+    expect(match({ key: "Unidentified", code, ctrlKey: true })).toBeUndefined();
+  });
+});
 
 describe("cycleShapeSelection", () => {
   const shapeIds = [8, 3, 12];
