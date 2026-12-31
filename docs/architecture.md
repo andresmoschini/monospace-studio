@@ -8,26 +8,28 @@ refactors in specs `0010` (source layout) and `0011` (generation modules and hoo
 2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), Wave 3 (`0036`–`0040`), the Wave B
 composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`), Block S3
 (`0045`–`0046`), Block S4 (`0047`–`0048`), Wave U1 (`0049`, the UI chrome redesign that supersedes
-`0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`), and Wave U1b (`0051`, the UI polish pass
+`0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`), Wave U1b (`0051`, the UI polish pass
 that highlights Monospace links, compacts the sidebar, adds the golden AI sparkles accent and
 balanced chrome brightness, manages focus across About & Roadmap and the AI modal, and prunes unused
-U1 exports). Behavior is specified by specs `0006` (generation, amended by `0032`), `0021` (keyboard
-shortcuts, amended by `0036`, `0037`, `0040`, `0042`, and `0045`), `0027` (draft autosave), `0029`
-(generation mutation guard), `0033` (connector endpoint editor, amended by `0038` and `0041`, with
-the `0038` pick-mode controls retired by `0046`), `0039` (endpoint position/offset/standoff/reset),
-`0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache,
-and atomic undo), `0042` (free camera, discrete pan/zoom, synchronized rulers, and AI/keyboard
-navigation — superseding `0009`, `0030`, and `0031`), `0043` (direct pointer move and resize through
-the SVG overlay), `0044` (direct pointer connector terminals, anchor snapping, and free connector
-body dragging), `0045` (direct pointer creation tools — Select, Box, Line, Connector — superseding
-`0025`, `0034`, and `0037`), `0046` (retire legacy endpoint pick mode and simplify pointer/shortcut
-guards — superseding `0038`), `0047` (connector tool hover anchor preview before drag start), `0048`
-(auto-orient lines horizontally or vertically when dragging an endpoint), `0049` (inline SVG icons,
-informative Toast system, redesigned StatusBar and About & Roadmap panel, seven-section Toolbar
-without TopBar or NewDiagramDialog, and the unified AI modal with floating pill), and `0051`
-(Monospace visibility above the fold and in the sidebar brand, consolidated View on GitHub link,
-four-row File and 2x2 Tools layout, golden AI sparkles via CSS, focus restoration for About &
-Roadmap and the AI modal, Share wording, and pruned U1 exports). The quality gate in
+U1 exports), and Wave U2 (`0050`). Behavior is specified by specs `0006` (generation, amended by
+`0032`), `0027` (draft autosave), `0029` (generation mutation guard), `0033` (connector endpoint
+editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired by `0046`), `0039`
+(endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0`
+session contract, `PictureGeometry` cache, and atomic undo), `0042` (free camera, discrete pan/zoom,
+synchronized rulers, and AI/keyboard navigation — superseding `0009`, `0030`, and `0031`), `0043`
+(direct pointer move and resize through the SVG overlay), `0044` (direct pointer connector
+terminals, anchor snapping, and free connector body dragging), `0045` (direct pointer creation tools
+— Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`), `0046` (retire legacy
+endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`), `0047` (connector
+tool hover anchor preview before drag start), `0048` (auto-orient lines horizontally or vertically
+when dragging an endpoint), `0049` (inline SVG icons, informative Toast system, redesigned StatusBar
+and About & Roadmap panel, seven-section Toolbar without TopBar or NewDiagramDialog, and the unified
+AI modal with floating pill), `0051` (Monospace visibility above the fold and in the sidebar brand,
+consolidated View on GitHub link, four-row File and 2x2 Tools layout, golden AI sparkles via CSS,
+focus restoration for About & Roadmap and the AI modal, Share wording, and pruned U1 exports), and
+the implemented [spec `0050`](../specs/0050-canvas-interaction-and-shortcuts.md) (dedicated box
+resize handles, connector feedback, and expanded shortcuts). Historical specs `0017` (clickable-cell
+cursor) and `0021` (essential keyboard shortcuts) are superseded by `0050`. The quality gate in
 `CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
@@ -63,14 +65,17 @@ flowchart LR
   App --> EditingHooks["editing/use-shape-editing<br/>editing/use-connector-editing"]
   App --> DocHooks["workspace/use-document-io<br/>workspace/use-edit-text-dialog"]
   App --> ShortcutHook["workspace/use-global-shortcuts"]
+  ShortcutHook --> ShortcutDispatch["workspace/shortcut-dispatch<br/>focus · guards · Escape"]
+  ShortcutDispatch --> ShortcutBindings["workspace/shortcut-bindings<br/>pure key bindings · selection cycle"]
   App --> PointerHook["canvas/use-canvas-pointer<br/>pointer state machine · preview drags"]
   App -.->|"CreationTool type"| PointerCreation["canvas/pointer-creation<br/>pure creation geometry · badges"]
   PointerHook --> PointerMachine["canvas/pointer-machine<br/>pure pointer interaction state"]
-  PointerHook --> PointerOverlay["canvas/pointer-overlay<br/>pure overlay handles · badges"]
+  PointerHook --> PointerOverlay["canvas/pointer-overlay<br/>screen-space handles · cursors · feedback"]
   PointerHook --> ConnectorSnap["canvas/connector-snap<br/>anchor proximity · deterministic snap"]
   PointerHook -.->|"CreationTool type"| PointerCreation
   PointerMachine --> PointerCreation
   PointerMachine --> ConnectorSnap
+  PointerMachine --> PointerOverlay
   PointerOverlay --> PointerCreation
   PointerCreation --> ConnectorSnap
   PointerCreation --> CameraPure["canvas/camera<br/>pure camera math"]
@@ -79,6 +84,7 @@ flowchart LR
   Shell --> CanvasViewport["canvas/CanvasViewport.tsx<br/>stage · rulers · overlay host"]
   CanvasViewport --> CanvasOverlay["canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
   CanvasViewport -.->|"CreationTool type"| PointerCreation
+  CanvasOverlay --> PointerMachine
   CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
   Shell --> Components["workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog"]
@@ -123,10 +129,10 @@ in `PURE_MODULES` (`eslint.config.ts` — `canvas/camera.ts`, `canvas/complete-t
 `editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
 `generation/candidate.ts`, `generation/diagnostics.ts`, `session/picture-geometry.ts`,
 `share/url-codec.ts`, `workspace/ai-prompt-config.ts`, `workspace/connector-endpoint-options.ts`,
-`workspace/workspace-view-model.ts`) use no DOM, network, React or session runtime — `candidate.ts`
-imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under `src/generation/`
-imports the WASM adapter, the package, or any `src/workspace/` module; concrete defaults exist only
-in `App.tsx`.
+`workspace/shortcut-bindings.ts`, `workspace/workspace-view-model.ts`) use no DOM, network, React or
+session runtime — `candidate.ts` imports nothing and `diagnostics.ts` imports only `candidate.ts`.
+No module under `src/generation/` imports the WASM adapter, the package, or any `src/workspace/`
+module; concrete defaults exist only in `App.tsx`.
 
 ```mermaid
 flowchart TD
@@ -181,13 +187,16 @@ flowchart TD
 
     ShortcutHook --> ShortcutDispatch["src/workspace/shortcut-dispatch.ts"]
     ShortcutHook --> ViewModel
+    ShortcutDispatch --> ShortcutBindings["src/workspace/shortcut-bindings.ts"]
     ShortcutDispatch --> ResizeShape
-    ShortcutDispatch --> ZOrder
     ShortcutDispatch --> Shortcuts
     ShortcutDispatch --> Media
     ShortcutDispatch -.->|"MoveBy type"| Components
     ShortcutDispatch -.-> PointerCreation
     ShortcutDispatch -.-> Port
+    ShortcutDispatch -.-> ZOrder
+    ShortcutBindings --> ZOrder
+    ShortcutBindings -.-> PointerCreation
 
     DocIo --> Storage
     DocIo --> AiPromptConfig
@@ -240,7 +249,7 @@ flowchart TD
     Geometry["canvas/geometry.ts<br/>footprintRect"]
     PointerCreation["src/canvas/pointer-creation.ts<br/>creation geometry · badges"]
     PointerMachine["canvas/pointer-machine.ts<br/>pointer interaction state machine"]
-    PointerOverlay["canvas/pointer-overlay.ts<br/>overlay handles · resize · badges"]
+    PointerOverlay["canvas/pointer-overlay.ts<br/>screen-space handles · cursors · feedback"]
     Rulers["canvas/rulers.ts"]
     PointerCreation --> CreateShape
     PointerCreation --> Camera
@@ -262,14 +271,16 @@ flowchart TD
     CanvasViewport -.-> Geometry
     CanvasViewport -.-> Rulers
     CanvasViewport -.-> PointerMachine
+    CanvasViewport -.-> PointerOverlay
     CanvasViewport -.-> PointerCreation
     CanvasViewport -.-> ConnectorSnap
     CanvasViewport -.-> Port
-    CanvasOverlay --> Camera
+    CanvasOverlay -.-> Camera
     CanvasOverlay --> PointerMachine
     CanvasOverlay --> PointerOverlay
     CanvasOverlay -.-> ConnectorSnap
     CanvasOverlay -.-> Geometry
+    CanvasOverlay -.-> PointerCreation
     CanvasOverlay -.-> Port
     PointerHook --> PointerMachine
     PointerHook --> PointerOverlay
@@ -287,6 +298,7 @@ flowchart TD
     PointerMachine -.-> Port
     PointerOverlay --> Camera
     PointerOverlay --> PointerCreation
+    PointerOverlay -.-> ConnectorSnap
     PointerOverlay -.-> Port
     ConnectorSnap -.-> Port
   end
@@ -378,8 +390,8 @@ flowchart TD
 | Prompt text                                             | `useGeneration` (`useState`)                                    | Beside the reducer, not part of it; preserved when the modal closes or generation fails.                                                                                                                          |
 | AI modal open/mode                                      | `useGenerationBridge` (`aiModalOpen`, `generationMode`)         | `openAiModal("toolbar")` preselects `replace`, `openAiModal("pill")` preselects `modify`; an empty canvas forces the effective mode to `replace`. Close is ignored while generation is locked.                    |
 | Connector editor drafts                                 | `ConnectorEndpointEditor` local state                           | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                |
-| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (`pointerState`, `connectorHover`)           | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, commits run once on release (0043–0048).                                                       |
-| Active creation tool                                    | `App` (`activeTool`)                                            | `select`, `box`, `line`, or `connector`; every creation returns to `select`; Box/Line/Connector stay disabled while `mutationsLocked`; cleared on Escape, blur, right-click, generation lock, and New/Open/Clear. |
+| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (drag state, Select hover, connector hover)  | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, and valid drags commit once on release.                                                        |
+| Active creation tool                                    | `App` (`activeTool`)                                            | `select`, `box`, `line`, or `connector`; a successful creation returns to `select`. Creation is disabled while `mutationsLocked`; Escape follows the dismissal order in _Editing helpers and keyboard shortcuts_. |
 | About & Roadmap panel, grid overlay                     | `useWorkspaceChrome` + `about-roadmap-storage`                  | `roadmapOpen` defaults to open on desktop and closed on mobile `< 768px`, persists in `localStorage` (best effort, silent on storage errors); `showGrid` defaults true.                                           |
 | Action feedback (copy, share, clear, errors)            | `useToast` (owned by `App`)                                     | `useDocumentIo` routes `"Copied as Markdown"`, `"Share link copied"`, `"Canvas cleared"`, and clipboard/share failures to the shared toast; session/file/URL load errors stay inline `role="alert"`.              |
 | Styles                                                  | `src/styles/*.css` via `src/index.css`                          | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                          |
@@ -416,33 +428,42 @@ Spec `0042` replaces the native scroll viewport with a free camera over a fixed 
   guards), and `pendingZoomAnchor` layout adjustment. `use-viewport-renderer.ts` composes it beside
   `useDiagramSession`.
 - `src/workspace/CanvasZoomControls.tsx` renders the discrete zoom controls (`−`, `{zoomPercent}%`
-  reset to `100%`, `+`) and **Center view**. Under `0049` it sits inside `CameraControls` in
-  `StatusBar` beside the `Grid & Rulers` toggle, not inside `Toolbar`.
+  reset to `100%`, `+`) and **Center view**. It sits inside `CameraControls` in `StatusBar` beside
+  the `Grid & Rulers` toggle. Under `0050`, `App.tsx` routes `+`, `-`, `0`, `F`, and `G` through the
+  same actions as these controls.
 
-## Direct pointer manipulation (`0043`–`0048`)
+## Direct pointer manipulation (`0043`–`0048`, `0050`)
+
+<!-- cspell:words nwse nesw -->
 
 Specs `0043` and `0044` add direct mouse manipulation of shapes, lines, connector terminals, and
 free connectors through a screen-space SVG overlay, spec `0045` adds direct creation tools (Select,
 Box, Line, Connector) backed by live previews, spec `0047` previews connector anchors on hover
-before the first click, and spec `0048` auto-orients line endpoints around their opposite pivot:
+before the first click, and spec `0048` auto-orients line endpoints around their opposite pivot.
+Spec `0050` adds dedicated handles, hover and selection feedback, and clearer connector previews:
 
 - `src/canvas/pointer-overlay.ts` is a pure module (listed in `PURE_MODULES`) for pointer-to-stage
-  clamping, resize-handle hit testing, overlay frames, connector terminal handles (`filled` for
-  attached endpoints, `hollow` for free points), anchor rings, nearby-anchor highlights, and badge
-  text (`(x, y)`, `W × H`, `len N`, `from → #id anchor`, `from (x, y)`, `(+dx, +dy)`). For line
-  endpoint drags it derives the fixed opposite pivot with `linePivotCell` and plans the minimal
-  atomic command with `planLineEndpointDrag`: same-axis `resize`, `move`, or `batch([move, resize])`
+  clamping, overlay geometry, hit testing, cursors, and badges. Selected boxes project up to eight
+  dedicated square handles in screen space: four corners plus `n`/`s` when the projected width is at
+  least `48px` and `e`/`w` when the projected height is at least `48px`. Only the projected handles
+  have resize hit targets. The remaining border and interior of the selected box are move targets,
+  with overlapping shapes resolved by cell ownership. Line resize still uses two endpoint handles.
+  For line endpoint drags it derives the fixed opposite pivot with `linePivotCell` and plans the
+  minimal atomic command with `planLineEndpointDrag`: `resize`, `move`, or `batch([move, resize])`
   when the orientation holds, `rotateLine` or `batch([rotateLine, ...resize, ...move])` when the
   dominant axis changes, and extreme deltas split into `i16`-safe steps inside one `batch`. Box
   resize clamping (`0043-A5`) is unchanged; line geometry delegates to `buildDraggedLineSpan` in
-  `pointer-creation.ts` (same layer, no cycle).
-- `src/canvas/connector-snap.ts` is a pure module (listed in `PURE_MODULES`) for nearby box/line
-  anchor detection within 3 cells, deterministic snap priority (exact `anchor.cell` before adjacent
-  `anchor.cell + leaving`, higher Z-order, then `top > right > bottom > left`), original-reference
-  detection, and `hang` / `setEndpointPoint` command planning. For connector hover it exposes
-  `connectorHoverForCell` (reusing the same nearby and snap rules, returning `null` when nothing is
-  nearby) and `sameConnectorHover` (compares rendered nearby anchors and snap target to skip
-  unchanged updates).
+  `pointer-creation.ts` (same layer, no cycle). Semantic cursors apply on hover and during a drag:
+  `move` for moving shapes, `nwse-resize`/`nesw-resize`/`ns-resize`/`ew-resize` for handles,
+  `grab`/`grabbing` for connector terminals and camera pan, and `crosshair` for creation. Space or
+  middle-button panning takes priority over editing.
+- `src/canvas/connector-snap.ts` is a pure module (listed in `PURE_MODULES`) for detecting box/line
+  anchors at most three cells away on each axis, deterministic snap priority (exact `anchor.cell`
+  before adjacent `anchor.cell + leaving`, higher Z-order, then `top > right > bottom > left`),
+  original-reference detection, and `hang` / `setEndpointPoint` command planning. For connector
+  hover it exposes `connectorHoverForCell` (reusing the same nearby and snap rules, returning `null`
+  when nothing is nearby) and `sameConnectorHover` (compares rendered nearby anchors and snap target
+  to skip unchanged updates).
 - `src/canvas/pointer-creation.ts` is a pure module (listed in `PURE_MODULES`) for creation geometry
   and badges: `CreationTool` (`select`, `box`, `line`, `connector`), `buildDraggedBox` (all four
   quadrants from the start cell, minimum `2×2`, signed `i16` / unsigned `u16` clamping),
@@ -477,13 +498,27 @@ before the first click, and spec `0048` auto-orients line endpoints around their
   suppresses double-click text editing, and keeps pan priority (`Space + drag`, middle button,
   wheel). A valid creation release commits once through `runUserMutation`, selects the new shape,
   calls `ensureBoundsVisible` for a single-click Box/Line default, and returns `activeTool` to
-  `select`; a Connector single click is a no-op. Escape (`cancelPointerDrag`), window blur,
-  right-click/`contextmenu`, generation submit or flight lock, New/Open/Clear, and session
-  replacement cancel any active drag and return the tool to `select` through
-  `cancelPointerInteraction`. `App.tsx` owns `activeTool` and passes it to the pointer hook,
-  shortcut dispatcher, and `WorkspaceShell`; `CanvasViewport.tsx` and `CanvasOverlay.tsx` render the
-  live preview picture, creation badges, and nearby/snapped anchors beside the `<pre>` canvas,
-  including the idle connector hover rings and snap highlight without a floating badge.
+  `select`; a Connector single click is a no-op. Escape calls `cancelPointerDrag` and returns to
+  Select if it cancels a creation drag. Window blur, right-click/`contextmenu`, generation submit or
+  flight lock, New/Open/Clear, and session replacement cancel the interaction and return the tool to
+  Select. In Select, the hook uses the rendered cell's owner ID for hover without changing selection
+  or issuing a command. The hover outline clears on pointer leave or when the rendered geometry
+  changes.
+- `CanvasViewport.tsx` preserves `<mark class="diagram-selection">` in the `<pre>` even when a
+  creation tool hides the selection overlay. `CanvasOverlay.tsx` draws the dashed outline for an
+  unselected hovered shape and a floating pill for the selected shape: `Box #id · W×H`,
+  `Line #id · len N`, or `Connector #id · #from → #to` when both ends are attached and
+  `Connector #id · free` otherwise. The pill sits above the selected shape when there is room.
+- For a selected connector, `CanvasOverlay.tsx` labels the `From` and `To` terminals and draws
+  filled circles for attached ends and hollow circles for free ends. When an attached terminal and
+  its anchor occupy different cells, a dashed guide (`2 2`) joins the terminal to the amber anchor
+  ring. Idle Connector hover keeps the S4 nearby and winning snap rings (`0047`) with radii of `3px`
+  and `5px`, respectively, and no drag badge or target outline. Starting a creation drag on a
+  hovered snap uses that anchor for `From`; the drag's anchor preview replaces hover, and a valid
+  release records one undoable connector and clears the preview. During connector creation or
+  terminal drag, the overlay highlights nearby anchors and outlines the snapped drop target
+  alongside the live ghost. Invalid drops suppress that outline and show a reason in the drag badge,
+  such as “Same anchor — pick another target.”
 
 ## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`, `0051`)
 
@@ -740,8 +775,8 @@ rail.
 
 ## Editing helpers and keyboard shortcuts
 
-Wave 3 completes toolbar and keyboard parity across `monospace-editing` commands, and spec `0045`
-replaces immediate Add buttons and the legacy connector pick mode with creation tools:
+Wave 3 added toolbar and keyboard parity across `monospace-editing` commands. Spec `0045` introduced
+creation tools, and spec `0050` extends the keyboard controls:
 
 - `src/editing/create-shape.ts` exports the default dimensions and coordinate constants
   (`BOX_WIDTH`, `BOX_HEIGHT`, `LINE_LEN`, `MIN_COORDINATE`, `MAX_COORDINATE`, `DUPLICATE_DX`,
@@ -755,9 +790,9 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
 - `src/editing/resize-shape.ts` provides `canResizeShape`, `lineResizeDelta`, `resizeDeltaForKey`,
   and `buildResizeCommand` backing `Shift+Arrow` keyboard resize shortcuts (the legacy `W−`/`W+`/
   `H−`/`H+` and `Len−`/`Len+` toolbar buttons retired under `0049-A7`).
-- `src/editing/z-order.ts` provides `ZOrderAction`, `zOrderActionForKey`, and `buildZOrderCommand`
-  backing **Bring forward**, **Send backward**, **Bring to front**, and **Send to back** toolbar
-  buttons and `PageUp`/`PageDown`/`Home`/`End` shortcuts.
+- `src/editing/z-order.ts` defines the Z-order actions and builds the commands behind **Bring
+  forward**, **Send backward**, **Bring to front**, and **Send to back**. Their shortcuts are
+  `PageUp`/`PageDown`/`Home`/`End`, with `]`/`[`/`Shift+]`/`Shift+[` as aliases in the same order.
 - **Duplicate** clones the selected `box`, `line`, or unattached `connector`, selects the clone,
   pans minimally with `ensureBoundsVisible`, and is disabled when nothing is selected or the
   selected connector has an attached endpoint.
@@ -766,10 +801,10 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
   (`aria-pressed`, `aria-keyshortcuts`), disabling the three creation tools while there is no active
   session or `mutationsLocked` applies. Under `0049` the `Rotate line` toolbar button is retired;
   `App.tsx` owns `activeTool` and `selectTool` blocks non-select tools under the same conditions.
-- **Rotate line** (plain `R` shortcut defined in `src/shortcuts.ts`, dispatched by
-  `workspace/shortcut-dispatch.ts` through `useGlobalShortcuts`) dispatches `rotateLine` for a
-  selected `line`, keeps it selected, calls `ensureBoundsVisible`, and is guarded by
-  `rotateLineDisabled`, `mutationsLocked`, roadmap focus, and `creationToolActive`.
+- **Rotate line** (plain `R` in the shortcut table, dispatched by `workspace/shortcut-dispatch.ts`
+  through `useGlobalShortcuts`) dispatches `rotateLine` for a selected `line`, keeps it selected,
+  calls `ensureBoundsVisible`, and is guarded by `rotateLineDisabled`, `mutationsLocked`, roadmap
+  focus, and `creationToolActive`.
 - **Creation tools and keyboard parity**: `V` always returns to `Select`; `B`/`L`/`C` activate
   `Box`/`Line`/`Connector` only when unlocked with an active session and outside editable fields,
   modals, and blocking roadmap focus. With `Box` or `Line` active, plain `Enter` inserts the default
@@ -777,16 +812,36 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
   in one undoable step, calls `ensureBoundsVisible`, and returns to `Select`. With `Select` active,
   `Enter` edits the selected box's text; `Connector` has no keyboard creation gesture. Arrows,
   `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool is active.
-- `dispatchGlobalKeyDown` in `workspace/shortcut-dispatch.ts` (registered by `useGlobalShortcuts`)
-  enforces spec `0021`/`0029` guards (`aiModalOpen`, `isEditableTarget`, `runUserMutation()`,
-  `roadmapBlocksCanvas`, `creationToolActive`, and `isInteractiveControlTarget` for `Enter`) and
-  handles `Escape` in strict precedence: AI modal (`aiModalOpen` intercepts `Escape` via
-  `handleCancelAiModal` and blocks all canvas shortcuts while open; `AiPromptModal` also handles its
-  own `Escape` and focus trap) -> active pointer drag (`cancelPointerDrag`) -> text edit dialog
-  (`editingShapeId`) -> active creation tool (`activeTool !== "select"` returns to `select`) ->
-  `roadmapOpen` drawer -> `selectedShapeId` deselection (`newDiagramModalOpen` is gone with
-  `NewDiagramDialog`). No pick-mode branches remain (`pickModeActive`, `addConnectorMode`, and
-  `activeEndpointPick` are removed by `0045`/`0046`).
+- `workspace/shortcut-bindings.ts` is a DOM-free declarative table. It matches letters by lowercase
+  `event.key` and brackets, zoom symbols, and zoom digits by `event.code` (`BracketLeft` /
+  `BracketRight`, `Equal` / `NumpadAdd`, `Minus` / `NumpadSubtract`, `Digit0` / `Numpad0`).
+  `useGlobalShortcuts` registers a window listener that calls `dispatchGlobalKeyDown` in
+  `workspace/shortcut-dispatch.ts`. The dispatcher uses `src/shortcuts.ts` for editable-target and
+  interactive-control guards and to call `preventDefault()` on consumed bindings, including
+  browser-conflicting combinations. It also applies modal, roadmap focus, and mutation guards
+  (`0029`). `Ctrl/Cmd+Enter` stays local to `EditTextDialog` for saving.
+- `Ctrl/Cmd+D` duplicates, `X` swaps the ends of a selected connector, `+`/`-` zoom one step, `0`
+  resets zoom to `100%`, `F` centers the view, and `G` toggles Grid & Rulers. `Ctrl/Cmd+J` opens the
+  AI prompt and `Ctrl/Cmd+Shift+M` copies the diagram as Markdown with a `Copied as Markdown` toast
+  on success. The workspace controls expose the added shortcuts through tooltips and
+  `aria-keyshortcuts`.
+- `Tab` and `Shift+Tab` wrap through session shape order, including shapes outside the visible
+  window. The pure `cycleShapeSelection` helper starts at the first shape when cycling forward
+  without selection, and the last when cycling backward. Cycling requires at least one shape, actual
+  focus inside `.canvas-viewport`, and no blocking modal or mobile About & Roadmap panel. The
+  viewport is a tab stop and also takes focus when you click the stage. On an empty canvas or
+  outside the canvas, Tab retains its normal behavior; open dialogs handle their own focus. Pressing
+  `Escape` releases canvas focus once there are no layers left to dismiss.
+
+`Escape` dismisses one layer per press, in this order:
+
+1. Cancel an active pointer drag.
+2. Close the active modal (`AiPromptModal` or `EditTextDialog`). The AI modal stays open while
+   generation is in flight.
+3. Close About & Roadmap on mobile (below `768px`).
+4. Return from the active creation tool to Select.
+5. Clear the shape selection.
+6. Close About & Roadmap on desktop (`768px` or wider).
 
 ```mermaid
 flowchart TD
