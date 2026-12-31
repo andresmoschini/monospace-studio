@@ -138,13 +138,14 @@ function stubDeferredStream(globalName: "CompressionStream" | "DecompressionStre
 }
 
 describe("App share diagram URL (spec 0024)", () => {
-  it("0024-A2: Share copies a #d=v1 payload URL encoding the current diagram and shows feedback", async () => {
+  it("0024-A2 0049-A2: Share copies a #d=v1 payload URL encoding the current diagram and shows a toast", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
       configurable: true,
     });
     render(<App openSession={openSampleSession} />);
+    const labelBefore = shareButton().textContent;
 
     expect(shareButton().disabled).toBe(false);
     fireEvent.click(shareButton());
@@ -163,11 +164,14 @@ describe("App share diagram URL (spec 0024)", () => {
     }
     expect(await decodeDiagramHash(new URL(url).hash)).toBe(serialized);
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Copied link" })).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Share link copied");
     });
+    expect(shareButton().textContent).toBe(labelBefore);
+    expect(shareButton().textContent).toBe("Share");
+    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
   });
 
-  it("0024-A2: Share refuses URLs over the length cap with an alert and no clipboard write", async () => {
+  it("0024-A2 0049-A2: Share refuses URLs over the length cap with an error toast and no clipboard write", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -196,11 +200,13 @@ describe("App share diagram URL (spec 0024)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("too large for a shareable link");
     expect(alert.textContent).toContain("Save diagram as JSON");
+    expect(alert.className).toContain("toast-error");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(writeText).not.toHaveBeenCalled();
     expect(MAX_SHARE_URL_LENGTH).toBe(16_384);
   });
 
-  it("0024-A2: Share is disabled without an active session and alerts on clipboard failure", async () => {
+  it("0024-A2 0049-A2: Share is disabled without an active session and shows an error toast on clipboard failure", async () => {
     const failing = render(
       <App
         openSession={() => {
@@ -221,7 +227,10 @@ describe("App share diagram URL (spec 0024)", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("clipboard denied");
+    expect(alert.className).toContain("toast-error");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(shareButton().textContent).toBe("Share");
   });
 
   it("0024-A3: opening with a valid #d hash adopts the diagram with empty undo/redo history", async () => {
@@ -377,8 +386,8 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(typeText()).not.toContain("Shared text");
   });
 
-  it("0024-A2: resets Copied link feedback on subsequent errors/size-cap and skips post-unmount share callbacks", async () => {
-    // 1. Subsequent clipboard error resets active "Copied link" feedback.
+  it("0024-A2 0049-A2: replaces share toast feedback on subsequent errors/size-cap and skips post-unmount share callbacks", async () => {
+    // 1. Subsequent clipboard error replaces active "Share link copied" toast feedback.
     const writeText = vi
       .fn<() => Promise<void>>()
       .mockResolvedValueOnce(undefined)
@@ -389,11 +398,13 @@ describe("App share diagram URL (spec 0024)", () => {
     });
     const clipboardView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
-    const copiedButton = await screen.findByRole("button", { name: "Copied link" });
-    fireEvent.click(copiedButton);
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("Share link copied");
+    });
+    fireEvent.click(shareButton());
     const clipboardAlert = await screen.findByRole("alert");
     expect(clipboardAlert.textContent).toContain("clipboard denied");
-    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     expect(shareButton()).toBeTruthy();
     clipboardView.unmount();
 
@@ -432,17 +443,23 @@ describe("App share diagram URL (spec 0024)", () => {
     });
     const capView = render(<App openSession={() => hugeOnSecond} />);
     fireEvent.click(shareButton());
-    fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("Share link copied");
+    });
+    fireEvent.click(shareButton());
     const capAlert = await screen.findByRole("alert");
     expect(capAlert.textContent).toContain("too large for a shareable link");
-    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     expect(secondWriteText).toHaveBeenCalledTimes(1);
 
     fireEvent.click(shareButton());
-    fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("Share link copied");
+    });
+    fireEvent.click(shareButton());
     const serializeAlert = await screen.findByRole("alert");
     expect(serializeAlert.textContent).toContain("serialize failed");
-    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     capView.unmount();
 
     const encodeWriteText = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -471,10 +488,13 @@ describe("App share diagram URL (spec 0024)", () => {
     );
     const encodeView = render(<App openSession={openSampleSession} />);
     fireEvent.click(shareButton());
-    fireEvent.click(await screen.findByRole("button", { name: "Copied link" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("Share link copied");
+    });
+    fireEvent.click(shareButton());
     const encodeAlert = await screen.findByRole("alert");
     expect(encodeAlert.textContent).toContain("compression failed");
-    expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     expect(encodeWriteText).toHaveBeenCalledTimes(1);
     encodeView.unmount();
     vi.unstubAllGlobals();
@@ -511,7 +531,7 @@ describe("App share diagram URL (spec 0024)", () => {
     resolveClipboardView.unmount();
     resolveDefer.resolve();
     await flushAsync();
-    expect(setTimeoutSpy.mock.calls.some(([, ms]) => ms === 2000)).toBe(false);
+    expect(setTimeoutSpy.mock.calls.some(([, ms]) => ms === 3000)).toBe(false);
     setTimeoutSpy.mockRestore();
 
     const clipboardDefer = createDeferred();

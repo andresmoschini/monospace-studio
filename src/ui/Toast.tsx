@@ -1,6 +1,8 @@
 import type { ReactElement } from "react";
 import type { ToastMessage } from "./use-toast.ts";
 
+export type { ToastMessage } from "./use-toast.ts";
+
 export interface ToastProps {
   toast: ToastMessage | null;
 }

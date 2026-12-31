@@ -11,7 +11,8 @@ import {
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "../canvas/complete-text.ts";
 import { copyText } from "../ui/clipboard.ts";
 import { downloadTextFile } from "../ui/download.ts";
-import { useTimedFeedback } from "../ui/use-timed-feedback.ts";
+import { useToast } from "../ui/use-toast.ts";
+import type { ToastMessage } from "../ui/use-toast.ts";
 
 export { removeDiagramDraft } from "../session/diagram-storage.ts";
 
@@ -50,8 +51,7 @@ export interface DocumentIoOptions {
 }
 
 export interface DocumentIo {
-  shareCopied: boolean;
-  diagramCopied: boolean;
+  toast: ToastMessage | null;
   startNewDiagram: () => void;
   handleShare: () => Promise<void>;
   handleCopyDiagram: () => void;
@@ -75,8 +75,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     clearGenerationState,
     onCloseNewDiagramModal,
   } = options;
-  const shareFeedback = useTimedFeedback<boolean>(false, false, 2000);
-  const diagramFeedback = useTimedFeedback<boolean>(false, false, 2000);
+  const toast = useToast();
 
   // Spec 0027: a valid saved draft opens through the same session factory and replacement path
   // with empty history, no selection and origin (0,0). An unopenable draft is removed silently.
@@ -207,8 +206,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     try {
       serialized = session.serialize();
     } catch (error) {
-      shareFeedback.reset();
-      setError(String(error));
+      toast.showToast(String(error), "error");
       return;
     }
     let hash: string;
@@ -218,8 +216,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
       if (!isMounted()) {
         return;
       }
-      shareFeedback.reset();
-      setError(String(error));
+      toast.showToast(String(error), "error");
       return;
     }
     if (!isMounted()) {
@@ -227,8 +224,10 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     }
     const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
     if (shareUrl.length > MAX_SHARE_URL_LENGTH) {
-      shareFeedback.reset();
-      setError("This diagram is too large for a shareable link. Use Save diagram as JSON instead.");
+      toast.showToast(
+        "This diagram is too large for a shareable link. Use Save diagram as JSON instead.",
+        "error",
+      );
       return;
     }
     copyText(
@@ -237,17 +236,13 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
         if (!isMounted()) {
           return;
         }
-        if (getLastError() !== null) {
-          setError(null);
-        }
-        shareFeedback.activate(true);
+        toast.showToast("Share link copied", "info");
       },
       (error) => {
         if (!isMounted()) {
           return;
         }
-        shareFeedback.reset();
-        setError(`Could not share diagram: ${String(error)}`);
+        toast.showToast(`Could not share diagram: ${String(error)}`, "error");
       },
     );
   }
@@ -259,8 +254,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     try {
       text = renderCompleteDiagramText(session);
     } catch (error) {
-      diagramFeedback.reset();
-      setError(String(error));
+      toast.showToast(String(error), "error");
       return;
     }
 
@@ -268,15 +262,11 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
       formatDiagramAsMarkdown(text),
       () => {
         if (!isMounted()) return;
-        if (getLastError() !== null) {
-          setError(null);
-        }
-        diagramFeedback.activate(true);
+        toast.showToast("Copied as Markdown", "info");
       },
       (error) => {
         if (!isMounted()) return;
-        diagramFeedback.reset();
-        setError(`Could not copy diagram: ${String(error)}`);
+        toast.showToast(`Could not copy diagram: ${String(error)}`, "error");
       },
     );
   }
@@ -357,8 +347,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
   }
 
   return {
-    shareCopied: shareFeedback.value,
-    diagramCopied: diagramFeedback.value,
+    toast: toast.toast,
     startNewDiagram,
     handleShare,
     handleCopyDiagram,

@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { CenterIcon, ZoomInIcon, ZoomOutIcon } from "../ui/icons.tsx";
 
 export interface CanvasZoomControlsProps {
   zoomPercent: number;
@@ -30,7 +31,7 @@ export function CanvasZoomControls({
           title="Zoom out"
           onClick={onZoomOut}
         >
-          −
+          <ZoomOutIcon />
         </button>
         <button
           type="button"
@@ -49,7 +50,7 @@ export function CanvasZoomControls({
           title="Zoom in"
           onClick={onZoomIn}
         >
-          +
+          <ZoomInIcon />
         </button>
       </div>
 
@@ -60,7 +61,7 @@ export function CanvasZoomControls({
         title="Center diagram in view"
       >
         <span className="tool-icon" aria-hidden="true">
-          ⌖
+          <CenterIcon />
         </span>
         <span className="tool-label">Center view</span>
       </button>
