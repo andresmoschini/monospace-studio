@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import type { Description } from "monospace-wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ import {
   centerCameraOnFootprint,
   windowRectForCamera,
 } from "./canvas/camera.ts";
+import { submitAiPrompt, waitForGenerationSuccess } from "./test/support/ai-modal.ts";
 
 const VIEWPORT_WIDTH = 1000;
 const VIEWPORT_HEIGHT = 600;
@@ -75,16 +76,8 @@ function validCandidate(): string {
   });
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 describe("App", () => {
@@ -272,7 +265,7 @@ describe("App", () => {
     // alert clears, and the new picture and telemetry badge come from the accepted response.
     const freesBeforeReplace = freeSpy.mock.calls.length;
     submitPrompt(container, "draw a login box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(freeSpy.mock.calls.length).toBeGreaterThan(freesBeforeReplace);
@@ -328,6 +321,6 @@ describe("App", () => {
       expect(openSpy.mock.calls.length).toBe(2);
       expect(freeSpy.mock.calls.length).toBe(2);
     });
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(screen.queryByText(/Generated with /i)).toBeNull();
   });
 });

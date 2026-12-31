@@ -14,6 +14,7 @@ import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { clickDiagramCell, readRenderedOrigin } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { waitForGenerationSuccess, submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -121,7 +122,7 @@ function optionValues(select: HTMLSelectElement): string[] {
 }
 
 describe("App connector endpoint editor (spec 0033)", () => {
-  it("0033-A1: renders the From/To editor inside Properties after Stroke only for a selected connector", async () => {
+  it("0049-A9, 0033-A1: renders the From/To editor inside Properties after Stroke only for a selected connector", async () => {
     render(<App openSession={openConnectorDescription()} />);
     await flushStartup();
 
@@ -625,19 +626,14 @@ describe("App connector endpoint editor (spec 0033)", () => {
     );
     render(<App openSession={openSampleSession} />);
     await flushStartup();
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a connector" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a connector");
+    await waitForGenerationSuccess();
     selectShape(3);
     window.history.replaceState(null, "", "#d=fake");
     const originBefore = readRenderedOrigin();
 
     fireEvent.click(namedButton("Swap ends"));
 
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     expect(readRenderedOrigin()).toEqual(originBefore);
     expect(screen.getByTestId("status-selection").textContent).toMatch(/^#\d+ · Connector/u);
@@ -651,7 +647,6 @@ describe("App connector endpoint editor (spec 0033)", () => {
     window.history.replaceState(null, "", "#d=fake-again");
     fireEvent.change(tipSelect("From tip"), { target: { value: "symbol:arrow" } });
     expect(window.location.hash).toBe("");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(tipSelect("From tip").value).toBe("symbol:arrow");
   });
 
@@ -748,11 +743,11 @@ describe("App connector endpoint editor (spec 0033)", () => {
     render(<App openSession={openConnectorDescription()} />);
     await flushStartup();
     selectShape(3);
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    fireEvent.click(namedButton("Generate diagram"));
+    openAiModal();
+    fireEvent.change(screen.getByLabelText(/Describe a diagram/i), {
+      target: { value: "draw a login box" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
     for (const end of ["From", "To"] as const) {

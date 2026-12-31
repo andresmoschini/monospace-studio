@@ -8,6 +8,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { openAiModal, waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -40,24 +41,18 @@ function successResponse(candidate: string): Response {
   });
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function addModeRadio(): HTMLInputElement {
-  return screen.getByRole("radio", { name: "Add" }) as unknown as HTMLInputElement;
+  openAiModal();
+  return screen.getByRole("radio", { name: "Add below" }) as unknown as HTMLInputElement;
 }
 
 function replaceModeRadio(): HTMLInputElement {
-  return screen.getByRole("radio", { name: "Replace" }) as unknown as HTMLInputElement;
+  openAiModal();
+  return screen.getByRole("radio", { name: "Create / Replace" }) as unknown as HTMLInputElement;
 }
 
 function bodies(fetchFn: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
@@ -93,7 +88,7 @@ describe("App occupied area hint (spec 0015)", () => {
     fireEvent.click(addModeRadio());
     submitPrompt(container, "draw a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(fetchFn).toHaveBeenCalledTimes(2);
     const requestBodies = bodies(fetchFn);
     expect(requestBodies[0]?.occupied).toEqual(footprint);
@@ -109,7 +104,7 @@ describe("App occupied area hint (spec 0015)", () => {
     fireEvent.click(replaceModeRadio());
     submitPrompt(container, "draw a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     const requestBody = bodies(fetchFn)[0];
     expect(requestBody).toBeDefined();
     expect("occupied" in (requestBody ?? {})).toBe(false);
@@ -133,7 +128,7 @@ describe("App occupied area hint (spec 0015)", () => {
     fireEvent.click(addModeRadio());
     submitPrompt(container, "draw a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     const requestBody = bodies(fetchFn)[0];
     expect(requestBody).toBeDefined();
     expect("occupied" in (requestBody ?? {})).toBe(false);
@@ -179,7 +174,7 @@ describe("App occupied area hint (spec 0015)", () => {
     fireEvent.click(addModeRadio());
     submitPrompt(container, "two boxes");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(active.commands).toEqual([{ kind: "import", diagram: expected }]);
   });
 });

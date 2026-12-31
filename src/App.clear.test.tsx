@@ -9,6 +9,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -179,25 +180,17 @@ describe("App clear canvas (spec 0012)", () => {
     vi.stubGlobal("fetch", fetchFn);
     render(<App openSession={openSampleSession} />);
 
-    const prompt = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
-    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.change(prompt, { target: { value: "a login box" } });
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("a login box");
+    await waitForGenerationSuccess();
 
-    fireEvent.change(prompt, { target: { value: "another diagram" } });
-    fireEvent.submit(form);
+    submitAiPrompt("another diagram");
     expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.getByText(/Generated with /i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "New" }));
 
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(screen.queryByText(/Generated with /i)).toBeNull();
+    expect(screen.getByText("Canvas cleared")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -284,22 +277,15 @@ describe("App clear canvas (spec 0012)", () => {
     const queue: FakeSession[] = [initial, candidate];
     render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "a login box" } },
-    );
-    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("a login box");
+    await waitForGenerationSuccess();
 
     failClear = true;
     fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     expect(screen.getByRole("alert").textContent).toContain("render failed after clear");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(screen.queryByText(/Generated with /i)).toBeNull();
+    expect(screen.getByText("Canvas cleared")).toBeTruthy();
   });
 
   it("0012-A5: a throwing clear shows an alert and leaves picture, selection and availability unchanged", () => {
@@ -389,16 +375,8 @@ describe("App clear canvas (spec 0012)", () => {
     const queue: FakeSession[] = [active, candidate];
     render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "a login box" } },
-    );
-    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("a login box");
+    await waitForGenerationSuccess();
     expect(candidate.freeCount).toBe(1);
 
     clickCell(0, 0);
@@ -414,7 +392,7 @@ describe("App clear canvas (spec 0012)", () => {
     expect(pictureText()).toBe(before);
     expect(active.renderCalls).toHaveLength(rendersBefore);
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.getByText(/Generated with /i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);

@@ -295,3 +295,12 @@ export function ShareIcon(props: IconProps): ReactElement {
     </SvgIcon>
   );
 }
+
+export function SparklesIcon(props: IconProps): ReactElement {
+  return (
+    <SvgIcon data-icon="sparkles" {...props}>
+      <path d="M8 2.25 9.15 5.6 12.5 6.75 9.15 7.9 8 11.25 6.85 7.9 3.5 6.75 6.85 5.6 8 2.25Z" />
+      <path d="M12.5 10.25 13.05 11.7 14.5 12.25 13.05 12.8 12.5 14.25 11.95 12.8 10.5 12.25 11.95 11.7 12.5 10.25Z" />
+    </SvgIcon>
+  );
+}

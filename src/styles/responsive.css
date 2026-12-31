@@ -147,37 +147,30 @@
     z-index: 40;
   }
 
-  .prompt-bar {
-    padding: 0.5rem 0.6rem;
+  .ai-floating-pill {
+    bottom: 5.4rem;
   }
 
-  .prompt-bar-main {
-    flex-wrap: wrap;
+  .ai-modal-backdrop {
+    padding: 0.6rem;
   }
 
-  .prompt-label {
-    flex-basis: 100%;
-    padding-top: 0;
-  }
-
-  .prompt-input {
-    flex: 1 1 12rem;
-  }
-
-  .prompt-submit {
-    order: 2;
+  .ai-modal {
+    padding: 0.75rem 0.8rem;
   }
 
   .prompt-modes {
-    order: 3;
-    flex-basis: 100%;
-    padding-top: 0;
+    flex-wrap: wrap;
+    white-space: normal;
   }
 
-  .prompt-profile {
-    order: 4;
-    flex-basis: 100%;
-    padding-top: 0;
+  .ai-modal-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .prompt-submit {
+    width: 100%;
   }
 
   .connector-editor {

@@ -14,6 +14,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -148,7 +149,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("App edit selected shape text (spec 0020)", () => {
-  it("0020-A1: Edit text is enabled only for a selected box and opens a prefilled dialog with focus", () => {
+  it("0049-A9, 0020-A1: Edit text is enabled only for a selected box and opens a prefilled dialog with focus", () => {
     const fake = editFake();
     render(<App openSession={() => fake} />);
 
@@ -296,22 +297,13 @@ describe("App edit selected shape text (spec 0020)", () => {
     vi.stubGlobal("fetch", fetchFn);
     cleanup();
     render(<App openSession={openSampleSession} />);
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "a login box" } },
-    );
-    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("a login box");
+    await waitForGenerationSuccess();
 
     doubleClickCell(0, 0);
     fireEvent.change(dialogTextarea(), { target: { value: "Edited" } });
     fireEvent.click(saveButton());
 
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(pictureText()).toContain("Edited");
   });
 
@@ -496,15 +488,7 @@ describe("App edit selected shape text (spec 0020)", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.change(dialogTextarea(), { target: { value: "Stale draft" } });
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "a login box" } },
-    );
-    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitAiPrompt("a login box");
 
     if (pending.resolve === null) {
       throw new Error("fetch was not called");
@@ -534,7 +518,7 @@ describe("App edit selected shape text (spec 0020)", () => {
       }),
     );
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(selectedText()).toBe("No shape selected");
     expect(pictureText()).toContain("Fresh");

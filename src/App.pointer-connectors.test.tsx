@@ -25,6 +25,7 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+import { submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -218,16 +219,8 @@ function clickCell(stage: HTMLElement, row: number, column: number): void {
   fireEvent.click(stage, point);
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function stubDeferredFetch(): { reject: (error: unknown) => void } {

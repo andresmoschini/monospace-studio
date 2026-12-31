@@ -3,7 +3,8 @@ import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { gridBackgroundStyleForCamera } from "../canvas/camera.ts";
 import type { CanvasCamera } from "../canvas/use-canvas-camera.ts";
 import { Toolbar } from "./Toolbar.tsx";
-import { PromptBar } from "./PromptBar.tsx";
+import { AiPromptModal } from "./AiPromptModal.tsx";
+import { AiFloatingPill } from "./AiFloatingPill.tsx";
 import { CanvasViewport } from "../canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./RoadmapDrawer.tsx";
 import { EditTextDialog } from "./EditTextDialog.tsx";
@@ -20,7 +21,7 @@ import type { SelectionFlagsInput } from "./workspace-view-model.ts";
 type ToolbarProps = ComponentProps<typeof Toolbar>;
 type CanvasViewportProps = ComponentProps<typeof CanvasViewport>;
 type EditTextDialogProps = ComponentProps<typeof EditTextDialog>;
-type PromptBarProps = ComponentProps<typeof PromptBar>;
+type AiPromptModalProps = ComponentProps<typeof AiPromptModal>;
 
 export interface WorkspaceShellChrome {
   roadmapOpen: boolean;
@@ -75,16 +76,17 @@ export interface WorkspaceGeneration {
   prompt: string;
   isGenerating: boolean;
   generationError: string | null;
-  telemetry: PromptBarProps["telemetry"];
-  setPrompt: PromptBarProps["onPromptChange"];
+  setPrompt: AiPromptModalProps["onPromptChange"];
 }
 
 export interface WorkspaceBridge {
   mutationsLocked: boolean;
-  generationProfile: PromptBarProps["profile"];
-  setGenerationProfile: PromptBarProps["onProfileChange"];
-  handleGenerationModeChange: PromptBarProps["onModeChange"];
-  handleStarterReplace: () => void;
+  generationProfile: AiPromptModalProps["profile"];
+  setGenerationProfile: AiPromptModalProps["onProfileChange"];
+  handleGenerationModeChange: AiPromptModalProps["onModeChange"];
+  aiModalOpen: boolean;
+  openAiModal: (entry: "toolbar" | "pill") => void;
+  closeAiModal: () => void;
   handlePromptSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 }
 
@@ -171,6 +173,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             onRedo={() => shapeEditing.handleHistoryStep("redo")}
             mutationsLocked={bridge.mutationsLocked}
             onNew={documentIo.handleNew}
+            onNewFromAi={() => bridge.openAiModal("toolbar")}
             onOpenFile={(file) => {
               void documentIo.handleOpenFile(file);
             }}
@@ -182,22 +185,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             }}
           />
           <div className="canvas-column">
-            <PromptBar
-              prompt={generation.prompt}
-              isGenerating={generation.isGenerating}
-              generationError={generation.generationError}
-              telemetry={generation.telemetry}
-              mode={flags.effectiveGenerationMode}
-              profile={bridge.generationProfile}
-              hasShapes={flags.hasShapes}
-              onPromptChange={generation.setPrompt}
-              onModeChange={bridge.handleGenerationModeChange}
-              onStarterReplace={bridge.handleStarterReplace}
-              onProfileChange={bridge.setGenerationProfile}
-              onSubmit={(event) => {
-                void bridge.handlePromptSubmit(event);
-              }}
-            />
             <CanvasViewport
               viewportRef={viewport.viewportRef}
               stageRef={viewport.stageRef}
@@ -235,6 +222,13 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               onCellDoubleClick={shapeEditing.handleCellDoubleClick}
               activeTool={activeTool}
             />
+            {!bridge.aiModalOpen ? (
+              <AiFloatingPill
+                hasShapes={flags.hasShapes}
+                disabled={bridge.mutationsLocked}
+                onOpen={() => bridge.openAiModal("pill")}
+              />
+            ) : null}
           </div>
           <RoadmapDrawer
             open={chrome.roadmapOpen}
@@ -270,6 +264,23 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
           onToggleGrid={() => chrome.setShowGrid((visible) => !visible)}
         />
       </div>
+      {bridge.aiModalOpen ? (
+        <AiPromptModal
+          prompt={generation.prompt}
+          isGenerating={generation.isGenerating}
+          generationError={generation.generationError}
+          mode={flags.effectiveGenerationMode}
+          profile={bridge.generationProfile}
+          hasShapes={flags.hasShapes}
+          onPromptChange={generation.setPrompt}
+          onModeChange={bridge.handleGenerationModeChange}
+          onProfileChange={bridge.setGenerationProfile}
+          onSubmit={(event) => {
+            void bridge.handlePromptSubmit(event);
+          }}
+          onClose={bridge.closeAiModal}
+        />
+      ) : null}
       <Toast toast={documentIo.toast} />
     </>
   );

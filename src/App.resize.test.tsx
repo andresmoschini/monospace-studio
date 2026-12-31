@@ -12,6 +12,7 @@ import {
 } from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import App from "./App.tsx";
+import { waitForGenerationSuccess, submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -145,7 +146,7 @@ function validBoxCandidate(): string {
   });
 }
 
-async function generateDiagram(container: HTMLElement, candidate: string): Promise<void> {
+async function generateDiagram(_container: HTMLElement, candidate: string): Promise<void> {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -164,16 +165,8 @@ async function generateDiagram(container: HTMLElement, candidate: string): Promi
       ),
     ),
   );
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: "draw a box" } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
-  expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+  submitAiPrompt("draw a box");
+  await waitForGenerationSuccess();
 }
 
 describe("App resize controls (spec 0036)", () => {
@@ -320,7 +313,7 @@ describe("App resize controls (spec 0036)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     const minPicture = pictureText();
     fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.getByText(/Generated with /i)).toBeTruthy();
     expect(pictureText()).toBe(minPicture);
     // If the null resize had pushed an undo step, the first Undo would stay on MIN_SHAPES.
     fireEvent.click(namedButton("Undo"));
@@ -362,7 +355,6 @@ describe("App resize controls (spec 0036)", () => {
     const beforeResize = pictureText();
     fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
     expect(pictureText()).not.toBe(beforeResize);
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     const draft = window.localStorage.getItem(DIAGRAM_STORAGE_KEY);
     expect(draft).not.toBeNull();
@@ -427,10 +419,10 @@ describe("App resize controls (spec 0036)", () => {
 
     // Guards while a box is selected
     clickCell(0, 0);
-    const prompt = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
+    openAiModal();
+    const prompt = screen.getByLabelText(/Describe a diagram/i);
     expect(fireEvent.keyDown(prompt, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
 
     // Text editor modal
     fireEvent.click(namedButton("Edit text"));
@@ -527,18 +519,10 @@ describe("App resize controls (spec 0036)", () => {
       onPerform: (command) =>
         command.kind === "resize" ? { kind: "applied", affected: command.id } : { kind: "noop" },
     });
-    const { container } = render(<App openSession={() => fake} />);
+    render(<App openSession={() => fake} />);
     clickCell(0, 0);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "add another box" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitAiPrompt("add another box");
 
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Increase width (W+)" })).toBeNull();

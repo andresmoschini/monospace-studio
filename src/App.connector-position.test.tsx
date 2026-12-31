@@ -13,6 +13,7 @@ import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { waitForGenerationSuccess, submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -225,11 +226,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     showEndpointTab("To");
     expect(screen.getByText("Free point (13, 3)")).toBeTruthy();
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "add a box" } },
-    );
-    fireEvent.click(namedButton("Generate diagram"));
+    openAiModal();
+    fireEvent.change(screen.getByLabelText(/Describe a diagram/i), {
+      target: { value: "add a box" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
     for (const end of ["From", "To"] as const) {
@@ -337,29 +338,22 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     };
     render(<App openSession={wrappedOpen} />);
     await flushStartup();
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw free connector" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw free connector");
+    await waitForGenerationSuccess();
     window.history.replaceState(null, "", "#d=keep-badge");
     selectShape(1, FREE_CONNECTOR_DESCRIPTION);
 
     fireEvent.click(namedButton("Move From endpoint right"));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-badge");
 
     mode = "throw";
     fireEvent.click(namedButton("Move From endpoint right"));
     expect(screen.getByRole("alert").textContent).toContain("wasm moveEndpoint exploded");
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-badge");
 
     mode = "pass";
     fireEvent.click(namedButton("Move From endpoint right"));
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     const saved = readDiagramDraft();
     expect(saved).not.toBeNull();
@@ -552,11 +546,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(namedButton("Reset From endpoint").disabled).toBe(false);
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "add a box" } },
-    );
-    fireEvent.click(namedButton("Generate diagram"));
+    openAiModal();
+    fireEvent.change(screen.getByLabelText(/Describe a diagram/i), {
+      target: { value: "add a box" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
     for (const end of ["From", "To"] as const) {
@@ -642,32 +636,25 @@ describe("App connector endpoint position controls (spec 0039)", () => {
 
     render(<App openSession={wrappedOpen} />);
     await flushStartup();
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw adjusted connector" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw adjusted connector");
+    await waitForGenerationSuccess();
     window.history.replaceState(null, "", "#d=keep-reset");
     selectShape(3, adjusted);
     expect(screen.getByText("Offset (1, 0) · Out 1")).toBeTruthy();
 
     fireEvent.click(namedButton("Reset From endpoint"));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-reset");
     expect(screen.getByText("Offset (1, 0) · Out 1")).toBeTruthy();
 
     mode = "throw";
     fireEvent.click(namedButton("Reset From endpoint"));
     expect(screen.getByRole("alert").textContent).toContain("wasm resetEndpoint exploded");
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(window.location.hash).toBe("#d=keep-reset");
     expect(screen.getByText("Offset (1, 0) · Out 1")).toBeTruthy();
 
     mode = "pass";
     fireEvent.click(namedButton("Reset From endpoint"));
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     const saved = readDiagramDraft();

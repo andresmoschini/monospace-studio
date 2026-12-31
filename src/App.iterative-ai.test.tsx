@@ -14,6 +14,7 @@ import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/stora
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { openAiModal, waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -47,19 +48,12 @@ function successResponse(candidate: string): Response {
 }
 
 function radio(name: string): HTMLInputElement {
+  openAiModal();
   return screen.getByRole("radio", { name }) as unknown as HTMLInputElement;
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function bodies(fetchFn: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
@@ -116,15 +110,15 @@ describe("App iterative AI editing (spec 0023)", () => {
 
     expect(screen.queryByLabelText("Keep current drawing")).toBeNull();
     expect(radio("Modify").checked).toBe(true);
-    expect(radio("Add").checked).toBe(false);
-    expect(radio("Replace").checked).toBe(false);
+    expect(radio("Add below").checked).toBe(false);
+    expect(radio("Create / Replace").checked).toBe(false);
 
-    fireEvent.click(radio("Add"));
-    expect(radio("Add").checked).toBe(true);
+    fireEvent.click(radio("Add below"));
+    expect(radio("Add below").checked).toBe(true);
     expect(fetchFn).not.toHaveBeenCalled();
 
-    fireEvent.click(radio("Replace"));
-    expect(radio("Replace").checked).toBe(true);
+    fireEvent.click(radio("Create / Replace"));
+    expect(radio("Create / Replace").checked).toBe(true);
     expect(fetchFn).not.toHaveBeenCalled();
 
     const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
@@ -135,9 +129,9 @@ describe("App iterative AI editing (spec 0023)", () => {
     await waitFor(() => {
       expect(radio("Modify").disabled).toBe(true);
     });
-    expect(radio("Add").disabled).toBe(true);
-    expect(radio("Replace").disabled).toBe(false);
-    expect(radio("Replace").checked).toBe(true);
+    expect(radio("Add below").disabled).toBe(true);
+    expect(radio("Create / Replace").disabled).toBe(false);
+    expect(radio("Create / Replace").checked).toBe(true);
   });
 
   it("0023-A1: the mode captured at submit time controls how the in-flight response applies", async () => {
@@ -162,17 +156,16 @@ describe("App iterative AI editing (spec 0023)", () => {
     const openSession: OpenSession = () => queue.shift() ?? new FakeSession();
     const { container } = render(<App openSession={openSession} />);
 
-    fireEvent.click(radio("Add"));
+    fireEvent.click(radio("Add below"));
     submitPrompt(container, "a login box");
     expect(await screen.findByText("Generating your diagram…")).toBeTruthy();
-    fireEvent.click(radio("Replace"));
-    expect(radio("Replace").checked).toBe(true);
+    expect(radio("Create / Replace").disabled).toBe(true);
 
     if (pending.resolve === null) {
       throw new Error("fetch was not called");
     }
     pending.resolve(successResponse(validCandidate()));
-    await screen.findByTestId("generation-telemetry");
+    await waitForGenerationSuccess();
 
     expect(active.commands).toEqual([{ kind: "import", diagram: CANDIDATE_DESCRIPTION }]);
   });
@@ -213,7 +206,7 @@ describe("App iterative AI editing (spec 0023)", () => {
 
     submitPrompt(container, "rename Old to New");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(fetchFn).toHaveBeenCalledTimes(2);
     const requestBodies = bodies(fetchFn);
     for (const body of requestBodies) {
@@ -270,13 +263,13 @@ describe("App iterative AI editing (spec 0023)", () => {
     });
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
-    const { container } = render(<App openSession={() => active} />);
+    render(<App openSession={() => active} />);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "rename Old to New" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
+    openAiModal();
+    fireEvent.change(screen.getByLabelText(/Describe a diagram/i), {
+      target: { value: "rename Old to New" },
+    });
+    const form = screen.getByTestId("ai-prompt-modal").querySelector("form");
     if (form === null) {
       throw new Error("prompt form not found");
     }
@@ -307,9 +300,9 @@ describe("App iterative AI editing (spec 0023)", () => {
     const addCandidate = new FakeSession({ description: CANDIDATE_DESCRIPTION });
     const addQueue: FakeSession[] = [addActive, addCandidate];
     const addRender = render(<App openSession={() => addQueue.shift() ?? new FakeSession()} />);
-    fireEvent.click(radio("Add"));
+    fireEvent.click(radio("Add below"));
     submitPrompt(addRender.container, "add a box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     const addBody = bodies(fetchFn)[0];
     expect(addBody?.occupied).toEqual(footprint);
     expect("currentDiagram" in (addBody ?? {})).toBe(false);
@@ -328,9 +321,9 @@ describe("App iterative AI editing (spec 0023)", () => {
     const replaceRender = render(
       <App openSession={() => replaceQueue.shift() ?? new FakeSession()} />,
     );
-    fireEvent.click(radio("Replace"));
+    fireEvent.click(radio("Create / Replace"));
     submitPrompt(replaceRender.container, "a fresh box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     const replaceBody = bodies(fetchFn)[0];
     expect("occupied" in (replaceBody ?? {})).toBe(false);
     expect("currentDiagram" in (replaceBody ?? {})).toBe(false);

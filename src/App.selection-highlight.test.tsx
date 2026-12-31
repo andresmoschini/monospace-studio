@@ -17,6 +17,7 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -324,20 +325,12 @@ describe("App selection highlight (spec 0016)", () => {
       renderText: (window) => renderLinesAtOrigin(window, ["Login"]),
     });
     const queue: FakeSession[] = [initial, candidate];
-    const { container } = render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
+    render(<App openSession={() => queue.shift() ?? new FakeSession()} />);
     clickCell(0, 0);
     expect(marks()).toEqual(["AB"]);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a login box");
+    await waitForGenerationSuccess();
 
     expect(selectedText()).toBe("No shape selected");
     expect(marks()).toEqual([]);

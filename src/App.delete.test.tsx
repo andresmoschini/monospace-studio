@@ -14,6 +14,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -235,22 +236,12 @@ describe("App delete selected shape (spec 0019)", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(successResponse()));
     render(<App openSession={openSampleSession} />);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "a login box" } },
-    );
-    const form = screen.getByRole("button", { name: /Generate diagram/i }).closest("form");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("a login box");
+    await waitForGenerationSuccess();
 
     clickCell(0, 0);
     expect(selectedText()).not.toBe("No shape selected");
     fireEvent.click(deleteButton());
-
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 
   it("0019-A4 0042-A7: a recorded deletion preserves a non-zero camera pan and window origin", () => {

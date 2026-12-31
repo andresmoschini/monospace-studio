@@ -22,6 +22,7 @@ import {
   SendBackwardIcon,
   SendToBackIcon,
   ShareIcon,
+  SparklesIcon,
   UndoIcon,
 } from "../ui/icons.tsx";
 import type {
@@ -67,6 +68,7 @@ export interface ToolbarProps {
   onRedo: () => void;
   mutationsLocked: boolean;
   onNew: () => void;
+  onNewFromAi: () => void;
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
   onSaveText: () => void;
@@ -80,6 +82,7 @@ interface ToolbarFileSectionProps {
   shareDisabled: boolean;
   mutationsLocked: boolean;
   onNew: () => void;
+  onNewFromAi: () => void;
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
   onSaveText: () => void;
@@ -93,6 +96,7 @@ function ToolbarFileSection({
   shareDisabled,
   mutationsLocked,
   onNew,
+  onNewFromAi,
   onOpenFile,
   onSaveJson,
   onSaveText,
@@ -124,6 +128,18 @@ function ToolbarFileSection({
           <NewIcon />
         </span>
         <span className="tool-label">New</span>
+      </button>
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={mutationsLocked}
+        onClick={onNewFromAi}
+        title="Open the AI prompt to create or replace the diagram"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <SparklesIcon />
+        </span>
+        <span className="tool-label">New from AI</span>
       </button>
       <button
         type="button"
@@ -505,6 +521,7 @@ export function Toolbar({
   onRedo,
   mutationsLocked,
   onNew,
+  onNewFromAi,
   onOpenFile,
   onSaveJson,
   onSaveText,
@@ -526,6 +543,7 @@ export function Toolbar({
         shareDisabled={shareDisabled}
         mutationsLocked={mutationsLocked}
         onNew={onNew}
+        onNewFromAi={onNewFromAi}
         onOpenFile={onOpenFile}
         onSaveJson={onSaveJson}
         onSaveText={onSaveText}

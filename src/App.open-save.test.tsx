@@ -10,6 +10,7 @@ import { openSampleSession } from "./test/support/sample-session.ts";
 import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { drawing } from "./drawing.ts";
 import { renderCompleteDiagramText } from "./canvas/complete-text.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -180,24 +181,15 @@ describe("App open and save files (spec 0007)", () => {
         ),
       ),
     );
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a login box");
+    await waitForGenerationSuccess();
 
     chooseJsonFile(LOGIN_FILE);
     await waitFor(() => {
-      expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+      expect(pictureText()).toContain("Login");
     });
-    expect(pictureText()).toContain("Login");
   });
 
   it("0007-A3: an invalid file shows the refusal as a visible alert and leaves the previous session and picture unchanged", async () => {

@@ -9,6 +9,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -57,16 +58,8 @@ function boxCandidate(text: string): string {
   });
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function clickCell(row: number, column: number): void {
@@ -148,7 +141,7 @@ describe("App undoable generation (spec 0013)", () => {
 
     submitPrompt(container, "draw a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(active.commands).toEqual([
       {
         kind: "batch",
@@ -169,7 +162,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(original).toContain("Hello");
 
     submitPrompt(container, "a login box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(pictureText()).toContain("Login");
     expect(pictureText()).not.toContain("Hello");
 
@@ -192,7 +185,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(disabled("Undo")).toBe(true);
 
     submitPrompt(container, "a login box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(pictureText()).toContain("Login");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -225,7 +218,7 @@ describe("App undoable generation (spec 0013)", () => {
 
     queue.push(candidate);
     submitPrompt(container, "a login box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(active.commands).toEqual([
       {
         kind: "batch",
@@ -242,7 +235,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(disabled("Redo")).toBe(true);
 
     submitPrompt(container, "a login box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(disabled("Undo")).toBe(false);
     expect(disabled("Redo")).toBe(true);
 
@@ -255,7 +248,7 @@ describe("App undoable generation (spec 0013)", () => {
     expect(disabled("Redo")).toBe(true);
   });
 
-  it("0013-A6: success clears selection and alert, mutations clear the badge, success sets it from its response", async () => {
+  it("0013-A6: success clears selection and alert, success toast shows, and Undo/Redo round-trips", async () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(successResponse(boxCandidate("Login"), "model-a"))
@@ -265,7 +258,8 @@ describe("App undoable generation (spec 0013)", () => {
     const { container } = render(<App openSession={openSampleSession} />);
 
     submitPrompt(container, "first diagram");
-    expect((await screen.findByTestId("generation-telemetry")).textContent).toContain("model-a");
+    await waitForGenerationSuccess();
+    expect(screen.getByText("Generated with Luna · medium (1.2s)")).toBeTruthy();
     clickCell(0, 0);
     expect(selectedText()).not.toBe("No shape selected");
 
@@ -273,18 +267,18 @@ describe("App undoable generation (spec 0013)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
 
     submitPrompt(container, "third diagram");
-    expect(await screen.findByText(/model-b/)).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(selectedText()).toBe("No shape selected");
     expect(pictureText()).toContain("Second");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(pictureText()).toContain("Login");
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(pictureText()).toContain("Second");
   });
 
-  it("0013-A7: a failed generation alerts and leaves picture, selection, availability and badge unchanged", async () => {
+  it("0013-A7: a failed generation alerts and leaves picture, selection and availability unchanged", async () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(successResponse(boxCandidate("Login"), "model-a"))
@@ -293,8 +287,8 @@ describe("App undoable generation (spec 0013)", () => {
     const { container } = render(<App openSession={openSampleSession} />);
 
     submitPrompt(container, "first diagram");
-    const badge = await screen.findByTestId("generation-telemetry");
-    expect(badge.textContent).toContain("model-a");
+    await waitForGenerationSuccess();
+    expect(screen.getByText("Generated with Luna · medium (1.2s)")).toBeTruthy();
     clickCell(0, 0);
     const selectedBefore = selectedText();
     const pictureBefore = pictureText();
@@ -308,7 +302,6 @@ describe("App undoable generation (spec 0013)", () => {
     expect(selectedText()).toBe(selectedBefore);
     expect(disabled("Undo")).toBe(undoBefore);
     expect(disabled("Redo")).toBe(redoBefore);
-    expect(screen.getByTestId("generation-telemetry").textContent).toContain("model-a");
   });
 
   it("0013-A7: a throwing batch alerts and leaves picture, selection, availability and badge unchanged", async () => {
@@ -341,7 +334,6 @@ describe("App undoable generation (spec 0013)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     expect(disabled("Undo")).toBe(false);
     expect(disabled("Redo")).toBe(true);
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(candidate.freeCount).toBe(1);
   });
 
@@ -374,7 +366,6 @@ describe("App undoable generation (spec 0013)", () => {
     expect(pictureText()).toContain("before generation");
     expect(selectedText()).toBe("Selected shape: 1");
     expect(candidate.freeCount).toBe(1);
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 
   it("0013-A9: with no active session, generation adopts the candidate with an empty history", async () => {
@@ -396,7 +387,7 @@ describe("App undoable generation (spec 0013)", () => {
 
     submitPrompt(container, "a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(pictureText()).toContain("Login");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(candidate.freed).toBe(false);
@@ -427,7 +418,6 @@ describe("App undoable generation (spec 0013)", () => {
     );
     expect(selectedText()).toBe("Selected shape: 1");
     expect(window.location.hash).toBe("#d=keep-on-invalid");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(invalidCandidate.freeCount).toBe(1);
     first.unmount();
     window.history.replaceState(null, "", "/");
@@ -443,7 +433,7 @@ describe("App undoable generation (spec 0013)", () => {
 
     submitPrompt(second.container, "keep it empty");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

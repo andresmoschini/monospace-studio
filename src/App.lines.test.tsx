@@ -18,6 +18,7 @@ import {
 } from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import App from "./App.tsx";
+import { waitForGenerationSuccess, submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -90,7 +91,7 @@ function validBoxCandidate(): string {
   });
 }
 
-async function generateDiagram(container: HTMLElement, candidate: string): Promise<void> {
+async function generateDiagram(_container: HTMLElement, candidate: string): Promise<void> {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -109,16 +110,8 @@ async function generateDiagram(container: HTMLElement, candidate: string): Promi
       ),
     ),
   );
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: "a box" } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
-  expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+  submitAiPrompt("a box");
+  await waitForGenerationSuccess();
 }
 
 const TWO_BOXES_DESCRIPTION: Description = {
@@ -251,7 +244,6 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(pictureText()).toContain("│");
     expect(readRenderedOrigin()).toEqual(originBefore);
     expect(readRenderedOffsetPx()).toEqual(offsetBefore);
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
 
     const saved = window.localStorage.getItem(DIAGRAM_STORAGE_KEY);
@@ -288,18 +280,10 @@ describe("App line tool and rotation (spec 0045)", () => {
       onPerform: (command) =>
         command.kind === "add" ? { kind: "applied", affected: 3 } : { kind: "noop" },
     });
-    const { container } = render(<App openSession={() => lockFake} />);
+    render(<App openSession={() => lockFake} />);
     clickCell(0, 0);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "add another box" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitAiPrompt("add another box");
 
     await waitFor(() => {
       expect(namedButton("Box").disabled).toBe(true);
@@ -447,10 +431,10 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(fireEvent.keyDown(window, { key: "R", shiftKey: true })).toBe(true);
 
     // Editable target guard (#diagram-prompt)
-    const promptInput = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
+    openAiModal();
+    const promptInput = screen.getByLabelText(/Describe a diagram/i);
     expect(fireEvent.keyDown(promptInput, { key: "r" })).toBe(true);
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
 
     // IME composition guard
     expect(fireEvent.keyDown(window, { key: "r", isComposing: true })).toBe(true);
@@ -549,20 +533,12 @@ describe("App line tool and rotation (spec 0045)", () => {
           ? { kind: "applied", affected: command.id }
           : { kind: "noop" },
     });
-    const { container } = render(<App openSession={() => lockFake} />);
+    render(<App openSession={() => lockFake} />);
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 2");
     expect(screen.queryByRole("button", { name: "Rotate line" })).toBeNull();
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "add a box" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitAiPrompt("add a box");
 
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);

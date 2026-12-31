@@ -16,6 +16,7 @@ import {
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import App from "./App.tsx";
+import { submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -186,13 +187,13 @@ describe("App creation tools (spec 0045)", () => {
     expect(fake.commands).toEqual([{ kind: "rotateLine", id: 1 }]);
     expect(select.getAttribute("aria-pressed")).toBe("true");
 
-    const prompt = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
+    openAiModal();
+    const prompt = screen.getByLabelText(/Describe a diagram/i);
     prompt.focus();
     fireEvent.keyDown(prompt, { key: "b" });
     expect(select.getAttribute("aria-pressed")).toBe("true");
     expect(stage.getAttribute("data-active-tool")).toBe("select");
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
 
     fireEvent.click(button("New"));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -357,11 +358,7 @@ describe("App creation tools (spec 0045)", () => {
       ),
     );
     fireEvent.click(button("Box"));
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    submitAiPrompt("draw a login box");
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
     expect(button("Select").getAttribute("aria-pressed")).toBe("true");
     expect(button("Box").disabled).toBe(true);

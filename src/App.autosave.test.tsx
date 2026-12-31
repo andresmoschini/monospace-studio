@@ -13,6 +13,7 @@ import { FakeSession } from "./test/support/fake-session.ts";
 import type { Command, Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { encodeDiagramHash } from "./share/url-codec.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -141,13 +142,8 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
 
     // Generation applied to the live session also persists.
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    const form = document.querySelector("form.prompt-bar") as HTMLFormElement;
-    fireEvent.submit(form);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a login box");
+    await waitForGenerationSuccess();
     expect(storedDescription()?.shapes).toHaveLength(1);
     expect(storedDescription()?.shapes[0]).toMatchObject({ kind: "box", text: "Login" });
   });
@@ -244,12 +240,8 @@ describe("App autosave in localStorage (spec 0027)", () => {
       ),
     );
     render(<App openSession={openSession} />);
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a login box");
+    await waitForGenerationSuccess();
     expect(storedDescription()?.shapes[0]).toMatchObject({ kind: "box", text: "Login" });
   });
 

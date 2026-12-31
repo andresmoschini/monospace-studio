@@ -23,6 +23,7 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { openAiModal, waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -44,19 +45,12 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function radio(name: string): HTMLInputElement {
+  openAiModal();
   return screen.getByRole("radio", { name });
 }
 
@@ -194,7 +188,7 @@ describe("App negative coordinates and AI free-camera navigation (spec 0042)", (
     // Modify with intersecting resultFootprint keeps the camera steady.
     expect(radio("Modify").checked).toBe(true);
     submitPrompt(container, "nudge the box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     await waitFor(() => {
       expect(screen.queryByTestId("prompt-spinner")).toBeNull();
     });
@@ -210,7 +204,7 @@ describe("App negative coordinates and AI free-camera navigation (spec 0042)", (
     });
 
     // Replace always centers resultFootprint even when replacing with a distant diagram.
-    fireEvent.click(radio("Replace"));
+    fireEvent.click(radio("Create / Replace"));
     submitPrompt(container, "replace with distant box");
     await waitFor(() => {
       expect(screen.queryByTestId("prompt-spinner")).toBeNull();
@@ -260,13 +254,13 @@ describe("App negative coordinates and AI free-camera navigation (spec 0042)", (
         : openWasmSession(desc);
     const { container } = render(<App openSession={openSession} />);
 
-    fireEvent.click(radio("Add"));
+    fireEvent.click(radio("Add below"));
     const originBefore = readRenderedOrigin();
     const offsetBefore = readRenderedOffsetPx();
 
     // Visible Add candidate keeps camera steady.
     submitPrompt(container, "add nearby box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     await waitFor(() => {
       expect(screen.queryByTestId("prompt-spinner")).toBeNull();
     });
@@ -332,7 +326,7 @@ describe("App negative coordinates and AI free-camera navigation (spec 0042)", (
     // Adoption with no live session: validation render (footprintRect) + single centered stage
     // render directly at the centered camera (no intermediate (0, 0) render).
     submitPrompt(container, "far box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(candidateRenders).toHaveLength(2);
     const adoptedWindow = candidateRenders[1];
     expect(adoptedWindow).toBeDefined();

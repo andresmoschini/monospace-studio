@@ -10,6 +10,7 @@ import { createPointerEvent, setupPointerEventsSupport } from "./test/support/po
 import { clientPointForCell, stubStageRect } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import App from "./App.tsx";
+import { submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -222,11 +223,7 @@ describe("App connector hover anchor preview (spec 0047)", () => {
           }),
       ),
     );
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    submitAiPrompt("draw a login box");
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
     expect(nearAnchors()).toHaveLength(0);
 
