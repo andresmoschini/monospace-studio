@@ -1,7 +1,7 @@
 ---
 id: 0017
 title: Pointer cursor over selectable canvas cells
-status: implemented
+status: superseded
 ---
 
 # 0017 — Pointer cursor over selectable canvas cells
