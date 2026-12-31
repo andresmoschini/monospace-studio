@@ -157,7 +157,6 @@ flowchart TD
     Components --> ConnectorEndpoint["src/editing/connector-endpoint.ts"]
     Components --> Shortcuts["src/shortcuts.ts"]
     Components --> ToolPalette["src/workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
-    Components --> ResizeShape["src/editing/resize-shape.ts"]
     Components -.-> ZOrder["src/editing/z-order.ts"]
     Components -.-> PointerCreation
     Components -.-> Port
@@ -589,11 +588,11 @@ the previous picture and sets no generation error (the render failure already su
 render outcome). Unmounting during a flight frees a late successful candidate exactly once and
 dispatches nothing afterwards, using only the injected `isMounted` guard from the session hook.
 After a successful adoption, `useGenerationBridge` applies camera framing via `cameraForAiCandidate`
-(`src/canvas/camera.ts`, spec `0042`), clears any pending starter replace mode and persists the
-draft, and `useGeneration`'s `onSuccess` closes the modal and forwards telemetry to `App`, which
-shows the toast through `generationSuccessMessage`. Recorded edits clear the generation telemetry
-state and `#d=` hash. `replaceWithCandidate` in `src/generation/apply.ts` performs an atomic
-single-step `batch([clear, import])` (spec `0041`).
+(`src/canvas/camera.ts`, spec `0042`) and persists the draft, and `useGeneration`'s `onSuccess`
+closes the modal and forwards telemetry to `App`, which shows the toast through
+`generationSuccessMessage`. Recorded edits clear the generation telemetry state and `#d=` hash.
+`replaceWithCandidate` in `src/generation/apply.ts` performs an atomic single-step
+`batch([clear, import])` (spec `0041`).
 
 ```mermaid
 sequenceDiagram
@@ -629,7 +628,7 @@ sequenceDiagram
     alt success and still mounted
       Client-->>Hook: success(session, telemetry)
       Hook->>Bridge: applyCandidate(session, {mode})
-      Bridge->>Bridge: camera framing (0042) · reset pending starter mode · persist draft
+      Bridge->>Bridge: camera framing (0042) · persist draft
       alt adopted
         Hook->>Hook: dispatch cleared, then succeeded(telemetry) → close modal + Toast
       else refused
@@ -682,19 +681,20 @@ flowchart TD
 
 ## Connector endpoint editor
 
-When the selected shape is a connector, `Toolbar` renders `ConnectorEndpointEditor` directly after
-the `.selected-shape` summary and before Stroke. The editor is absent for no selection, boxes and
-lines. The endpoint domain lives in `editing/connector-endpoint.ts`: endpoint kind (`endpointKind`),
-attached offset/standoff/reset helpers (`endpointOffset`, `endpointOut`, `canResetEndpoint`),
-single-grapheme validation (`isSingleGrapheme` using `Intl.Segmenter` with an `Array.from`
-fallback), `SYMBOL_STYLES`, and the exact command builders (`buildDetachEndpointCommand`,
-`buildHangCommand`, `buildSetEndpointLeavingCommand`, `buildSetEndpointTerminalCommand`,
-`buildInvertTerminalsCommand`, `buildMoveEndpointCommand`, `buildResetEndpointCommand`).
-`workspace/connector-endpoint-options.ts` imports that module and holds only what the editor draws:
-anchor and exit options, the endpoint summary line, and the tip options, including the selected
-disabled fallback for an unknown symbol style. The direction is `workspace -> editing`, never the
-reverse. Local state in the editor holds only the custom-glyph draft, scoped by connector id and
-current terminal keys so selection and Undo/Redo resynchronize it without an effect.
+When the selected shape is a connector, `Toolbar` renders `ConnectorEndpointEditor` in `Properties`
+after `Stroke`, with **Swap ends** at the top and accessible `From | To` tabs showing one endpoint
+at a time. The editor is absent for no selection, boxes and lines. The endpoint domain lives in
+`editing/connector-endpoint.ts`: endpoint kind (`endpointKind`), attached offset/standoff/reset
+helpers (`endpointOffset`, `endpointOut`, `canResetEndpoint`), single-grapheme validation
+(`isSingleGrapheme` using `Intl.Segmenter` with an `Array.from` fallback), `SYMBOL_STYLES`, and the
+exact command builders (`buildDetachEndpointCommand`, `buildHangCommand`,
+`buildSetEndpointLeavingCommand`, `buildSetEndpointTerminalCommand`, `buildInvertTerminalsCommand`,
+`buildMoveEndpointCommand`, `buildResetEndpointCommand`). `workspace/connector-endpoint-options.ts`
+imports that module and holds only what the editor draws: anchor and exit options, the endpoint
+summary line, and the tip options, including the selected disabled fallback for an unknown symbol
+style. The direction is `workspace -> editing`, never the reverse. Local state in the editor holds
+only the custom-glyph draft, scoped by connector id and current terminal keys so selection and
+Undo/Redo resynchronize it without an effect.
 
 For free endpoints (`point`), the editor exposes the endpoint summary, an exit select, 4-way
 position buttons (`←`/`↑`/`→`/`↓`, `moveEndpoint`), the terminal tip select/custom-glyph input, and
@@ -737,8 +737,8 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
   `buildAnchoredBox` and `buildAttachedConnector` helpers retired with the superseded manual-insert
   and legacy pick-mode flows.
 - `src/editing/resize-shape.ts` provides `canResizeShape`, `lineResizeDelta`, `resizeDeltaForKey`,
-  and `buildResizeCommand` backing contextual `W−`/`W+`/`H−`/`H+` (box) and `Len−`/`Len+` (line)
-  controls in `Toolbar.tsx` plus `Shift+Arrow` shortcuts.
+  and `buildResizeCommand` backing `Shift+Arrow` keyboard resize shortcuts (the legacy `W−`/`W+`/
+  `H−`/`H+` and `Len−`/`Len+` toolbar buttons retired under `0049-A7`).
 - `src/editing/z-order.ts` provides `ZOrderAction`, `zOrderActionForKey`, and `buildZOrderCommand`
   backing **Bring forward**, **Send backward**, **Bring to front**, and **Send to back** toolbar
   buttons and `PageUp`/`PageDown`/`Home`/`End` shortcuts.
@@ -762,12 +762,13 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
   `Enter` edits the selected box's text; `Connector` has no keyboard creation gesture. Arrows,
   `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool is active.
 - `dispatchGlobalKeyDown` in `workspace/shortcut-dispatch.ts` (registered by `useGlobalShortcuts`)
-  enforces spec `0021`/`0029` guards (`isEditableTarget`, `runUserMutation()`,
+  enforces spec `0021`/`0029` guards (`aiModalOpen`, `isEditableTarget`, `runUserMutation()`,
   `roadmapBlocksCanvas`, `creationToolActive`, and `isInteractiveControlTarget` for `Enter`) and
-  handles `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) -> text edit
-  dialog (`editingShapeId`) -> active creation tool (`activeTool !== "select"` returns to `select`)
-  -> `roadmapOpen` drawer -> `selectedShapeId` deselection (`AiPromptModal` handles its own `Escape`
-  first and prevents default, so the global handler ignores it; `newDiagramModalOpen` is gone with
+  handles `Escape` in strict precedence: AI modal (`aiModalOpen` intercepts `Escape` via
+  `handleCancelAiModal` and blocks all canvas shortcuts while open; `AiPromptModal` also handles its
+  own `Escape` and focus trap) -> active pointer drag (`cancelPointerDrag`) -> text edit dialog
+  (`editingShapeId`) -> active creation tool (`activeTool !== "select"` returns to `select`) ->
+  `roadmapOpen` drawer -> `selectedShapeId` deselection (`newDiagramModalOpen` is gone with
   `NewDiagramDialog`). No pick-mode branches remain (`pickModeActive`, `addConnectorMode`, and
   `activeEndpointPick` are removed by `0045`/`0046`).
 
