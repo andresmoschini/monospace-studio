@@ -203,6 +203,37 @@ describe("history and canvas shortcut guards", () => {
     expect(host.handleHistoryStep).toHaveBeenCalledTimes(1);
   });
 
+  it("0050-A8: honors undo and redo availability asymmetrically", () => {
+    const onlyRedo = makeHost({ canUndo: false, canRedo: true });
+    const blockedUndo = dispatchOn(document.body, { key: "z", ctrlKey: true }, onlyRedo);
+    expect(blockedUndo.defaultPrevented).toBe(false);
+    expect(onlyRedo.handleHistoryStep).not.toHaveBeenCalled();
+    const redoFromShift = dispatchOn(
+      document.body,
+      { key: "z", ctrlKey: true, shiftKey: true },
+      onlyRedo,
+    );
+    expect(redoFromShift.defaultPrevented).toBe(true);
+    expect(onlyRedo.handleHistoryStep).toHaveBeenLastCalledWith("redo");
+    const redoFromY = dispatchOn(document.body, { key: "y", ctrlKey: true }, onlyRedo);
+    expect(redoFromY.defaultPrevented).toBe(true);
+    expect(onlyRedo.handleHistoryStep).toHaveBeenLastCalledWith("redo");
+
+    const onlyUndo = makeHost({ canUndo: true, canRedo: false });
+    const blockedRedoZ = dispatchOn(
+      document.body,
+      { key: "z", ctrlKey: true, shiftKey: true },
+      onlyUndo,
+    );
+    expect(blockedRedoZ.defaultPrevented).toBe(false);
+    const blockedRedoY = dispatchOn(document.body, { key: "y", ctrlKey: true }, onlyUndo);
+    expect(blockedRedoY.defaultPrevented).toBe(false);
+    expect(onlyUndo.handleHistoryStep).not.toHaveBeenCalled();
+    const undo = dispatchOn(document.body, { key: "z", ctrlKey: true }, onlyUndo);
+    expect(undo.defaultPrevented).toBe(true);
+    expect(onlyUndo.handleHistoryStep).toHaveBeenCalledExactlyOnceWith("undo");
+  });
+
   it("accepts Ctrl+Z for undo and Ctrl+Shift+Z for redo", () => {
     const host = makeHost();
     dispatchOn(document.body, { key: "z", ctrlKey: true }, host);
