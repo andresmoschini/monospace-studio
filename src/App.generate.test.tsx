@@ -5,6 +5,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { readRenderedOrigin } from "./test/support/stage-hit-test.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -283,7 +284,7 @@ describe("App prompt generation", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     // Spec 0031: a footprint with no visible columns/rows auto-scrolls to reveal it.
     expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
-    expect(screen.getByTestId("owners-summary").textContent).not.toContain("origin (0, 0)");
+    expect(readRenderedOrigin()).not.toEqual({ x: 0, y: 0 });
   });
 
   it("0009-A10: accepts an empty diagram and renders the current window blank", async () => {
@@ -297,6 +298,6 @@ describe("App prompt generation", () => {
 
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("owners-summary").textContent).toContain("rows x");
+    expect(screen.getByTestId("canvas-dimensions").textContent).toMatch(/^\d+ × \d+$/);
   });
 });

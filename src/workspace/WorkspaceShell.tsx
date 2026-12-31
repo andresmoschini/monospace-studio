@@ -13,7 +13,6 @@ import { NewDiagramDialog } from "./NewDiagramDialog.tsx";
 import { Toast } from "../ui/Toast.tsx";
 import type { ToastMessage } from "../ui/Toast.tsx";
 import {
-  deriveOwnersSummary,
   deriveSelectionFlags,
   deriveViewportDisplay,
   readHistoryAvailability,
@@ -150,7 +149,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const display = deriveViewportDisplay(outcome);
   const flags = deriveSelectionFlags(view);
   const { canUndo, canRedo } = readHistoryAvailability(view.activeSession);
-  const ownersSummary = deriveOwnersSummary(outcome, display.renderedWindow);
   const preview = viewport.preview;
   const pictureText = preview?.picture.text ?? outcome.picture?.text ?? null;
   const owners = preview?.picture.owners ?? outcome.owners;
@@ -174,15 +172,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             diagramDisabled={outcome.picture === null}
             copyDisabled={flags.copyDisabled}
             onCopyDiagram={documentIo.handleCopyDiagram}
-            zoomPercent={camera.zoomPercent}
-            canZoomOut={camera.canZoomOut}
-            canZoomIn={camera.canZoomIn}
-            onZoomOut={camera.zoomOut}
-            onResetZoom={camera.resetZoom}
-            onZoomIn={camera.zoomIn}
-            onCenterView={viewport.onCenterView}
-            showGrid={chrome.showGrid}
-            onToggleGrid={() => chrome.setShowGrid((visible) => !visible)}
             selectedShapeId={view.selectedShapeId}
             selectedShape={flags.selectedShape}
             strokeDisabled={flags.strokeDisabled}
@@ -296,12 +285,20 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
           onCancel={editText.handleCancelTextEdit}
         />
         <StatusBar
-          ownersSummary={ownersSummary}
+          activeTool={activeTool}
+          selectedShape={flags.selectedShape}
+          shapeCount={view.shapesById.size}
           rowCount={display.rowCount}
           colCount={display.colCount}
-          originX={display.originX}
-          originY={display.originY}
-          hasError={outcome.error !== null}
+          zoomPercent={camera.zoomPercent}
+          canZoomOut={camera.canZoomOut}
+          canZoomIn={camera.canZoomIn}
+          showGrid={chrome.showGrid}
+          onZoomOut={camera.zoomOut}
+          onResetZoom={camera.resetZoom}
+          onZoomIn={camera.zoomIn}
+          onCenterView={viewport.onCenterView}
+          onToggleGrid={() => chrome.setShowGrid((visible) => !visible)}
         />
       </div>
       <Toast toast={documentIo.toast} />

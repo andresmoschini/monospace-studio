@@ -5,7 +5,7 @@
     "hooks": 12
   },
   "complexity": {
-    "src/workspace/Toolbar.tsx::Toolbar": 23
+    "src/workspace/Toolbar.tsx::Toolbar": 22
   },
   "fanOut": {},
   "hooks": {},

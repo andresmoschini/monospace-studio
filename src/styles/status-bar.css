@@ -32,14 +32,71 @@
   color: var(--text-secondary);
 }
 
-.status-engine {
-  color: #7ee787;
-}
-
 .status-sep {
   color: var(--border-strong);
 }
 
-.status-bar-link {
-  font-size: 0.7rem;
+.status-tool {
+  color: var(--text-secondary);
+}
+
+.camera-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.status-bar .canvas-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0;
+}
+
+.status-bar .zoom-step-btn,
+.status-bar .zoom-reset-btn {
+  padding: 0.16rem 0.34rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+.status-bar .camera-grid-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.16rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.status-bar .camera-grid-toggle:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+
+.status-bar .camera-grid-toggle.is-active {
+  background: var(--accent-sky-soft);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #e0f2fe;
+}
+
+.status-bar .camera-grid-toggle:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.status-bar .camera-grid-toggle .tool-icon {
+  width: 0.9rem;
+}
+
+.status-bar .camera-grid-toggle .tool-icon svg {
+  width: 14px;
+  height: 14px;
 }

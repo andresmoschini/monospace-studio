@@ -5,7 +5,6 @@ import type { ResizeDelta } from "../editing/resize-shape.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import type { CreationTool } from "../canvas/pointer-creation.ts";
-import { CanvasZoomControls } from "./CanvasZoomControls.tsx";
 import { ToolPalette } from "./ToolPalette.tsx";
 import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
 import type { GhostTool } from "./tools.ts";
@@ -23,7 +22,6 @@ import {
   DeleteIcon,
   DuplicateIcon,
   EditIcon,
-  GridIcon,
   NewIcon,
   OpenIcon,
   RedoIcon,
@@ -50,15 +48,6 @@ export interface ToolbarProps {
   diagramDisabled: boolean;
   copyDisabled: boolean;
   onCopyDiagram: () => void;
-  zoomPercent: number;
-  canZoomOut: boolean;
-  canZoomIn: boolean;
-  onZoomOut: () => void;
-  onResetZoom: () => void;
-  onZoomIn: () => void;
-  onCenterView: () => void;
-  showGrid: boolean;
-  onToggleGrid: () => void;
   selectedShapeId: number | null;
   selectedShape: DescriptionShape | null;
   strokeDisabled: boolean;
@@ -102,15 +91,6 @@ export function Toolbar({
   diagramDisabled,
   copyDisabled,
   onCopyDiagram,
-  zoomPercent,
-  canZoomOut,
-  canZoomIn,
-  onZoomOut,
-  onResetZoom,
-  onZoomIn,
-  onCenterView,
-  showGrid,
-  onToggleGrid,
   selectedShapeId,
   selectedShape,
   strokeDisabled,
@@ -164,45 +144,6 @@ export function Toolbar({
   }
   return (
     <nav className="toolbar" aria-label="Editor tools">
-      <div className="toolbar-section">
-        <p className="toolbar-heading">Canvas</p>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={copyDisabled}
-          onClick={onCopyDiagram}
-          title="Copy as Markdown fenced text"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <CopyIcon />
-          </span>
-          <span className="tool-label">Copy as Markdown</span>
-        </button>
-
-        <CanvasZoomControls
-          zoomPercent={zoomPercent}
-          canZoomOut={canZoomOut}
-          canZoomIn={canZoomIn}
-          onZoomOut={onZoomOut}
-          onResetZoom={onResetZoom}
-          onZoomIn={onZoomIn}
-          onCenterView={onCenterView}
-        />
-
-        <button
-          type="button"
-          className={`tool-btn ${showGrid ? "is-active" : ""}`}
-          aria-pressed={showGrid}
-          onClick={onToggleGrid}
-          title="Toggle drafting dot grid and cell rulers"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <GridIcon />
-          </span>
-          <span className="tool-label">Grid &amp; Rulers</span>
-        </button>
-      </div>
-
       <div className="toolbar-section">
         <p className="toolbar-heading">File</p>
         <button
@@ -258,6 +199,18 @@ export function Toolbar({
             <SaveTextIcon />
           </span>
           <span className="tool-label">Save diagram as text</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={copyDisabled}
+          onClick={onCopyDiagram}
+          title="Copy as Markdown fenced text"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <CopyIcon />
+          </span>
+          <span className="tool-label">Copy as Markdown</span>
         </button>
       </div>
 

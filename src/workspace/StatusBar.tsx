@@ -1,64 +1,81 @@
 import type { ReactElement } from "react";
-import { STUDIO_REPO_URL } from "../config.ts";
-
-export interface OwnersSummary {
-  rows: number;
-  columns: number;
-  originX: number;
-  originY: number;
-}
+import type { CreationTool } from "../canvas/pointer-creation.ts";
+import type { DescriptionShape } from "../session/diagram-session.ts";
+import { CameraControls } from "./CameraControls.tsx";
+import {
+  formatActiveTool,
+  formatCanvasDimensions,
+  formatSelectionSummary,
+  formatShapeCount,
+} from "./workspace-view-model.ts";
 
 export interface StatusBarProps {
-  ownersSummary: OwnersSummary | null;
+  activeTool: CreationTool;
+  selectedShape: DescriptionShape | null;
+  shapeCount: number;
   rowCount: number;
   colCount: number;
-  originX: number;
-  originY: number;
-  hasError: boolean;
+  zoomPercent: number;
+  canZoomOut: boolean;
+  canZoomIn: boolean;
+  showGrid: boolean;
+  onZoomOut: () => void;
+  onResetZoom: () => void;
+  onZoomIn: () => void;
+  onCenterView: () => void;
+  onToggleGrid: () => void;
 }
 
 export function StatusBar({
-  ownersSummary,
+  activeTool,
+  selectedShape,
+  shapeCount,
   rowCount,
   colCount,
-  originX,
-  originY,
-  hasError,
+  zoomPercent,
+  canZoomOut,
+  canZoomIn,
+  showGrid,
+  onZoomOut,
+  onResetZoom,
+  onZoomIn,
+  onCenterView,
+  onToggleGrid,
 }: StatusBarProps): ReactElement {
+  const selectionLabel =
+    selectedShape === null ? formatShapeCount(shapeCount) : formatSelectionSummary(selectedShape);
   return (
     <footer className="status-bar">
       <div className="status-bar-left">
-        {ownersSummary !== null ? (
-          <span className="status-item" data-testid="owners-summary">
-            Owners tracked: {ownersSummary.rows} rows x {ownersSummary.columns} columns at origin (
-            {ownersSummary.originX}, {ownersSummary.originY}).
-          </span>
-        ) : (
-          <span className="status-item">No rendered diagram</span>
-        )}
+        <span className="status-item status-tool" data-testid="status-tool">
+          {formatActiveTool(activeTool)}
+        </span>
         <span className="status-sep" aria-hidden="true">
           |
         </span>
-        <span className="status-item status-mono">
-          {rowCount} × {colCount} @ ({originX}, {originY})
+        <span className="status-item status-selection" data-testid="status-selection">
+          {selectionLabel}
         </span>
       </div>
 
       <div className="status-bar-right">
-        <span className="status-item status-engine">
-          Engine: monospace-wasm ({hasError ? "error" : "active"})
+        <span className="status-item status-mono" data-testid="canvas-dimensions">
+          {formatCanvasDimensions(rowCount, colCount)}
         </span>
         <span className="status-sep" aria-hidden="true">
           |
         </span>
-        <a
-          className="text-link text-link-mono status-bar-link"
-          href={STUDIO_REPO_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          andresmoschini/monospace-studio
-        </a>
+        <CameraControls
+          zoomPercent={zoomPercent}
+          canZoomOut={canZoomOut}
+          canZoomIn={canZoomIn}
+          onZoomOut={onZoomOut}
+          onResetZoom={onResetZoom}
+          onZoomIn={onZoomIn}
+          onCenterView={onCenterView}
+          showGrid={showGrid}
+          onToggleGrid={onToggleGrid}
+        />
       </div>
     </footer>
   );

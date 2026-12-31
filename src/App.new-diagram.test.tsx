@@ -5,6 +5,7 @@ import {
   clickDiagramCell,
   panViewportByWheel,
   readRenderedOffsetPx,
+  readRenderedOrigin,
 } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -145,7 +146,7 @@ describe("App new empty diagram (spec 0026)", () => {
     expect(window.location.hash).toBe("");
     expect(disabled("Undo")).toBe(true);
     expect(disabled("Redo")).toBe(true);
-    expect(screen.getByTestId("owners-summary").textContent).toContain("origin (0, 0)");
+    expect(readRenderedOrigin()).toEqual({ x: 0, y: 0 });
     expect(readRenderedOffsetPx()).toEqual({ x: 0, y: 0 });
 
     // An already-empty canvas skips the modal on the next New diagram click.
