@@ -548,6 +548,9 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     document.body.focus();
     fireEvent.keyDown(window, { key: "Enter" });
     expect(onPerform).toHaveBeenCalledTimes(1);
+    // 0052-A5: Enter keeps Box active; 0052-A6: V is an explicit exit back to Select.
+    expect(screen.getByRole("button", { name: "Box" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(window, { key: "v" });
     expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
       "true",
     );

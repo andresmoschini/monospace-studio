@@ -239,7 +239,7 @@ describe("App creation tools (spec 0045)", () => {
     }
   });
 
-  it("0045-A8: Enter with the Box tool inserts a centered 11x3 box in one undoable step and returns to Select", async () => {
+  it("0045-A8 0052-A5: Enter with the Box tool inserts a centered 11x3 box in one undoable step and keeps Box active", async () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const renderSpy = vi.spyOn(MonospaceSession.prototype, "render");
     render(<App openSession={openSampleSession} />);
@@ -257,8 +257,8 @@ describe("App creation tools (spec 0045)", () => {
     performSpy.mockClear();
     fireEvent.keyDown(window, { key: "Enter" });
 
-    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
-    expect(button("Box").getAttribute("aria-pressed")).toBe("false");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
     const addCall = performSpy.mock.calls.find(
       ([command]) => (command as { kind: string }).kind === "add",
     );
@@ -376,5 +376,243 @@ describe("App creation tools (spec 0045)", () => {
       expect(screen.getByRole("alert").textContent).toContain("Cancelled");
     });
     expect(button("Box").disabled).toBe(false);
+  });
+
+  it("0052-A4 0052-A5 0045-A4 0045-A7: keeps Box, Line, and Connector sticky across consecutive pointer and Enter creations", async () => {
+    const diagram: Description = {
+      next_id: 3,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 6, height: 3 }, stroke: "light" },
+        {
+          kind: "box",
+          id: 2,
+          at: { x: 14, y: 0 },
+          size: { width: 6, height: 3 },
+          stroke: "light",
+        },
+      ],
+    };
+    render(<App openSession={() => openWasmSession(diagram)} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).not.toBe("");
+    });
+    const stage = stubStageRect();
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    const addCount = (): number =>
+      performSpy.mock.calls.filter(([command]) => (command as { kind: string }).kind === "add")
+        .length;
+    const drag = (
+      pointerId: number,
+      from: { row: number; column: number },
+      to: { row: number; column: number },
+    ): void => {
+      const start = clientPointForCell(from.row, from.column);
+      const end = clientPointForCell(to.row, to.column);
+      pointerDown(stage, pointerId, start);
+      pointerMove(stage, pointerId, end);
+      pointerUp(stage, pointerId, end);
+    };
+
+    // Box: two drag creations in a row without re-selecting the tool.
+    fireEvent.click(button("Box"));
+    drag(1, { row: 0, column: 0 }, { row: 3, column: 4 });
+    expect(addCount()).toBe(1);
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    drag(2, { row: 5, column: 5 }, { row: 8, column: 9 });
+    expect(addCount()).toBe(2);
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+
+    // Line: two drag creations in a row.
+    fireEvent.click(button("Line"));
+    drag(3, { row: 10, column: 0 }, { row: 10, column: 4 });
+    expect(addCount()).toBe(3);
+    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    drag(4, { row: 12, column: 0 }, { row: 12, column: 4 });
+    expect(addCount()).toBe(4);
+    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
+
+    // Connector: two box-to-box drag creations in a row.
+    fireEvent.click(button("Connector"));
+    drag(5, { row: 1, column: 5 }, { row: 1, column: 14 });
+    expect(addCount()).toBe(5);
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("[data-near-anchor]")).toBeNull();
+    drag(6, { row: 2, column: 5 }, { row: 2, column: 14 });
+    expect(addCount()).toBe(6);
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+
+    // Enter: repeated centered creation keeps Box, then Line, active.
+    fireEvent.click(button("Box"));
+    document.body.focus();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(addCount()).toBe(7);
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(addCount()).toBe(8);
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Line"));
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(addCount()).toBe(9);
+    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(addCount()).toBe(10);
+    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("0052-A4 0045-A4 0045-A7: keeps Box, Line, and Connector sticky across single-click and invalid-preview no-ops", async () => {
+    const diagram: Description = {
+      next_id: 3,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 6, height: 3 }, stroke: "light" },
+        {
+          kind: "box",
+          id: 2,
+          at: { x: 14, y: 0 },
+          size: { width: 6, height: 3 },
+          stroke: "light",
+        },
+      ],
+    };
+    render(<App openSession={() => openWasmSession(diagram)} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).not.toBe("");
+    });
+    const stage = stubStageRect();
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    const addCount = (): number =>
+      performSpy.mock.calls.filter(([command]) => (command as { kind: string }).kind === "add")
+        .length;
+    const singleClick = (pointerId: number, row: number, column: number): void => {
+      const point = clientPointForCell(row, column);
+      pointerDown(stage, pointerId, point);
+      pointerUp(stage, pointerId, point);
+    };
+
+    // Box and Line single-click creation each insert once and keep the tool active.
+    fireEvent.click(button("Box"));
+    singleClick(1, 20, 0);
+    expect(addCount()).toBe(1);
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(button("Line"));
+    singleClick(2, 20, 10);
+    expect(addCount()).toBe(2);
+    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+
+    // Connector single-click over an anchor is a no-op and keeps Connector active.
+    fireEvent.click(button("Connector"));
+    const anchorPoint = clientPointForCell(1, 5);
+    pointerMove(stage, 3, anchorPoint);
+    expect(document.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
+    performSpy.mockClear();
+    pointerDown(stage, 3, anchorPoint);
+    pointerUp(stage, 3, anchorPoint);
+    expect(performSpy).not.toHaveBeenCalled();
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("[data-near-anchor]")).toBeNull();
+
+    // A Connector drag that returns to its origin anchor is an invalid-preview no-op.
+    const origin = clientPointForCell(1, 5);
+    const target = clientPointForCell(1, 14);
+    pointerDown(stage, 4, origin);
+    pointerMove(stage, 4, target);
+    pointerMove(stage, 4, origin);
+    expect(screen.getByTestId("drag-badge").textContent).toBe("Same anchor — pick another target");
+    pointerUp(stage, 4, origin);
+    expect(performSpy).not.toHaveBeenCalled();
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("[data-near-anchor]")).toBeNull();
+  });
+
+  it("0052-A6 0045-A9 0050-A9: explicit exits return a sticky creation tool to Select", async () => {
+    const diagram: Description = {
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    render(<App openSession={() => openWasmSession(diagram)} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).not.toBe("");
+    });
+    const stage = stubStageRect();
+    const stickyBox = (): void => {
+      fireEvent.click(button("Box"));
+      document.body.focus();
+      fireEvent.keyDown(window, { key: "Enter" });
+      expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+      expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    };
+    const expectSelect = (): void => {
+      expect(button("Select").getAttribute("aria-pressed")).toBe("true");
+      expect(button("Box").getAttribute("aria-pressed")).toBe("false");
+    };
+
+    // Escape while idle exits a sticky creation tool after a completed creation.
+    stickyBox();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expectSelect();
+
+    // Clicking Select exits a sticky creation tool.
+    stickyBox();
+    fireEvent.click(button("Select"));
+    expectSelect();
+
+    // The V shortcut exits a sticky creation tool.
+    stickyBox();
+    fireEvent.keyDown(window, { key: "v" });
+    expectSelect();
+
+    // Right-click exits a sticky creation tool.
+    stickyBox();
+    pointerDown(stage, 7, clientPointForCell(10, 10), 2);
+    expectSelect();
+
+    // Window blur exits a sticky creation tool.
+    stickyBox();
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expectSelect();
+
+    // New exits a sticky creation tool.
+    stickyBox();
+    fireEvent.click(button("New"));
+    expectSelect();
+
+    // AI generation flight start exits a sticky creation tool.
+    let resolvePending: ((response: Response) => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolvePending = resolve;
+          }),
+      ),
+    );
+    stickyBox();
+    submitAiPrompt("draw a login box");
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expectSelect();
+    if (resolvePending !== null) {
+      (resolvePending as (response: Response) => void)(
+        new Response(JSON.stringify({ error: "Cancelled" }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("Cancelled");
+    });
   });
 });

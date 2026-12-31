@@ -178,9 +178,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     onToolChange: selectTool,
     hasActiveSession: activeSession !== null,
     handleCreateCenteredShape: (tool) => {
-      if (shapeEditing.handleCreateCenteredShape(tool)) {
-        selectTool("select");
-      }
+      shapeEditing.handleCreateCenteredShape(tool);
     },
     cancelPointerDrag: pointer.cancelPointerDrag,
     roadmapOpen: chrome.roadmapOpen,

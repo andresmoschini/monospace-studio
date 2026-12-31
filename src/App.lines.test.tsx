@@ -163,7 +163,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(namedButton("Select").disabled).toBe(false);
   });
 
-  it("0045-A8: Enter with the Line tool cancels the previous tool, adds a centered vertical line, returns to Select, selects it, preserves scroll, clears badge and hash, persists draft, and supports Undo/Redo", async () => {
+  it("0045-A8 0052-A5: Enter with the Line tool cancels the previous tool, adds a centered vertical line, keeps Line active, selects it, preserves scroll, clears badge and hash, persists draft, and supports Undo/Redo", async () => {
     const sharedHash = await encodeDiagramHash(validBoxCandidate());
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const renderSpy = vi.spyOn(MonospaceSession.prototype, "render");
@@ -212,8 +212,8 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(namedButton("Connector").getAttribute("aria-pressed")).toBe("false");
     fireEvent.keyDown(window, { key: "Enter" });
 
-    expect(namedButton("Select").getAttribute("aria-pressed")).toBe("true");
-    expect(namedButton("Line").getAttribute("aria-pressed")).toBe("false");
+    expect(namedButton("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(namedButton("Line").getAttribute("aria-pressed")).toBe("true");
 
     const addCall = performSpy.mock.calls.find(
       ([command]) => (command as { kind: string }).kind === "add",

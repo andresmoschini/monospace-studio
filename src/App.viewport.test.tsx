@@ -500,7 +500,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(readRenderedOrigin()).toEqual(beforeDelete);
   });
 
-  it("0042-A8 0045-A9: Connector creation tool works under non-zero pan and non-100% zoom", () => {
+  it("0042-A8 0045-A9 0052-A4: Connector creation tool works under non-zero pan and non-100% zoom", () => {
     const diagram = connectorAndTargetDiagram();
     render(<App openSession={() => openWasmSession(diagram)} />);
     const viewport = viewportMain();
@@ -550,8 +550,11 @@ describe("App free-camera viewport integration (spec 0042)", () => {
       );
     });
     expect(screen.getByTestId("status-selection").textContent).toContain("#4 ·");
-    expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("button", { name: "Connector" }).getAttribute("aria-pressed")).toBe(
       "true",
+    );
+    expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
+      "false",
     );
   });
 
