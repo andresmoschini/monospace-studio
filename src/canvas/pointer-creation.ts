@@ -276,3 +276,17 @@ function formatConnectorEndpoint(endpoint: CreationConnectorEndpoint): string {
 export function formatConnectorCreationBadge(plan: ConnectorCreationPlan): string {
   return `from ${formatConnectorEndpoint(plan.from)} → to ${formatConnectorEndpoint(plan.to)}`;
 }
+
+export function connectorDropReason(reason?: string): string {
+  const message = reason?.trim();
+  return message && message.toLowerCase() !== "invalid"
+    ? message
+    : "Cannot place connector — pick another target";
+}
+
+export function connectorCreationInvalidReason(
+  plan: ConnectorCreationPlan,
+  reason?: string,
+): string {
+  return plan.invalid ? "Same anchor — pick another target" : connectorDropReason(reason);
+}

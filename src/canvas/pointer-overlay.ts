@@ -4,12 +4,14 @@ import type {
   Delta,
   DescriptionShape,
   End,
+  PictureGeometry,
   Pos,
   ShapeGeometry,
 } from "../session/diagram-session.ts";
 import { I16_MAX, I16_MIN, U16_MAX, cellToScreen } from "./camera.ts";
 import type { Camera, ScreenPoint, StageSize } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
+import type { SnapTarget } from "./connector-snap.ts";
 import { buildDraggedLineSpan } from "./pointer-creation.ts";
 import type { CreationTool, LineSpan } from "./pointer-creation.ts";
 
@@ -178,10 +180,10 @@ export function formatTerminalBadge(
   end: End,
   cell: Pos,
   snap: { targetId: number; anchor: string } | null,
-  invalid: boolean,
+  invalidReason: string | null,
 ): TerminalBadge {
-  if (invalid) {
-    return { text: `${end} · invalid`, invalid: true };
+  if (invalidReason !== null) {
+    return { text: `${end} · ${invalidReason}`, invalid: true };
   }
   if (snap !== null) {
     return { text: `${end} → #${snap.targetId} ${snap.anchor}`, invalid: false };
@@ -287,6 +289,44 @@ export function cellCenter(cell: Pos, camera: Camera, metrics: CellMetrics): Scr
   return { x: origin.x + metrics.charWidth / 2, y: origin.y + metrics.lineHeight / 2 };
 }
 
+export function projectConnectorTerminal(
+  terminal: ConnectorTerminalHandle,
+  camera: Camera,
+  metrics: CellMetrics,
+) {
+  const center = cellCenter(terminal.cell, camera, metrics);
+  const from = terminal.end === "from";
+  return {
+    center,
+    label: { text: from ? "From" : "To", x: center.x + 8, y: center.y + (from ? -7 : 7) },
+  };
+}
+
+export function projectAnchorGuide(
+  ring: ConnectorAnchorRing,
+  camera: Camera,
+  metrics: CellMetrics,
+) {
+  const anchor = cellCenter(ring.anchorCell, camera, metrics);
+  const terminal = cellCenter(ring.terminalCell, camera, metrics);
+  return { x1: anchor.x, y1: anchor.y, x2: terminal.x, y2: terminal.y };
+}
+
+export function projectSnapTargetOutline(
+  snap: SnapTarget | null,
+  geometry: PictureGeometry,
+  camera: Camera,
+  metrics: CellMetrics,
+): { targetId: number; bounds: OverlayRect } | null {
+  if (snap === null) {
+    return null;
+  }
+  const bounds = geometry.boundsOf(snap.targetId);
+  return bounds === null
+    ? null
+    : { targetId: snap.targetId, bounds: projectBounds(bounds, camera, metrics) };
+}
+
 function handleSquare(id: ResizeHandle, center: ScreenPoint): ProjectedHandle {
   return {
     id,
@@ -380,6 +420,7 @@ interface CursorTargets {
   spacePressed: boolean;
   resizeHandle: ResizeHandle | null;
   canMove: boolean;
+  terminal?: "hover" | "drag";
 }
 
 export function semanticCursor({
@@ -388,6 +429,7 @@ export function semanticCursor({
   spacePressed,
   resizeHandle,
   canMove,
+  terminal,
 }: CursorTargets): CanvasCursor {
   if (isPanning) {
     return "grabbing";
@@ -397,6 +439,12 @@ export function semanticCursor({
   }
   if (activeTool !== "select") {
     return "crosshair";
+  }
+  if (terminal === "drag") {
+    return "grabbing";
+  }
+  if (terminal === "hover") {
+    return "grab";
   }
   if (resizeHandle !== null) {
     return RESIZE_CURSORS[resizeHandle];

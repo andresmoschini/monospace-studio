@@ -117,7 +117,7 @@ interface SelectHover {
   ownerShapeId: number | null;
 }
 
-const EMPTY_CURSOR_TARGETS = { hoverHandle: null, hoverMovable: false };
+const EMPTY_CURSOR_TARGETS = { hoverHandle: null, hoverMovable: false, hoverTerminal: false };
 
 interface ConnectorHoverMeta {
   cell: Pos | null;

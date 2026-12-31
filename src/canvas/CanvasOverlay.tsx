@@ -1,5 +1,9 @@
 import type { ReactElement } from "react";
-import type { DescriptionShape, PictureGeometry } from "../session/diagram-session.ts";
+import type {
+  DescriptionShape,
+  PictureGeometry,
+  ShapeGeometry,
+} from "../session/diagram-session.ts";
 import type { Camera, ScreenPoint, StageSize } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
 import {
@@ -10,11 +14,14 @@ import {
   placeBadge,
   placeSelectionPill,
   pointerOverlaySelection,
+  projectAnchorGuide,
   projectBounds,
+  projectConnectorTerminal,
   projectResizeHandles,
+  projectSnapTargetOutline,
 } from "./pointer-overlay.ts";
 import type { OverlayRect } from "./pointer-overlay.ts";
-import { dragBadgeForState, pointerPointForState } from "./pointer-machine.ts";
+import { connectorDropSnap, dragBadgeForState, pointerPointForState } from "./pointer-machine.ts";
 import type { PointerState } from "./pointer-machine.ts";
 import type { CreationTool } from "./pointer-creation.ts";
 import type { ConnectorHoverPreview } from "./connector-snap.ts";
@@ -35,6 +42,7 @@ export interface CanvasOverlayProps {
 interface BadgeView {
   text: string;
   invalid: boolean;
+  maxWidth?: number;
   placement: { x: number; y: number; flipX: boolean; flipY: boolean };
 }
 
@@ -45,25 +53,19 @@ interface NearbyAnchorView {
   snap: boolean;
 }
 
-function snapKeysForState(pointerState: PointerState, invalid: boolean): Set<string> {
-  if (invalid) {
-    return new Set<string>();
-  }
-  if (pointerState.kind === "draggingTerminal") {
-    const snap = pointerState.snap;
-    return new Set(snap === null ? [] : [`${String(snap.targetId)}-${snap.anchor}`]);
-  }
-  if (pointerState.kind === "draggingCreate" && pointerState.connectorPlan !== null) {
-    const { fromSnap, toSnap } = pointerState.connectorPlan;
-    const keys = new Set<string>();
-    for (const snap of [fromSnap, toSnap]) {
-      if (snap !== null) {
-        keys.add(`${String(snap.targetId)}-${snap.anchor}`);
-      }
+function snapKeysForState(pointerState: PointerState): Set<string> {
+  const destination = connectorDropSnap(pointerState);
+  const origin =
+    pointerState.kind === "draggingCreate" && pointerState.status !== "invalid"
+      ? (pointerState.connectorPlan?.fromSnap ?? null)
+      : null;
+  const keys = new Set<string>();
+  for (const snap of [origin, destination]) {
+    if (snap !== null) {
+      keys.add(`${String(snap.targetId)}-${snap.anchor}`);
     }
-    return keys;
   }
-  return new Set<string>();
+  return keys;
 }
 
 function hoverSnapKeys(connectorHover: ConnectorHoverPreview): Set<string> {
@@ -87,10 +89,10 @@ function nearbyAnchorViews(
     snapKeys = hoverSnapKeys(connectorHover);
   } else if (pointerState.kind === "draggingTerminal") {
     nearby = pointerState.nearby;
-    snapKeys = snapKeysForState(pointerState, pointerState.status === "invalid");
+    snapKeys = snapKeysForState(pointerState);
   } else if (pointerState.kind === "draggingCreate" && pointerState.connectorPlan !== null) {
     nearby = pointerState.connectorPlan.nearby;
-    snapKeys = snapKeysForState(pointerState, pointerState.status === "invalid");
+    snapKeys = snapKeysForState(pointerState);
   } else {
     return [];
   }
@@ -112,11 +114,83 @@ function badgeView(pointerState: PointerState, stageSize: StageSize): BadgeView 
   if (badge === null || point === null) {
     return null;
   }
+  const descriptive =
+    badge.invalid &&
+    (pointerState.kind === "draggingTerminal" ||
+      (pointerState.kind === "draggingCreate" && pointerState.connectorPlan !== null));
+  const maxWidth = descriptive ? Math.max(1, Math.min(288, stageSize.width - 24)) : undefined;
   return {
-    text: badge.text,
-    invalid: badge.invalid,
-    placement: placeBadge(point, stageSize),
+    ...badge,
+    maxWidth,
+    placement: placeBadge(
+      point,
+      stageSize,
+      maxWidth === undefined ? undefined : { width: maxWidth, height: 48 },
+    ),
   };
+}
+
+function ConnectorHandles({
+  geometry,
+  camera,
+  metrics,
+}: {
+  geometry: ShapeGeometry | null;
+  camera: Camera;
+  metrics: CellMetrics;
+}): ReactElement {
+  return (
+    <>
+      {connectorAnchorRings(geometry).map((ring) => {
+        const guide = projectAnchorGuide(ring, camera, metrics);
+        return (
+          <g key={ring.end}>
+            <line
+              className="canvas-overlay-anchor-guide"
+              data-anchor-guide={ring.end}
+              strokeDasharray="2 2"
+              {...guide}
+            />
+            <circle
+              className="canvas-overlay-anchor-ring"
+              data-anchor-ring={ring.end}
+              cx={guide.x1}
+              cy={guide.y1}
+              r={7}
+            />
+          </g>
+        );
+      })}
+      {connectorTerminalHandles(geometry).map((terminal) => {
+        const { center, label } = projectConnectorTerminal(terminal, camera, metrics);
+        return (
+          <g key={terminal.end}>
+            <circle
+              className={
+                terminal.filled
+                  ? "canvas-overlay-terminal is-filled"
+                  : "canvas-overlay-terminal is-hollow"
+              }
+              data-terminal={terminal.end}
+              data-filled={terminal.filled ? "true" : "false"}
+              cx={center.x}
+              cy={center.y}
+              r={5}
+            />
+            <text
+              className="canvas-overlay-terminal-label"
+              data-terminal-label={terminal.end}
+              x={label.x}
+              y={label.y}
+              dominantBaseline="central"
+            >
+              {label.text}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
 }
 
 function SelectionPill({
@@ -169,9 +243,13 @@ export function CanvasOverlay({
       ? geometry.boundsOf(hoveredShapeId)
       : null;
   const badge = badgeView(pointerState, stageSize);
-  const terminals = connectorTerminalHandles(selectedGeometry);
-  const anchorRings = connectorAnchorRings(selectedGeometry);
   const nearbyAnchors = nearbyAnchorViews(pointerState, connectorHover, camera, metrics);
+  const snapOutline = projectSnapTargetOutline(
+    connectorDropSnap(pointerState),
+    geometry,
+    camera,
+    metrics,
+  );
 
   return (
     <>
@@ -190,43 +268,20 @@ export function CanvasOverlay({
             {...projectBounds(hoverBounds, camera, metrics)}
           />
         ) : null}
+        {snapOutline !== null ? (
+          <rect
+            className="canvas-snap-target-outline"
+            data-snap-target-outline={snapOutline.targetId}
+            {...snapOutline.bounds}
+          />
+        ) : null}
         {selection !== null && frame !== null ? (
           <rect className="canvas-overlay-frame" data-overlay-frame={selection.kind} {...frame} />
         ) : null}
         {handles.map(({ id, ...square }) => (
           <rect key={id} className="canvas-overlay-handle" data-handle={id} {...square} />
         ))}
-        {terminals.map((terminal) => {
-          const center = cellCenter(terminal.cell, camera, metrics);
-          return (
-            <circle
-              key={terminal.end}
-              className={
-                terminal.filled
-                  ? "canvas-overlay-terminal is-filled"
-                  : "canvas-overlay-terminal is-hollow"
-              }
-              data-terminal={terminal.end}
-              data-filled={terminal.filled ? "true" : "false"}
-              cx={center.x}
-              cy={center.y}
-              r={5}
-            />
-          );
-        })}
-        {anchorRings.map((ring) => {
-          const center = cellCenter(ring.anchorCell, camera, metrics);
-          return (
-            <circle
-              key={`ring-${ring.end}`}
-              className="canvas-overlay-anchor-ring"
-              data-anchor-ring={ring.end}
-              cx={center.x}
-              cy={center.y}
-              r={7}
-            />
-          );
-        })}
+        <ConnectorHandles geometry={selectedGeometry} camera={camera} metrics={metrics} />
         {nearbyAnchors.map((anchor) => (
           <circle
             key={anchor.key}
@@ -256,7 +311,7 @@ export function CanvasOverlay({
           data-testid="drag-badge"
           data-flip-x={badge.placement.flipX ? "true" : undefined}
           data-flip-y={badge.placement.flipY ? "true" : undefined}
-          style={{ left: badge.placement.x, top: badge.placement.y }}
+          style={{ left: badge.placement.x, top: badge.placement.y, maxWidth: badge.maxWidth }}
         >
           {badge.text}
         </div>

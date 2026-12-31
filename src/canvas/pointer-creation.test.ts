@@ -8,6 +8,7 @@ import {
   buildDraggedBox,
   buildDraggedLine,
   buildDraggedLineSpan,
+  connectorCreationInvalidReason,
   formatBoxCreationBadge,
   formatConnectorCreationBadge,
   formatLineCreationBadge,
@@ -38,6 +39,22 @@ const ANCHOR_SHAPES: readonly ShapeGeometry[] = [
   },
 ];
 const GEOMETRY = createPictureGeometry(ANCHOR_SHAPES);
+
+it("distinguishes same-anchor creation from session preview refusals", () => {
+  const origin = { x: 4, y: 1 };
+  const sameAnchor = buildConnectorCreationPlan(GEOMETRY, origin, { x: 5, y: 1 });
+  const otherAnchor = buildConnectorCreationPlan(GEOMETRY, origin, { x: 12, y: 1 });
+  expect(connectorCreationInvalidReason(sameAnchor)).toBe("Same anchor — pick another target");
+  expect(connectorCreationInvalidReason(otherAnchor, " Endpoint blocked ")).toBe(
+    "Endpoint blocked",
+  );
+  expect(connectorCreationInvalidReason(otherAnchor)).toBe(
+    "Cannot place connector — pick another target",
+  );
+  expect(connectorCreationInvalidReason(otherAnchor, "invalid")).toBe(
+    "Cannot place connector — pick another target",
+  );
+});
 
 describe("pointer creation geometry (spec 0045)", () => {
   it("builds dragged boxes in all four quadrants with 2x2 minimum and clamped bounds", () => {

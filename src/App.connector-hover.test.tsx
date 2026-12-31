@@ -275,6 +275,39 @@ describe("App connector hover anchor preview (spec 0047)", () => {
     expect(screen.getByTestId("status-selection").textContent).not.toContain("#3");
   });
 
+  it("0050-A6 0050-A7: shows a destination outline with the ghost and explains a return to the origin anchor", async () => {
+    const stage = await renderConnectorHoverApp();
+    const initial = screen.getByTestId("diagram-output").textContent;
+    const perform = vi.spyOn(MonospaceSession.prototype, "perform");
+    const start = clientPointForCell(1, 5);
+    const target = clientPointForCell(1, 14);
+
+    pointerMove(stage, 1, start);
+    expect(nearAnchors()).toHaveLength(4);
+    expect(screen.queryByTestId("drag-badge")).toBeNull();
+    expect(stage.querySelector("[data-snap-target-outline]")).toBeNull();
+
+    pointerDown(stage, 1, start);
+    pointerMove(stage, 1, target);
+    expect(screen.getByTestId("diagram-output").textContent).not.toBe(initial);
+    expect(nearAnchors()).toHaveLength(8);
+    expect(stage.querySelector('[data-snap-anchor="2-left"]')).not.toBeNull();
+    expect(stage.querySelector('[data-snap-target-outline="2"]')).not.toBeNull();
+    expect(stage.querySelectorAll("[data-snap-target-outline]")).toHaveLength(1);
+
+    pointerMove(stage, 1, start);
+    expect(screen.getByTestId("drag-badge").textContent).toBe("Same anchor — pick another target");
+    expect(screen.getByTestId("drag-badge").className).toContain("is-invalid");
+    expect(screen.getByTestId("diagram-output").textContent).toBe(initial);
+    expect(stage.querySelector("[data-snap-target-outline]")).toBeNull();
+    expect(stage.querySelector("[data-snap-anchor]")).toBeNull();
+    expect(nearAnchors()).toHaveLength(4);
+
+    pointerUp(stage, 1, start);
+    expect(perform).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("drag-badge")).toBeNull();
+  });
+
   it("0047-A6: baselines hold no new entries and use-canvas-pointer stays within the hook budget", () => {
     const architecture = JSON.parse(
       readFileSync(join(process.cwd(), "tools/architecture-baseline.json"), "utf8"),

@@ -359,6 +359,32 @@ describe("App direct pointer connectors (spec 0044)", () => {
     );
   });
 
+  it("0050-A5: uses terminal cursors only for draggable terminals and gives pan priority", () => {
+    render(<App openSession={() => openWasmSession(attachedConnectorDiagram())} />);
+    const stage = stubStageRect();
+    const from = clientPointForCell(1, 5);
+    move(stage, 1, from);
+    expect(stage.style.cursor).toBe("default");
+    clickCell(stage, 1, 5);
+    expect(selectedText()).toBe("Selected shape: 3");
+
+    move(stage, 1, from);
+    expect(stage.style.cursor).toBe("grab");
+    down(stage, 1, from);
+    expect(stage.style.cursor).toBe("grabbing");
+    up(stage, 1, from);
+
+    const to = clientPointForCell(1, 10);
+    move(stage, 2, to);
+    expect(stage.style.cursor).toBe("grab");
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    down(stage, 2, to);
+    expect(stage.style.cursor).toBe("grabbing");
+    expect(stage.getAttribute("data-pointer-state")).toBe("idle");
+    up(stage, 2, to);
+    fireEvent.keyUp(window, { key: " ", code: "Space" });
+  });
+
   it("0044-A5 0044-A9: dragging a terminal onto a new anchor previews live, commits one hang step, and syncs the editor", () => {
     render(<App openSession={() => openWasmSession(attachedConnectorDiagram())} />);
     const stage = stubStageRect();
@@ -376,6 +402,8 @@ describe("App direct pointer connectors (spec 0044)", () => {
     expect(screen.getByTestId("drag-badge").textContent).toBe("to → #2 left");
     const overlay = screen.getByTestId("canvas-overlay");
     expect(overlay.querySelector('[data-snap-anchor="2-left"]')).not.toBeNull();
+    // 0050-A6: the terminal drag highlights the destination alongside the live preview.
+    expect(overlay.querySelector('[data-snap-target-outline="2"]')).not.toBeNull();
     expect(overlay.querySelectorAll("[data-near-anchor]")).toHaveLength(4);
     const previewed = pictureText();
     expect(previewed).not.toBe(before);
@@ -387,6 +415,7 @@ describe("App direct pointer connectors (spec 0044)", () => {
 
     up(stage, 1, end);
     expect(screen.queryByTestId("drag-badge")).toBeNull();
+    expect(overlay.querySelector("[data-snap-target-outline]")).toBeNull();
     expect(pictureText()).toBe(previewed);
     expect(within(connectorEditorFieldGroup("To")).getByText("Attached · shape 2")).toBeTruthy();
     expect(anchorSelect("To anchor").value).toBe("left");
@@ -433,7 +462,8 @@ describe("App direct pointer connectors (spec 0044)", () => {
     const end = clientPointForCell(1, 8);
     down(stage, 1, start);
     move(stage, 1, end);
-    expect(screen.getByTestId("drag-badge").textContent).toBe("to · invalid");
+    // 0050-A7: preserve the session's specific refusal in the invalid badge.
+    expect(screen.getByTestId("drag-badge").textContent).toBe("to · cannot place endpoint");
     expect(screen.getByTestId("drag-badge").className).toContain("is-invalid");
     const overlay = screen.getByTestId("canvas-overlay");
     expect(overlay.querySelector("[data-snap-anchor]")).toBeNull();
