@@ -274,6 +274,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     // There was no valid history step in this test, so Undo and Redo stay disabled.
     expect(button("Undo").disabled).toBe(true);
     expect(button("Redo").disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(typeText()).not.toBe(pictureBefore);
   });
@@ -510,7 +511,8 @@ describe("App generation mutation guard (spec 0029)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
     });
-    // After release the same shortcuts work again from the settled history.
+    // After release and closing the modal, the same shortcuts work again from the settled history.
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(typeText()).not.toBe(pictureBefore);
   });

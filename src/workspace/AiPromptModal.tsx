@@ -27,28 +27,20 @@ export interface AiPromptModalProps {
 const FOCUSABLE_SELECTOR =
   "button:not([disabled]), textarea:not([disabled]), select:not([disabled]), input:not([disabled])";
 
-function handleFocusTrap(
-  event: KeyboardEvent<HTMLDivElement>,
-  dialog: HTMLDivElement | null,
-): void {
-  if (dialog === null) {
-    return;
-  }
+function handleFocusTrap(event: KeyboardEvent<HTMLDivElement>, dialog: HTMLDivElement): void {
   const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-  if (focusable.length === 0) {
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (first === undefined || last === undefined) {
     event.preventDefault();
     dialog.focus();
     return;
   }
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (first === undefined || last === undefined) {
-    return;
-  }
-  if (event.shiftKey && document.activeElement === first) {
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === dialog)) {
     event.preventDefault();
     last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
+  } else if (!event.shiftKey && active === last) {
     event.preventDefault();
     first.focus();
   }
@@ -75,6 +67,12 @@ export function AiPromptModal(props: AiPromptModalProps): ReactElement {
     textareaRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (isGenerating) {
+      dialogRef.current?.focus();
+    }
+  }, [isGenerating]);
+
   function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -84,7 +82,7 @@ export function AiPromptModal(props: AiPromptModalProps): ReactElement {
       return;
     }
     if (event.key === "Tab") {
-      handleFocusTrap(event, dialogRef.current);
+      handleFocusTrap(event, event.currentTarget);
     }
   }
 

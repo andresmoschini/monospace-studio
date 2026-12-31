@@ -548,6 +548,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeTruthy();
     });
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(false);
     expect(lockFake.commands).toEqual([{ kind: "rotateLine", id: 2 }]);
     cleanup();

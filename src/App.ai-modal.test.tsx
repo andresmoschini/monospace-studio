@@ -521,4 +521,81 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     openAiModal();
     expect(promptInput().value).toBe("draft to keep");
   });
+
+  it("0049-A11: isolates canvas shortcuts, Space pan, and focus while the AI modal is open or generating", async () => {
+    const pending = stubDeferredFetch();
+    const onPerform = vi.fn();
+    let wrapped = false;
+    render(
+      <App
+        openSession={(description) => {
+          const session = openSampleSession(description);
+          if (!wrapped) {
+            wrapped = true;
+            const origPerform = session.perform.bind(session);
+            vi.spyOn(session, "perform").mockImplementation((command) => {
+              onPerform(command);
+              return origPerform(command);
+            });
+          }
+          return session;
+        }}
+      />,
+    );
+
+    // Create and select a box first so Delete / Arrow shortcuts would mutate if not blocked.
+    fireEvent.click(screen.getByRole("button", { name: "Box" }));
+    document.body.focus();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(onPerform).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    onPerform.mockClear();
+
+    openAiModal();
+    const dialog = screen.getByTestId("ai-prompt-modal");
+    const close = screen.getByRole("button", { name: "Close AI prompt" });
+    const submit = screen.getByRole("button", { name: /Generate diagram/i });
+
+    // Shift+Tab from the dialog container itself wraps to the last focusable control.
+    dialog.focus();
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(submit);
+
+    // Non-editable controls inside the modal must not trigger canvas shortcuts or Space pan.
+    close.focus();
+    fireEvent.keyDown(close, { key: "Delete" });
+    fireEvent.keyDown(close, { key: "ArrowRight" });
+    fireEvent.keyDown(close, { key: "b" });
+    fireEvent.keyDown(close, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    expect(onPerform).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByRole("main", { name: "Diagram canvas" }).getAttribute("data-pan-mode"),
+    ).toBeNull();
+
+    // Window-level Escape while idle closes the modal without closing About & Roadmap.
+    document.body.focus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    expect(document.getElementById("roadmap-drawer")).not.toBeNull();
+
+    // While generating disables controls, focus moves onto the dialog and Escape stays blocked.
+    openAiModal();
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByTestId("ai-prompt-modal"));
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
+    expect(document.getElementById("roadmap-drawer")).not.toBeNull();
+
+    pending.resolve(successResponse());
+    await screen.findByText("Generated with Luna · medium (1.2s)");
+  });
 });

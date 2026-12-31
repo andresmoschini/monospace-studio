@@ -538,6 +538,7 @@ describe("App resize controls (spec 0036)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeTruthy();
     });
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(false);
     expect(fake.commands).toEqual([{ kind: "resize", id: 2, by: { dx: 1, dy: 0 } }]);
   });

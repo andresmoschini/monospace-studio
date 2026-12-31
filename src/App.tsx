@@ -142,7 +142,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
 
   useLayoutEffect(() => {
     viewportBridgeRef.current = {
-      isModalOpen: editText.editingShapeId !== null,
+      isModalOpen: editText.editingShapeId !== null || bridge.aiModalOpen,
       onCellPress: shapeEditing.handleCellPress,
     };
   });
@@ -172,6 +172,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   useGlobalShortcuts({
     editingShapeId: editText.editingShapeId,
     handleCancelTextEdit: editText.handleCancelTextEdit,
+    aiModalOpen: bridge.aiModalOpen,
+    handleCancelAiModal: bridge.closeAiModal,
     activeTool,
     onToolChange: selectTool,
     hasActiveSession: activeSession !== null,
