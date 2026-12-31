@@ -107,6 +107,16 @@ describe("inline SVG icons (spec 0049)", () => {
     expect(css).toMatch(/\.tool-icon svg[\s\S]*?width:\s*16px/u);
   });
 
+  it("0049-A1 0051-A9: does not export pruned icons", () => {
+    const source = readFileSync(join(process.cwd(), "src", "ui", "icons.tsx"), "utf8");
+    for (const name of ["ArrowUpIcon", "ArrowDownIcon", "ArrowLeftIcon", "ArrowRightIcon"]) {
+      expect(source).not.toContain(`export function ${name}(`);
+    }
+    for (const name of ["CloseIcon", "RotateIcon"]) {
+      expect(source).not.toContain(`export function ${name}(`);
+    }
+  });
+
   it("0049-A1: imports no external icon package into the icon module", () => {
     const source = readFileSync(join(process.cwd(), "src", "ui", "icons.tsx"), "utf8");
     const specifiers = [...source.matchAll(/from\s+"([^"]+)"/gu)].map((match) => match[1]);
