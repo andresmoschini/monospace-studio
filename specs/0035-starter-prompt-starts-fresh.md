@@ -1,7 +1,7 @@
 ---
 id: 0035
 title: Starter prompt chips start a fresh Replace generation
-status: implemented
+status: superseded
 ---
 
 # 0035 — Starter prompt chips start a fresh Replace generation

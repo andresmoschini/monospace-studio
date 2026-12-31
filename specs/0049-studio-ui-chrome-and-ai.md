@@ -1,7 +1,7 @@
 ---
 id: 0049
 title: Redesign Studio UI chrome, ergonomic toolbar, StatusBar, and AI modal
-status: draft
+status: implemented
 ---
 
 # 0049 — Redesign Studio UI chrome, ergonomic toolbar, StatusBar, and AI modal

@@ -14,6 +14,7 @@ isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -187,15 +188,10 @@ describe("App new and clear canvas (specs 0026 and 0049)", () => {
         }),
       ),
     );
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
 
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    fireEvent.submit(form as HTMLFormElement);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a login box");
+    await waitForGenerationSuccess();
 
     clickCell(0, 0);
     fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
@@ -209,7 +205,6 @@ describe("App new and clear canvas (specs 0026 and 0049)", () => {
     fireEvent.click(newButton());
 
     expect(typeText().trim()).toBe("");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Edit box text" })).toBeNull();
     expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
       "true",

@@ -9,6 +9,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -88,17 +89,9 @@ function validCandidate(): string {
   });
 }
 
-async function generateDiagram(container: HTMLElement): Promise<void> {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: "draw a login box" } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
-  expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+async function generateDiagram(): Promise<void> {
+  submitAiPrompt("draw a login box");
+  await waitForGenerationSuccess();
 }
 
 describe("App selection and editing (spec 0008)", () => {
@@ -240,16 +233,15 @@ describe("App selection and editing (spec 0008)", () => {
         ),
       ),
     );
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
 
-    await generateDiagram(container);
+    await generateDiagram();
     clickCell(0, 0);
     expect(selectedText()).not.toBe("No shape selected");
     const before = pictureText();
     fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(pictureText()).not.toBe(before);
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
   });
 
   it("0008-A5: undo restores the picture and redo reapplies it, with availability from the session", () => {
@@ -362,9 +354,9 @@ describe("App selection and editing (spec 0008)", () => {
         ),
       ),
     );
-    const { container } = render(<App openSession={openSession} />);
+    render(<App openSession={openSession} />);
 
-    await generateDiagram(container);
+    await generateDiagram();
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(namedButton("Redo").disabled).toBe(false);
@@ -372,7 +364,6 @@ describe("App selection and editing (spec 0008)", () => {
     fireEvent.click(namedButton("Redo"));
 
     expect(pictureText()).toContain("after redo");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(selectedText()).toBe("Selected shape: 2");
     expect(namedButton("Redo").disabled).toBe(true);
     expect(initial.redoCalls).toBe(1);
@@ -430,12 +421,12 @@ describe("App selection and editing (spec 0008)", () => {
         ),
       ),
     );
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
 
-    await generateDiagram(container);
+    await generateDiagram();
 
     expect(selectedText()).toBe("No shape selected");
     for (const name of ["Move up", "Move down", "Move left", "Move right"]) {

@@ -13,6 +13,7 @@ import { clearDiagramHash } from "../share/diagram-hash.ts";
 import type {
   GenerationMode,
   GenerationProfile,
+  GenerationTelemetry,
   OccupiedRect,
 } from "../../shared/generate-contract.ts";
 import type { RenderOptions, RenderOutcome } from "../canvas/viewport-outcome.ts";
@@ -47,6 +48,7 @@ export interface GenerationBridgeOptions {
   ) => boolean;
   hasShapes: boolean;
   editingActionsRef: RefObject<GenerationEditingActions | null>;
+  onGenerationSuccess?: (telemetry: GenerationTelemetry) => void;
 }
 
 export interface GenerationBridge {
@@ -56,10 +58,11 @@ export interface GenerationBridge {
   setGenerationProfile: (value: GenerationProfile) => void;
   runUserMutation: (action?: () => void) => boolean;
   handleGenerationModeChange: (mode: GenerationMode) => void;
-  clearStarterReplacePending: () => void;
-  handleStarterReplace: () => void;
   replaceSessionAndClearSelection: (next: DiagramSession, options: ReplacementOptions) => boolean;
   handlePromptSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  aiModalOpen: boolean;
+  openAiModal: (entry: "toolbar" | "pill") => void;
+  closeAiModal: () => void;
   generation: ReturnType<typeof useGeneration>;
 }
 
@@ -75,10 +78,11 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     renderAfterAiCandidate,
     hasShapes,
     editingActionsRef,
+    onGenerationSuccess,
   } = options;
   const [mutationsLocked, setMutationsLocked] = useState<boolean>(false);
   const mutationsLockedRef = useRef<boolean>(false);
-  const starterReplacePendingRef = useRef<boolean>(false);
+  const [aiModalOpen, setAiModalOpen] = useState<boolean>(false);
   const [generationMode, setGenerationMode] = useState<GenerationMode>("modify");
   const [generationProfile, setGenerationProfile] = useState<GenerationProfile>("luna-medium");
   const effectiveGenerationMode: GenerationMode = hasShapes ? generationMode : "replace";
@@ -104,13 +108,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     [editingActionsRef],
   );
 
-  const clearStarterReplacePending = useCallback((): void => {
-    if (starterReplacePendingRef.current) {
-      starterReplacePendingRef.current = false;
-      setGenerationMode("modify");
-    }
-  }, []);
-
   const replaceSessionAndClearSelection = useCallback(
     (next: DiagramSession, replacementOptions: ReplacementOptions): boolean => {
       const previousError = getOutcome().error;
@@ -120,7 +117,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
         editing?.setSelectedShapeId(null);
         editing?.resetTextEditor();
         editing?.cancelPointerInteraction?.();
-        clearStarterReplacePending();
         if (replacementOptions.clearHash) {
           clearDiagramHash();
         }
@@ -133,7 +129,7 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       }
       return adopted;
     },
-    [clearStarterReplacePending, applyOutcome, editingActionsRef, getOutcome, replaceSession],
+    [applyOutcome, editingActionsRef, getOutcome, replaceSession],
   );
 
   // Spec 0013 / 0041 / 0042: a validated candidate mutates the live session as one atomic
@@ -144,16 +140,11 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     (candidate: DiagramSession, candidateOptions: { mode: GenerationMode }): boolean => {
       const session = getSession();
       if (session === null) {
-        const shouldResetStarterMode = starterReplacePendingRef.current;
-        const adopted = replaceSessionAndClearSelection(candidate, {
+        return replaceSessionAndClearSelection(candidate, {
           clearHash: true,
           clearAlert: true,
           persist: true,
         });
-        if (adopted && shouldResetStarterMode) {
-          setGenerationMode("modify");
-        }
-        return adopted;
       }
 
       let candidateFootprint: Footprint | null;
@@ -197,10 +188,6 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
       editing?.setSelectedShapeId(null);
       editing?.resetTextEditor();
       editing?.cancelPointerInteraction?.();
-      if (starterReplacePendingRef.current) {
-        starterReplacePendingRef.current = false;
-        setGenerationMode("modify");
-      }
       return true;
     },
     [
@@ -220,16 +207,26 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     openSession,
     fetchFn: browserFetch,
     onFlightChange: handleGenerationFlightChange,
+    onSuccess: (telemetry) => {
+      setAiModalOpen(false);
+      onGenerationSuccess?.(telemetry);
+    },
   });
 
   function handleGenerationModeChange(mode: GenerationMode): void {
-    starterReplacePendingRef.current = false;
     setGenerationMode(mode);
   }
 
-  function handleStarterReplace(): void {
-    starterReplacePendingRef.current = true;
-    setGenerationMode("replace");
+  function openAiModal(entry: "toolbar" | "pill"): void {
+    setGenerationMode(entry === "toolbar" ? "replace" : "modify");
+    setAiModalOpen(true);
+  }
+
+  function closeAiModal(): void {
+    if (mutationsLockedRef.current) {
+      return;
+    }
+    setAiModalOpen(false);
   }
 
   async function handlePromptSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -266,10 +263,11 @@ export function useGenerationBridge(options: GenerationBridgeOptions): Generatio
     setGenerationProfile,
     runUserMutation,
     handleGenerationModeChange,
-    clearStarterReplacePending,
-    handleStarterReplace,
     replaceSessionAndClearSelection,
     handlePromptSubmit,
+    aiModalOpen,
+    openAiModal,
+    closeAiModal,
     generation,
   };
 }

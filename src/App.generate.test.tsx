@@ -6,6 +6,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { readRenderedOrigin } from "./test/support/stage-hit-test.ts";
+import { openAiModal, submitAiPrompt, waitForGenerationSuccess } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -55,15 +56,12 @@ function boxCandidate(text: string): string {
 }
 
 function submitPrompt(prompt: string): void {
-  const replace = screen.getByRole("radio", { name: "Replace" }) as unknown as HTMLInputElement;
+  openAiModal();
+  const replace = screen.getByRole("radio", {
+    name: "Create / Replace",
+  }) as unknown as HTMLInputElement;
   fireEvent.click(replace);
-  fireEvent.change(screen.getByLabelText(/Describe a diagram/i), { target: { value: prompt } });
-  const button = screen.getByRole("button", { name: /Generate diagram/i });
-  const form = button.closest("form");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+  submitAiPrompt(prompt);
 }
 
 describe("App prompt generation", () => {
@@ -74,14 +72,12 @@ describe("App prompt generation", () => {
     render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
     expect(screen.getByTestId("diagram-output").textContent).not.toContain("Hello");
 
-    const badge = screen.getByTestId("generation-telemetry");
-    expect(badge.textContent).toContain("sample-model");
-    expect(badge.textContent).toContain("1234");
-    expect(badge.textContent).toContain("56.7");
+    const toast = screen.getByText("Generated with Luna · medium (1.2s)");
+    expect(toast).toBeTruthy();
 
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
@@ -93,17 +89,15 @@ describe("App prompt generation", () => {
     });
   });
 
-  it("0006-A6: shows an n/a fallback when tokensPerSec is null", async () => {
+  it("0006-A6: still shows the success toast when tokensPerSec is null", async () => {
     const fetchFn = vi.fn().mockResolvedValue(successResponse(boxCandidate("Login"), null));
     vi.stubGlobal("fetch", fetchFn);
 
     render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
-    const badge = await screen.findByTestId("generation-telemetry");
-    expect(badge.textContent).toContain("sample-model");
-    expect(badge.textContent).toContain("1234");
-    expect(badge.textContent).toContain("n/a");
+    await waitForGenerationSuccess();
+    expect(screen.getByText("Generated with Luna · medium (1.2s)")).toBeTruthy();
   });
 
   it("0006-A2: shows a loading state and disables resubmission while generation is in flight", async () => {
@@ -137,7 +131,7 @@ describe("App prompt generation", () => {
     }
     pending.resolve(successResponse(boxCandidate("Login")));
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     await waitFor(() => {
       expect(screen.queryByText("Generating your diagram…")).toBeNull();
     });
@@ -163,7 +157,7 @@ describe("App prompt generation", () => {
     render(<App openSession={openSampleSession} />);
     submitPrompt("a submit button");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.getByTestId("diagram-output").textContent).toContain("Submit");
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
@@ -178,7 +172,7 @@ describe("App prompt generation", () => {
     render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
     expect(fetchFn).toHaveBeenCalledTimes(2);
 
@@ -209,14 +203,14 @@ describe("App prompt generation", () => {
 
     render(<App openSession={openSampleSession} />);
     submitPrompt("a login box");
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
 
     submitPrompt("a broken diagram");
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Duplicate shape id 1");
     expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
-    expect(screen.getByTestId("generation-telemetry").textContent).toContain("sample-model");
+    expect(screen.getByText("Generated with Luna · medium (1.2s)")).toBeTruthy();
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 
@@ -230,7 +224,7 @@ describe("App prompt generation", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Rate limit exceeded");
     expect(screen.getByTestId("diagram-output").textContent).toContain("Hello");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(screen.queryByText(/Generated with /i)).toBeNull();
   });
 
   it("0006-A8: a provider timeout shows an alert and leaves the previous picture unchanged", async () => {
@@ -280,7 +274,7 @@ describe("App prompt generation", () => {
     render(<App openSession={openSampleSession} />);
     submitPrompt("a far away login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.queryByRole("alert")).toBeNull();
     // Spec 0031: a footprint with no visible columns/rows auto-scrolls to reveal it.
     expect(screen.getByTestId("diagram-output").textContent).toContain("Login");
@@ -296,7 +290,7 @@ describe("App prompt generation", () => {
     render(<App openSession={openSampleSession} />);
     submitPrompt("an empty diagram");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByTestId("canvas-dimensions").textContent).toMatch(/^\d+ × \d+$/);
   });

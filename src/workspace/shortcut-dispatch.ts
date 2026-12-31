@@ -11,6 +11,8 @@ import type { MoveBy } from "./Toolbar.tsx";
 export interface ShortcutHost {
   editingShapeId: number | null;
   handleCancelTextEdit: () => void;
+  aiModalOpen?: boolean;
+  handleCancelAiModal?: () => void;
   activeTool: CreationTool;
   onToolChange: (tool: CreationTool) => void;
   hasActiveSession: boolean;
@@ -270,6 +272,13 @@ function handleCanvasKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
 
 export function dispatchGlobalKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  if (host.aiModalOpen === true) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      host.handleCancelAiModal?.();
+    }
     return;
   }
   if (event.key === "Escape" && host.cancelPointerDrag?.() === true) {

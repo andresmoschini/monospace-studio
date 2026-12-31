@@ -9,6 +9,7 @@ import {
 } from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import type { OpenSession } from "./session/diagram-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -80,16 +81,8 @@ function successResponse(): Response {
   });
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function stubDeferredFetch(): {
@@ -183,7 +176,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     }
     fireEvent.change(screen.getByLabelText("Stroke"), { target: { value: "heavy" } });
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByLabelText("Box text")).toBeNull();
     expect(typeText()).toBe(pictureBefore);
     expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(storedBefore);
@@ -238,7 +231,7 @@ describe("App generation mutation guard (spec 0029)", () => {
       throw new Error("repair request was not started");
     }
     repair.resolve(successResponse());
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(button("New").disabled).toBe(false);
     expect(button("Box").disabled).toBe(false);
     // Adoption clears selection and leaves one box, so selection-dependent controls stay disabled.
@@ -249,16 +242,16 @@ describe("App generation mutation guard (spec 0029)", () => {
 
   it("0029-A2: the lock engages synchronously for same-tick mutations and releases on provider error", async () => {
     const pending = stubDeferredFetch();
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
     await flushStartup();
     clickCell(0, 0);
     const pictureBefore = typeText();
     const storedBefore = window.localStorage.getItem(DIAGRAM_STORAGE_KEY);
-    const form = container.querySelector("form.prompt-bar") as HTMLFormElement;
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
+    openAiModal();
+    const form = screen.getByTestId("ai-prompt-modal").querySelector("form") as HTMLFormElement;
+    fireEvent.change(screen.getByLabelText(/Describe a diagram/i), {
+      target: { value: "draw a login box" },
+    });
 
     act(() => {
       fireEvent.submit(form);
@@ -281,6 +274,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     // There was no valid history step in this test, so Undo and Redo stay disabled.
     expect(button("Undo").disabled).toBe(true);
     expect(button("Redo").disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(typeText()).not.toBe(pictureBefore);
   });
@@ -401,7 +395,7 @@ describe("App generation mutation guard (spec 0029)", () => {
 
     // The first flight keeps the lock; releasing it unlocks once.
     pending.resolve(successResponse());
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(button("New").disabled).toBe(false);
   });
 
@@ -505,7 +499,7 @@ describe("App generation mutation guard (spec 0029)", () => {
       fireEvent.keyDown(window, init);
     }
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByLabelText("Box text")).toBeNull();
     expect(typeText()).toBe(pictureBefore);
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(storedBefore);
     expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
@@ -517,7 +511,8 @@ describe("App generation mutation guard (spec 0029)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
     });
-    // After release the same shortcuts work again from the settled history.
+    // After release and closing the modal, the same shortcuts work again from the settled history.
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(typeText()).not.toBe(pictureBefore);
   });
@@ -534,7 +529,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     expect(screen.getByTestId("status-selection").textContent).toContain("#");
 
     pending.resolve(successResponse());
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(typeText()).toContain("Login");
     expect(screen.getByTestId("status-selection").textContent).toMatch(
       /^(Empty canvas|\d+ shapes?)$/,

@@ -7,6 +7,7 @@ import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { getToolbarShortcutLabels, isApplePlatform, isEditableTarget } from "./shortcuts.ts";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -226,9 +227,8 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     closeRoadmap();
     clickCell(0, 0);
 
-    const prompt = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
+    openAiModal();
+    const prompt = screen.getByLabelText(/Describe a diagram/i);
     const input = document.createElement("input");
     input.type = "text";
     const select = document.createElement("select");
@@ -258,6 +258,8 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     } finally {
       fixture.remove();
     }
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     // While the text editor modal is open, canvas and history shortcuts stay blocked even when
     // focus is on Save or Cancel buttons (where isEditableTarget is false).
@@ -447,10 +449,11 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fireEvent.keyDown(window, { key: "Enter", altKey: true })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    const prompt = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
+    openAiModal();
+    const prompt = screen.getByLabelText(/Describe a diagram/i);
     fireEvent.keyDown(prompt, { key: "Enter" });
+    expect(screen.queryByRole("dialog", { name: /Edit box/i })).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
 
     const duplicate = screen.getByRole("button", { name: "Duplicate" });

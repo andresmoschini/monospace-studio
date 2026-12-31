@@ -15,11 +15,13 @@ import { useWorkspaceChrome } from "./workspace/use-workspace-chrome.ts";
 import { useGenerationBridge } from "./generation/use-generation-bridge.ts";
 import type { GenerationEditingActions } from "./generation/use-generation-bridge.ts";
 import {
+  generationSuccessMessage,
   removeDiagramDraft,
   resolveStartupDraft,
   useDocumentIo,
 } from "./workspace/use-document-io.ts";
 import { useEditTextDialog } from "./workspace/use-edit-text-dialog.ts";
+import { useToast } from "./ui/use-toast.ts";
 
 export interface AppProps {
   // Test seam, not product API: tests inject a fake session factory here
@@ -37,6 +39,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   const editingActionsRef = useRef<GenerationEditingActions | null>(null);
   const viewportBridgeRef = useRef<ViewportBridge | null>(null);
   const cancelPointerRef = useRef<() => boolean>(() => false);
+  const toast = useToast();
   const chrome = useWorkspaceChrome();
   const renderer = useViewportRenderer({
     openSession,
@@ -63,6 +66,9 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     renderAfterAiCandidate: renderer.renderAfterAiCandidate,
     hasShapes,
     editingActionsRef,
+    onGenerationSuccess: (telemetry) => {
+      toast.showToast(generationSuccessMessage(telemetry.profile, telemetry.latencyMs), "info");
+    },
   });
 
   function selectTool(tool: CreationTool): void {
@@ -81,7 +87,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     centerOnFootprint: renderer.centerOnFootprint,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
     showSessionActionError,
-    clearStarterReplacePending: bridge.clearStarterReplacePending,
     cancelCreationTool: () => {
       cancelPointerRef.current();
     },
@@ -132,11 +137,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     setError: renderer.setError,
     clearGenerationState: bridge.generation.clearGenerationState,
     clearDiagram: shapeEditing.handleClear,
+    toast,
   });
 
   useLayoutEffect(() => {
     viewportBridgeRef.current = {
-      isModalOpen: editText.editingShapeId !== null,
+      isModalOpen: editText.editingShapeId !== null || bridge.aiModalOpen,
       onCellPress: shapeEditing.handleCellPress,
     };
   });
@@ -166,6 +172,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
   useGlobalShortcuts({
     editingShapeId: editText.editingShapeId,
     handleCancelTextEdit: editText.handleCancelTextEdit,
+    aiModalOpen: bridge.aiModalOpen,
+    handleCancelAiModal: bridge.closeAiModal,
     activeTool,
     onToolChange: selectTool,
     hasActiveSession: activeSession !== null,

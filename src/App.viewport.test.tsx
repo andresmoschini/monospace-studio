@@ -29,6 +29,7 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -228,9 +229,11 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(readRenderedOrigin()).toEqual({ x: initialOrigin.x + 4, y: initialOrigin.y + 3 });
 
     // Space pressed inside prompt input is ignored; Space on viewport enables Space+drag over a shape.
+    openAiModal();
     const promptInput = screen.getByLabelText(/Describe a diagram/i);
     fireEvent.keyDown(promptInput, { code: "Space", key: " " });
     expect(viewportMain().classList.contains("is-space-pan")).toBe(false);
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
 
     fireEvent.keyDown(viewportMain(), { code: "Space", key: " " });
     expect(viewportMain().classList.contains("is-space-pan")).toBe(true);

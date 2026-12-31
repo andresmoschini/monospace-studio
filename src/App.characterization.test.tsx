@@ -6,6 +6,7 @@ import { FakeSession } from "./test/support/fake-session.ts";
 import { clickLocalCell } from "./test/support/stage-hit-test.ts";
 import App from "./App.tsx";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -289,15 +290,15 @@ describe("handleDuplicate characterization", () => {
     });
     render(<App openSession={() => session} />);
     clickCell(0, 0);
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a box" } },
-    );
+    openAiModal();
+    fireEvent.change(screen.getByLabelText(/Describe a diagram/i), {
+      target: { value: "draw a box" },
+    });
     const button = duplicateButton();
     expect(button.disabled).toBe(false);
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Generate diagram" }));
+      fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
       fireEvent.click(button);
     });
 

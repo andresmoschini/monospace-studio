@@ -30,6 +30,7 @@ import {
   SendBackwardIcon,
   SendToBackIcon,
   ShareIcon,
+  SparklesIcon,
   UndoIcon,
   ZoomInIcon,
   ZoomOutIcon,
@@ -66,6 +67,7 @@ const ICONS: ReadonlyArray<readonly [string, ComponentType<IconProps>]> = [
   ["zoom-in", ZoomInIcon],
   ["center", CenterIcon],
   ["share", ShareIcon],
+  ["sparkles", SparklesIcon],
 ];
 
 afterEach(() => {

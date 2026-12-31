@@ -31,6 +31,7 @@ vi.mock("./canvas/measure.ts", async (importOriginal) => {
 });
 
 import App from "./App.tsx";
+import { submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -484,11 +485,7 @@ describe("App line endpoint auto-orientation (spec 0048)", () => {
           }),
       ),
     );
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw again" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    submitAiPrompt("draw again");
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     performSpy.mockClear();

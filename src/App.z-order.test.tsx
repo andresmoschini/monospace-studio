@@ -21,6 +21,7 @@ import {
   readRenderedOrigin,
 } from "./test/support/stage-hit-test.ts";
 import { DIAGRAM_STORAGE_KEY, isolateDiagramStorage } from "./test/support/storage-isolation.ts";
+import { waitForGenerationSuccess, submitAiPrompt, openAiModal } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -150,7 +151,7 @@ const OVERLAPPING_BOXES: Description = {
   ],
 };
 
-async function generateDiagram(container: HTMLElement, candidate: string): Promise<void> {
+async function generateDiagram(_container: HTMLElement, candidate: string): Promise<void> {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -169,16 +170,8 @@ async function generateDiagram(container: HTMLElement, candidate: string): Promi
       ),
     ),
   );
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: "overlapping boxes" } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
-  expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+  submitAiPrompt("overlapping boxes");
+  await waitForGenerationSuccess();
 }
 
 const Z_ORDER_BUTTONS: ReadonlyArray<{
@@ -193,7 +186,7 @@ const Z_ORDER_BUTTONS: ReadonlyArray<{
 
 describe("App Z-order layering controls (spec 0040)", () => {
   it("0040-A1: renders Z-order buttons disabled when unselected or locked and enabled for box, line, and connector", async () => {
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
 
     for (const buttonSpec of Z_ORDER_BUTTONS) {
       const btn = namedButton(buttonSpec.name);
@@ -224,15 +217,7 @@ describe("App Z-order layering controls (spec 0040)", () => {
           }),
       ),
     );
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "anything" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitAiPrompt("anything");
     await waitFor(() => {
       for (const buttonSpec of Z_ORDER_BUTTONS) {
         expect(namedButton(buttonSpec.name).disabled).toBe(true);
@@ -411,7 +396,7 @@ describe("App Z-order layering controls (spec 0040)", () => {
 
     fireEvent.click(namedButton("Bring to front"));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
+    expect(screen.getByText(/Generated with /i)).toBeTruthy();
     expect(pictureText()).toBe(beforeNoopPicture);
     expect(selectedText()).toBe(`Selected shape: ${String(frontId)}`);
     expect(namedButton("Undo").disabled).toBe(undoBeforeNoop);
@@ -421,7 +406,6 @@ describe("App Z-order layering controls (spec 0040)", () => {
     // 2. Recorded step clears telemetry badge, clears #d= hash, and persists draft
     fireEvent.click(namedButton("Send to back"));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     const saved = readDiagramDraft();
     expect(saved).not.toBeNull();
@@ -544,10 +528,10 @@ describe("App Z-order layering controls (spec 0040)", () => {
     expect(fireEvent.keyDown(window, { key: "PageDown", keyCode: 229 })).toBe(true);
 
     // Editable target guard (#diagram-prompt)
-    const promptInput = screen.getByPlaceholderText(
-      "A login box with a field above a button, both inside a frame",
-    );
+    openAiModal();
+    const promptInput = screen.getByLabelText(/Describe a diagram/i);
     expect(fireEvent.keyDown(promptInput, { key: "Home" })).toBe(true);
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
 
     // RoadmapDrawer target guard (desktop docked open works outside, blocks inside)
     const roadmapDrawer = container.querySelector("#roadmap-drawer");
@@ -597,7 +581,7 @@ describe("App Z-order layering controls (spec 0040)", () => {
 
   it("0040-A4: Z-order buttons and shortcuts obey the generation mutation lock without calling session.perform", async () => {
     const spy = wrapWithSpy(() => openWasmSession(OVERLAPPING_BOXES));
-    const { container } = render(<App openSession={spy.openSession} />);
+    render(<App openSession={spy.openSession} />);
     selectShape(1, OVERLAPPING_BOXES);
     expect(selectedText()).toBe("Selected shape: 1");
 
@@ -611,15 +595,7 @@ describe("App Z-order layering controls (spec 0040)", () => {
           }),
       ),
     );
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "in flight" } },
-    );
-    const form = container.querySelector("form.prompt-bar");
-    if (form === null) {
-      throw new Error("prompt form not found");
-    }
-    fireEvent.submit(form);
+    submitAiPrompt("in flight");
 
     await waitFor(() => {
       for (const buttonSpec of Z_ORDER_BUTTONS) {

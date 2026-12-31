@@ -7,6 +7,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import { waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
@@ -48,7 +49,7 @@ function ownersAtOrigin(): (window: WindowRect) => (number | null)[][] {
 }
 
 describe("App stroke select (spec 0028)", () => {
-  it("0028-A1: shows a labelled Stroke select with exactly the five standalone options", () => {
+  it("0049-A9, 0028-A1: shows a labelled Stroke select with exactly the five standalone options", () => {
     render(<App openSession={openSampleSession} />);
     const select = strokeSelect();
     expect(select.disabled).toBe(true);
@@ -182,11 +183,7 @@ describe("App stroke select (spec 0028)", () => {
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
     expect(strokeSelect().disabled).toBe(false);
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
+    submitAiPrompt("draw a login box");
     await waitFor(() => {
       expect(strokeSelect().disabled).toBe(true);
     });
@@ -324,18 +321,13 @@ describe("App stroke select (spec 0028)", () => {
       ),
     );
     render(<App openSession={openSampleSession} />);
-    fireEvent.change(
-      screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-      { target: { value: "draw a login box" } },
-    );
-    fireEvent.submit(document.querySelector("form.prompt-bar") as HTMLFormElement);
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    submitAiPrompt("draw a login box");
+    await waitForGenerationSuccess();
     window.history.replaceState(null, "", "#d=v1.fake");
 
     clickCell(0, 0);
     fireEvent.change(strokeSelect(), { target: { value: "heavy" } });
 
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     window.history.replaceState(null, "", "/");
   });

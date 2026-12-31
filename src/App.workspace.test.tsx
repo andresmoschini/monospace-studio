@@ -11,6 +11,7 @@ import { openSampleSession } from "./test/support/sample-session.ts";
 import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { drawing } from "./drawing.ts";
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
+import { openAiModal } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -58,6 +59,7 @@ describe("App editor workspace", () => {
     expect(gridButton.getAttribute("aria-pressed")).toBe("false");
 
     // The AI prompt tool is live now, not a ghost preview.
+    openAiModal();
     expect(screen.getByLabelText(/Describe a diagram/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /AI Prompt Generator/i })).toBeNull();
   });

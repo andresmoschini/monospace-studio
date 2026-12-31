@@ -9,6 +9,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { openAiModal, waitForGenerationSuccess, submitAiPrompt } from "./test/support/ai-modal.ts";
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -22,15 +23,18 @@ afterEach(() => {
 });
 
 function modifyModeRadio(): HTMLInputElement {
+  openAiModal();
   return screen.getByRole("radio", { name: "Modify" }) as unknown as HTMLInputElement;
 }
 
 function addModeRadio(): HTMLInputElement {
-  return screen.getByRole("radio", { name: "Add" }) as unknown as HTMLInputElement;
+  openAiModal();
+  return screen.getByRole("radio", { name: "Add below" }) as unknown as HTMLInputElement;
 }
 
 function replaceModeRadio(): HTMLInputElement {
-  return screen.getByRole("radio", { name: "Replace" }) as unknown as HTMLInputElement;
+  openAiModal();
+  return screen.getByRole("radio", { name: "Create / Replace" }) as unknown as HTMLInputElement;
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -64,16 +68,8 @@ function boxJson(id: number, x: number, text: string): Description["shapes"][num
   };
 }
 
-function submitPrompt(container: HTMLElement, prompt: string): void {
-  fireEvent.change(
-    screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
-    { target: { value: prompt } },
-  );
-  const form = container.querySelector("form.prompt-bar");
-  if (form === null) {
-    throw new Error("prompt form not found");
-  }
-  fireEvent.submit(form);
+function submitPrompt(_container: HTMLElement, prompt: string): void {
+  submitAiPrompt(prompt);
 }
 
 function pictureText(): string {
@@ -96,7 +92,7 @@ describe("App keep current drawing (spec 0014)", () => {
     vi.stubGlobal("fetch", fetchFn);
     render(<App openSession={openSampleSession} />);
 
-    const modify = screen.getByRole("radio", { name: "Modify" }) as unknown as HTMLInputElement;
+    const modify = modifyModeRadio();
     const add = addModeRadio();
     expect(modify.checked).toBe(true);
     expect(add.checked).toBe(false);
@@ -129,7 +125,7 @@ describe("App keep current drawing (spec 0014)", () => {
     fireEvent.click(addModeRadio());
     submitPrompt(container, "a right box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     const commands = performSpy.mock.calls
       .map(([command]) => command as { kind: string })
       .filter((command) => command.kind === "clear" || command.kind === "import");
@@ -167,7 +163,7 @@ describe("App keep current drawing (spec 0014)", () => {
     fireEvent.click(addModeRadio());
     submitPrompt(container, "nothing");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(pictureText()).toContain("Left");
     expect(disabled("Undo")).toBe(true);
     expect(disabled("Redo")).toBe(true);
@@ -208,7 +204,7 @@ describe("App keep current drawing (spec 0014)", () => {
     }
     pending.resolve(successResponse(validCandidate()));
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(active.commands).toEqual([
       { kind: "import", diagram: JSON.parse(validCandidate()) as unknown },
     ]);
@@ -229,7 +225,8 @@ describe("App keep current drawing (spec 0014)", () => {
     const { container } = render(<App openSession={openSampleSession} />);
 
     submitPrompt(container, "a seed box");
-    expect((await screen.findByTestId("generation-telemetry")).textContent).toContain("seed-model");
+    await waitForGenerationSuccess();
+    expect(screen.getByText("Generated with Luna · medium (1.2s)")).toBeTruthy();
     const before = pictureText();
     const undoBefore = disabled("Undo");
     const redoBefore = disabled("Redo");
@@ -243,7 +240,7 @@ describe("App keep current drawing (spec 0014)", () => {
     expect(pictureText()).toBe(before);
     expect(disabled("Undo")).toBe(undoBefore);
     expect(disabled("Redo")).toBe(redoBefore);
-    expect(screen.getByTestId("generation-telemetry").textContent).toContain("seed-model");
+    expect(screen.getByText("Generated with Luna · medium (1.2s)")).toBeTruthy();
   });
 
   it("0014-A6: with no active session, Modify/Add are disabled, Replace is checked, and generation adopts the candidate", async () => {
@@ -270,7 +267,7 @@ describe("App keep current drawing (spec 0014)", () => {
 
     submitPrompt(container, "a login box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     const requestBody = JSON.parse(init.body as string) as Record<string, unknown>;
@@ -299,7 +296,7 @@ describe("App keep current drawing (spec 0014)", () => {
 
     submitPrompt(container, "a right box");
 
-    expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
+    await waitForGenerationSuccess();
     const batchCommands = performSpy.mock.calls
       .map(([command]) => command)
       .filter((command) => command.kind === "batch");

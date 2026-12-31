@@ -48,7 +48,6 @@ export interface ShapeEditingOptions {
   centerOnFootprint: (footprint: Footprint | null) => void;
   snapBack: () => void;
   showSessionActionError: (error: unknown) => void;
-  clearStarterReplacePending: () => void;
   cancelCreationTool: () => void;
   getBridge: () => ShapeEditingBridge | null;
 }
@@ -89,7 +88,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     centerOnFootprint,
     snapBack,
     showSessionActionError,
-    clearStarterReplacePending,
     cancelCreationTool,
     getBridge,
   } = options;
@@ -419,7 +417,6 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     if (settleRecordedStep(session, touched, "follow")) {
       centerOnFootprint(null);
     }
-    clearStarterReplacePending();
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.
     bridge.clearGenerationState();

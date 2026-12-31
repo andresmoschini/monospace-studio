@@ -34,6 +34,8 @@ export interface UseGenerationOptions {
   fetchFn: FetchFn;
   /** Synchronous notification of the in-flight transition (spec 0029). */
   onFlightChange?: (locked: boolean) => void;
+  /** Notifies consumers after a validated candidate was applied and telemetry recorded. */
+  onSuccess?: (telemetry: GenerationTelemetry) => void;
   /** Hook test seam; in production the real client above is used. */
   generate?: (
     prompt: string,
@@ -95,6 +97,7 @@ export function useGeneration({
   openSession,
   fetchFn,
   onFlightChange,
+  onSuccess,
   generate,
 }: UseGenerationOptions): UseGeneration {
   const [state, dispatch] = useReducer(generationReducer, INITIAL_STATE);
@@ -183,6 +186,7 @@ export function useGeneration({
       if (result.status === "success") {
         if (applyValidatedCandidate(result.session, { mode })) {
           dispatch({ type: "succeeded", telemetry: result.telemetry });
+          onSuccess?.(result.telemetry);
         } else {
           // Adoption refused: the candidate is already freed by the callback
           // contract and the render failure already surfaced through the
