@@ -1,19 +1,31 @@
 import type { ReactElement } from "react";
-import { REPO_URL } from "../config.ts";
+import { DOCS_URL, REPO_URL, STUDIO_REPO_URL } from "../config.ts";
 
 export interface RoadmapDrawerProps {
   open: boolean;
   highlightedHorizon: "next" | "later" | null;
   onClose: () => void;
+  onOpen: () => void;
 }
 
 export function RoadmapDrawer({
   open,
   highlightedHorizon,
   onClose,
-}: RoadmapDrawerProps): ReactElement | null {
+  onOpen,
+}: RoadmapDrawerProps): ReactElement {
   if (!open) {
-    return null;
+    return (
+      <button
+        type="button"
+        className="roadmap-reopen-tab"
+        aria-controls="roadmap-drawer"
+        aria-expanded={false}
+        onClick={onOpen}
+      >
+        About &amp; Roadmap ◂
+      </button>
+    );
   }
 
   return (
@@ -27,22 +39,13 @@ export function RoadmapDrawer({
       >
         <div className="roadmap-header">
           <div>
-            <h2 id="roadmap-heading">Roadmap</h2>
+            <h2 id="roadmap-heading">About &amp; Roadmap</h2>
             <p className="roadmap-subtitle">
-              Monospace Studio belongs to the{" "}
-              <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
-                monospace project
-              </a>
-              , whose stages run in order:
+              Monospace Studio belongs to the monospace project, whose stages run in order:
             </p>
           </div>
-          <button
-            type="button"
-            className="drawer-close-btn"
-            aria-label="Close roadmap"
-            onClick={onClose}
-          >
-            ×
+          <button type="button" className="drawer-close-btn" onClick={onClose}>
+            Hide ▸
           </button>
         </div>
 
@@ -172,13 +175,27 @@ export function RoadmapDrawer({
             </section>
           </div>
 
-          <p className="roadmap-repo-link">
-            Follow the project in the{" "}
-            <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
-              monospace repository on GitHub
+          <nav className="roadmap-links" aria-label="External links">
+            <a className="text-link" href={DOCS_URL} target="_blank" rel="noreferrer">
+              Docs
             </a>
-            .
-          </p>
+            <a
+              className="text-link text-link-mono"
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              andresmoschini/monospace
+            </a>
+            <a
+              className="text-link text-link-mono"
+              href={STUDIO_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              andresmoschini/monospace-studio
+            </a>
+          </nav>
         </div>
       </aside>
     </>

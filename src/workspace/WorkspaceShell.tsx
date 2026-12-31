@@ -271,6 +271,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             open={chrome.roadmapOpen}
             highlightedHorizon={chrome.highlightFeedback.value}
             onClose={() => chrome.setRoadmapOpen(false)}
+            onOpen={() => chrome.setRoadmapOpen(true)}
           />
         </div>
         <EditTextDialog

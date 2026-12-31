@@ -588,7 +588,7 @@ describe("App Z-order layering controls (spec 0040)", () => {
     });
     render(<App openSession={() => mobileFake} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
     expect(screen.getByTestId("roadmap")).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(true);
     expect(fireEvent.keyDown(window, { key: "PageDown" })).toBe(true);

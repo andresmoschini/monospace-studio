@@ -1,5 +1,5 @@
 // cspell:ignore contenteditable textareas
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Description, WindowRect } from "./session/diagram-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
@@ -26,7 +26,7 @@ function clickCell(row: number, column: number): void {
 }
 
 function closeRoadmap(): void {
-  const close = screen.queryByRole("button", { name: "Close roadmap" });
+  const close = screen.queryByRole("button", { name: /Hide/ });
   if (close !== null) {
     fireEvent.click(close);
   }
@@ -127,7 +127,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
 
     fake.commands.length = 0;
     clickCell(0, 0);
-    const insideRoadmap = screen.getByRole("button", { name: "Close roadmap" });
+    const insideRoadmap = screen.getByRole("button", { name: /Hide/ });
     expect(fireEvent.keyDown(insideRoadmap, { key: "ArrowRight" })).toBe(true);
     expect(fireEvent.keyDown(insideRoadmap, { key: "Delete" })).toBe(true);
     expect(fireEvent.keyDown(insideRoadmap, { key: "Backspace" })).toBe(true);
@@ -145,7 +145,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     render(<App openSession={() => mobileFake} />);
     expect(screen.queryByTestId("roadmap")).toBeNull();
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
     expect(screen.getByTestId("roadmap")).toBeTruthy();
 
     expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(true);
@@ -451,7 +451,9 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fireEvent.keyDown(moveRight, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    const roadmapLink = screen.getByRole("link", { name: "monospace project" });
+    const roadmapLink = within(screen.getByTestId("roadmap")).getByRole("link", {
+      name: "andresmoschini/monospace",
+    });
     expect(fireEvent.keyDown(roadmapLink, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
@@ -494,7 +496,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     const mobileFake = sessionWith();
     render(<App openSession={() => mobileFake} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
     expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

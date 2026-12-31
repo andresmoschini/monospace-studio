@@ -92,7 +92,7 @@ describe("App roadmap", () => {
     render(<App openSession={openSampleSession} />);
 
     const roadmap = screen.getByTestId("roadmap");
-    expect(screen.getByRole("heading", { name: "Roadmap" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "About & Roadmap" })).toBeTruthy();
 
     for (const horizon of ["Now", "Next", "Later"] as const) {
       expect(within(roadmap).getByRole("heading", { name: horizon })).toBeTruthy();
@@ -119,7 +119,7 @@ describe("App roadmap", () => {
     expectStagesInOrder(roadmap.textContent ?? "");
     expect(roadmap.textContent ?? "").toContain("Monospace Studio is the beginning of this stage");
 
-    const link = screen.getByRole("link", { name: /monospace repository on GitHub/i });
+    const link = within(roadmap).getByRole("link", { name: "andresmoschini/monospace" });
     expect(link.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
   });
 

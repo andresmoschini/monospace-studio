@@ -24,21 +24,20 @@ afterEach(() => {
 });
 
 describe("App editor workspace", () => {
-  it("toggles the roadmap drawer from the top bar and close button", () => {
+  it("toggles the About & Roadmap panel from its hide control and floating reopen tab", () => {
     render(<App openSession={openSampleSession} />);
 
     expect(screen.getByTestId("roadmap")).toBeTruthy();
 
-    const closeButton = screen.getByRole("button", { name: "Close roadmap" });
-    fireEvent.click(closeButton);
+    const hideButton = screen.getByRole("button", { name: /Hide/ });
+    fireEvent.click(hideButton);
     expect(screen.queryByTestId("roadmap")).toBeNull();
 
-    const toggleButton = screen.getByRole("button", { name: /Roadmap/i });
+    const toggleButton = screen.getByRole("button", { name: /About & Roadmap/ });
     expect(toggleButton.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggleButton);
 
     expect(screen.getByTestId("roadmap")).toBeTruthy();
-    expect(toggleButton.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("0042-A4: supports discrete zoom controls, Center view, and grid controls while keeping ghost tools planned", () => {
@@ -154,7 +153,8 @@ describe("App editor workspace", () => {
     const shipmasLink = screen.getByRole("link", { name: "Merry Shipmas '26" });
     expect(shipmasLink.getAttribute("href")).toBe("https://merryshipmas.com/");
 
-    const projectLink = screen.getByRole("link", { name: "monospace project" });
+    const roadmap = screen.getByTestId("roadmap");
+    const projectLink = within(roadmap).getByRole("link", { name: "andresmoschini/monospace" });
     expect(projectLink.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
   });
 

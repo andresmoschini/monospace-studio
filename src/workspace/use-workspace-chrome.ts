@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTimedFeedback } from "../ui/use-timed-feedback.ts";
 import { isMobileViewport } from "../ui/media.ts";
+import { readAboutRoadmapOpen, writeAboutRoadmapOpen } from "./about-roadmap-storage.ts";
 
 export interface WorkspaceChrome {
   roadmapOpen: boolean;
@@ -12,9 +13,19 @@ export interface WorkspaceChrome {
 }
 
 export function useWorkspaceChrome(): WorkspaceChrome {
-  const [roadmapOpen, setRoadmapOpen] = useState<boolean>(() => !isMobileViewport());
+  const [roadmapOpen, setRoadmapOpenState] = useState<boolean>(
+    () => readAboutRoadmapOpen() ?? !isMobileViewport(),
+  );
+  const roadmapOpenRef = useRef<boolean>(roadmapOpen);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const highlightFeedback = useTimedFeedback<"next" | "later" | null>(null, null, 1800);
+
+  function setRoadmapOpen(value: boolean | ((value: boolean) => boolean)): void {
+    const next = typeof value === "function" ? value(roadmapOpenRef.current) : value;
+    roadmapOpenRef.current = next;
+    writeAboutRoadmapOpen(next);
+    setRoadmapOpenState(next);
+  }
 
   function handleGhostToolClick(horizon: "next" | "later"): void {
     setRoadmapOpen(true);
