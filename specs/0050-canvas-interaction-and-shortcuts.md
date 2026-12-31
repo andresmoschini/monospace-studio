@@ -1,7 +1,7 @@
 ---
 id: 0050
 title: Direct canvas 8-handle resize, connector visual feedback, and keyboard quick wins
-status: draft
+status: implemented
 ---
 
 # 0050 — Direct canvas 8-handle resize, connector visual feedback, and keyboard quick wins
