@@ -598,4 +598,70 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     pending.resolve(successResponse());
     await screen.findByText("Generated with Luna · medium (1.2s)");
   });
+
+  it("0051-A8: restores focus to New from AI and the remounted Ask AI pill on dismissal", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("fetch must not be called"))),
+    );
+    render(<App openSession={openSampleSession} />);
+
+    const newFromAi = screen.getByRole("button", { name: "New from AI" });
+    newFromAi.focus();
+    fireEvent.click(newFromAi);
+    expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    expect(document.activeElement).toBe(newFromAi);
+
+    newFromAi.focus();
+    fireEvent.click(newFromAi);
+    fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    expect(document.activeElement).toBe(newFromAi);
+
+    const pill = screen.getByTestId("ai-floating-pill");
+    pill.focus();
+    fireEvent.click(pill);
+    const dialog = screen.getByTestId("ai-prompt-modal");
+    const backdrop = dialog.parentElement as HTMLElement;
+    fireEvent.mouseDown(backdrop);
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    const remountedPill = screen.getByTestId("ai-floating-pill");
+    expect(remountedPill).not.toBe(pill);
+    expect(document.activeElement).toBe(remountedPill);
+  });
+
+  it("0051-A8: restores focus after successful generation from toolbar and pill", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(successResponse())),
+    );
+    const first = render(<App openSession={openSampleSession} />);
+
+    const newFromAi = screen.getByRole("button", { name: "New from AI" });
+    newFromAi.focus();
+    fireEvent.click(newFromAi);
+    fireEvent.change(document.getElementById("diagram-prompt") as HTMLTextAreaElement, {
+      target: { value: "a login box" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    await screen.findByText("Generated with Luna · medium (1.2s)");
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    expect(document.activeElement).toBe(newFromAi);
+    first.unmount();
+
+    render(<App openSession={openSampleSession} />);
+    const pill = screen.getByTestId("ai-floating-pill");
+    pill.focus();
+    fireEvent.click(pill);
+    fireEvent.change(document.getElementById("diagram-prompt") as HTMLTextAreaElement, {
+      target: { value: "a login box" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    });
+    expect(document.activeElement).toBe(screen.getByTestId("ai-floating-pill"));
+  });
 });

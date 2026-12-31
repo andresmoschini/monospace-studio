@@ -1,15 +1,22 @@
-import type { ReactElement } from "react";
+import type { ReactElement, Ref } from "react";
 import { SparklesIcon } from "../ui/icons.tsx";
 
 export interface AiFloatingPillProps {
   hasShapes: boolean;
   disabled: boolean;
   onOpen: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
-export function AiFloatingPill({ hasShapes, disabled, onOpen }: AiFloatingPillProps): ReactElement {
+export function AiFloatingPill({
+  hasShapes,
+  disabled,
+  onOpen,
+  buttonRef,
+}: AiFloatingPillProps): ReactElement {
   return (
     <button
+      ref={buttonRef}
       type="button"
       className="ai-floating-pill"
       data-testid="ai-floating-pill"
