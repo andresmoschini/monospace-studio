@@ -448,6 +448,53 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     expect(aiModeRadio("Add below").disabled).toBe(true);
   });
 
+  it("0049-A11: keeps Tab inside the dialog while generating disables every control", async () => {
+    const pending = stubDeferredFetch();
+    render(<App openSession={openSampleSession} />);
+
+    openAiModal();
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+
+    const dialog = screen.getByTestId("ai-prompt-modal");
+    expect(fireEvent.keyDown(dialog, { key: "Tab" })).toBe(false);
+    expect(document.activeElement).toBe(dialog);
+
+    pending.resolve(successResponse());
+    await screen.findByText("Generated with Luna · medium (1.2s)");
+  });
+
+  it("0049-A11: closes on backdrop mousedown unless generating or the click lands inside the dialog", async () => {
+    const pending = stubDeferredFetch();
+    render(<App openSession={openSampleSession} />);
+
+    openAiModal();
+    fireEvent.mouseDown(screen.getByTestId("ai-prompt-modal"));
+    expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
+
+    fireEvent.change(promptInput(), { target: { value: "a login box" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    const generatingBackdrop = document.querySelector(".ai-modal-backdrop");
+    if (generatingBackdrop === null) {
+      throw new Error("backdrop not found");
+    }
+    fireEvent.mouseDown(generatingBackdrop);
+    expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
+
+    pending.resolve(successResponse());
+    await screen.findByText("Generated with Luna · medium (1.2s)");
+
+    openAiModal();
+    const backdrop = document.querySelector(".ai-modal-backdrop");
+    if (backdrop === null) {
+      throw new Error("backdrop not found");
+    }
+    fireEvent.mouseDown(backdrop);
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+  });
+
   it("0049-A10 0049-A11: Trap focus with Tab, close on Escape, and keep the prompt when closing without submitting", () => {
     const fetchFn = vi.fn(() => Promise.reject(new Error("fetch must not be called")));
     vi.stubGlobal("fetch", fetchFn);
