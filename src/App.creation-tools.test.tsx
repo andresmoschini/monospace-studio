@@ -463,6 +463,75 @@ describe("App creation tools (spec 0045)", () => {
     expect(button("Line").getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("0052-A4 0045-A4 0045-A7: keeps Box, Line, and Connector sticky across single-click and invalid-preview no-ops", async () => {
+    const diagram: Description = {
+      next_id: 3,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 6, height: 3 }, stroke: "light" },
+        {
+          kind: "box",
+          id: 2,
+          at: { x: 14, y: 0 },
+          size: { width: 6, height: 3 },
+          stroke: "light",
+        },
+      ],
+    };
+    render(<App openSession={() => openWasmSession(diagram)} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("diagram-output").textContent).not.toBe("");
+    });
+    const stage = stubStageRect();
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
+    const addCount = (): number =>
+      performSpy.mock.calls.filter(([command]) => (command as { kind: string }).kind === "add")
+        .length;
+    const singleClick = (pointerId: number, row: number, column: number): void => {
+      const point = clientPointForCell(row, column);
+      pointerDown(stage, pointerId, point);
+      pointerUp(stage, pointerId, point);
+    };
+
+    // Box and Line single-click creation each insert once and keep the tool active.
+    fireEvent.click(button("Box"));
+    singleClick(1, 20, 0);
+    expect(addCount()).toBe(1);
+    expect(button("Box").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(button("Line"));
+    singleClick(2, 20, 10);
+    expect(addCount()).toBe(2);
+    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+
+    // Connector single-click over an anchor is a no-op and keeps Connector active.
+    fireEvent.click(button("Connector"));
+    const anchorPoint = clientPointForCell(1, 5);
+    pointerMove(stage, 3, anchorPoint);
+    expect(document.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
+    performSpy.mockClear();
+    pointerDown(stage, 3, anchorPoint);
+    pointerUp(stage, 3, anchorPoint);
+    expect(performSpy).not.toHaveBeenCalled();
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("[data-near-anchor]")).toBeNull();
+
+    // A Connector drag that returns to its origin anchor is an invalid-preview no-op.
+    const origin = clientPointForCell(1, 5);
+    const target = clientPointForCell(1, 14);
+    pointerDown(stage, 4, origin);
+    pointerMove(stage, 4, target);
+    pointerMove(stage, 4, origin);
+    expect(screen.getByTestId("drag-badge").textContent).toBe("Same anchor — pick another target");
+    pointerUp(stage, 4, origin);
+    expect(performSpy).not.toHaveBeenCalled();
+    expect(button("Connector").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("[data-near-anchor]")).toBeNull();
+  });
+
   it("0052-A6 0045-A9 0050-A9: explicit exits return a sticky creation tool to Select", async () => {
     const diagram: Description = {
       next_id: 2,
