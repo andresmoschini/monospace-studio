@@ -605,6 +605,7 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
       vi.fn(() => Promise.reject(new Error("fetch must not be called"))),
     );
     render(<App openSession={openSampleSession} />);
+    expect(document.activeElement).not.toBe(screen.getByTestId("ai-floating-pill"));
 
     const newFromAi = screen.getByRole("button", { name: "New from AI" });
     newFromAi.focus();
@@ -630,6 +631,42 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     const remountedPill = screen.getByTestId("ai-floating-pill");
     expect(remountedPill).not.toBe(pill);
     expect(document.activeElement).toBe(remountedPill);
+  });
+
+  it("0051-A8: falls back to the remounted pill when the pill was clicked without focus", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("fetch must not be called"))),
+    );
+    render(<App openSession={openSampleSession} />);
+
+    const pill = screen.getByTestId("ai-floating-pill");
+    expect(document.activeElement).not.toBe(pill);
+    fireEvent.click(pill);
+    expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    const remountedPill = screen.getByTestId("ai-floating-pill");
+    expect(remountedPill).not.toBe(pill);
+    expect(document.activeElement).toBe(remountedPill);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("0051-A8: falls back to the pill when the toolbar trigger is removed before close", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("fetch must not be called"))),
+    );
+    render(<App openSession={openSampleSession} />);
+
+    const newFromAi = screen.getByRole("button", { name: "New from AI" });
+    newFromAi.focus();
+    fireEvent.click(newFromAi);
+    expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
+    newFromAi.remove();
+    fireEvent.click(screen.getByRole("button", { name: "Close AI prompt" }));
+    expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId("ai-floating-pill"));
   });
 
   it("0051-A8: restores focus after successful generation from toolbar and pill", async () => {
