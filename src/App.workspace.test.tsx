@@ -172,4 +172,46 @@ describe("App editor workspace", () => {
     const mobile = readFileSync(join(process.cwd(), "src/styles/responsive.css"), "utf8");
     expect(mobile).toContain("grid-template-rows: minmax(0, 1fr) 28px;");
   });
+
+  it("0051-A5: groups File into four rows and Tools into a 2x2 grid with accessible names", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    const fileSection = within(toolbar).getByText("File").closest(".toolbar-section");
+    expect(fileSection).not.toBeNull();
+    const rows = Array.from((fileSection as HTMLElement).querySelectorAll(":scope > .toolbar-row"));
+    expect(rows).toHaveLength(4);
+    const rowLabels = rows.map((row) =>
+      Array.from(row.querySelectorAll("button")).map((button) =>
+        (button.querySelector(".tool-label")?.textContent ?? "").trim(),
+      ),
+    );
+    expect(rowLabels).toEqual([
+      ["New from AI"],
+      ["New", "Open"],
+      ["Save", "Share"],
+      ["Export .txt", "Copy MD"],
+    ]);
+
+    const exportButton = within(fileSection as HTMLElement).getByRole("button", {
+      name: "Export as text",
+    });
+    expect(exportButton.textContent).toBe("Export .txt");
+    expect(exportButton.getAttribute("title")).toContain("plain text");
+    const copyButton = within(fileSection as HTMLElement).getByRole("button", {
+      name: "Copy as Markdown",
+    });
+    expect(copyButton.textContent).toBe("Copy MD");
+    expect(copyButton.getAttribute("title")).toContain("Markdown");
+
+    const tools = within(toolbar).getByRole("group", { name: "Creation tools" });
+    expect(tools.classList.contains("tool-palette-grid")).toBe(true);
+    expect(
+      Array.from(tools.querySelectorAll(".tool-label")).map((label) => label.textContent),
+    ).toEqual(["Select", "Box", "Line", "Connector"]);
+
+    const css = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
+    expect(css).toMatch(/\.tool-palette-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2/u);
+    const mobile = readFileSync(join(process.cwd(), "src/styles", "responsive.css"), "utf8");
+    expect(mobile).toMatch(/\.toolbar-row\s*\{[^}]*display:\s*flex/u);
+  });
 });

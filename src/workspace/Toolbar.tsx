@@ -118,42 +118,46 @@ function ToolbarFileSection({
   return (
     <div className="toolbar-section" data-section="file">
       <p className="toolbar-heading">File</p>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={mutationsLocked}
-        onClick={onNew}
-        title="Clear the canvas (undo restores it)"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <NewIcon />
-        </span>
-        <span className="tool-label">New</span>
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={mutationsLocked}
-        onClick={onNewFromAi}
-        title="Open the AI prompt to create or replace the diagram"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <SparklesIcon />
-        </span>
-        <span className="tool-label">New from AI</span>
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={mutationsLocked}
-        onClick={() => fileInputRef.current?.click()}
-        title="Open a saved diagram description (.json) from your device"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <OpenIcon />
-        </span>
-        <span className="tool-label">Open</span>
-      </button>
+      <div className="toolbar-row">
+        <button
+          type="button"
+          className="tool-btn tool-btn-ai"
+          disabled={mutationsLocked}
+          onClick={onNewFromAi}
+          title="Open the AI prompt to create or replace the diagram"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <SparklesIcon />
+          </span>
+          <span className="tool-label">New from AI</span>
+        </button>
+      </div>
+      <div className="toolbar-row toolbar-row-two">
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={mutationsLocked}
+          onClick={onNew}
+          title="Clear the canvas (undo restores it)"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <NewIcon />
+          </span>
+          <span className="tool-label">New</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={mutationsLocked}
+          onClick={() => fileInputRef.current?.click()}
+          title="Open a saved diagram description (.json) from your device"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <OpenIcon />
+          </span>
+          <span className="tool-label">Open</span>
+        </button>
+      </div>
       <input
         ref={fileInputRef}
         className="tool-file-input"
@@ -163,54 +167,60 @@ function ToolbarFileSection({
         disabled={mutationsLocked}
         onChange={handleFileChange}
       />
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={diagramDisabled}
-        onClick={onSaveJson}
-        title="Download the current diagram as a JSON description file"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <SaveJsonIcon />
-        </span>
-        <span className="tool-label">Save</span>
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={diagramDisabled}
-        onClick={onSaveText}
-        title="Download the complete current diagram as plain text"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <SaveTextIcon />
-        </span>
-        <span className="tool-label">Export as text</span>
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={copyDisabled}
-        onClick={onCopyDiagram}
-        title="Copy as Markdown fenced text"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <CopyIcon />
-        </span>
-        <span className="tool-label">Copy as Markdown</span>
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        disabled={shareDisabled}
-        onClick={onShare}
-        title="Copy a shareable link with the current diagram"
-      >
-        <span className="tool-icon" aria-hidden="true">
-          <ShareIcon />
-        </span>
-        <span className="tool-label">Share</span>
-      </button>
+      <div className="toolbar-row toolbar-row-two">
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={diagramDisabled}
+          onClick={onSaveJson}
+          title="Download the current diagram as a JSON description file"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <SaveJsonIcon />
+          </span>
+          <span className="tool-label">Save</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={shareDisabled}
+          onClick={onShare}
+          title="Copy a shareable link with the current diagram"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <ShareIcon />
+          </span>
+          <span className="tool-label">Share</span>
+        </button>
+      </div>
+      <div className="toolbar-row toolbar-row-two">
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={diagramDisabled}
+          onClick={onSaveText}
+          aria-label="Export as text"
+          title="Download the complete current diagram as plain text"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <SaveTextIcon />
+          </span>
+          <span className="tool-label">Export .txt</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={copyDisabled}
+          onClick={onCopyDiagram}
+          aria-label="Copy as Markdown"
+          title="Copy as Markdown fenced text"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <CopyIcon />
+          </span>
+          <span className="tool-label">Copy MD</span>
+        </button>
+      </div>
     </div>
   );
 }

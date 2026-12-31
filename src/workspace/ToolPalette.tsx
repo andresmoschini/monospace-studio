@@ -57,7 +57,7 @@ export function ToolPalette({
   onSelectTool,
 }: ToolPaletteProps): ReactElement {
   return (
-    <div className="tool-group" role="group" aria-label="Creation tools">
+    <div className="tool-group tool-palette-grid" role="group" aria-label="Creation tools">
       {TOOL_BUTTONS.map((descriptor) => {
         const Icon = descriptor.icon;
         const disabled = descriptor.tool !== "select" && (creationToolsDisabled || mutationsLocked);
