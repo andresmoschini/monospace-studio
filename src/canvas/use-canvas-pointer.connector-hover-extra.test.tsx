@@ -443,7 +443,7 @@ describe("useCanvasPointer connector hover mutation coverage (spec 0047)", () =>
       );
     });
     expect(latest!.pointerState.kind).toBe("idle");
-    expect(onToolChange).not.toHaveBeenCalledWith("select");
+    expect(onToolChange).not.toHaveBeenCalled();
   });
 
   const guardCases: ReadonlyArray<
