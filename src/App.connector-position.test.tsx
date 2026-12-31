@@ -180,7 +180,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
         { kind: "moveEndpoint", id: 1, end: "from", by: expectedBy, out: 0 },
       ]);
       expect(screen.getByText(expectedLabel)).toBeTruthy();
-      expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+      expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     }
 
     spy.commands.length = 0;
@@ -194,11 +194,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
 
     fireEvent.click(namedButton("Undo"));
     expect(screen.getByText("Free point (12, 3)")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     fireEvent.click(namedButton("Redo"));
     expect(screen.getByText("Free point (13, 3)")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
   });
 
   it("0039-A4: disables free-point move controls while mutationsLocked and leaves global Arrow keys moving the shape", async () => {
@@ -300,7 +300,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.click(namedButton("Move From endpoint right"));
     expect(screen.getByRole("alert").textContent).toContain("moveEndpoint boom");
     expect(screen.getByTestId("diagram-output").textContent).toBe(pictureBeforeThrow);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(window.location.hash).toBe("#d=keep-throw");
     expect(namedButton("Undo").disabled).toBe(true);
     expect(namedButton("Redo").disabled).toBe(true);
@@ -406,7 +406,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
         { kind: "moveEndpoint", id: 3, end: "from", by: expectedBy, out: 0 },
       ]);
       expect(within(fromFieldset).getByText(expectedReadout)).toBeTruthy();
-      expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+      expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
     }
 
     spy.commands.length = 0;
@@ -425,7 +425,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       { kind: "moveEndpoint", id: 3, end: "from", by: { dx: 1, dy: 0 }, out: 0 },
     ]);
     expect(within(fromFieldset).getByText("Offset (1, 0) · Out 1")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
 
     fireEvent.click(namedButton("Undo"));
     expect(within(fromFieldset).getByText("Offset (0, 0) · Out 1")).toBeTruthy();
@@ -459,7 +459,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(
       within(screen.getByRole("group", { name: "From" })).getByText("Offset (0, 0) · Out 0"),
     ).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
   });
 
   it("0039-A3: enables Reset only for non-zero offset or standoff and resets both with Undo/Redo", async () => {

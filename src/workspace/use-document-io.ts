@@ -48,7 +48,6 @@ export interface DocumentIoOptions {
   setError: (error: string | null) => void;
   clearGenerationState: () => void;
   clearDiagram: () => boolean;
-  onCloseNewDiagramModal: () => void;
 }
 
 export interface DocumentIo {
@@ -76,7 +75,6 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     setError,
     clearGenerationState,
     clearDiagram,
-    onCloseNewDiagramModal,
   } = options;
   const toast = useToast();
 
@@ -197,7 +195,6 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     if (adopted) {
       clearGenerationState();
     }
-    onCloseNewDiagramModal();
   }
 
   // Spec 0049: File → New clears a non-empty session in one undoable step and

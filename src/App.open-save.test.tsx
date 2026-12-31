@@ -87,7 +87,7 @@ describe("App open and save files (spec 0007)", () => {
       session.free();
     }
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(blobs).toHaveLength(1);
     expect(downloads).toEqual(["diagram.json"]);
@@ -107,7 +107,7 @@ describe("App open and save files (spec 0007)", () => {
       session.free();
     }
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export as text" }));
 
     expect(blobs).toHaveLength(1);
     expect(downloads).toEqual(["diagram.txt"]);
@@ -125,7 +125,7 @@ describe("App open and save files (spec 0007)", () => {
     expect(pictureText()).toContain("Hello");
 
     clickFirstCell();
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     chooseJsonFile(LOGIN_FILE);
     // The input resets so choosing the same file again still fires a change.
@@ -136,7 +136,9 @@ describe("App open and save files (spec 0007)", () => {
 
     expect(openSpy).toHaveBeenCalledWith(LOGIN_FILE);
     expect(pictureText()).not.toContain("Hello");
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     expect(namedButton("Undo").disabled).toBe(true);
     expect(namedButton("Redo").disabled).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -154,7 +156,7 @@ describe("App open and save files (spec 0007)", () => {
     expect(screen.getByTestId("diagram-output")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export as text" }));
     expect(blobs).toHaveLength(1);
     expect(await blobs[0]?.text()).toBe("");
   });
@@ -222,7 +224,7 @@ describe("App open and save files (spec 0007)", () => {
     expect(pictureText()).toContain("Hello");
 
     // The previous session is not just pictured: it is still the live one.
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(blobs).toHaveLength(1);
     expect(await blobs[0]?.text()).toBe(expectedSerialize);
   });

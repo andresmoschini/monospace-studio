@@ -290,7 +290,7 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(window.location.hash).toBe(hash);
 
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(window.location.search).toBe("?ref=test");
     expect(window.location.hash).toBe("");
 
@@ -310,7 +310,7 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(window.location.hash).toBe("");
 
     window.history.replaceState(null, "", urlWithHash);
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(window.location.search).toBe("?ref=test");
     expect(window.location.hash).toBe("");
   });
@@ -324,7 +324,7 @@ describe("App share diagram URL (spec 0024)", () => {
     const clearOpenSpy = vi.fn<OpenSession>((desc) => openSampleSession(desc));
     const clearView = render(<App openSession={clearOpenSpy} />);
     await clearDefer.started;
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(window.location.hash).toBe("");
     clearDefer.release();
     await clearDefer.finished;

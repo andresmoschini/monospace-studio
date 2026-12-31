@@ -1,4 +1,4 @@
-/* Left Ghost Toolbar */
+/* Left Toolbar */
 .toolbar {
   width: 214px;
   flex-shrink: 0;
@@ -50,6 +50,12 @@
   gap: 0.25rem;
 }
 
+.tool-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
 .toolbar-row {
   display: grid;
   gap: 0.25rem;
@@ -81,11 +87,6 @@
 
 .toolbar-row-order .tool-btn {
   padding: 0.32rem 0.2rem;
-}
-
-.toolbar-section-ghost {
-  padding-top: 0.65rem;
-  border-top: 1px solid var(--border-subtle);
 }
 
 .toolbar-heading {
@@ -176,25 +177,12 @@
   cursor: not-allowed;
 }
 
-.tool-btn-file {
-  position: relative;
-  cursor: pointer;
-}
-
 .tool-file-input {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   opacity: 0;
-}
-
-.selected-shape {
-  padding: 0 0.45rem 0.2rem;
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--text-muted);
 }
 
 .connector-editor {
@@ -476,102 +464,6 @@
   cursor: not-allowed;
 }
 
-.resize-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.1rem 0.45rem 0.25rem;
-}
-
-.resize-label {
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.resize-grid {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  gap: 0.25rem;
-}
-
-.resize-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 0.24rem 0.2rem;
-  border-radius: 0.35rem;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  text-align: center;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.14s ease,
-    border-color 0.14s ease,
-    opacity 0.14s ease;
-}
-
-.resize-btn:hover:not(:disabled) {
-  background: var(--bg-surface-hover);
-  border-color: rgba(56, 189, 248, 0.45);
-}
-
-.resize-btn:focus-visible {
-  outline: 2px solid rgba(56, 189, 248, 0.55);
-  outline-offset: 1px;
-}
-
-.resize-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-@media (max-width: 767px) {
-  .resize-controls {
-    flex-shrink: 0;
-    padding: 0 0.1rem;
-    gap: 0.3rem;
-  }
-
-  .resize-label {
-    font-size: 0.62rem;
-  }
-
-  .resize-grid {
-    flex: 0 0 auto;
-  }
-
-  .resize-btn {
-    flex: 0 0 auto;
-    padding: 0.28rem 0.42rem;
-    font-size: 0.68rem;
-  }
-}
-
-.tool-btn-ghost {
-  color: var(--text-secondary);
-  opacity: 0.68;
-  border: 1px dashed rgba(110, 120, 136, 0.25);
-}
-
-.tool-btn-ghost:hover {
-  opacity: 0.92;
-  background: rgba(22, 27, 38, 0.7);
-  border-color: rgba(110, 120, 136, 0.45);
-}
-
-.tool-btn-later {
-  opacity: 0.52;
-}
-
 .tool-icon {
   display: inline-flex;
   align-items: center;
@@ -600,28 +492,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tool-badge {
-  flex-shrink: 0;
-  padding: 0.08rem 0.3rem;
-  border-radius: 0.25rem;
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.tool-badge-next {
-  color: #fbbf24;
-  background: var(--accent-amber-soft);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.tool-badge-later {
-  color: #c4b5fd;
-  background: var(--accent-violet-soft);
-  border: 1px solid rgba(167, 139, 250, 0.28);
 }
 
 .tool-shortcut {

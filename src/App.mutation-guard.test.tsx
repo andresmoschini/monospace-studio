@@ -125,20 +125,19 @@ function stubDeferredFetch(): {
 }
 
 const LOCKED_BUTTON_NAMES = [
-  "New diagram",
-  "Clear",
+  "New",
   "Undo",
   "Redo",
-  "Move up",
-  "Move down",
-  "Move left",
-  "Move right",
   "Delete",
   "Edit text",
   "Box",
   "Line",
   "Connector",
   "Duplicate",
+  "Bring forward",
+  "Send backward",
+  "Bring to front",
+  "Send to back",
 ];
 
 function expectMutatingControlsDisabled(disabled: boolean): void {
@@ -157,8 +156,8 @@ describe("App generation mutation guard (spec 0029)", () => {
     const { container } = render(<App openSession={openSampleSession} />);
     await flushStartup();
     clickCell(0, 0);
-    fireEvent.click(button("Move right"));
-    fireEvent.click(button("Move right"));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     fireEvent.click(button("Undo"));
     expect(button("Undo").disabled).toBe(false);
     expect(button("Redo").disabled).toBe(false);
@@ -175,8 +174,8 @@ describe("App generation mutation guard (spec 0029)", () => {
     expect(button("Zoom in").disabled).toBe(false);
     expect(button("Center view").disabled).toBe(false);
     expect(button("Grid & Rulers").disabled).toBe(false);
-    expect(button("Save diagram as JSON").disabled).toBe(false);
-    expect(button("Save diagram as text").disabled).toBe(false);
+    expect(button("Save").disabled).toBe(false);
+    expect(button("Export as text").disabled).toBe(false);
     expect(button("Share").disabled).toBe(false);
 
     for (const name of LOCKED_BUTTON_NAMES) {
@@ -186,7 +185,7 @@ describe("App generation mutation guard (spec 0029)", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(typeText()).toBe(pictureBefore);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(storedBefore);
     expect(screen.queryByRole("alert")).toBeNull();
 
@@ -195,7 +194,7 @@ describe("App generation mutation guard (spec 0029)", () => {
       expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
     });
     expectMutatingControlsDisabled(false);
-    expect(button("New diagram").disabled).toBe(false);
+    expect(button("New").disabled).toBe(false);
     expect(button("Delete").disabled).toBe(false);
     expect(button("Box").disabled).toBe(false);
     expect(button("Line").disabled).toBe(false);
@@ -240,14 +239,12 @@ describe("App generation mutation guard (spec 0029)", () => {
     }
     repair.resolve(successResponse());
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
-    expect(button("New diagram").disabled).toBe(false);
-    expect(button("Clear").disabled).toBe(false);
+    expect(button("New").disabled).toBe(false);
     expect(button("Box").disabled).toBe(false);
     // Adoption clears selection and leaves one box, so selection-dependent controls stay disabled.
     expect(button("Delete").disabled).toBe(true);
-    expect(button("Move up").disabled).toBe(true);
+    expect(button("Bring forward").disabled).toBe(true);
     expect(button("Duplicate").disabled).toBe(true);
-    expect(button("Rotate line").disabled).toBe(true);
   });
 
   it("0029-A2: the lock engages synchronously for same-tick mutations and releases on provider error", async () => {
@@ -277,10 +274,9 @@ describe("App generation mutation guard (spec 0029)", () => {
       expect(screen.getByRole("alert").textContent).toContain("could not reach the generation");
     });
     // Selection was never changed by the blocked shortcuts, so selection-dependent controls re-enable.
-    expect(button("New diagram").disabled).toBe(false);
-    expect(button("Clear").disabled).toBe(false);
+    expect(button("New").disabled).toBe(false);
     expect(button("Delete").disabled).toBe(false);
-    expect(button("Move right").disabled).toBe(false);
+    expect(button("Bring forward").disabled).toBe(false);
     expect((screen.getByLabelText("Stroke") as unknown as HTMLSelectElement).disabled).toBe(false);
     // There was no valid history step in this test, so Undo and Redo stay disabled.
     expect(button("Undo").disabled).toBe(true);
@@ -309,7 +305,7 @@ describe("App generation mutation guard (spec 0029)", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(button("New diagram").disabled).toBe(false);
+    expect(button("New").disabled).toBe(false);
     expect(button("Box").disabled).toBe(false);
   });
 
@@ -339,7 +335,7 @@ describe("App generation mutation guard (spec 0029)", () => {
 
     // Selection on canvas stays available.
     clickCell(0, 0);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     // Panning via wheel and centering via Center view stay active during flight.
     const viewport = screen.getByRole("main", { name: "Diagram canvas" });
@@ -380,8 +376,8 @@ describe("App generation mutation guard (spec 0029)", () => {
       expect(writeText.mock.calls.length).toBeGreaterThan(copyCalls);
     });
 
-    fireEvent.click(button("Save diagram as JSON"));
-    fireEvent.click(button("Save diagram as text"));
+    fireEvent.click(button("Save"));
+    fireEvent.click(button("Export as text"));
     expect(downloads).toEqual(["diagram.json", "diagram.txt"]);
 
     fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
@@ -406,7 +402,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     // The first flight keeps the lock; releasing it unlocks once.
     pending.resolve(successResponse());
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
-    expect(button("New diagram").disabled).toBe(false);
+    expect(button("New").disabled).toBe(false);
   });
 
   it("0029-A3: an async file open started before flight is refused at adoption and resets the input", async () => {
@@ -478,8 +474,8 @@ describe("App generation mutation guard (spec 0029)", () => {
     const { container } = render(<App openSession={openSampleSession} />);
     await flushStartup();
     clickCell(0, 0);
-    fireEvent.click(button("Move right"));
-    fireEvent.click(button("Move right"));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     fireEvent.click(button("Undo"));
     expect(button("Undo").disabled).toBe(false);
     expect(button("Redo").disabled).toBe(false);
@@ -512,7 +508,7 @@ describe("App generation mutation guard (spec 0029)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(typeText()).toBe(pictureBefore);
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(storedBefore);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(button("Undo").disabled).toBe(true);
     expect(button("Redo").disabled).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -535,23 +531,24 @@ describe("App generation mutation guard (spec 0029)", () => {
 
     // Selection changes are allowed while locked.
     clickCell(1, 2);
-    expect(screen.getByTestId("selected-shape").textContent).not.toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#");
 
     pending.resolve(successResponse());
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     expect(typeText()).toContain("Login");
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     expect(screen.queryByRole("alert")).toBeNull();
     // Controls re-enable per the settled state: selection was cleared and the adoption is undoable.
-    expect(button("New diagram").disabled).toBe(false);
-    expect(button("Clear").disabled).toBe(false);
+    expect(button("New").disabled).toBe(false);
     expect(button("Box").disabled).toBe(false);
     expect(button("Undo").disabled).toBe(false);
     expect(button("Redo").disabled).toBe(true);
     expect(button("Delete").disabled).toBe(true);
-    expect(button("Edit text").disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Edit text" })).toBeNull();
     expect((screen.getByLabelText("Stroke") as unknown as HTMLSelectElement).disabled).toBe(true);
     expect(button("Duplicate").disabled).toBe(true);
-    expect(button("Rotate line").disabled).toBe(true);
+    expect(button("Bring forward").disabled).toBe(true);
   });
 });

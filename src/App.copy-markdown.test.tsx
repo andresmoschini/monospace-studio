@@ -62,7 +62,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     expect(screen.queryByRole("button", { name: /Copy diagram as text/i })).toBeNull();
     expect(copyButton().disabled).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(copyButton().disabled).toBe(true);
   });
 
@@ -127,7 +127,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       session.free();
     }
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export as text" }));
 
     expect(downloads).toEqual(["diagram.txt"]);
     expect(blobs).toHaveLength(1);
@@ -256,10 +256,10 @@ describe("App copy as Markdown (spec 0022)", () => {
       .getByRole("button", { name: "Duplicate" })
       .querySelector('svg[data-icon="duplicate"]');
     const saveJsonIcon = screen
-      .getByRole("button", { name: "Save diagram as JSON" })
+      .getByRole("button", { name: "Save" })
       .querySelector('svg[data-icon="save-json"]');
     const saveTextIcon = screen
-      .getByRole("button", { name: "Save diagram as text" })
+      .getByRole("button", { name: "Export as text" })
       .querySelector('svg[data-icon="save-text"]');
     const openIcon = screen
       .getByLabelText("Open JSON file")

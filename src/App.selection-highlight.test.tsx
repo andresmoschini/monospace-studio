@@ -36,7 +36,12 @@ function clickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -206,7 +211,7 @@ describe("App selection highlight (spec 0016)", () => {
     clickCell(0, 0);
     expect(marks()).toEqual(["AB"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(marks()).toEqual(["XY"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -276,7 +281,7 @@ describe("App selection highlight (spec 0016)", () => {
     clickCell(0, 0);
     expect(marks()).toEqual(["AB"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     expect(selectedText()).toBe("No shape selected");
     expect(marks()).toEqual([]);

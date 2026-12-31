@@ -29,7 +29,12 @@ function clickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function namedButton(name: string): HTMLButtonElement {
@@ -38,15 +43,6 @@ function namedButton(name: string): HTMLButtonElement {
 
 function pictureText(): string {
   return screen.getByTestId("diagram-output").textContent ?? "";
-}
-
-function moveButtons(): HTMLElement[] {
-  return [
-    screen.getByRole("button", { name: "Move up" }),
-    screen.getByRole("button", { name: "Move down" }),
-    screen.getByRole("button", { name: "Move left" }),
-    screen.getByRole("button", { name: "Move right" }),
-  ];
 }
 
 function ownersWith(
@@ -120,20 +116,22 @@ describe("App selection and editing (spec 0008)", () => {
     expect(selectedText()).toBe("No shape selected");
   });
 
-  it("0008-A2: the four direction controls are disabled with no selection and enabled with one", () => {
+  it("0008-A2: Move toolbar buttons are retired and arrow-key moves require a selection", () => {
     render(<App openSession={openSampleSession} />);
 
-    for (const button of moveButtons()) {
-      expect(button.hasAttribute("disabled")).toBe(true);
+    for (const name of ["Move up", "Move down", "Move left", "Move right"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
     }
+    const original = pictureText();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(pictureText()).toBe(original);
+
     clickCell(0, 0);
-    for (const button of moveButtons()) {
-      expect(button.hasAttribute("disabled")).toBe(false);
-    }
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(pictureText()).not.toBe(original);
+
     clickCell(0, 10);
-    for (const button of moveButtons()) {
-      expect(button.hasAttribute("disabled")).toBe(true);
-    }
+    expect(selectedText()).toBe("No shape selected");
   });
 
   it("0008-A3: moving updates the rendered picture through session.perform", () => {
@@ -142,14 +140,14 @@ describe("App selection and editing (spec 0008)", () => {
     const original = pictureText();
 
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(performSpy).toHaveBeenCalledWith({ kind: "move", id: 1, by: { dx: 1, dy: 0 } });
     expect(pictureText()).not.toBe(original);
     expect(selectedText()).toBe("Selected shape: 1");
   });
 
-  it("0008-A3: the four direction controls dispatch one-cell moves in their cardinal direction", () => {
+  it("0008-A3: arrow keys dispatch one-cell moves in their cardinal direction", () => {
     const fake = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 0, 1]]),
@@ -160,10 +158,10 @@ describe("App selection and editing (spec 0008)", () => {
     render(<App openSession={openSession} />);
 
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move up" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move down" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move left" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(fake.commands).toEqual([
       { kind: "move", id: 1, by: { dx: 0, dy: -1 } },
@@ -190,7 +188,7 @@ describe("App selection and editing (spec 0008)", () => {
 
     clickCell(0, 0);
     const before = pictureText();
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(fake.commands).toEqual([{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }]);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -215,7 +213,7 @@ describe("App selection and editing (spec 0008)", () => {
 
     clickCell(0, 0);
     const before = pictureText();
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(screen.getByRole("alert").textContent).toContain("move refused for test");
     expect(pictureText()).toBe(before);
@@ -248,7 +246,7 @@ describe("App selection and editing (spec 0008)", () => {
     clickCell(0, 0);
     expect(selectedText()).not.toBe("No shape selected");
     const before = pictureText();
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(pictureText()).not.toBe(before);
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
@@ -261,7 +259,7 @@ describe("App selection and editing (spec 0008)", () => {
     const original = pictureText();
 
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     const moved = pictureText();
     expect(namedButton("Undo").disabled).toBe(false);
     expect(namedButton("Redo").disabled).toBe(true);
@@ -382,6 +380,7 @@ describe("App selection and editing (spec 0008)", () => {
 
   it("0008-A5 0008-A6: when describe fails after a successful undo, the new picture stays, the error alerts, and the selection clears", () => {
     let label = "before undo";
+    let describeFails = false;
     const fake = new FakeSession({
       description: TWO_BOXES,
       owners: ownersWith([[0, 1, 2]]),
@@ -389,10 +388,14 @@ describe("App selection and editing (spec 0008)", () => {
       canUndo: true,
       onUndo: () => {
         label = "after undo";
+        describeFails = true;
         return 1;
       },
       onDescribe: () => {
-        throw new Error("describe refused for test");
+        if (describeFails) {
+          throw new Error("describe refused for test");
+        }
+        return TWO_BOXES;
       },
     });
     const openSession: OpenSession = () => fake;
@@ -435,8 +438,8 @@ describe("App selection and editing (spec 0008)", () => {
     await generateDiagram(container);
 
     expect(selectedText()).toBe("No shape selected");
-    for (const button of moveButtons()) {
-      expect(button.hasAttribute("disabled")).toBe(true);
+    for (const name of ["Move up", "Move down", "Move left", "Move right"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });
 
@@ -507,7 +510,7 @@ describe("App selection and editing (spec 0008)", () => {
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
 
-    fireEvent.click(namedButton("Move right"));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(pictureText()).toContain("after move");
     expect(selectedText()).toBe("No shape selected");
@@ -528,7 +531,7 @@ describe("App selection and editing (spec 0008)", () => {
     clickCell(0, 0);
     const before = pictureText();
     const rendersBefore = fake.renderCalls.length;
-    fireEvent.click(namedButton("Move right"));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
 
     expect(screen.getByRole("alert").textContent).toContain("shape 1 does not exist");
     expect(pictureText()).toBe(before);

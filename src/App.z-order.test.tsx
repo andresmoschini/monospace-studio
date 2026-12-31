@@ -46,7 +46,12 @@ function namedButton(name: string): HTMLButtonElement {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -178,13 +183,12 @@ async function generateDiagram(container: HTMLElement, candidate: string): Promi
 
 const Z_ORDER_BUTTONS: ReadonlyArray<{
   name: string;
-  kbd: string;
   keyshortcuts: string;
 }> = [
-  { name: "Bring forward", kbd: "PgUp", keyshortcuts: "PageUp" },
-  { name: "Send backward", kbd: "PgDn", keyshortcuts: "PageDown" },
-  { name: "Bring to front", kbd: "Home", keyshortcuts: "Home" },
-  { name: "Send to back", kbd: "End", keyshortcuts: "End" },
+  { name: "Bring forward", keyshortcuts: "PageUp" },
+  { name: "Send backward", keyshortcuts: "PageDown" },
+  { name: "Bring to front", keyshortcuts: "Home" },
+  { name: "Send to back", keyshortcuts: "End" },
 ];
 
 describe("App Z-order layering controls (spec 0040)", () => {
@@ -195,9 +199,9 @@ describe("App Z-order layering controls (spec 0040)", () => {
       const btn = namedButton(buttonSpec.name);
       expect(btn.disabled).toBe(true);
       expect(btn.getAttribute("aria-keyshortcuts")).toBe(buttonSpec.keyshortcuts);
-      const kbd = btn.querySelector("kbd.tool-shortcut");
-      expect(kbd?.getAttribute("aria-hidden")).toBe("true");
-      expect(kbd?.textContent).toBe(buttonSpec.kbd);
+      // The compact Order row is icon-only, with its shortcut exposed in the tooltip.
+      expect(btn.querySelector("kbd.tool-shortcut")).toBeNull();
+      expect(btn.getAttribute("title")).not.toBeNull();
     }
 
     // Box (id 1), Line (id 7), Connector (id 10) in the sample drawing
@@ -562,12 +566,6 @@ describe("App Z-order layering controls (spec 0040)", () => {
     fireEvent.click(namedButton("Edit text"));
     expect(screen.getByRole("dialog", { name: /Edit box/i })).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "Home" })).toBe(true);
-    fireEvent.keyDown(window, { key: "Escape" });
-
-    // New diagram modal guard
-    fireEvent.click(namedButton("New diagram"));
-    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
-    expect(fireEvent.keyDown(window, { key: "End" })).toBe(true);
     fireEvent.keyDown(window, { key: "Escape" });
 
     expect(fake.commands).toEqual([]);

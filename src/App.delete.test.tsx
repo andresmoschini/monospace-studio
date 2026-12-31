@@ -31,7 +31,12 @@ function clickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -143,38 +148,37 @@ describe("App delete selected shape (spec 0019)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(pictureText()).toBe(deleted);
     expect(selectedText()).toBe("No shape selected");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
   });
 
-  it("0019-A2: deleting the last shape disables Clear, Undo re-enables it, and Redo disables it again", () => {
+  it("0019-A2: deleting the last shape empties the status summary, Undo restores it, and Redo empties it again", () => {
     render(<App openSession={() => openWasmSession(ONE_BOX)} />);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByTestId("status-selection").textContent).toBe("1 shape");
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
 
     fireEvent.click(deleteButton());
     expect(selectedText()).toBe("No shape selected");
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("status-selection").textContent).toBe("Empty canvas");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(selectedText()).toBe("No shape selected");
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("status-selection").textContent).toBe("Empty canvas");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });

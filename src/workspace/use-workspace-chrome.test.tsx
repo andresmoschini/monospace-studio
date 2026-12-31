@@ -28,28 +28,6 @@ afterEach(() => {
 });
 
 describe("useWorkspaceChrome", () => {
-  it("opens the roadmap and highlights the requested horizon briefly on a ghost tool click", () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useWorkspaceChrome());
-    act(() => {
-      result.current.setRoadmapOpen(false);
-    });
-    expect(result.current.roadmapOpen).toBe(false);
-    expect(result.current.highlightFeedback.value).toBeNull();
-
-    act(() => {
-      result.current.handleGhostToolClick("later");
-    });
-    expect(result.current.roadmapOpen).toBe(true);
-    expect(result.current.highlightFeedback.value).toBe("later");
-
-    act(() => {
-      vi.advanceTimersByTime(1800);
-    });
-    expect(result.current.highlightFeedback.value).toBeNull();
-    expect(result.current.roadmapOpen).toBe(true);
-  });
-
   it("toggles the grid and roadmap drawer", () => {
     const { result } = renderHook(() => useWorkspaceChrome());
     act(() => {

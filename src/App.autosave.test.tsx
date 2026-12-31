@@ -10,7 +10,7 @@ import {
 } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage, DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
-import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
+import type { Command, Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { encodeDiagramHash } from "./share/url-codec.ts";
 
@@ -124,7 +124,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Grid & Rulers/i }));
     expect(stored()).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -133,7 +133,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(stored()).not.toBeNull();
     expect(storedDescription()?.shapes).toEqual([]);
 
@@ -155,7 +155,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
   it("0027-A2: New diagram and Open JSON persist the active diagram and failed attempts keep the draft", async () => {
     render(<App openSession={openSampleSession} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
 
     const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
@@ -183,29 +183,39 @@ describe("App autosave in localStorage (spec 0027)", () => {
       expect(storedDescription()?.shapes[0]).toMatchObject({ text: "Opened" });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(storedDescription()?.shapes).toEqual([]);
   });
 
-  it("0027-A2: a refused New diagram replacement does not overwrite the saved draft", () => {
-    let calls = 0;
-    const openSession: OpenSession = (desc) => {
-      calls += 1;
-      if (calls === 1) {
-        return openSampleSession(desc);
-      }
-      throw new Error("new open refused for test");
+  it("0027-A2: a refused New clear does not overwrite the saved draft", () => {
+    const real = openWasmSession(oneBox());
+    const session = {
+      footprint: () => real.footprint(),
+      render: (window: WindowRect) => real.render(window),
+      geometry: () => real.geometry(),
+      describe: () => real.describe(),
+      serialize: () => real.serialize(),
+      perform: (command: Command) => {
+        if (command.kind === "clear") {
+          throw new Error("clear refused for test");
+        }
+        return real.perform(command);
+      },
+      preview: (command: Command, window: WindowRect) => real.preview(command, window),
+      undo: () => real.undo(),
+      redo: () => real.redo(),
+      canUndo: () => real.canUndo(),
+      canRedo: () => real.canRedo(),
+      free: () => real.free(),
     };
-    render(<App openSession={openSession} />);
+    render(<App openSession={() => session} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
 
-    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
-    expect(screen.getByRole("alert").textContent).toContain("new open refused for test");
+    expect(screen.getByRole("alert").textContent).toContain("clear refused for test");
     expect(storedShape(1)).toMatchObject({ at: { x: 1, y: 0 } });
   });
 
@@ -268,7 +278,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     expect(window.localStorage.getItem(DIAGRAM_STORAGE_KEY)).toBe(draft);
 
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(storedDescription()?.shapes[0]).toMatchObject({ text: "Shared", at: { x: 1, y: 0 } });
   });
 
@@ -295,7 +305,9 @@ describe("App autosave in localStorage (spec 0027)", () => {
     });
     expect(screen.getByRole("alert").textContent).toContain("Invalid shared diagram link");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
   });
 
   it("0027-A4: an invalid hash without a draft falls back to empty and shows the alert", () => {
@@ -324,7 +336,9 @@ describe("App autosave in localStorage (spec 0027)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("diagram-output").textContent).toContain("Draft");
     });
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
     // D6: non-empty draft recovery centers the footprint inside the 1000x600 stage.
@@ -353,7 +367,9 @@ describe("App autosave in localStorage (spec 0027)", () => {
     render(<App />);
 
     expect(screen.getByTestId("diagram-output").textContent).toContain("Draft");
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     const origin = readRenderedOrigin();
     expect(origin.x).toBeLessThan(0);
@@ -402,7 +418,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     });
     const first = render(<App openSession={() => noop} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(stored()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     first.unmount();
@@ -416,7 +432,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     });
     const second = render(<App openSession={() => failing} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(stored()).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("mutation failed for test");
     second.unmount();
@@ -427,7 +443,7 @@ describe("App autosave in localStorage (spec 0027)", () => {
     render(<App openSession={openSampleSession} />);
     clickCell(0, 0);
     expect(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+      fireEvent.keyDown(window, { key: "ArrowRight" });
     }).not.toThrow();
     expect(screen.queryByRole("alert")).toBeNull();
     setItem.mockRestore();

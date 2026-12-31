@@ -59,6 +59,12 @@
     flex-shrink: 0;
   }
 
+  .tool-group {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
   .toolbar-row {
     flex-shrink: 0;
   }
@@ -69,13 +75,6 @@
 
   .toolbar-row-order .tool-btn {
     padding: 0.32rem 0.38rem;
-  }
-
-  .toolbar-section-ghost {
-    padding-top: 0;
-    padding-left: 0.35rem;
-    border-top: none;
-    border-left: 1px solid var(--border-subtle);
   }
 
   .toolbar-heading {

@@ -60,7 +60,7 @@ describe("endpoint pick mode retirement (spec 0046)", () => {
       hooks: Record<string, number>;
       layerViolations: unknown[];
     };
-    expect(Object.keys(architecture.complexity)).toEqual(["src/workspace/Toolbar.tsx::Toolbar"]);
+    expect(architecture.complexity).toEqual({});
     expect(architecture.fanOut).toEqual({});
     expect(architecture.hooks).toEqual({});
     expect(architecture.layerViolations).toEqual([]);

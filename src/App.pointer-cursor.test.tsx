@@ -77,7 +77,9 @@ describe("App pointer cursor (spec 0017)", () => {
 
     moveMouseToDiagramCell(0, 0);
     expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     expect(fake.commands).toEqual([]);
     expect(pre.textContent).toBe(before);
 
@@ -86,9 +88,11 @@ describe("App pointer cursor (spec 0017)", () => {
 
     moveMouseToDiagramCell(0, 0);
     expect(pre.classList.contains("has-clickable-cell")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(pre.classList.contains("has-clickable-cell")).toBe(false);
     expect(fake.commands).toEqual([{ kind: "clear" }]);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
   });
 });

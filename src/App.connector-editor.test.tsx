@@ -121,27 +121,27 @@ function optionValues(select: HTMLSelectElement): string[] {
 }
 
 describe("App connector endpoint editor (spec 0033)", () => {
-  it("0033-A1: renders the From/To editor after the selection summary and before Stroke only for a selected connector", async () => {
+  it("0033-A1: renders the From/To editor inside Properties after Stroke only for a selected connector", async () => {
     render(<App openSession={openConnectorDescription()} />);
     await flushStartup();
 
     expect(screen.queryByTestId("connector-editor")).toBeNull();
     selectShape(1);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(screen.queryByTestId("connector-editor")).toBeNull();
 
     selectShape(3);
     const editor = connectorEditor();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
-    const selected = screen.getByTestId("selected-shape");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
+    const selected = screen.getByTestId("status-selection");
     const stroke = screen.getByLabelText("Stroke").closest(".stroke-control");
     if (stroke === null) {
       throw new Error("stroke control not found");
     }
     expect(
-      selected.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
+      editor.compareDocumentPosition(selected) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(editor.compareDocumentPosition(stroke) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stroke.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const swap = within(editor).getByRole("button", { name: /Swap ends/u });
     const tablist = within(editor).getByRole("tablist", { name: "Connector endpoints" });
@@ -206,7 +206,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     render(<App openSession={() => lineFake} />);
     await flushStartup();
     clickCell(0, 0);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 4");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#4 ·");
     expect(screen.queryByTestId("connector-editor")).toBeNull();
   });
 
@@ -263,7 +263,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
       anchor: "bottom",
     });
     expect(anchorSelect("From anchor").value).toBe("bottom");
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
     expect(screen.getByTestId("canvas-dimensions")).toBeTruthy();
 
     fireEvent.click(namedButton("Undo"));
@@ -272,7 +272,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
 
     fireEvent.click(namedButton("Redo"));
     expect(anchorSelect("From anchor").value).toBe("bottom");
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
   });
 
   it("0033-A2: Make free point detaches the endpoint and exit changes dispatch setEndpointLeaving", async () => {
@@ -593,7 +593,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(anchorSelect("From anchor").value).toBe("right");
     expect(anchorSelect("To anchor").value).toBe("left");
     expect(readRenderedOrigin()).toEqual(originBefore);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
 
     fireEvent.click(namedButton("Undo"));
     expect(tipSelect("From tip").value).toBe("arm");
@@ -640,7 +640,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
     expect(readRenderedOrigin()).toEqual(originBefore);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(/^#\d+ · Connector/u);
     expect(tipSelect("From tip").value).toBe("symbol:solid");
 
     fireEvent.click(namedButton("Undo"));
@@ -725,7 +725,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(fake.undoCalls).toBe(0);
     expect(screen.getByRole("alert").textContent).toContain("hang target invalid");
     expect(anchorSelect("From anchor").value).toBe("right");
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
     expect(namedButton("Undo").disabled).toBe(true);
     expect(namedButton("Redo").disabled).toBe(true);
   });
