@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
-import { DOCS_URL, REPO_URL, STUDIO_REPO_URL } from "./config.ts";
+import { MONOSPACE_SITE_URL, REPO_URL, STUDIO_REPO_URL } from "./config.ts";
 import { ABOUT_ROADMAP_OPEN_STORAGE_KEY } from "./workspace/about-roadmap-storage.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -198,19 +198,57 @@ describe("App roadmap", () => {
     expect(screen.queryByRole("button", { name: "About & Roadmap ◂" })).toBeNull();
   });
 
-  it("0049-A6: lists Docs, monospace, and monospace-studio links in the panel", () => {
+  it("0051-A1: places Monospace and View on GitHub links above the fold with inline links", () => {
     render(<App openSession={openSampleSession} />);
     const roadmap = screen.getByTestId("roadmap");
 
-    expect(within(roadmap).getByRole("link", { name: "Docs" }).getAttribute("href")).toBe(DOCS_URL);
+    const monospaceLinks = within(roadmap).getAllByRole("link", {
+      name: "andresmoschini/monospace",
+    });
+    expect(monospaceLinks).toHaveLength(1);
+    const monospaceLink = monospaceLinks[0];
+    expect(monospaceLink.getAttribute("href")).toBe(REPO_URL);
+    const monospaceIcon = monospaceLink.querySelector("svg");
+    expect(monospaceIcon?.getAttribute("width")).toBe("16");
+    expect(monospaceIcon?.getAttribute("height")).toBe("16");
+    expect(monospaceIcon?.getAttribute("data-icon")).toBe("github");
+    expect(monospaceIcon?.getAttribute("stroke")).toBe("currentColor");
+
+    const viewOnGithub = within(roadmap).getByRole("link", { name: "View on GitHub" });
+    expect(viewOnGithub.getAttribute("href")).toBe(STUDIO_REPO_URL);
+    expect(viewOnGithub.querySelector('svg[data-icon="github"]')).not.toBeNull();
+    expect(within(roadmap).queryByRole("link", { name: "Docs" })).toBeNull();
+
+    const stages = roadmap.querySelector(".roadmap-stages");
+    expect(stages).not.toBeNull();
     expect(
-      within(roadmap).getByRole("link", { name: "andresmoschini/monospace" }).getAttribute("href"),
-    ).toBe(REPO_URL);
+      monospaceLink.compareDocumentPosition(stages as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(
-      within(roadmap)
-        .getByRole("link", { name: "andresmoschini/monospace-studio" })
-        .getAttribute("href"),
-    ).toBe(STUDIO_REPO_URL);
+      viewOnGithub.compareDocumentPosition(stages as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(
+      within(roadmap).getByRole("link", { name: "Monospace project" }).getAttribute("href"),
+    ).toBe(MONOSPACE_SITE_URL);
+    expect(within(roadmap).getByRole("link", { name: "monospace core" }).getAttribute("href")).toBe(
+      REPO_URL,
+    );
+  });
+
+  it("0051-A2: renders a Part of Monospace link under the sidebar brand even when collapsed", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    const parentLink = within(toolbar).getByRole("link", { name: "Part of Monospace" });
+    expect(parentLink.getAttribute("href")).toBe(MONOSPACE_SITE_URL);
+    const brand = within(toolbar)
+      .getByRole("heading", { name: "Monospace Studio" })
+      .closest(".toolbar-brand");
+    expect(brand?.contains(parentLink)).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide ▸" }));
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(within(toolbar).getByRole("link", { name: "Part of Monospace" })).toBeTruthy();
   });
 
   it("0049-A6: persists the open and closed choices across reloads", () => {

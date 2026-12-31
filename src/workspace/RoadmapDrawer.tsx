@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { DOCS_URL, REPO_URL, STUDIO_REPO_URL } from "../config.ts";
+import { MONOSPACE_SITE_URL, REPO_URL, STUDIO_REPO_URL } from "../config.ts";
+import { GitHubIcon } from "../ui/icons.tsx";
 
 export interface RoadmapDrawerProps {
   open: boolean;
@@ -35,7 +36,11 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
           <div>
             <h2 id="roadmap-heading">About &amp; Roadmap</h2>
             <p className="roadmap-subtitle">
-              Monospace Studio belongs to the monospace project, whose stages run in order:
+              Monospace Studio belongs to the{" "}
+              <a className="text-link" href={MONOSPACE_SITE_URL} target="_blank" rel="noreferrer">
+                Monospace project
+              </a>
+              , whose stages run in order:
             </p>
           </div>
           <button type="button" className="drawer-close-btn" onClick={onClose}>
@@ -44,12 +49,44 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
         </div>
 
         <div className="roadmap-scroll">
+          <nav className="roadmap-links roadmap-links-top" aria-label="External links">
+            <a
+              className="roadmap-link-card"
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="Open the monospace repository on GitHub"
+            >
+              <span className="roadmap-link-icon" aria-hidden="true">
+                <GitHubIcon />
+              </span>
+              <span className="roadmap-link-text text-link-mono">andresmoschini/monospace</span>
+            </a>
+            <a
+              className="roadmap-link-card roadmap-link-github"
+              href={STUDIO_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="Open the monospace-studio repository on GitHub"
+            >
+              <span className="roadmap-link-icon" aria-hidden="true">
+                <GitHubIcon />
+              </span>
+              <span className="roadmap-link-text">View on GitHub</span>
+            </a>
+          </nav>
+
           <ol className="roadmap-stages">
             <li className="stage-done">
               <span className="stage-num">1.</span>
               <div>
-                <strong>core</strong> <span className="stage-check">✓</span> — the foundation that
-                every later stage builds on
+                <strong>
+                  <a className="text-link" href={REPO_URL} target="_blank" rel="noreferrer">
+                    monospace core
+                  </a>
+                </strong>{" "}
+                <span className="stage-check">✓</span> — the foundation that every later stage
+                builds on
               </div>
             </li>
             <li className="stage-done">
@@ -162,28 +199,6 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
               </ul>
             </section>
           </div>
-
-          <nav className="roadmap-links" aria-label="External links">
-            <a className="text-link" href={DOCS_URL} target="_blank" rel="noreferrer">
-              Docs
-            </a>
-            <a
-              className="text-link text-link-mono"
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              andresmoschini/monospace
-            </a>
-            <a
-              className="text-link text-link-mono"
-              href={STUDIO_REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              andresmoschini/monospace-studio
-            </a>
-          </nav>
         </div>
       </aside>
     </>

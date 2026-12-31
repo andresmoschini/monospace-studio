@@ -3,6 +3,7 @@ import type { ChangeEvent, ReactElement } from "react";
 import type { DescriptionShape } from "../session/diagram-session.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
+import { MONOSPACE_SITE_URL } from "../config.ts";
 import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { ToolPalette } from "./ToolPalette.tsx";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
@@ -535,7 +536,18 @@ export function Toolbar({
         <span className="brand-mark" aria-hidden="true">
           ┌┐
         </span>
-        <h1 className="brand-title">Monospace Studio</h1>
+        <div className="brand-text">
+          <h1 className="brand-title">Monospace Studio</h1>
+          <a
+            className="brand-parent-link"
+            href={MONOSPACE_SITE_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="Open the Monospace project site"
+          >
+            Part of Monospace
+          </a>
+        </div>
       </div>
       <ToolbarFileSection
         diagramDisabled={diagramDisabled}
