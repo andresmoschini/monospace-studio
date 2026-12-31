@@ -7,22 +7,27 @@ one generation contract from `shared/`. This document describes the internal lay
 refactors in specs `0010` (source layout) and `0011` (generation modules and hook), updated for Wave
 2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), Wave 3 (`0036`–`0040`), the Wave B
 composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`), Block S3
-(`0045`–`0046`), Block S4 (`0047`–`0048`), and Wave U1 (`0049`, the UI chrome redesign that
-supersedes `0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`). Behavior is specified by
-specs `0006` (generation, amended by `0032`), `0021` (keyboard shortcuts, amended by `0036`, `0037`,
-`0040`, `0042`, and `0045`), `0027` (draft autosave), `0029` (generation mutation guard), `0033`
-(connector endpoint editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired
-by `0046`), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
-(`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
-camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
-`0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), `0044` (direct
-pointer connector terminals, anchor snapping, and free connector body dragging), `0045` (direct
-pointer creation tools — Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`),
-`0046` (retire legacy endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`),
-`0047` (connector tool hover anchor preview before drag start), `0048` (auto-orient lines
-horizontally or vertically when dragging an endpoint), and `0049` (inline SVG icons, informative
-Toast system, redesigned StatusBar and About & Roadmap panel, seven-section Toolbar without TopBar
-or NewDiagramDialog, and the unified AI modal with floating pill). The quality gate in
+(`0045`–`0046`), Block S4 (`0047`–`0048`), Wave U1 (`0049`, the UI chrome redesign that supersedes
+`0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`), and Wave U1b (`0051`, the UI polish pass
+that highlights Monospace links, compacts the sidebar, adds the golden AI sparkles accent and
+balanced chrome brightness, manages focus across About & Roadmap and the AI modal, and prunes unused
+U1 exports). Behavior is specified by specs `0006` (generation, amended by `0032`), `0021` (keyboard
+shortcuts, amended by `0036`, `0037`, `0040`, `0042`, and `0045`), `0027` (draft autosave), `0029`
+(generation mutation guard), `0033` (connector endpoint editor, amended by `0038` and `0041`, with
+the `0038` pick-mode controls retired by `0046`), `0039` (endpoint position/offset/standoff/reset),
+`0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache,
+and atomic undo), `0042` (free camera, discrete pan/zoom, synchronized rulers, and AI/keyboard
+navigation — superseding `0009`, `0030`, and `0031`), `0043` (direct pointer move and resize through
+the SVG overlay), `0044` (direct pointer connector terminals, anchor snapping, and free connector
+body dragging), `0045` (direct pointer creation tools — Select, Box, Line, Connector — superseding
+`0025`, `0034`, and `0037`), `0046` (retire legacy endpoint pick mode and simplify pointer/shortcut
+guards — superseding `0038`), `0047` (connector tool hover anchor preview before drag start), `0048`
+(auto-orient lines horizontally or vertically when dragging an endpoint), `0049` (inline SVG icons,
+informative Toast system, redesigned StatusBar and About & Roadmap panel, seven-section Toolbar
+without TopBar or NewDiagramDialog, and the unified AI modal with floating pill), and `0051`
+(Monospace visibility above the fold and in the sidebar brand, consolidated View on GitHub link,
+four-row File and 2x2 Tools layout, golden AI sparkles via CSS, focus restoration for About &
+Roadmap and the AI modal, Share wording, and pruned U1 exports). The quality gate in
 `CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
@@ -480,10 +485,10 @@ before the first click, and spec `0048` auto-orients line endpoints around their
   live preview picture, creation badges, and nearby/snapped anchors beside the `<pre>` canvas,
   including the idle connector hover rings and snap highlight without a floating badge.
 
-## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`)
+## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`, `0051`)
 
 Spec `0049` redesigns the application chrome without changing `monospace-wasm` or adding runtime
-dependencies:
+dependencies; spec `0051` polishes that chrome:
 
 - `src/ui/icons.tsx` provides inline `16x16` monochrome SVG icons (`currentColor`, no external icon
   package) replacing the colored folder emoji and ambiguous duplicate Unicode glyphs;
@@ -494,23 +499,31 @@ dependencies:
 - `src/workspace/StatusBar.tsx` shows the active tool with its shortcut (`Select [V]`, etc.) and the
   selected shape summary or shape count on the left, and diagram dimensions plus `CameraControls`
   (`Zoom -`, `100%`, `Zoom +`, `Center view`, `Grid & Rulers`) on the right; cursor coordinates,
-  engine/owner metadata and the duplicate repository link are gone. Pure formatters live in
+  engine/owner metadata and the duplicate repository link are gone. Under `0051` a decorative
+  emerald dot (`aria-hidden="true"`, no engine text) marks the left edge. Pure formatters live in
   `workspace/workspace-view-model.ts`.
 - `TopBar.tsx` is removed; `.studio-shell` has the workspace body and `StatusBar` only. The brand
   header moved to the top of the left `Toolbar`, and `Share` plus `Copy as Markdown` live under
   `File`. `RoadmapDrawer` is renamed **About & Roadmap**, opens by default on desktop, closed by
   default on mobile, persists its open state through `about-roadmap-storage.ts`, renders a `Hide ▸`
-  control and a floating `About & Roadmap ◂` reopen tab, and consolidates external links.
-- `Toolbar.tsx` renders seven sections in order: brand, `File` (`New`, `New from AI`, `Open`,
-  `Save`, `Export as text`, `Copy as Markdown`, `Share`), compact `History` (`Undo | Redo`), `Tools`
-  (`ToolPalette` with Select/Box/Line/Connector), compact `Actions` (`Duplicate | Delete`), compact
-  4-icon `Order`, and `Properties` (`Stroke` always visible and disabled without selection,
-  `Edit text` for a selected box, `ConnectorEndpointEditor` with `Swap ends` first and `From | To`
-  tabs for a selected connector). `New` clears the canvas directly in one undoable `clear` step and
-  shows the `Canvas cleared` toast; `NewDiagramDialog.tsx` and `use-new-diagram-dialog.ts` are
-  retired. `Later → Text Tool`, `Selected shape: id`, standalone `Clear`, and the
-  `Move`/`Resize`/`Rotate line` toolbar buttons are retired while empty-canvas startup,
-  `Shift+Arrow` resize, `Undo`/`Redo` and the `R` rotate-line shortcut remain.
+  control and a floating `About & Roadmap ◂` reopen tab, and consolidates external links. Under
+  `0051` the panel leads above the fold with an `andresmoschini/monospace` repository card and a
+  single `View on GitHub` button (replacing `Docs`), restores inline Monospace links in the subtitle
+  and stages, and the sidebar brand links to `MONOSPACE_SITE_URL` as `Part of Monospace`. Open/close
+  transitions move focus between the reopen tab and `Hide ▸` while skipping the initial mount, and
+  `0051` also restores focus from the closing `AiPromptModal` to `New from AI` or the remounted
+  `Ask AI` pill once mutations unlock.
+- `Toolbar.tsx` renders seven sections in order: brand, `File` (under `0051`: full-width
+  `New from AI`, then `New | Open`, `Save | Share`, and `Export .txt | Copy MD` rows preserving the
+  accessible names `Export as text` and `Copy as Markdown`), compact `History` (`Undo | Redo`),
+  `Tools` (`ToolPalette` with Select/Box/Line/Connector in a 2x2 grid), compact `Actions`
+  (`Duplicate | Delete`), compact 4-icon `Order`, and `Properties` (`Stroke` always visible and
+  disabled without selection, `Edit text` for a selected box, `ConnectorEndpointEditor` with
+  `Swap ends` first and `From | To` tabs for a selected connector). `New` clears the canvas directly
+  in one undoable `clear` step and shows the `Canvas cleared` toast; `NewDiagramDialog.tsx` and
+  `use-new-diagram-dialog.ts` are retired. `Later → Text Tool`, `Selected shape: id`, standalone
+  `Clear`, and the `Move`/`Resize`/`Rotate line` toolbar buttons are retired while empty-canvas
+  startup, `Shift+Arrow` resize, `Undo`/`Redo` and the `R` rotate-line shortcut remain.
 - `src/workspace/ai-prompt-config.ts` is a pure module (listed in `PURE_MODULES`) holding the three
   mode options (`Create / Replace`, `Modify`, `Add below`), mode enablement on an empty canvas,
   contextual creation/modify example chips, profile labels/options, and the success toast message
@@ -522,7 +535,10 @@ dependencies:
   while the modal is open). `PromptBar.tsx` is removed; `useGenerationBridge` owns modal open/close
   and entry-dependent mode selection, while `useGeneration` accepts an `onSuccess` callback so a
   successful generation closes the modal and raises the shared `Generated with <profile> (<X.Xs>)`
-  toast. A failed generation keeps the modal open with its inline error and prompt intact.
+  toast. A failed generation keeps the modal open with its inline error and prompt intact. Under
+  `0051`, `SparklesIcon` stays monochrome in `icons.tsx` while `.ai-sparkles-icon` CSS tints
+  `New from AI`, `Ask AI`, and the modal title gold, and the floating pills and brand mark carry
+  balanced sky-to-indigo gradients and glow.
 
 ## Startup, autosave and session lifecycle
 
@@ -813,11 +829,13 @@ left it after their decomposition, and `editing/connector-endpoint.ts` removed t
 Spec `0046` removed the stale `ConnectorEndpointEditor` complexity entry, so that component sits
 within the `<= 20` ceiling as well. Wave U1 (`0049`) decomposed `Toolbar` to `CC <= 20` and retired
 the workbench dialogs, clearing the structural baseline completely (`complexity: {}`, `fanOut: {}`,
-`hooks: {}`, `layerViolations: []`) and the CRAP baseline (`functions: {}`). `App.tsx` stays at the
-`fanOut <= 15` ceiling (the success message formatter is re-exported through `use-document-io.ts`
-rather than imported directly), and `src/generation/` imports no `src/workspace/` module. Each later
-refactor that removes an entry lowers the baseline in the same change; leaving it stale is a
-failure, not a mercy.
+`hooks: {}`, `layerViolations: []`) and the CRAP baseline (`functions: {}`). Wave U1b (`0051`) keeps
+both baselines empty: it adds focus refs in `WorkspaceShell` and `RoadmapDrawer` within the
+`hooks <= 12` ceiling, adds no `App.tsx` imports, and prunes the six unused icons and
+`deriveOwnersSummary`. `App.tsx` stays at the `fanOut <= 15` ceiling (the success message formatter
+is re-exported through `use-document-io.ts` rather than imported directly), and `src/generation/`
+imports no `src/workspace/` module. Each later refactor that removes an entry lowers the baseline in
+the same change; leaving it stale is a failure, not a mercy.
 
 `CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and
