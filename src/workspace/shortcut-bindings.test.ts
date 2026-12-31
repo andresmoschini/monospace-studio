@@ -33,6 +33,18 @@ describe("physical and character shortcut bindings", () => {
     });
   });
 
+  it("0050-A8: matches Escape with any modifier and rejects unmodified command shortcuts", () => {
+    expect(match({ key: "Escape", ctrlKey: true })).toEqual({ kind: "escape" });
+    expect(match({ key: "Escape", metaKey: true })).toEqual({ kind: "escape" });
+    expect(match({ key: "Escape", altKey: true })).toEqual({ kind: "escape" });
+    expect(match({ key: "z" })).toBeUndefined();
+    expect(match({ key: "d" })).toBeUndefined();
+    expect(match({ key: "j" })).toBeUndefined();
+    expect(match({ key: "m", shiftKey: true })).toBeUndefined();
+    expect(match({ key: "y" })).toBeUndefined();
+    expect(match({ key: "y", ctrlKey: true, metaKey: true })).toBeUndefined();
+  });
+
   it.each([
     ["Equal", "zoomIn"],
     ["NumpadAdd", "zoomIn"],
