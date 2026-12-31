@@ -2,22 +2,29 @@ import type { DescriptionShape, DiagramSession } from "../session/diagram-sessio
 import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { resizeDeltaForKey } from "../editing/resize-shape.ts";
 import type { ResizeDelta } from "../editing/resize-shape.ts";
-import { zOrderActionForKey } from "../editing/z-order.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
-import { isEditableTarget, isInteractiveControlTarget, isTargetInside } from "../shortcuts.ts";
+import {
+  consumeShortcut,
+  focusedCanvasElement,
+  isEditableTarget,
+  isInteractiveControlTarget,
+  isTargetInside,
+} from "../shortcuts.ts";
 import { isMobileViewport } from "../ui/media.ts";
 import type { MoveBy } from "./Toolbar.tsx";
+import { cycleShapeSelection, findShortcutBinding } from "./shortcut-bindings.ts";
+import type { ShortcutAction, WorkspaceShortcut } from "./shortcut-bindings.ts";
 
 export interface ShortcutHost {
   editingShapeId: number | null;
   handleCancelTextEdit: () => void;
-  aiModalOpen?: boolean;
-  handleCancelAiModal?: () => void;
+  aiModalOpen: boolean;
+  handleCancelAiModal: () => void;
   activeTool: CreationTool;
   onToolChange: (tool: CreationTool) => void;
   hasActiveSession: boolean;
   handleCreateCenteredShape: (tool: "box" | "line") => void;
-  cancelPointerDrag?: () => boolean;
+  cancelPointerDrag: () => boolean;
   roadmapOpen: boolean;
   closeRoadmap: () => void;
   selectedShapeId: number | null;
@@ -36,17 +43,13 @@ export interface ShortcutHost {
   handleRotateLine: () => void;
   handleZOrder: (action: ZOrderAction) => void;
   handleHistoryStep: (kind: "undo" | "redo") => void;
+  shapesById: ReadonlyMap<number, DescriptionShape>;
+  handleDuplicate: () => void;
+  handleSwapEnds: () => void;
+  workspaceActions: Record<WorkspaceShortcut, () => void>;
 }
 
-interface ShortcutContext {
-  canMutate: boolean;
-  key: string;
-  plainModifier: boolean;
-  creationToolActive: boolean;
-  roadmapBlocksCanvas: boolean;
-}
-
-const ARROW_MOVES: Record<string, MoveBy> = {
+const ARROW_MOVES: Record<string, MoveBy | undefined> = {
   ArrowUp: { dx: 0, dy: -1 },
   ArrowDown: { dx: 0, dy: 1 },
   ArrowLeft: { dx: -1, dy: 0 },
@@ -54,243 +57,159 @@ const ARROW_MOVES: Record<string, MoveBy> = {
 };
 
 function handleEscape(event: KeyboardEvent, host: ShortcutHost): void {
-  if (host.editingShapeId !== null) {
-    event.preventDefault();
-    host.handleCancelTextEdit();
-    return;
-  }
-  if (host.activeTool !== "select") {
-    event.preventDefault();
-    host.onToolChange("select");
-    return;
-  }
-  if (host.roadmapOpen) {
-    event.preventDefault();
-    host.closeRoadmap();
-    return;
-  }
-  if (host.selectedShapeId !== null) {
-    event.preventDefault();
-    host.setSelectedShapeId(null);
+  if (host.cancelPointerDrag()) {
+    consumeShortcut(event);
+  } else if (host.aiModalOpen) {
+    consumeShortcut(event, host.handleCancelAiModal);
+  } else if (host.editingShapeId !== null) {
+    consumeShortcut(event, host.handleCancelTextEdit);
+  } else if (host.roadmapOpen && isMobileViewport()) {
+    consumeShortcut(event, host.closeRoadmap);
+  } else if (host.activeTool !== "select") {
+    consumeShortcut(event, () => host.onToolChange("select"));
+  } else if (host.selectedShapeId !== null) {
+    consumeShortcut(event, () => host.setSelectedShapeId(null));
+  } else if (host.roadmapOpen) {
+    consumeShortcut(event, host.closeRoadmap);
+  } else {
+    // Release canvas focus only after the dismissal cascade has nothing left to do.
+    focusedCanvasElement()?.blur();
   }
 }
 
-function resizeDeltaFor(host: ShortcutHost, key: string): ResizeDelta | null {
-  if (host.selectedShapeId === null) {
-    return null;
-  }
-  const session = host.getSession();
-  const shape = session === null ? null : host.findShape(session, host.selectedShapeId);
-  return shape === null ? null : resizeDeltaForKey(shape, key);
-}
-
-function handleArrowKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
-  if (
-    !ctx.canMutate ||
-    ctx.plainModifier ||
-    host.selectedShapeId === null ||
-    ctx.roadmapBlocksCanvas ||
-    ctx.creationToolActive
-  ) {
-    return;
-  }
+function handleArrowKey(event: KeyboardEvent, host: ShortcutHost, selectedId: number): void {
   if (event.shiftKey) {
-    const delta = resizeDeltaFor(host, ctx.key);
-    if (delta === null) {
-      return;
+    const session = host.getSession();
+    const shape = session === null ? null : host.findShape(session, selectedId);
+    const delta = shape === null ? null : resizeDeltaForKey(shape, event.key);
+    if (delta !== null) {
+      consumeShortcut(event, () => host.handleResizeShape(delta));
     }
-    event.preventDefault();
-    host.handleResizeShape(delta);
     return;
   }
-  event.preventDefault();
-  const move = ARROW_MOVES[ctx.key];
+  const move = ARROW_MOVES[event.key];
   if (move !== undefined) {
-    host.handleMoveShape(move);
+    consumeShortcut(event, () => host.handleMoveShape(move));
   }
 }
 
-function handleDeleteKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
-  if (
-    !ctx.canMutate ||
-    ctx.plainModifier ||
-    host.selectedShapeId === null ||
-    ctx.roadmapBlocksCanvas ||
-    ctx.creationToolActive
-  ) {
+function handleEnterKey(event: KeyboardEvent, host: ShortcutHost): void {
+  if (isInteractiveControlTarget(event.target)) {
     return;
   }
-  event.preventDefault();
-  host.handleDeleteShape();
+  const tool = host.activeTool;
+  if ((tool === "box" || tool === "line") && host.hasActiveSession) {
+    consumeShortcut(event, () => host.handleCreateCenteredShape(tool));
+  } else if (tool === "select" && !host.editTextDisabled) {
+    consumeShortcut(event, host.handleEditText);
+  }
 }
 
-function handleEnterKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
-  if (host.activeTool === "box" || host.activeTool === "line") {
-    if (
-      !ctx.canMutate ||
-      ctx.plainModifier ||
-      event.shiftKey ||
-      !host.hasActiveSession ||
-      ctx.roadmapBlocksCanvas ||
-      isInteractiveControlTarget(event.target)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    host.handleCreateCenteredShape(host.activeTool);
+function handleCanvasTab(event: KeyboardEvent, host: ShortcutHost): void {
+  const focused = focusedCanvasElement();
+  if (focused === null || isEditableTarget(focused) || host.shapesById.size === 0) {
     return;
   }
-  if (host.activeTool !== "select") {
-    return;
-  }
-  if (
-    !ctx.canMutate ||
-    ctx.plainModifier ||
-    event.shiftKey ||
-    host.editTextDisabled ||
-    ctx.roadmapBlocksCanvas ||
-    isInteractiveControlTarget(event.target)
-  ) {
-    return;
-  }
-  event.preventDefault();
-  host.handleEditText();
+  // Map order follows the session's shape order, including shapes outside the viewport.
+  const ids = [...host.shapesById.keys()];
+  const nextId = cycleShapeSelection(ids, host.selectedShapeId, event.shiftKey ? -1 : 1);
+  consumeShortcut(event, () => host.setSelectedShapeId(nextId));
 }
 
-function handleToolKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
-  if (event.repeat || ctx.plainModifier || event.shiftKey || ctx.roadmapBlocksCanvas) {
-    return;
-  }
-  const key = ctx.key.toLowerCase();
-  if (key === "v") {
-    event.preventDefault();
-    host.onToolChange("select");
-    return;
-  }
-  if (key !== "b" && key !== "l" && key !== "c") {
-    return;
-  }
-  if (!ctx.canMutate || !host.hasActiveSession) {
-    return;
-  }
-  event.preventDefault();
-  host.onToolChange(key === "b" ? "box" : key === "l" ? "line" : "connector");
-}
-
-function handleRotateKey(event: KeyboardEvent, host: ShortcutHost, ctx: ShortcutContext): void {
-  if (
-    event.repeat ||
-    !ctx.canMutate ||
-    ctx.plainModifier ||
-    event.shiftKey ||
-    host.rotateLineDisabled ||
-    ctx.roadmapBlocksCanvas ||
-    ctx.creationToolActive
-  ) {
-    return;
-  }
-  event.preventDefault();
-  host.handleRotateLine();
-}
-
-function handleZOrderKey(
+function handleCanvasKeyDown(
   event: KeyboardEvent,
   host: ShortcutHost,
-  ctx: ShortcutContext,
-  action: ZOrderAction,
+  action: ShortcutAction,
 ): void {
-  if (
-    !ctx.canMutate ||
-    ctx.plainModifier ||
-    event.shiftKey ||
-    host.selectedShapeId === null ||
-    ctx.roadmapBlocksCanvas ||
-    ctx.creationToolActive
-  ) {
-    return;
-  }
-  event.preventDefault();
-  host.handleZOrder(action);
-}
-
-function handleHistoryKey(event: KeyboardEvent, host: ShortcutHost, canMutate: boolean): void {
-  if (!((event.ctrlKey || event.metaKey) && !event.altKey)) {
-    return;
-  }
-  const lower = event.key.toLowerCase();
-  if (lower === "z" && !event.shiftKey) {
-    if (canMutate && host.canUndo) {
-      event.preventDefault();
-      host.handleHistoryStep("undo");
+  const canMutate = host.runUserMutation();
+  if (action.kind === "history") {
+    const available = action.step === "undo" ? host.canUndo : host.canRedo;
+    if (canMutate && available) {
+      consumeShortcut(event, () => host.handleHistoryStep(action.step));
     }
     return;
   }
-  const redoCombo =
-    (lower === "z" && event.shiftKey) ||
-    (event.ctrlKey && !event.metaKey && lower === "y" && !event.shiftKey);
-  if (redoCombo && canMutate && host.canRedo) {
-    event.preventDefault();
-    host.handleHistoryStep("redo");
+  if ((host.roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer")) {
+    return;
+  }
+  if (action.kind === "tab") {
+    handleCanvasTab(event, host);
+    return;
+  }
+  if (action.kind === "workspace") {
+    consumeShortcut(event, host.workspaceActions[action.action]);
+    return;
+  }
+  if (action.kind === "duplicate") {
+    // Suppress the bookmark shortcut even if there is nothing to duplicate.
+    consumeShortcut(event, canMutate ? host.handleDuplicate : undefined);
+    return;
+  }
+  if (action.kind === "tool") {
+    if (action.tool === "select" || (canMutate && host.hasActiveSession)) {
+      consumeShortcut(event, () => host.onToolChange(action.tool));
+    }
+    return;
+  }
+  if (!canMutate) {
+    return;
+  }
+  if (action.kind === "enter") {
+    handleEnterKey(event, host);
+    return;
+  }
+  if (host.activeTool === "select") {
+    handleSelectionKey(event, host, action);
   }
 }
 
-function handleCanvasKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
-  const canMutate = host.runUserMutation();
-  const key = event.key;
-  const ctx: ShortcutContext = {
-    canMutate,
-    key,
-    plainModifier: event.ctrlKey || event.metaKey || event.altKey,
-    creationToolActive: host.activeTool !== "select",
-    roadmapBlocksCanvas:
-      (host.roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer"),
-  };
-  if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
-    handleArrowKey(event, host, ctx);
+function handleSelectionKey(
+  event: KeyboardEvent,
+  host: ShortcutHost,
+  action: ShortcutAction,
+): void {
+  if (action.kind === "rotate" && !host.rotateLineDisabled) {
+    consumeShortcut(event, host.handleRotateLine);
     return;
   }
-  if (key === "Delete" || key === "Backspace") {
-    handleDeleteKey(event, host, ctx);
+  const selectedId = host.selectedShapeId;
+  if (selectedId === null) {
     return;
   }
-  if (key === "Enter") {
-    handleEnterKey(event, host, ctx);
-    return;
+  switch (action.kind) {
+    case "arrow":
+      handleArrowKey(event, host, selectedId);
+      break;
+    case "delete":
+      consumeShortcut(event, host.handleDeleteShape);
+      break;
+    case "zOrder":
+      consumeShortcut(event, () => host.handleZOrder(action.order));
+      break;
+    case "swapEnds":
+      if (host.shapesById.get(selectedId)?.kind === "connector") {
+        consumeShortcut(event, host.handleSwapEnds);
+      }
+      break;
   }
-  if (key.toLowerCase() === "r") {
-    handleRotateKey(event, host, ctx);
-    return;
-  }
-  handleToolKey(event, host, ctx);
-  const zOrderAction = zOrderActionForKey(key);
-  if (zOrderAction !== null) {
-    handleZOrderKey(event, host, ctx, zOrderAction);
-    return;
-  }
-  handleHistoryKey(event, host, canMutate);
 }
 
 export function dispatchGlobalKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
     return;
   }
-  if (host.aiModalOpen === true) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      host.handleCancelAiModal?.();
-    }
-    return;
-  }
-  if (event.key === "Escape" && host.cancelPointerDrag?.() === true) {
-    event.preventDefault();
-    return;
-  }
-  if (event.key === "Escape") {
+  const action = findShortcutBinding(event);
+  if (action?.kind === "escape") {
     handleEscape(event, host);
     return;
   }
-  if (isEditableTarget(event.target) || host.editingShapeId !== null) {
+  if (
+    action === undefined ||
+    host.aiModalOpen ||
+    host.editingShapeId !== null ||
+    isEditableTarget(event.target)
+  ) {
     return;
   }
-  handleCanvasKeyDown(event, host);
+  handleCanvasKeyDown(event, host, action);
 }

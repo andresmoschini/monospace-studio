@@ -139,6 +139,13 @@ export function CanvasViewport({
     return cellWithinWindow(projectClientPoint(event.clientX, event.clientY), renderedWindow);
   }
 
+  function handleStagePointerDown(event: ReactPointerEvent<HTMLElement>): void {
+    if (event.button === 0) {
+      viewportRef.current?.focus({ preventScroll: true });
+    }
+    onPointerDown(event);
+  }
+
   function handleClick(event: MouseEvent<HTMLElement>): void {
     if (consumeSuppressedClick(event.clientX, event.clientY)) {
       return;
@@ -222,7 +229,7 @@ export function CanvasViewport({
             data-testid="diagram-stage"
             ref={stageRef}
             style={{ ...(showGrid ? gridBackgroundStyle : undefined), cursor }}
-            onPointerDown={onPointerDown}
+            onPointerDown={handleStagePointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerCancel}

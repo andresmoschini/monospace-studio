@@ -41,7 +41,8 @@ export function CameraControls({
         className={`camera-grid-toggle ${showGrid ? "is-active" : ""}`}
         aria-pressed={showGrid}
         onClick={onToggleGrid}
-        title="Toggle drafting dot grid and cell rulers"
+        title="Toggle drafting dot grid and cell rulers (G)"
+        aria-keyshortcuts="G"
       >
         <span className="tool-icon" aria-hidden="true">
           <GridIcon />

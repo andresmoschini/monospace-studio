@@ -8,9 +8,21 @@ function toElement(target: EventTarget | null): Element | null {
 
 const INTERACTIVE_CONTROL_SELECTOR = 'button, a[href], summary, [role="button"], [role="link"]';
 
+export function consumeShortcut(event: KeyboardEvent, action?: () => void): void {
+  event.preventDefault();
+  action?.();
+}
+
 export function isTargetInside(target: EventTarget | null, selector: string): boolean {
   const element = toElement(target);
   return element !== null && element.closest(selector) !== null;
+}
+
+export function focusedCanvasElement(): HTMLElement | null {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && isTargetInside(focused, ".canvas-viewport")
+    ? focused
+    : null;
 }
 
 // True when the target (or an ancestor) is an interactive control whose
@@ -79,7 +91,5 @@ export function isEditableTarget(target: EventTarget | null): boolean {
       return true;
     }
   }
-  return (
-    element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.tagName === "SELECT"
-  );
+  return element.closest("input, textarea, select") !== null;
 }

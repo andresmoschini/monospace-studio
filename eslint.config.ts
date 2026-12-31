@@ -29,6 +29,7 @@ const PURE_MODULES = [
   "src/share/url-codec.ts",
   "src/workspace/connector-endpoint-options.ts",
   "src/workspace/ai-prompt-config.ts",
+  "src/workspace/shortcut-bindings.ts",
   "src/workspace/workspace-view-model.ts",
 ];
 

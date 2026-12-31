@@ -28,7 +28,8 @@ export function CanvasZoomControls({
           className="zoom-step-btn"
           disabled={!canZoomOut}
           aria-label="Zoom out"
-          title="Zoom out"
+          title="Zoom out (-)"
+          aria-keyshortcuts="-"
           onClick={onZoomOut}
         >
           <ZoomOutIcon />
@@ -37,7 +38,8 @@ export function CanvasZoomControls({
           type="button"
           className="zoom-reset-btn"
           aria-label={`Reset zoom (${zoomPercent}%)`}
-          title="Reset zoom to 100%"
+          title="Reset zoom to 100% (0)"
+          aria-keyshortcuts="0"
           onClick={onResetZoom}
         >
           {zoomPercent}%
@@ -47,7 +49,8 @@ export function CanvasZoomControls({
           className="zoom-step-btn"
           disabled={!canZoomIn}
           aria-label="Zoom in"
-          title="Zoom in"
+          title="Zoom in (+ or =)"
+          aria-keyshortcuts="= Plus"
           onClick={onZoomIn}
         >
           <ZoomInIcon />
@@ -58,7 +61,8 @@ export function CanvasZoomControls({
         type="button"
         className="tool-btn"
         onClick={onCenterView}
-        title="Center diagram in view"
+        title="Center diagram in view (F)"
+        aria-keyshortcuts="F"
       >
         <span className="tool-icon" aria-hidden="true">
           <CenterIcon />

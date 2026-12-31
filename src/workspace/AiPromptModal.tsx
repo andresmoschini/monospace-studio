@@ -75,13 +75,6 @@ export function AiPromptModal(props: AiPromptModalProps): ReactElement {
   }, [isGenerating]);
 
   function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (!isGenerating) {
-        onClose();
-      }
-      return;
-    }
     if (event.key === "Tab") {
       handleFocusTrap(event, event.currentTarget);
     }

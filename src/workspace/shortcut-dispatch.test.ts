@@ -6,6 +6,9 @@ function makeHost(overrides: Partial<ShortcutHost> = {}): ShortcutHost {
   return {
     editingShapeId: null,
     handleCancelTextEdit: vi.fn(),
+    aiModalOpen: false,
+    handleCancelAiModal: vi.fn(),
+    cancelPointerDrag: vi.fn(() => false),
     activeTool: "select",
     onToolChange: vi.fn(),
     hasActiveSession: true,
@@ -28,6 +31,18 @@ function makeHost(overrides: Partial<ShortcutHost> = {}): ShortcutHost {
     handleRotateLine: vi.fn(),
     handleZOrder: vi.fn(),
     handleHistoryStep: vi.fn(),
+    shapesById: new Map(),
+    handleDuplicate: vi.fn(),
+    handleSwapEnds: vi.fn(),
+    workspaceActions: {
+      zoomIn: vi.fn(),
+      zoomOut: vi.fn(),
+      resetZoom: vi.fn(),
+      centerView: vi.fn(),
+      toggleGrid: vi.fn(),
+      openAi: vi.fn(),
+      copyMarkdown: vi.fn(),
+    },
     ...overrides,
   };
 }
@@ -54,35 +69,69 @@ afterEach(() => {
 });
 
 describe("Escape cascade", () => {
-  it("0046-A3: consumes Escape in precedence order and prevents default at every level", () => {
+  it("0046-A3 0050-A9: consumes one Escape level per press, following the current mobile and desktop order", () => {
+    const matchMedia = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal("matchMedia", matchMedia);
+    const cancelPointerDrag = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
     const host = makeHost({
-      editingShapeId: 1,
+      aiModalOpen: true,
       activeTool: "box",
       roadmapOpen: true,
       selectedShapeId: 7,
+      cancelPointerDrag,
     });
+    const pressEscape = (): boolean =>
+      dispatchOn(document.body, { key: "Escape" }, host).defaultPrevented;
 
-    let event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
-    expect(host.handleCancelTextEdit).toHaveBeenCalledTimes(1);
+    expect(pressEscape()).toBe(true);
+    expect(cancelPointerDrag).toHaveBeenCalledTimes(1);
+    expect(host.handleCancelAiModal).not.toHaveBeenCalled();
+    expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
+    expect(host.closeRoadmap).not.toHaveBeenCalled();
     expect(host.onToolChange).not.toHaveBeenCalled();
+    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
+
+    dispatchOn(document.body, { key: "Escape", repeat: true }, host);
+    expect(cancelPointerDrag).toHaveBeenCalledTimes(1);
+    expect(host.handleCancelAiModal).not.toHaveBeenCalled();
+
+    expect(pressEscape()).toBe(true);
+    expect(host.handleCancelAiModal).toHaveBeenCalledTimes(1);
+    expect(host.closeRoadmap).not.toHaveBeenCalled();
+    expect(host.onToolChange).not.toHaveBeenCalled();
+    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
+    host.aiModalOpen = false;
+    host.editingShapeId = 7;
+
+    expect(pressEscape()).toBe(true);
+    expect(host.handleCancelTextEdit).toHaveBeenCalledTimes(1);
+    expect(host.closeRoadmap).not.toHaveBeenCalled();
+    expect(host.onToolChange).not.toHaveBeenCalled();
+    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
     host.editingShapeId = null;
 
-    event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
-    expect(host.onToolChange).toHaveBeenCalledWith("select");
-    expect(host.closeRoadmap).not.toHaveBeenCalled();
+    expect(pressEscape()).toBe(true);
+    expect(host.closeRoadmap).toHaveBeenCalledTimes(1);
+    expect(host.onToolChange).not.toHaveBeenCalled();
+    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
+
+    // An open desktop drawer yields to both the creation tool and the selection.
+    matchMedia.mockReturnValue({ matches: false });
+    expect(pressEscape()).toBe(true);
+    expect(host.onToolChange).toHaveBeenCalledExactlyOnceWith("select");
+    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
+    expect(host.closeRoadmap).toHaveBeenCalledTimes(1);
     host.activeTool = "select";
 
-    event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
+    expect(pressEscape()).toBe(true);
+    expect(host.setSelectedShapeId).toHaveBeenCalledExactlyOnceWith(null);
     expect(host.closeRoadmap).toHaveBeenCalledTimes(1);
-    expect(host.setSelectedShapeId).not.toHaveBeenCalled();
-    host.roadmapOpen = false;
+    host.selectedShapeId = null;
 
-    event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
-    expect(host.setSelectedShapeId).toHaveBeenCalledWith(null);
+    expect(pressEscape()).toBe(true);
+    expect(host.closeRoadmap).toHaveBeenCalledTimes(2);
+    host.roadmapOpen = false;
+    expect(pressEscape()).toBe(false);
   });
 
   it("0043-A8: cancels an active pointer drag with maximum precedence, above text edit, creation tool, and deselection", () => {
@@ -115,6 +164,32 @@ describe("Escape cascade", () => {
 });
 
 describe("history and canvas shortcut guards", () => {
+  it.each([{ ctrlKey: true }, { metaKey: true }])(
+    "0050-A8: reserves browser-conflicting shortcuts only in the supported scope (%j)",
+    (modifier) => {
+      const host = makeHost();
+      const keys = [
+        { key: "D", ...modifier },
+        { key: "J", ...modifier },
+        { key: "M", shiftKey: true, ...modifier },
+      ];
+      const input = document.createElement("input");
+      document.body.appendChild(input);
+      for (const key of keys) {
+        expect(dispatchOn(input, key, host).defaultPrevented).toBe(false);
+        expect(dispatchOn(document.body, key, host).defaultPrevented).toBe(true);
+      }
+      expect(dispatchOn(document.body, { key: "/" }, host).defaultPrevented).toBe(false);
+      expect(
+        dispatchOn(document.body, { key: "C", ctrlKey: true, shiftKey: true }, host)
+          .defaultPrevented,
+      ).toBe(false);
+      expect(host.handleDuplicate).toHaveBeenCalledTimes(1);
+      expect(host.workspaceActions.openAi).toHaveBeenCalledTimes(1);
+      expect(host.workspaceActions.copyMarkdown).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("accepts Ctrl+Y for redo but not Cmd+Y or Alt-modified combinations", () => {
     const host = makeHost();
     const ctrlY = dispatchOn(document.body, { key: "y", ctrlKey: true }, host);
@@ -126,6 +201,37 @@ describe("history and canvas shortcut guards", () => {
     const altY = dispatchOn(document.body, { key: "y", ctrlKey: true, altKey: true }, host);
     expect(altY.defaultPrevented).toBe(false);
     expect(host.handleHistoryStep).toHaveBeenCalledTimes(1);
+  });
+
+  it("0050-A8: honors undo and redo availability asymmetrically", () => {
+    const onlyRedo = makeHost({ canUndo: false, canRedo: true });
+    const blockedUndo = dispatchOn(document.body, { key: "z", ctrlKey: true }, onlyRedo);
+    expect(blockedUndo.defaultPrevented).toBe(false);
+    expect(onlyRedo.handleHistoryStep).not.toHaveBeenCalled();
+    const redoFromShift = dispatchOn(
+      document.body,
+      { key: "z", ctrlKey: true, shiftKey: true },
+      onlyRedo,
+    );
+    expect(redoFromShift.defaultPrevented).toBe(true);
+    expect(onlyRedo.handleHistoryStep).toHaveBeenLastCalledWith("redo");
+    const redoFromY = dispatchOn(document.body, { key: "y", ctrlKey: true }, onlyRedo);
+    expect(redoFromY.defaultPrevented).toBe(true);
+    expect(onlyRedo.handleHistoryStep).toHaveBeenLastCalledWith("redo");
+
+    const onlyUndo = makeHost({ canUndo: true, canRedo: false });
+    const blockedRedoZ = dispatchOn(
+      document.body,
+      { key: "z", ctrlKey: true, shiftKey: true },
+      onlyUndo,
+    );
+    expect(blockedRedoZ.defaultPrevented).toBe(false);
+    const blockedRedoY = dispatchOn(document.body, { key: "y", ctrlKey: true }, onlyUndo);
+    expect(blockedRedoY.defaultPrevented).toBe(false);
+    expect(onlyUndo.handleHistoryStep).not.toHaveBeenCalled();
+    const undo = dispatchOn(document.body, { key: "z", ctrlKey: true }, onlyUndo);
+    expect(undo.defaultPrevented).toBe(true);
+    expect(onlyUndo.handleHistoryStep).toHaveBeenCalledExactlyOnceWith("undo");
   });
 
   it("accepts Ctrl+Z for undo and Ctrl+Shift+Z for redo", () => {
