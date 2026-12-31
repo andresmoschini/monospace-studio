@@ -9,6 +9,7 @@ import {
   promptExamplesForMode,
 } from "./ai-prompt-config.ts";
 import type { PromptExample } from "./ai-prompt-config.ts";
+import { SparklesIcon } from "../ui/icons.tsx";
 
 export interface AiPromptModalProps {
   prompt: string;
@@ -131,6 +132,7 @@ export function AiPromptModal(props: AiPromptModalProps): ReactElement {
       >
         <div className="ai-modal-header">
           <h2 id="ai-modal-title" className="ai-modal-title">
+            <SparklesIcon className="ai-sparkles-icon" />
             Ask AI
           </h2>
           <button

@@ -97,7 +97,7 @@ describe("App copy as Markdown (spec 0022)", () => {
       expect(screen.getByRole("status").textContent).toBe("Copied as Markdown");
     });
     expect(copyButton().textContent).toBe(labelBefore);
-    expect(copyButton().textContent).toContain("Copy as Markdown");
+    expect(copyButton().textContent).toContain("Copy MD");
     expect(screen.queryByRole("button", { name: /Copied as Markdown/i })).toBeNull();
   });
 
@@ -193,7 +193,7 @@ describe("App copy as Markdown (spec 0022)", () => {
     expect(alert.textContent).toContain("second failed");
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: /Copied as Markdown/i })).toBeNull();
-    expect(copyButton().textContent).toContain("Copy as Markdown");
+    expect(copyButton().textContent).toContain("Copy MD");
 
     fireEvent.click(copyButton());
     expect(screen.getByRole("alert").textContent).toContain("second failed");

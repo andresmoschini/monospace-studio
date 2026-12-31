@@ -63,14 +63,19 @@
     flex-shrink: 0;
   }
 
-  .tool-group {
+  .tool-group,
+  .tool-palette-grid {
+    display: flex;
     flex-direction: row;
     align-items: center;
     gap: 0.25rem;
+    flex-shrink: 0;
   }
 
   .toolbar-row {
+    display: flex;
     flex-shrink: 0;
+    gap: 0.25rem;
   }
 
   .toolbar-row .tool-btn {
