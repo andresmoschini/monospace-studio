@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("App editor workspace", () => {
-  it("toggles the About & Roadmap panel from its hide control and floating reopen tab", () => {
+  it("0049-A6: toggles the About & Roadmap panel from its hide control and floating reopen tab", () => {
     render(<App openSession={openSampleSession} />);
 
     expect(screen.getByTestId("roadmap")).toBeTruthy();
@@ -147,21 +147,27 @@ describe("App editor workspace", () => {
     expect(document.activeElement).toBe(viewport);
   });
 
-  it("links the Merry Shipmas badge and the monospace project reference", () => {
+  it("0049-A5: removes TopBar, renders the brand in Toolbar, and moves Share under File", () => {
     render(<App openSession={openSampleSession} />);
 
-    const shipmasLink = screen.getByRole("link", { name: "Merry Shipmas '26" });
-    expect(shipmasLink.getAttribute("href")).toBe("https://merryshipmas.com/");
+    expect(document.querySelector(".top-bar")).toBeNull();
+    expect(screen.queryByText(/Merry Shipmas/)).toBeNull();
+    expect(screen.queryByText(/WASM (Live|Error)/)).toBeNull();
 
-    const roadmap = screen.getByTestId("roadmap");
-    const projectLink = within(roadmap).getByRole("link", { name: "andresmoschini/monospace" });
-    expect(projectLink.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
-  });
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    const brandHeading = within(toolbar).getByRole("heading", { name: "Monospace Studio" });
+    const brandHeader = brandHeading.closest(".toolbar-brand");
+    expect(brandHeader).not.toBeNull();
+    expect(brandHeader?.textContent).toContain("┌┐");
 
-  it("shows a linked Merry Shipmas '26 badge at the top of README.md", () => {
-    const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
-    const badgeLine =
-      readme.split("\n").find((line) => line.startsWith("[![Merry Shipmas '26](")) ?? "";
-    expect(badgeLine).toContain("](https://merryshipmas.com/)");
+    const shareButton = within(toolbar).getByRole("button", { name: "Share" });
+    const fileSection = shareButton.closest(".toolbar-section");
+    expect(fileSection).not.toBeNull();
+    expect(within(fileSection as HTMLElement).getByText("File")).toBeTruthy();
+
+    const base = readFileSync(join(process.cwd(), "src/styles/base.css"), "utf8");
+    expect(base).toContain("grid-template-rows: minmax(0, 1fr) 30px;");
+    const mobile = readFileSync(join(process.cwd(), "src/styles/responsive.css"), "utf8");
+    expect(mobile).toContain("grid-template-rows: minmax(0, 1fr) 28px;");
   });
 });

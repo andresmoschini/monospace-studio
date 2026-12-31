@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
@@ -138,6 +138,15 @@ function stubDeferredStream(globalName: "CompressionStream" | "DecompressionStre
 }
 
 describe("App share diagram URL (spec 0024)", () => {
+  it("0049-A5: places Share inside Toolbar File", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    const share = within(toolbar).getByRole("button", { name: "Share" });
+    const fileSection = share.closest(".toolbar-section");
+    expect(fileSection).not.toBeNull();
+    expect(within(fileSection as HTMLElement).getByText("File")).toBeTruthy();
+  });
+
   it("0024-A2 0049-A2: Share copies a #d=v1 payload URL encoding the current diagram and shows a toast", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

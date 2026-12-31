@@ -28,6 +28,7 @@ import {
   SaveJsonIcon,
   SaveTextIcon,
   SendBackwardIcon,
+  ShareIcon,
   SendToBackIcon,
   UndoIcon,
 } from "../ui/icons.tsx";
@@ -84,6 +85,8 @@ export interface ToolbarProps {
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
   onSaveText: () => void;
+  shareDisabled: boolean;
+  onShare: () => void;
   onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
@@ -127,6 +130,8 @@ export function Toolbar({
   onOpenFile,
   onSaveJson,
   onSaveText,
+  shareDisabled,
+  onShare,
   onGhostToolClick,
 }: ToolbarProps): ReactElement {
   const moveDisabled = selectedShapeId === null || mutationsLocked;
@@ -144,6 +149,12 @@ export function Toolbar({
   }
   return (
     <nav className="toolbar" aria-label="Editor tools">
+      <div className="toolbar-brand">
+        <span className="brand-mark" aria-hidden="true">
+          ┌┐
+        </span>
+        <h1 className="brand-title">Monospace Studio</h1>
+      </div>
       <div className="toolbar-section">
         <p className="toolbar-heading">File</p>
         <button
@@ -211,6 +222,18 @@ export function Toolbar({
             <CopyIcon />
           </span>
           <span className="tool-label">Copy as Markdown</span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={shareDisabled}
+          onClick={onShare}
+          title="Copy a shareable link with the current diagram"
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <ShareIcon />
+          </span>
+          <span className="tool-label">Share</span>
         </button>
       </div>
 

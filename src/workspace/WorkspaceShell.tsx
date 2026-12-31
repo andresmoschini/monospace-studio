@@ -2,7 +2,6 @@ import type { ComponentProps, CSSProperties, FormEvent, ReactElement } from "rea
 import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { gridBackgroundStyleForCamera } from "../canvas/camera.ts";
 import type { CanvasCamera } from "../canvas/use-canvas-camera.ts";
-import { TopBar } from "./TopBar.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { PromptBar } from "./PromptBar.tsx";
 import { CanvasViewport } from "../canvas/CanvasViewport.tsx";
@@ -158,15 +157,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   return (
     <>
       <div className="studio-shell" inert={newDiagram.open ? true : undefined}>
-        <TopBar
-          hasError={outcome.error !== null}
-          roadmapOpen={chrome.roadmapOpen}
-          shareDisabled={view.activeSession === null}
-          onToggleRoadmap={() => chrome.setRoadmapOpen((open) => !open)}
-          onShare={() => {
-            void documentIo.handleShare();
-          }}
-        />
         <div className="studio-body">
           <Toolbar
             diagramDisabled={outcome.picture === null}
@@ -210,6 +200,10 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             }}
             onSaveJson={documentIo.handleSaveJson}
             onSaveText={documentIo.handleSaveText}
+            shareDisabled={view.activeSession === null}
+            onShare={() => {
+              void documentIo.handleShare();
+            }}
             onGhostToolClick={chrome.handleGhostToolClick}
           />
           <div className="canvas-column">
