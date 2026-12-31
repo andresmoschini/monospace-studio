@@ -781,6 +781,31 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(anchorSelect("From anchor").disabled).toBe(false);
   });
 
+  it("0049-A9: arrow keys on the From/To tabs move selection and focus between the tabs", async () => {
+    render(<App openSession={openConnectorDescription()} />);
+    await flushStartup();
+    selectShape(3);
+
+    const editor = connectorEditor();
+    const fromTab = within(editor).getByRole("tab", {
+      name: "From",
+    }) as unknown as HTMLButtonElement;
+    const toTab = within(editor).getByRole("tab", { name: "To" }) as unknown as HTMLButtonElement;
+
+    fromTab.focus();
+    fireEvent.keyDown(fromTab, { key: "ArrowRight" });
+    expect(toTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(toTab);
+
+    fireEvent.keyDown(toTab, { key: "ArrowLeft" });
+    expect(fromTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(fromTab);
+
+    expect(fireEvent.keyDown(fromTab, { key: "Enter" })).toBe(true);
+    expect(fromTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(fromTab);
+  });
+
   it("0033-A1: connector editor has the desktop styles and the mobile horizontal rail layout", () => {
     const desktop = readFileSync(join(process.cwd(), "src/styles/toolbar.css"), "utf8");
     const mobile = readFileSync(join(process.cwd(), "src/styles/responsive.css"), "utf8");

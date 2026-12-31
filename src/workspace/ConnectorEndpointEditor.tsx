@@ -372,7 +372,9 @@ export function ConnectorEndpointEditor({
       return;
     }
     event.preventDefault();
-    setActiveEnd((current) => (current === "from" ? "to" : "from"));
+    const nextEnd: ConnectorEnd = event.key === "ArrowLeft" ? "from" : "to";
+    setActiveEnd(nextEnd);
+    document.getElementById(`connector-endpoint-tab-${String(shape.id)}-${nextEnd}`)?.focus();
   }
 
   const panelId = `connector-endpoint-panel-${String(shape.id)}`;
