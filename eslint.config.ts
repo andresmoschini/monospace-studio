@@ -28,6 +28,7 @@ const PURE_MODULES = [
   "src/session/picture-geometry.ts",
   "src/share/url-codec.ts",
   "src/workspace/connector-endpoint-options.ts",
+  "src/workspace/ai-prompt-config.ts",
   "src/workspace/workspace-view-model.ts",
 ];
 

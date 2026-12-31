@@ -6,6 +6,7 @@ import type {
   GenerationTelemetry,
 } from "../../shared/generate-contract.ts";
 import { GENERATION_PROFILE_KEYS, MAX_PROMPT_LENGTH } from "../../shared/generate-contract.ts";
+import { PROFILE_LABELS } from "./ai-prompt-config.ts";
 import { STARTER_PROMPTS } from "./starter-prompts.ts";
 import type { StarterPrompt } from "./starter-prompts.ts";
 
@@ -23,12 +24,6 @@ export interface PromptBarProps {
   onProfileChange: (value: GenerationProfile) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
-
-const PROFILE_LABELS: Readonly<Record<GenerationProfile, string>> = {
-  "luna-medium": "Luna · medium",
-  "luna-low": "Luna · low",
-  "mini-low": "Mini · low",
-};
 
 export function PromptBar({
   prompt,

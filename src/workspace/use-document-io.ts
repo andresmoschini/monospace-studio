@@ -11,10 +11,11 @@ import {
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "../canvas/complete-text.ts";
 import { copyText } from "../ui/clipboard.ts";
 import { downloadTextFile } from "../ui/download.ts";
-import { useToast } from "../ui/use-toast.ts";
-import type { ToastMessage } from "../ui/use-toast.ts";
+import type { ToastController, ToastMessage } from "../ui/use-toast.ts";
+import { generationSuccessMessage } from "./ai-prompt-config.ts";
 
 export { removeDiagramDraft } from "../session/diagram-storage.ts";
+export { generationSuccessMessage };
 
 // Spec 0027: with no shared link, resolve the saved draft before the initial session opens so
 // the first paint already shows the recovered diagram, never an empty frame.
@@ -48,6 +49,7 @@ export interface DocumentIoOptions {
   setError: (error: string | null) => void;
   clearGenerationState: () => void;
   clearDiagram: () => boolean;
+  toast: ToastController;
 }
 
 export interface DocumentIo {
@@ -75,8 +77,8 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     setError,
     clearGenerationState,
     clearDiagram,
+    toast,
   } = options;
-  const toast = useToast();
 
   // Spec 0027: a valid saved draft opens through the same session factory and replacement path
   // with empty history, no selection and origin (0,0). An unopenable draft is removed silently.
