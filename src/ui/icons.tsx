@@ -296,6 +296,15 @@ export function ShareIcon(props: IconProps): ReactElement {
   );
 }
 
+export function GitHubIcon(props: IconProps): ReactElement {
+  return (
+    <SvgIcon data-icon="github" {...props}>
+      <path d="M6 13.5c-2.5.75-2.5-1.25-3.5-1.5" />
+      <path d="M10 14.5v-2.2a1.9 1.9 0 0 0-.55-1.5c1.8-.2 3.55-.9 3.55-4a3.1 3.1 0 0 0-.85-2.15 2.9 2.9 0 0 0-.05-2.15s-.7-.2-2.25.85a7.7 7.7 0 0 0-4 0C4.3 2.3 3.6 2.5 3.6 2.5a2.9 2.9 0 0 0-.05 2.15A3.1 3.1 0 0 0 2.7 6.8c0 3.1 1.75 3.8 3.55 4A1.9 1.9 0 0 0 5.7 12.3v2.2" />
+    </SvgIcon>
+  );
+}
+
 export function SparklesIcon(props: IconProps): ReactElement {
   return (
     <SvgIcon data-icon="sparkles" {...props}>
