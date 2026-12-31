@@ -515,16 +515,15 @@ dependencies:
 - `src/workspace/ai-prompt-config.ts` is a pure module (listed in `PURE_MODULES`) holding the three
   mode options (`Create / Replace`, `Modify`, `Add below`), mode enablement on an empty canvas,
   contextual creation/modify example chips, profile labels/options, and the success toast message
-  formatter; `starter-prompts.ts` re-exports its prompt examples. `AiPromptModal.tsx` is the single
-  accessible `role="dialog"` / `aria-modal="true"` prompt surface: mode radios on top, textarea
-  where `Enter` inserts a newline and `Ctrl/Cmd+Enter` submits, contextual examples, `Profile`
-  select (`Luna · medium`, `Luna · low`, `Mini · low`), reduced-motion spinner, inline
-  `role="alert"` error keeping the prompt text, `Tab` focus trap, and `Escape`/backdrop close.
-  `AiFloatingPill.tsx` renders the bottom-edge `Ask AI` button (hidden while the modal is open).
-  `PromptBar.tsx` is removed; `useGenerationBridge` owns modal open/close and entry-dependent mode
-  selection, while `useGeneration` accepts an `onSuccess` callback so a successful generation closes
-  the modal and raises the shared `Generated with <profile> (<X.Xs>)` toast. A failed generation
-  keeps the modal open with its inline error and prompt intact.
+  formatter. `AiPromptModal.tsx` is the single accessible `role="dialog"` / `aria-modal="true"`
+  prompt surface: mode radios on top, textarea where `Enter` inserts a newline and `Ctrl/Cmd+Enter`
+  submits, contextual examples, `Profile` select (`Luna · medium`, `Luna · low`, `Mini · low`),
+  reduced-motion spinner, inline `role="alert"` error keeping the prompt text, `Tab` focus trap, and
+  `Escape`/backdrop close. `AiFloatingPill.tsx` renders the bottom-edge `Ask AI` button (hidden
+  while the modal is open). `PromptBar.tsx` is removed; `useGenerationBridge` owns modal open/close
+  and entry-dependent mode selection, while `useGeneration` accepts an `onSuccess` callback so a
+  successful generation closes the modal and raises the shared `Generated with <profile> (<X.Xs>)`
+  toast. A failed generation keeps the modal open with its inline error and prompt intact.
 
 ## Startup, autosave and session lifecycle
 
