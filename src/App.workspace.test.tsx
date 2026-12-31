@@ -256,4 +256,82 @@ describe("App editor workspace", () => {
     const statusCss = readFileSync(join(process.cwd(), "src/styles", "status-bar.css"), "utf8");
     expect(statusCss).toMatch(/\.status-live-dot\s*\{[^}]*width:\s*6px/u);
   });
+
+  it("0052-A1: left-aligns sidebar icon-label buttons and keeps Order icon-only buttons centered", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+
+    const newFromAi = within(toolbar).getByRole("button", { name: "New from AI" });
+    expect(newFromAi.querySelector(".tool-label")?.textContent).toBe("New from AI");
+    const creationTools = within(toolbar).getByRole("group", { name: "Creation tools" });
+    expect(creationTools.querySelectorAll(".tool-btn").length).toBe(4);
+    const orderRow = toolbar.querySelector(".toolbar-row-order");
+    expect(orderRow).not.toBeNull();
+    const orderButtons = Array.from((orderRow as HTMLElement).querySelectorAll(".tool-btn"));
+    expect(orderButtons).toHaveLength(4);
+    expect(orderButtons.every((button) => button.querySelector(".tool-label") === null)).toBe(true);
+
+    const css = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
+    expect(css).toMatch(
+      /\.toolbar-row \.tool-btn\s*\{[^}]*justify-content:\s*flex-start;[^}]*text-align:\s*left;/u,
+    );
+    expect(css).toMatch(
+      /\.tool-palette-grid \.tool-btn\s*\{[^}]*justify-content:\s*flex-start;[^}]*text-align:\s*left;/u,
+    );
+    expect(css).toMatch(/\.tool-palette-grid \.tool-label\s*\{[^}]*flex:\s*0 1 auto;/u);
+    expect(css).toMatch(
+      /\.toolbar-row-order \.tool-btn\s*\{[^}]*justify-content:\s*center;[^}]*text-align:\s*center;/u,
+    );
+  });
+
+  it("0052-A2: separates toolbar sections with a CSS-only desktop divider cleared on mobile", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    expect(toolbar.querySelectorAll("hr")).toHaveLength(0);
+    expect(toolbar.querySelectorAll(".toolbar-section + .toolbar-section").length).toBeGreaterThan(
+      0,
+    );
+
+    const css = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
+    expect(css).toMatch(
+      /\.toolbar-section \+ \.toolbar-section\s*\{[^}]*border-top:\s*1px solid rgba\(48, 57, 77, 0\.45\);[^}]*padding-top:\s*0\.6rem;/u,
+    );
+    const mobile = readFileSync(join(process.cwd(), "src/styles", "responsive.css"), "utf8");
+    expect(mobile).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*\.toolbar-section \+ \.toolbar-section\s*\{[^}]*border-top:\s*0;[^}]*padding-top:\s*0;/u,
+    );
+  });
+
+  it("0052-A3: sharpens enabled-only hover, focus-visible, and click-down feedback across toolbar buttons", () => {
+    const css = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
+    expect(css).toMatch(
+      /\.tool-btn:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)\s*\{[^}]*background:\s*var\(--bg-surface-hover\);[^}]*border-color:\s*var\(--border-strong\);[^}]*color:\s*#f0f6fc;/u,
+    );
+    expect(css).toMatch(
+      /\.tool-btn-ai:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)\s*\{[^}]*linear-gradient\(135deg, rgba\(56, 189, 248, 0\.24\), rgba\(129, 140, 248, 0\.24\)\)/u,
+    );
+    expect(css).toMatch(
+      /\.tool-btn\.is-active:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)\s*\{[^}]*background:\s*var\(--accent-sky-soft\);/u,
+    );
+    expect(css).toMatch(
+      /\.tool-btn:focus-visible\s*\{[^}]*outline:\s*2px solid rgba\(56, 189, 248, 0\.55\);/u,
+    );
+    for (const selector of [
+      '\\.tool-btn:active:not\\(:disabled\\):not\\(\\[aria-disabled="true"\\]\\)',
+      '\\.tool-btn-ai:active:not\\(:disabled\\):not\\(\\[aria-disabled="true"\\]\\)',
+      "\\.zoom-step-btn:active:not\\(:disabled\\)",
+      "\\.zoom-reset-btn:active:not\\(:disabled\\)",
+      "\\.connector-button:active:not\\(:disabled\\)",
+    ]) {
+      expect(css).toMatch(
+        new RegExp(`${selector}\\s*[^{}]*\\{[^}]*transform:\\s*translateY\\(1px\\);`, "u"),
+      );
+    }
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?transform:\s*none;/u);
+
+    const baseActive = css.match(/\.tool-btn\.is-active\s*\{[^}]*\}/u)?.[0] ?? "";
+    expect(baseActive).toContain("rgba(56, 189, 248, 0.7)");
+    expect(css).toContain("box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);");
+    expect(css).toMatch(/\.tool-btn:disabled,\s*\n\.tool-btn\[aria-disabled="true"\]\s*\{/u);
+  });
 });
