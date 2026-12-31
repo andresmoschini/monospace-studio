@@ -19,15 +19,11 @@ import {
   formatLineResizeBadge,
   formatMoveBadge,
   formatSelectionPill,
-  hitTestBoxHandle,
-  hitTestLineHandle,
   hitTestProjectedHandle,
-  hitTestResizeHandle,
-  isBoxHandle,
   linePivotCell,
   normalizeZero,
-  overlayDragFrame,
   placeBadge,
+  placeSelectionPill,
   planLineEndpointDrag,
   pointerOverlaySelection,
   projectResizeHandles,
@@ -55,7 +51,7 @@ describe("screen-space resize handles", () => {
   const camera = { panX: -80, panY: -60, zoomIndex: 4 };
   const metrics = { charWidth: 10, lineHeight: 20 };
 
-  it("projects constant-size squares over corner cells and at side midpoints", () => {
+  it("0043-A1 0043-A4 0050-A1: projects constant-size squares over corner cells and at side midpoints", () => {
     const selection = { ...BOX_SELECTION, bounds: { ...BOX, width: 6 } };
     const handles = projectResizeHandles(selection, camera, metrics);
     expect(handles).toEqual([
@@ -91,7 +87,7 @@ describe("screen-space resize handles", () => {
     expect(hit(40, 70)).toBeNull();
   });
 
-  it("keeps overlap deterministic and leaves each distinct line end reachable", () => {
+  it("0043-A1: keeps overlap deterministic and leaves each distinct line end reachable", () => {
     const compact = { charWidth: 5, lineHeight: 5 };
     const box = { ...BOX_SELECTION, bounds: { x: 20, y: 20, width: 2, height: 2 } };
     expect(hitTestProjectedHandle(box, { x: 25, y: 45 }, camera, compact)).toBe("nw");
@@ -143,6 +139,18 @@ describe("selection pill text", () => {
     ).toBe("Connector #3 · free");
     expect(formatSelectionPill(shape, null)).toBe("Connector #3 · free");
   });
+
+  it("0050-A4: leaves a gap above the shape, or below when the top of the stage is too close", () => {
+    const stage = { width: 400, height: 300 };
+    const bounds = { x: 220, y: 80, width: 60, height: 50 };
+    expect(placeSelectionPill(bounds, stage)).toEqual({ right: 120, top: 72, above: true });
+    expect(placeSelectionPill({ ...bounds, x: 0, y: 0 }, stage)).toEqual({
+      left: 8,
+      top: 58,
+      above: false,
+    });
+    expect(placeSelectionPill(null, stage)).toEqual({ left: 8, top: 8, above: false });
+  });
 });
 
 describe("pointer overlay geometry (spec 0043)", () => {
@@ -190,82 +198,18 @@ describe("pointer overlay geometry (spec 0043)", () => {
     expect(pointerOverlaySelection({ id: 3, kind: "connector", from: null, to: null })).toBeNull();
   });
 
-  it("0043-A1: hit-tests box corners before edges in nw > ne > sw > se > n > e > s > w order", () => {
-    const bounds: Bounds = { x: 2, y: 1, width: 4, height: 3 };
-    expect(hitTestBoxHandle(bounds, { x: 2, y: 1 })).toBe("nw");
-    expect(hitTestBoxHandle(bounds, { x: 5, y: 1 })).toBe("ne");
-    expect(hitTestBoxHandle(bounds, { x: 2, y: 3 })).toBe("sw");
-    expect(hitTestBoxHandle(bounds, { x: 5, y: 3 })).toBe("se");
-    expect(hitTestBoxHandle(bounds, { x: 3, y: 1 })).toBe("n");
-    expect(hitTestBoxHandle(bounds, { x: 5, y: 2 })).toBe("e");
-    expect(hitTestBoxHandle(bounds, { x: 3, y: 3 })).toBe("s");
-    expect(hitTestBoxHandle(bounds, { x: 2, y: 2 })).toBe("w");
-    expect(hitTestBoxHandle(bounds, { x: 3, y: 2 })).toBeNull();
-    expect(hitTestBoxHandle(bounds, { x: 0, y: 0 })).toBeNull();
-  });
-
-  it("0043-A1: hit-tests line endpoints along the active axis and prioritizes the far end on len 1", () => {
-    const horizontal: Bounds = { x: 3, y: 2, width: 5, height: 1 };
-    expect(hitTestLineHandle("horizontal", horizontal, { x: 3, y: 2 })).toBe("w");
-    expect(hitTestLineHandle("horizontal", horizontal, { x: 7, y: 2 })).toBe("e");
-    expect(hitTestLineHandle("horizontal", horizontal, { x: 5, y: 2 })).toBeNull();
-    expect(hitTestLineHandle("horizontal", horizontal, { x: 3, y: 3 })).toBeNull();
-    expect(
-      hitTestLineHandle("horizontal", { x: 3, y: 2, width: 1, height: 1 }, { x: 3, y: 2 }),
-    ).toBe("e");
-    expect(
-      hitTestLineHandle("horizontal", { x: 3, y: 2, width: 1, height: 1 }, { x: 4, y: 2 }),
-    ).toBeNull();
-
-    const vertical: Bounds = { x: 2, y: 4, width: 1, height: 4 };
-    expect(hitTestLineHandle("vertical", vertical, { x: 2, y: 4 })).toBe("n");
-    expect(hitTestLineHandle("vertical", vertical, { x: 2, y: 7 })).toBe("s");
-    expect(hitTestLineHandle("vertical", vertical, { x: 2, y: 5 })).toBeNull();
-    expect(hitTestLineHandle("vertical", vertical, { x: 3, y: 4 })).toBeNull();
-    expect(hitTestLineHandle("vertical", { x: 2, y: 4, width: 1, height: 1 }, { x: 2, y: 4 })).toBe(
-      "s",
-    );
-  });
-
-  it("0043-A1: delegates resize handle hit-testing to the selected shape kind", () => {
-    expect(hitTestResizeHandle(BOX_SELECTION, { x: 10, y: 5 })).toBe("nw");
-    expect(
-      hitTestResizeHandle(horizontalLine({ x: 3, y: 2, width: 4, height: 1 }), { x: 6, y: 2 }),
-    ).toBe("e");
-    expect(
-      hitTestResizeHandle(horizontalLine({ x: 3, y: 2, width: 4, height: 1 }), { x: 4, y: 2 }),
-    ).toBeNull();
-    expect(isBoxHandle("nw")).toBe(true);
-    expect(isBoxHandle("w")).toBe(true);
-    expect(isBoxHandle("e")).toBe(true);
-  });
-
-  it("0043-A4: builds four corner handles over the corner cells for a box and two endpoints for a line", () => {
-    expect(overlayDragFrame(BOX_SELECTION).handles).toEqual([
-      { id: "nw", cell: { x: 10, y: 5 } },
-      { id: "ne", cell: { x: 13, y: 5 } },
-      { id: "sw", cell: { x: 10, y: 7 } },
-      { id: "se", cell: { x: 13, y: 7 } },
-    ]);
-    expect(overlayDragFrame(horizontalLine({ x: 3, y: 2, width: 5, height: 1 })).handles).toEqual([
-      { id: "w", cell: { x: 3, y: 2 } },
-      { id: "e", cell: { x: 7, y: 2 } },
-    ]);
-    expect(overlayDragFrame(verticalLine({ x: 2, y: 4, width: 1, height: 4 })).handles).toEqual([
-      { id: "n", cell: { x: 2, y: 4 } },
-      { id: "s", cell: { x: 2, y: 7 } },
-    ]);
-  });
-
   it("0043-A1 0043-A4: falls back to horizontal for a line selection without orientation", () => {
     const bounds: Bounds = { x: 3, y: 2, width: 5, height: 1 };
     const selection: PointerOverlaySelection = { kind: "line", bounds, orientation: null };
-    expect(overlayDragFrame(selection).handles).toEqual([
-      { id: "w", cell: { x: 3, y: 2 } },
-      { id: "e", cell: { x: 7, y: 2 } },
+    const camera = { panX: 0, panY: 0, zoomIndex: 2 };
+    const metrics = { charWidth: 10, lineHeight: 20 };
+    expect(projectResizeHandles(selection, camera, metrics)).toEqual([
+      { id: "w", x: 31, y: 46, width: 8, height: 8 },
+      { id: "e", x: 71, y: 46, width: 8, height: 8 },
     ]);
-    expect(hitTestResizeHandle(selection, { x: 3, y: 2 })).toBe("w");
-    expect(hitTestResizeHandle(selection, { x: 7, y: 2 })).toBe("e");
+    expect(hitTestProjectedHandle(selection, { x: 35, y: 50 }, camera, metrics)).toBe("w");
+    expect(hitTestProjectedHandle(selection, { x: 75, y: 50 }, camera, metrics)).toBe("e");
+    expect(hitTestProjectedHandle(selection, { x: 55, y: 50 }, camera, metrics)).toBeNull();
     expect(buildResizeCommand(4, selection, "e", { dx: 2, dy: 0 })).toEqual({
       kind: "resize",
       id: 4,

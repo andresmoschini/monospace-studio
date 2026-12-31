@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Command, ShapeGeometry } from "../session/diagram-session.ts";
 import { createPictureGeometry } from "../session/picture-geometry.ts";
 import type { SessionPreviewResult } from "../session/diagram-session.ts";
+import { cellCenter } from "./pointer-overlay.ts";
 import {
   IDLE_POINTER_STATE,
   activePreviewForState,
@@ -39,12 +40,20 @@ const SHAPES: readonly ShapeGeometry[] = [
   { id: 3, kind: "connector", from: null, to: null },
 ];
 const GEOMETRY = createPictureGeometry(SHAPES);
+const PROJECTION = {
+  camera: { panX: 0, panY: 0, zoomIndex: 2 },
+  metrics: { charWidth: 10, lineHeight: 20 },
+};
 
 function startInput(overrides: Partial<PointerStartInput> = {}): PointerStartInput {
   return {
     pointerId: 1,
     client: { x: 100, y: 100 },
-    point: { x: 100, y: 100 },
+    point:
+      overrides.cell == null
+        ? { x: 100, y: 100 }
+        : cellCenter(overrides.cell, PROJECTION.camera, PROJECTION.metrics),
+    projection: PROJECTION,
     cell: { x: 11, y: 6 },
     button: 0,
     spacePressed: false,
@@ -151,7 +160,7 @@ describe("pointer interaction state machine (spec 0043)", () => {
     ).toEqual({ kind: "pan" });
   });
 
-  it("0043-A1: a press on a selected box corner or edge starts a resize immediately", () => {
+  it("0043-A1 0050-A2: a press on a selected box corner or midpoint starts a resize immediately", () => {
     const state = started({ selectedShapeId: 1, cell: { x: 10, y: 5 } });
     expect(state).toMatchObject({
       kind: "draggingResize",
@@ -170,6 +179,29 @@ describe("pointer interaction state machine (spec 0043)", () => {
       ownerShapeId: 2,
     });
     expect(lineEnd).toMatchObject({ kind: "draggingResize", handle: "e", shapeId: 2 });
+  });
+
+  it("0050-A2: padded handles claim the drag before the owner of the adjacent cell", () => {
+    expect(
+      started({
+        selectedShapeId: 1,
+        cell: { x: 9, y: 5 },
+        point: { x: 99, y: 110 },
+        ownerShapeId: 2,
+      }),
+    ).toMatchObject({ kind: "draggingResize", shapeId: 1, handle: "nw" });
+  });
+
+  it("0048-A2 0050-A2: a padded line endpoint drag uses the delta from the press cell", () => {
+    const resizing = started({
+      selectedShapeId: 2,
+      cell: { x: 5, y: 0 },
+      point: { x: 50, y: 10 },
+      ownerShapeId: null,
+    });
+    const moved = movePointerInteraction(resizing, moveInput({ cell: { x: 6, y: 0 } }));
+    expect(moved.previewCommand).toEqual({ kind: "resize", id: 2, by: { dx: 1, dy: 0 } });
+    expect(dragBadgeForState(moved.state)?.text).toBe("len 6");
   });
 
   it("0043-A2: a press on a box or line body enters pendingMove, even when it is not selected", () => {

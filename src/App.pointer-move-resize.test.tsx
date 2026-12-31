@@ -36,6 +36,7 @@ import { submitAiPrompt } from "./test/support/ai-modal.ts";
 
 isolateDiagramStorage();
 
+// cspell:words nwse nesw
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
@@ -116,6 +117,12 @@ function selectedText(): string {
 
 function button(name: string): HTMLButtonElement {
   return screen.getByRole("button", { name }) as unknown as HTMLButtonElement;
+}
+
+function resizeHandles(overlay: HTMLElement): (string | null)[] {
+  return Array.from(overlay.querySelectorAll("[data-handle]"), (handle) =>
+    handle.getAttribute("data-handle"),
+  );
 }
 
 interface Point {
@@ -246,7 +253,7 @@ function fakeDragSession(options: {
 describe("App direct pointer move and resize (spec 0043)", () => {
   setupPointerEventsSupport();
 
-  it("0043-A1: selecting a box or line renders its screen-space overlay without touching the inline selection mark", () => {
+  it("0016-A1 0043-A1 0050-A1 0050-A4: selecting a box or line shows handles and a pill while retaining the inline mark", () => {
     render(<App openSession={() => openWasmSession(boxAndLineDiagram())} />);
     clickDiagramCell(0, 2);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -254,24 +261,101 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     const overlay = screen.getByTestId("canvas-overlay");
     expect(overlay.parentElement).toBe(pre.parentElement);
     expect(pre.querySelector("mark.diagram-selection")).not.toBeNull();
-    expect(
-      Array.from(overlay.querySelectorAll("[data-handle]")).map((el) =>
-        el.getAttribute("data-handle"),
-      ),
-    ).toEqual(["nw", "ne", "sw", "se"]);
-    expect(
-      Array.from(overlay.querySelectorAll("[data-edge]")).map((el) => el.getAttribute("data-edge")),
-    ).toEqual(["n", "e", "s", "w"]);
+    expect(resizeHandles(overlay)).toEqual(["nw", "ne", "sw", "se", "n", "e", "s", "w"]);
+    expect(overlay.querySelectorAll("[data-edge], .canvas-overlay-edge")).toHaveLength(0);
     expect(overlay.querySelectorAll("[data-anchor], [data-terminal]")).toHaveLength(0);
     expect(screen.queryByTestId("drag-badge")).toBeNull();
+    expect(screen.getByTestId("selection-pill").textContent).toBe("Box #1 · 6×3");
 
     clickDiagramCell(5, 10);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(
-      Array.from(overlay.querySelectorAll("[data-handle]")).map((el) =>
-        el.getAttribute("data-handle"),
-      ),
-    ).toEqual(["w", "e"]);
+    expect(resizeHandles(overlay)).toEqual(["w", "e"]);
+    const pill = screen.getByTestId("selection-pill");
+    expect(pill.textContent).toBe("Line #2 · len 4");
+    expect(pill.getAttribute("data-above")).toBe("true");
+    expect(Number.parseFloat(pill.style.top)).toBe(
+      Number(overlay.querySelector("[data-overlay-frame]")?.getAttribute("y")) - 8,
+    );
+  });
+
+  it("0050-A1: a 4×3 box hides north/south at 100% and both midpoint pairs at 75%", () => {
+    const diagram: Description = {
+      next_id: 2,
+      shapes: [
+        { kind: "box", id: 1, at: { x: 0, y: 0 }, size: { width: 4, height: 3 }, stroke: "light" },
+      ],
+    };
+    render(<App openSession={() => openWasmSession(diagram)} />);
+    clickDiagramCell(0, 1);
+    const overlay = screen.getByTestId("canvas-overlay");
+    expect(resizeHandles(overlay)).toEqual(["nw", "ne", "sw", "se", "e", "w"]);
+    fireEvent.click(button("Zoom out"));
+    expect(resizeHandles(overlay)).toEqual(["nw", "ne", "sw", "se", "e", "w"]);
+    fireEvent.click(button("Zoom out"));
+    expect(resizeHandles(overlay)).toEqual(["nw", "ne", "sw", "se"]);
+  });
+
+  it("0050-A2: dragging the remaining box border or hollow interior moves instead of resizing", () => {
+    render(<App openSession={() => openWasmSession(boxDiagram())} />);
+    clickDiagramCell(0, 1);
+    const stage = stubStageRect();
+    const border = clientPointForCell(0, 1);
+    const interior = clientPointForCell(1, 2);
+    const before = pictureText();
+    for (const [pointerId, start] of [border, interior].entries()) {
+      const end = { ...start, clientX: start.clientX + 20 };
+      move(stage, pointerId, start);
+      expect(stage.style.cursor).toBe("move");
+      down(stage, pointerId, start);
+      move(stage, pointerId, end);
+      expect(stage.style.cursor).toBe("move");
+      expect(screen.getByTestId("drag-badge").textContent).toBe("(2, 0)");
+      expect(screen.getByTestId("selection-pill").textContent).toBe("Box #1 · 6×3");
+      up(stage, pointerId, end);
+      expect(pictureText()).not.toBe(before);
+      fireEvent.click(button("Undo"));
+      expect(pictureText()).toBe(before);
+    }
+  });
+
+  it("0050-A4: selects attached and free connectors and restores the pill after changing tools", () => {
+    const diagram = boxAndLineDiagram();
+    const end = { terminal: { kind: "arm" } } as const;
+    diagram.next_id = 5;
+    diagram.shapes.push(
+      {
+        id: 3,
+        kind: "connector",
+        from: { ...end, at: { kind: "reference", shape: 1, anchor: "right" } },
+        to: { ...end, at: { kind: "reference", shape: 2, anchor: "left" } },
+        stroke: "light",
+      },
+      {
+        id: 4,
+        kind: "connector",
+        from: { ...end, at: { kind: "point", x: 4, y: 8 }, leaving: "right" },
+        to: { ...end, at: { kind: "point", x: 12, y: 8 }, leaving: "left" },
+        stroke: "light",
+      },
+    );
+    render(<App openSession={() => openWasmSession(diagram)} />);
+    clickDiagramCell(1, 6);
+    expect(screen.getByTestId("selection-pill").textContent).toBe("Connector #3 · #1 → #2");
+    clickDiagramCell(8, 8);
+    expect(screen.getByTestId("selection-pill").textContent).toBe("Connector #4 · free");
+    const stage = stubStageRect();
+    for (const tool of ["Box", "Line", "Connector"]) {
+      fireEvent.click(button(tool));
+      expect(stage.style.cursor).toBe("crosshair");
+      expect(
+        stage.querySelector("[data-overlay-frame], [data-handle], [data-terminal]"),
+      ).toBeNull();
+      expect(screen.queryByTestId("selection-pill")).toBeNull();
+      expect(stage.querySelector("mark.diagram-selection")).not.toBeNull();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.getByTestId("selection-pill").textContent).toBe("Connector #4 · free");
+    }
+    expect(button("Undo").disabled).toBe(true);
   });
 
   it("0043-A2: dragging an unselected box past 4px selects it, previews live, and commits one move on release", () => {
@@ -288,7 +372,7 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     const previewed = pictureText();
     expect(previewed).not.toBe(before);
     const overlay = screen.getByTestId("canvas-overlay");
-    expect(overlay.querySelectorAll("[data-handle]")).toHaveLength(4);
+    expect(resizeHandles(overlay)).toHaveLength(8);
 
     up(stage, 1, end);
     expect(screen.queryByTestId("drag-badge")).toBeNull();
@@ -394,7 +478,7 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     expect(button("Undo").disabled).toBe(true);
   });
 
-  it("0043-A4: resizing box corners and edges previews with W × H and commits one atomic step", () => {
+  it("0043-A4 0043-A5 0050-A2: resizing corners and midpoints uses directional cursors, clamps, and commits atomically", () => {
     render(<App openSession={() => openWasmSession(boxDiagram())} />);
     clickDiagramCell(0, 2);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -402,7 +486,10 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     const before = pictureText();
 
     // South-east corner widens and grows: resize from origin-fixed edge.
+    move(stage, 1, clientPointForCell(2, 5));
+    expect(stage.style.cursor).toBe("nwse-resize");
     dragCells(stage, { row: 2, column: 5 }, { row: 3, column: 7 });
+    expect(stage.style.cursor).toBe("nwse-resize");
     expect(screen.getByTestId("drag-badge").textContent).toBe("8 × 4");
     const previewed = pictureText();
     expect(previewed).not.toBe(before);
@@ -421,7 +508,10 @@ describe("App direct pointer move and resize (spec 0043)", () => {
 
     // West edge dragged past minWidth clamps at width 2 and keeps the east edge fixed, even when
     // dragging further into cells that produce the same clamped command.
+    move(stage, 1, clientPointForCell(1, 0));
+    expect(stage.style.cursor).toBe("ew-resize");
     dragCells(stage, { row: 1, column: 0 }, { row: 1, column: 10 });
+    expect(stage.style.cursor).toBe("ew-resize");
     expect(screen.getByTestId("drag-badge").textContent).toBe("2 × 3");
     const clampedPreview = pictureText();
     expect(clampedPreview).not.toBe(before);
@@ -553,7 +643,7 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     }
   });
 
-  it("0043-A7: Space + drag and middle-button drag pan even when starting over a body or handle", () => {
+  it("0043-A7 0050-A2: Space and middle-button pan override resize handles and use pan cursors", () => {
     render(<App openSession={() => openWasmSession(boxDiagram())} />);
     clickDiagramCell(0, 2);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -566,8 +656,10 @@ describe("App direct pointer move and resize (spec 0043)", () => {
       code: "Space",
       key: " ",
     });
+    expect(stage.style.cursor).toBe("grab");
     down(stage, 1, handlePoint);
     move(stage, 1, { clientX: handlePoint.clientX - 40, clientY: handlePoint.clientY - 20 });
+    expect(stage.style.cursor).toBe("grabbing");
     up(stage, 1, { clientX: handlePoint.clientX - 40, clientY: handlePoint.clientY - 20 });
     fireEvent.keyUp(screen.getByRole("main", { name: "Diagram canvas" }), {
       code: "Space",
@@ -583,6 +675,7 @@ describe("App direct pointer move and resize (spec 0043)", () => {
     const movedHandlePoint = clientPointForCell(2, 5);
     down(stage, 2, movedHandlePoint, 1);
     move(stage, 2, { clientX: movedHandlePoint.clientX + 30, clientY: movedHandlePoint.clientY });
+    expect(stage.style.cursor).toBe("grabbing");
     up(stage, 2, { clientX: movedHandlePoint.clientX + 30, clientY: movedHandlePoint.clientY }, 1);
     expect(readRenderedOrigin().x).toBe(beforeMiddle.x - 3);
     expect(selectedText()).toBe("Selected shape: 1");

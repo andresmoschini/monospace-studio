@@ -78,6 +78,10 @@ function startInput(overrides: Partial<PointerStartInput> = {}): PointerStartInp
     pointerId: 1,
     client: { x: 100, y: 100 },
     point: { x: 100, y: 100 },
+    projection: {
+      camera: { panX: 0, panY: 0, zoomIndex: 2 },
+      metrics: { charWidth: 10, lineHeight: 20 },
+    },
     cell: { x: 4, y: 1 },
     button: 0,
     spacePressed: false,

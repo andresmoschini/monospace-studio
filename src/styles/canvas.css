@@ -151,28 +151,18 @@ pre.diagram-canvas {
   white-space: pre;
   overflow: visible;
   user-select: none;
-  cursor: default;
   will-change: transform;
-}
-
-pre.diagram-canvas.has-clickable-cell {
-  cursor: pointer;
-}
-
-.canvas-viewport.is-space-pan pre.diagram-canvas,
-.canvas-viewport.is-space-pan pre.diagram-canvas.has-clickable-cell {
-  cursor: grab;
-}
-
-.canvas-viewport.is-panning pre.diagram-canvas,
-.canvas-viewport.is-panning pre.diagram-canvas.has-clickable-cell {
-  cursor: grabbing;
 }
 
 .diagram-selection {
   background: rgba(56, 189, 248, 0.22);
   color: #e0f2fe;
   padding-block: 0.08em;
+}
+
+.diagram-stage:not([data-active-tool="select"]) .diagram-selection {
+  background: transparent;
+  color: inherit;
 }
 
 /* Spec 0043: screen-space SVG overlay and floating drag badge, always pointer-inert. */
@@ -191,8 +181,11 @@ pre.diagram-canvas.has-clickable-cell {
   vector-effect: non-scaling-stroke;
 }
 
-.canvas-overlay-edge {
-  fill: rgba(56, 189, 248, 0.08);
+.canvas-hover-outline {
+  fill: none;
+  stroke: rgba(125, 211, 252, 0.45);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .canvas-overlay-handle {
@@ -201,7 +194,8 @@ pre.diagram-canvas.has-clickable-cell {
   stroke-width: 1.5;
 }
 
-.canvas-drag-badge {
+.canvas-drag-badge,
+.canvas-selection-pill {
   position: absolute;
   z-index: 3;
   pointer-events: none;
@@ -216,35 +210,17 @@ pre.diagram-canvas.has-clickable-cell {
   white-space: nowrap;
 }
 
+.canvas-selection-pill {
+  z-index: 2;
+}
+
+.canvas-selection-pill[data-above="true"] {
+  transform: translateY(-100%);
+}
+
 .canvas-drag-badge.is-invalid {
   border-color: rgba(248, 113, 113, 0.75);
   color: #fecaca;
-}
-
-/* Spec 0045: creation tools render a crosshair unless pan gestures take priority. */
-.canvas-viewport:not(.is-space-pan):not(.is-panning)
-  .diagram-stage:not([data-active-tool="select"]) {
-  cursor: crosshair;
-}
-
-.canvas-viewport:not(.is-space-pan):not(.is-panning)
-  .diagram-stage:not([data-active-tool="select"])
-  pre.diagram-canvas,
-.canvas-viewport:not(.is-space-pan):not(.is-panning)
-  .diagram-stage:not([data-active-tool="select"])
-  pre.diagram-canvas.has-clickable-cell {
-  cursor: crosshair;
-}
-
-/* Spec 0043: pointer drag state cursors on the stage. */
-.diagram-stage[data-pointer-state="draggingMove"] pre.diagram-canvas,
-.diagram-stage[data-pointer-state="draggingMove"] pre.diagram-canvas.has-clickable-cell {
-  cursor: move;
-}
-
-.diagram-stage[data-pointer-state="draggingResize"] pre.diagram-canvas,
-.diagram-stage[data-pointer-state="draggingResize"] pre.diagram-canvas.has-clickable-cell {
-  cursor: crosshair;
 }
 
 /* Spec 0044: connector terminal handles, anchor rings, and snap highlights. */

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo } from "react";
 import type {
   CSSProperties,
   MouseEvent,
@@ -6,14 +6,20 @@ import type {
   ReactElement,
   RefObject,
 } from "react";
-import type { PictureGeometry, Pos, WindowRect } from "../session/diagram-session.ts";
+import type {
+  DescriptionShape,
+  PictureGeometry,
+  Pos,
+  WindowRect,
+} from "../session/diagram-session.ts";
 import type { GridBackgroundStyle, ScreenPoint, StageSize } from "./camera.ts";
 import type { Camera } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
 import type { ColumnRuler } from "./rulers.ts";
-import { selectionLines, shapeIdAtCell } from "./selection.ts";
+import { selectionLines } from "./selection.ts";
 import { CanvasOverlay } from "./CanvasOverlay.tsx";
 import type { PointerState } from "./pointer-machine.ts";
+import type { CanvasCursor } from "./pointer-overlay.ts";
 import type { CreationTool } from "./pointer-creation.ts";
 import type { ConnectorHoverPreview } from "./connector-snap.ts";
 
@@ -28,6 +34,7 @@ export interface CanvasViewportProps {
   pictureText: string | null;
   owners: (number | null)[][];
   selectedShapeId: number | null;
+  selectedDescription?: DescriptionShape | null;
   renderedWindow: WindowRect | null;
   originX: number;
   originY: number;
@@ -45,6 +52,8 @@ export interface CanvasViewportProps {
   onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
   connectorHover?: ConnectorHoverPreview | null;
+  hoveredShapeId?: number | null;
+  cursor?: CanvasCursor;
   onCellPress?: (cell: { row: number; column: number }) => void;
   onCellDoubleClick?: (cell: { row: number; column: number }) => void;
   pointerState?: PointerState;
@@ -91,6 +100,7 @@ export function CanvasViewport({
   pictureText,
   owners,
   selectedShapeId,
+  selectedDescription = null,
   renderedWindow,
   originX,
   originY,
@@ -108,6 +118,8 @@ export function CanvasViewport({
   onPointerCancel,
   onPointerLeave,
   connectorHover = null,
+  hoveredShapeId = null,
+  cursor = "default",
   onCellPress,
   onCellDoubleClick,
   pointerState = { kind: "idle" },
@@ -121,16 +133,6 @@ export function CanvasViewport({
     () => (pictureText === null ? null : selectionLines(pictureText, owners, selectedShapeId)),
     [pictureText, owners, selectedShapeId],
   );
-  const [hoveredTarget, setHoveredTarget] = useState<{
-    owners: (number | null)[][];
-    window: WindowRect;
-  } | null>(null);
-  const isOverShape =
-    onCellPress !== undefined &&
-    hoveredTarget !== null &&
-    hoveredTarget.owners === owners &&
-    hoveredTarget.window === renderedWindow;
-
   function cellFromMouseEvent(
     event: MouseEvent<HTMLElement>,
   ): { row: number; column: number } | null {
@@ -158,28 +160,6 @@ export function CanvasViewport({
     if (cell !== null) {
       onCellDoubleClick(cell);
     }
-  }
-
-  function handleMouseMove(event: MouseEvent<HTMLElement>): void {
-    if (onCellPress === undefined || renderedWindow === null) {
-      setHoveredTarget((current) => (current === null ? current : null));
-      return;
-    }
-    const cell = cellFromMouseEvent(event);
-    const shapeId = cell === null ? null : shapeIdAtCell(owners, renderedWindow, cell);
-    setHoveredTarget((current) => {
-      if (shapeId === null) {
-        return current === null ? current : null;
-      }
-      if (current !== null && current.owners === owners && current.window === renderedWindow) {
-        return current;
-      }
-      return { owners, window: renderedWindow };
-    });
-  }
-
-  function handleMouseLeave(): void {
-    setHoveredTarget((current) => (current === null ? current : null));
   }
 
   const hasPicture = pictureText !== null && renderedWindow !== null;
@@ -241,7 +221,7 @@ export function CanvasViewport({
             data-origin-y={originY}
             data-testid="diagram-stage"
             ref={stageRef}
-            style={showGrid ? gridBackgroundStyle : undefined}
+            style={{ ...(showGrid ? gridBackgroundStyle : undefined), cursor }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -249,12 +229,10 @@ export function CanvasViewport({
             onPointerLeave={onPointerLeave}
             onClick={handleClick}
             onDoubleClick={handleDoubleClick}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
           >
             {hasPicture ? (
               <pre
-                className={isOverShape ? "diagram-canvas has-clickable-cell" : "diagram-canvas"}
+                className="diagram-canvas"
                 data-testid="diagram-output"
                 style={{
                   transform: `translate3d(${offsetPx.x}px, ${offsetPx.y}px, 0)`,
@@ -285,7 +263,10 @@ export function CanvasViewport({
                 stageSize={overlayStageSize}
                 geometry={overlayGeometry}
                 selectedShapeId={selectedShapeId}
+                selectedDescription={selectedDescription}
+                activeTool={activeTool}
                 pointerState={pointerState}
+                hoveredShapeId={hoveredShapeId}
                 connectorHover={connectorHover}
               />
             ) : null}

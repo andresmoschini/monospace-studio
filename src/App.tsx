@@ -229,6 +229,8 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
         pointerState: pointer.pointerState,
         overlayGeometry: pointer.effectiveGeometry,
         connectorHover: pointer.connectorHover,
+        hoveredShapeId: pointer.hoveredShapeId,
+        cursor: pointer.cursor,
         onPointerLeave: pointer.handlers.onPointerLeave,
         onPointerDown: pointer.handlers.onPointerDown,
         onPointerMove: pointer.handlers.onPointerMove,

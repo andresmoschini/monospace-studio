@@ -109,6 +109,8 @@ export interface WorkspaceViewport {
   onPointerCancel: CanvasViewportProps["onPointerCancel"];
   onPointerLeave: CanvasViewportProps["onPointerLeave"];
   connectorHover: CanvasViewportProps["connectorHover"];
+  hoveredShapeId: CanvasViewportProps["hoveredShapeId"];
+  cursor: CanvasViewportProps["cursor"];
   consumeSuppressedClick: CanvasViewportProps["consumeSuppressedClick"];
 }
 
@@ -235,6 +237,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               pictureText={pictureText}
               owners={owners}
               selectedShapeId={view.selectedShapeId}
+              selectedDescription={flags.selectedShape}
               pointerState={viewport.pointerState}
               overlayGeometry={viewport.overlayGeometry}
               overlayCamera={camera.camera}
@@ -257,6 +260,8 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               onPointerCancel={viewport.onPointerCancel}
               onPointerLeave={viewport.onPointerLeave}
               connectorHover={viewport.connectorHover}
+              hoveredShapeId={viewport.hoveredShapeId}
+              cursor={viewport.cursor}
               onCellPress={shapeEditing.handleCellPress}
               onCellDoubleClick={shapeEditing.handleCellDoubleClick}
               activeTool={activeTool}

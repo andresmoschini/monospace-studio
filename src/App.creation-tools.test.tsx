@@ -150,15 +150,13 @@ describe("App creation tools (spec 0045)", () => {
 
     const stage = screen.getByTestId("diagram-stage");
     expect(stage.getAttribute("data-active-tool")).toBe("select");
-    const css = readFileSync(join(process.cwd(), "src", "styles", "canvas.css"), "utf8");
-    expect(css).toMatch(
-      /\.diagram-stage:not\(\[data-active-tool="select"\]\)\s*\{[^}]*cursor:\s*crosshair;/s,
-    );
+    expect(stage.style.cursor).toBe("default");
 
     fireEvent.click(box);
     expect(box.getAttribute("aria-pressed")).toBe("true");
     expect(select.getAttribute("aria-pressed")).toBe("false");
     expect(stage.getAttribute("data-active-tool")).toBe("box");
+    expect(stage.style.cursor).toBe("crosshair");
     fireEvent.click(select);
     expect(stage.getAttribute("data-active-tool")).toBe("select");
 
