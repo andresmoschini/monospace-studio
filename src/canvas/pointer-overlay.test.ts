@@ -642,15 +642,15 @@ describe("pointer overlay geometry (spec 0043)", () => {
   });
 
   it("0044-A5 0044-A6 0044-A7: formats terminal and connector body badges", () => {
-    expect(formatTerminalBadge("from", { x: 18, y: 4 }, null, false)).toEqual({
+    expect(formatTerminalBadge("from", { x: 18, y: 4 }, null, null)).toEqual({
       text: "from (18, 4)",
       invalid: false,
     });
-    expect(
-      formatTerminalBadge("to", { x: 5, y: 1 }, { targetId: 2, anchor: "top" }, false),
-    ).toEqual({ text: "to → #2 top", invalid: false });
-    expect(formatTerminalBadge("from", { x: 5, y: 1 }, null, true)).toEqual({
-      text: "from · invalid",
+    expect(formatTerminalBadge("to", { x: 5, y: 1 }, { targetId: 2, anchor: "top" }, null)).toEqual(
+      { text: "to → #2 top", invalid: false },
+    );
+    expect(formatTerminalBadge("from", { x: 5, y: 1 }, null, "endpoint blocked")).toEqual({
+      text: "from · endpoint blocked",
       invalid: true,
     });
     expect(formatSignedDeltaBadge({ dx: 3, dy: -1 })).toBe("(+3, -1)");

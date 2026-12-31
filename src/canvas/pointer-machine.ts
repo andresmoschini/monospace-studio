@@ -25,6 +25,8 @@ import {
   buildDefaultLine,
   buildDraggedBox,
   buildDraggedLine,
+  connectorCreationInvalidReason,
+  connectorDropReason,
   formatBoxCreationBadge,
   formatConnectorCreationBadge,
   formatLineCreationBadge,
@@ -61,6 +63,12 @@ export interface ActivePreview {
   geometry: PictureGeometry;
 }
 
+interface DragFeedback {
+  status: DragStatus;
+  preview: ActivePreview | null;
+  invalidReason?: string;
+}
+
 export interface IdlePointerState {
   kind: "idle";
 }
@@ -78,7 +86,7 @@ export interface PendingMoveState {
   startBounds: Bounds;
 }
 
-export interface DraggingMoveState {
+export interface DraggingMoveState extends DragFeedback {
   kind: "draggingMove";
   pointerId: number;
   shapeId: number;
@@ -87,12 +95,10 @@ export interface DraggingMoveState {
   startCell: Pos;
   currentCell: Pos;
   pointerPoint: ScreenPoint;
-  status: DragStatus;
   command: Command | null;
-  preview: ActivePreview | null;
 }
 
-export interface DraggingResizeState {
+export interface DraggingResizeState extends DragFeedback {
   kind: "draggingResize";
   pointerId: number;
   shapeId: number;
@@ -101,12 +107,10 @@ export interface DraggingResizeState {
   startCell: Pos;
   currentCell: Pos;
   pointerPoint: ScreenPoint;
-  status: DragStatus;
   command: Command | null;
-  preview: ActivePreview | null;
 }
 
-export interface DraggingTerminalState {
+export interface DraggingTerminalState extends DragFeedback {
   kind: "draggingTerminal";
   pointerId: number;
   shapeId: number;
@@ -115,9 +119,7 @@ export interface DraggingTerminalState {
   startCell: Pos;
   currentCell: Pos;
   pointerPoint: ScreenPoint;
-  status: DragStatus;
   command: Command | null;
-  preview: ActivePreview | null;
   snap: SnapTarget | null;
   noop: boolean;
   nearby: NearbyAnchor[];
@@ -133,7 +135,7 @@ export interface PendingCreateState {
   pointerPoint: ScreenPoint;
 }
 
-export interface DraggingCreateState {
+export interface DraggingCreateState extends DragFeedback {
   kind: "draggingCreate";
   pointerId: number;
   tool: CreationShapeTool;
@@ -141,9 +143,7 @@ export interface DraggingCreateState {
   startCell: Pos;
   currentCell: Pos;
   pointerPoint: ScreenPoint;
-  status: DragStatus;
   command: Command | null;
-  preview: ActivePreview | null;
   connectorPlan: ConnectorCreationPlan | null;
 }
 
@@ -167,15 +167,23 @@ interface PointerCursorInput {
   spacePressed: boolean;
   hoverHandle: ResizeHandle | null;
   hoverMovable: boolean;
+  hoverTerminal?: boolean;
 }
 
 export function cursorForPointer(state: PointerState, input: PointerCursorInput): CanvasCursor {
+  let terminal: "hover" | "drag" | undefined;
+  if (state.kind === "draggingTerminal") {
+    terminal = "drag";
+  } else if (state.kind === "idle" && input.hoverTerminal) {
+    terminal = "hover";
+  }
   return semanticCursor({
     activeTool: input.activeTool,
     isPanning: input.isPanning,
     spacePressed: input.spacePressed,
     resizeHandle: state.kind === "draggingResize" ? state.handle : input.hoverHandle,
     canMove: state.kind === "draggingMove" || state.kind === "pendingMove" || input.hoverMovable,
+    terminal,
   });
 }
 
@@ -375,11 +383,14 @@ export function selectCursorTargets(
 ): {
   hoverHandle: ResizeHandle | null;
   hoverMovable: boolean;
+  hoverTerminal: boolean;
 } {
   const resize = resizeTargetFor(input);
+  const hoverTerminal = terminalTargetAt(input, cell) !== null;
   return {
     hoverHandle: resize?.handle ?? null,
-    hoverMovable: resize === null && bodyTargetAt(input, cell) !== null,
+    hoverMovable: resize === null && !hoverTerminal && bodyTargetAt(input, cell) !== null,
+    hoverTerminal,
   };
 }
 
@@ -517,14 +528,15 @@ function advancePendingMove(state: PendingMoveState, input: PointerMoveInput): P
   return { state: next, capture: true, previewCommand: command };
 }
 
-function preservedPreview(
-  previous: DraggingMoveState | DraggingResizeState | DraggingTerminalState | DraggingCreateState,
-  command: Command,
-): { status: DragStatus; preview: ActivePreview | null } {
+function preservedPreview(previous: DraggingPointerState, command: Command): DragFeedback {
   if (samePointerCommand(previous.command, command)) {
-    return { status: previous.status, preview: previous.preview };
+    return {
+      status: previous.status,
+      preview: previous.preview,
+      invalidReason: previous.invalidReason,
+    };
   }
-  return { status: "pending", preview: null };
+  return { status: "pending", preview: null, invalidReason: undefined };
 }
 
 interface CreationBuild {
@@ -614,20 +626,19 @@ function creationDragUpdate(
         status: "invalid",
         command: built.command,
         preview: null,
+        invalidReason: undefined,
         connectorPlan: built.connectorPlan,
       },
       capture: false,
       previewCommand: null,
     };
   }
-  const { status, preview } = preservedPreview(state, built.command);
   const next: DraggingCreateState = {
     ...state,
+    ...preservedPreview(state, built.command),
     currentCell: cell,
     pointerPoint: point,
-    status,
     command: built.command,
-    preview,
     connectorPlan: built.connectorPlan,
   };
   return { state: next, capture: false, previewCommand: built.command };
@@ -647,17 +658,16 @@ function moveDragUpdate(
       status: "noop",
       command: null,
       preview: null,
+      invalidReason: undefined,
     };
     return { state: cleared, capture: false, previewCommand: null };
   }
-  const { status, preview } = preservedPreview(state, command);
   const next: DraggingMoveState = {
     ...state,
+    ...preservedPreview(state, command),
     currentCell: cell,
     pointerPoint: point,
-    status,
     command,
-    preview,
   };
   return { state: next, capture: false, previewCommand: command };
 }
@@ -685,17 +695,16 @@ function resizeDragUpdate(
       status: "noop",
       command: null,
       preview: null,
+      invalidReason: undefined,
     };
     return { state: cleared, capture: false, previewCommand: null };
   }
-  const { status, preview } = preservedPreview(state, command);
   const next: DraggingResizeState = {
     ...state,
+    ...preservedPreview(state, command),
     currentCell: cell,
     pointerPoint: point,
-    status,
     command,
-    preview,
   };
   return { state: next, capture: false, previewCommand: command };
 }
@@ -750,17 +759,16 @@ function terminalDragUpdate(
         }
       : planTerminalDrop(state.shapeId, state.end, cell, geometry, state.original);
   const nearby = geometry === null ? [] : nearbyAnchors(geometry, cell);
-  const { status, preview } =
+  const feedback: DragFeedback =
     plan.command === null
-      ? { status: "noop" as const, preview: null }
+      ? { status: "noop", preview: null, invalidReason: undefined }
       : preservedPreview(state, plan.command);
   const next: DraggingTerminalState = {
     ...state,
+    ...feedback,
     currentCell: cell,
     pointerPoint: point,
-    status,
     command: plan.command,
-    preview,
     snap: plan.snap,
     noop: plan.noop,
     nearby,
@@ -789,10 +797,16 @@ export function applyPreviewToPointer(
       status: "applied",
       command,
       preview: { picture: result.picture, geometry: result.geometry },
+      invalidReason: undefined,
     };
   }
-  const status: DragStatus = result.kind === "noop" ? "noop" : "invalid";
-  return { ...state, status, command, preview: null };
+  return {
+    ...state,
+    status: result.kind,
+    command,
+    preview: null,
+    invalidReason: result.kind === "invalid" ? result.reason : undefined,
+  };
 }
 
 function singleClickCreation(tool: CreationShapeTool, cell: Pos): PointerFinishCreation {
@@ -882,7 +896,7 @@ export function dragBadgeForState(state: PointerState): DragBadge | null {
       state.end,
       state.currentCell,
       state.snap,
-      state.status === "invalid",
+      state.status === "invalid" ? connectorDropReason(state.invalidReason) : null,
     );
   }
   if (state.kind === "draggingCreate") {
@@ -893,7 +907,11 @@ export function dragBadgeForState(state: PointerState): DragBadge | null {
 
 function creationBadge(state: DraggingCreateState): DragBadge | null {
   if (state.status === "invalid") {
-    return { text: "invalid", invalid: true };
+    const text =
+      state.connectorPlan === null
+        ? "invalid"
+        : connectorCreationInvalidReason(state.connectorPlan, state.invalidReason);
+    return { text, invalid: true };
   }
   const shape = state.command?.kind === "add" ? state.command.shape : null;
   if (shape?.kind === "box") {

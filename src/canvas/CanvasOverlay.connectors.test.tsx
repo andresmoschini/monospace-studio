@@ -106,6 +106,29 @@ function terminalState(overrides: Partial<DraggingTerminalState> = {}): Dragging
 }
 
 describe("CanvasOverlay — connector terminals (spec 0044)", () => {
+  it("0050-A5: labels each resolved terminal and joins the shifted terminal to its anchor", () => {
+    const { container } = renderOverlay(RESOLVED_CONNECTOR, 4);
+    const labels = [...container.querySelectorAll("[data-terminal-label]")];
+    expect(
+      labels.map((label) => [label.getAttribute("data-terminal-label"), label.textContent]),
+    ).toEqual([
+      ["from", "From"],
+      ["to", "To"],
+    ]);
+    expect(labels[0]?.getAttribute("x")).toBe("63");
+    const guides = container.querySelectorAll("[data-anchor-guide]");
+    expect(guides).toHaveLength(1);
+    const guide = guides[0];
+    expect(guide?.getAttribute("data-anchor-guide")).toBe("from");
+    expect(guide?.getAttribute("stroke-dasharray")).toBe("2 2");
+    expect(["x1", "y1", "x2", "y2"].map((attribute) => guide?.getAttribute(attribute))).toEqual([
+      "45",
+      "30",
+      "55",
+      "30",
+    ]);
+  });
+
   it("0044-A1: draws filled/hollow terminal handles and an anchor ring without a box frame", () => {
     const { container } = renderOverlay(RESOLVED_CONNECTOR, 4);
     expect(container.querySelector("[data-overlay-frame]")).toBeNull();
@@ -145,6 +168,9 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     );
     expect(container.querySelector("[data-anchor-ring]")).toBeNull();
     expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(0);
+    expect(container.querySelector("[data-anchor-guide]")).toBeNull();
+    expect(container.querySelectorAll("[data-terminal-label]")).toHaveLength(1);
+    expect(container.querySelector('[data-terminal-label="to"]')?.textContent).toBe("To");
   });
 
   it("0044-A5: highlights nearby anchors and marks the snapped anchor only for valid targets", () => {
@@ -176,6 +202,10 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     expect(container.querySelector('[data-snap-anchor="2-top"]')).toBeNull();
     expect(container.querySelector('[data-snap-anchor="1-top"]')?.getAttribute("r")).toBe("5");
     expect(container.querySelector('[data-near-anchor="1-right"]')?.getAttribute("r")).toBe("3");
+    const outline = container.querySelector('[data-snap-target-outline="1"]');
+    expect(
+      ["x", "y", "width", "height"].map((attribute) => outline?.getAttribute(attribute)),
+    ).toEqual(["10", "0", "40", "60"]);
 
     rerender(
       <CanvasOverlay
@@ -188,6 +218,7 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
       />,
     );
     expect(container.querySelector("[data-snap-anchor]")).toBeNull();
+    expect(container.querySelector("[data-snap-target-outline]")).toBeNull();
     expect(container.querySelectorAll("[data-near-anchor]")).toHaveLength(3);
   });
 
@@ -202,6 +233,8 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     expect(container.querySelector('[data-snap-anchor="1-right"]')).toBeTruthy();
     expect(container.querySelector('[data-snap-anchor="2-left"]')).toBeTruthy();
     expect(container.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-snap-target-outline="2"]')).not.toBeNull();
+    expect(container.querySelectorAll("[data-snap-target-outline]")).toHaveLength(1);
   });
 
   it("0047-A2: renders idle hover rings and the snap highlight without a drag badge", () => {
@@ -214,6 +247,7 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     expect(snap?.getAttribute("r")).toBe("5");
     expect(container.querySelector('[data-near-anchor="1-top"]')?.getAttribute("r")).toBe("3");
     expect(container.querySelector('[data-testid="drag-badge"]')).toBeNull();
+    expect(container.querySelector("[data-snap-target-outline]")).toBeNull();
   });
 
   it("0047-A2: renders no hover rings on idle when connectorHover is null", () => {

@@ -302,7 +302,7 @@ describe("pointer machine — direct creation (spec 0045)", () => {
       kind: "invalid",
       reason: "rejected",
     });
-    expect(dragBadgeForState(invalid)).toEqual({ text: "invalid", invalid: true });
+    expect(dragBadgeForState(invalid)).toEqual({ text: "rejected", invalid: true });
     expect(finishPointerInteraction(invalid).creation).toEqual({ kind: "noop" });
 
     const sameAnchor = movePointerInteraction(started("connector", { cell: { x: 4, y: 1 } }), {
@@ -321,7 +321,10 @@ describe("pointer machine — direct creation (spec 0045)", () => {
       geometry: GEOMETRY,
     });
     expect(invalidPlan.previewCommand).toBeNull();
-    expect(dragBadgeForState(invalidPlan.state)).toEqual({ text: "invalid", invalid: true });
+    expect(dragBadgeForState(invalidPlan.state)).toEqual({
+      text: "Same anchor — pick another target",
+      invalid: true,
+    });
     expect(finishPointerInteraction(invalidPlan.state).creation).toEqual({ kind: "noop" });
   });
 
@@ -422,7 +425,10 @@ describe("pointer machine — direct creation (spec 0045)", () => {
       currentCell: { x: 4, y: 1 },
       pointerPoint: { x: 104, y: 100 },
     });
-    expect(dragBadgeForState(invalidDrag.state)).toEqual({ text: "invalid", invalid: true });
+    expect(dragBadgeForState(invalidDrag.state)).toEqual({
+      text: "Same anchor — pick another target",
+      invalid: true,
+    });
     expect(finishPointerInteraction(invalidDrag.state).creation).toEqual({ kind: "noop" });
   });
 });

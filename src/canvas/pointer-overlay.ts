@@ -180,10 +180,10 @@ export function formatTerminalBadge(
   end: End,
   cell: Pos,
   snap: { targetId: number; anchor: string } | null,
-  invalid: boolean,
+  invalidReason: string | null,
 ): TerminalBadge {
-  if (invalid) {
-    return { text: `${end} · invalid`, invalid: true };
+  if (invalidReason !== null) {
+    return { text: `${end} · ${invalidReason}`, invalid: true };
   }
   if (snap !== null) {
     return { text: `${end} → #${snap.targetId} ${snap.anchor}`, invalid: false };

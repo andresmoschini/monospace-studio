@@ -281,7 +281,7 @@ describe("pointer interaction state machine — connector terminals (spec 0044)"
     });
     expect(exactAfterInvalid.state).toMatchObject({ status: "invalid", preview: null });
     expect(dragBadgeForState(exactAfterInvalid.state)).toEqual({
-      text: "from · invalid",
+      text: "from · blocked",
       invalid: true,
     });
     expect(finishPointerInteraction(exactAfterInvalid.state).commit).toBeNull();
@@ -319,7 +319,7 @@ describe("pointer interaction state machine — connector terminals (spec 0044)"
       kind: "invalid",
       reason: "blocked",
     });
-    expect(dragBadgeForState(invalidState)).toEqual({ text: "from · invalid", invalid: true });
+    expect(dragBadgeForState(invalidState)).toEqual({ text: "from · blocked", invalid: true });
     expect(finishPointerInteraction(invalidState).commit).toBeNull();
   });
 
