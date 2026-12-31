@@ -93,15 +93,22 @@ function connectorEditor(): HTMLElement {
   return screen.getByTestId("connector-editor");
 }
 
+function showEndpointTab(label: "From" | "To"): void {
+  fireEvent.click(within(connectorEditor()).getByRole("tab", { name: label }));
+}
+
 function anchorSelect(label: "From anchor" | "To anchor"): HTMLSelectElement {
+  showEndpointTab(label.startsWith("To") ? "To" : "From");
   return screen.getByLabelText(label) as unknown as HTMLSelectElement;
 }
 
 function exitSelect(label: "From exit" | "To exit"): HTMLSelectElement {
+  showEndpointTab(label.startsWith("To") ? "To" : "From");
   return screen.getByLabelText(label) as unknown as HTMLSelectElement;
 }
 
 function tipSelect(label: "From tip" | "To tip"): HTMLSelectElement {
+  showEndpointTab(label.startsWith("To") ? "To" : "From");
   return screen.getByLabelText(label) as unknown as HTMLSelectElement;
 }
 
@@ -136,10 +143,19 @@ describe("App connector endpoint editor (spec 0033)", () => {
     ).toBeTruthy();
     expect(editor.compareDocumentPosition(stroke) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
+    const swap = within(editor).getByRole("button", { name: /Swap ends/u });
+    const tablist = within(editor).getByRole("tablist", { name: "Connector endpoints" });
+    expect(swap.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(editor).getByRole("tab", { name: "From" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(within(editor).getByRole("tab", { name: "To" }).getAttribute("aria-selected")).toBe(
+      "false",
+    );
+    expect(within(editor).queryByRole("group", { name: "To" })).toBeNull();
+
     const fromFieldset = within(editor).getByRole("group", { name: "From" });
-    const toFieldset = within(editor).getByRole("group", { name: "To" });
     expect(within(fromFieldset).getByText("Attached · shape 1")).toBeTruthy();
-    expect(within(toFieldset).getByText("Attached · shape 2")).toBeTruthy();
 
     const fromAnchor = anchorSelect("From anchor");
     expect(fromAnchor.value).toBe("right");
@@ -150,6 +166,14 @@ describe("App connector endpoint editor (spec 0033)", () => {
       "Bottom",
       "Left",
     ]);
+
+    showEndpointTab("To");
+    const toFieldset = within(editor).getByRole("group", { name: "To" });
+    expect(within(toFieldset).getByText("Attached · shape 2")).toBeTruthy();
+    expect(within(editor).queryByRole("group", { name: "From" })).toBeNull();
+    expect(within(editor).getByRole("tab", { name: "To" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
     expect(anchorSelect("To anchor").value).toBe("left");
     expect(within(editor).queryByLabelText(/shape/i)).toBeNull();
 
@@ -196,24 +220,20 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(within(editor).queryByRole("button", { name: /Change .* target/i })).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
 
-    expect(anchorSelect("From anchor").value).toBe("right");
-    expect(anchorSelect("To anchor").value).toBe("left");
-    expect(within(editor).getByRole("group", { name: "Offset From endpoint" })).toBeTruthy();
-    expect(within(editor).getByRole("group", { name: "Offset To endpoint" })).toBeTruthy();
-    expect(within(editor).getByRole("group", { name: "From standoff" })).toBeTruthy();
-    expect(within(editor).getByRole("group", { name: "To standoff" })).toBeTruthy();
-    expect(within(editor).getByRole("button", { name: "Reset From endpoint" })).toBeTruthy();
-    expect(within(editor).getByRole("button", { name: "Reset To endpoint" })).toBeTruthy();
-    expect(
-      within(editor).getByRole("button", { name: "Make From endpoint a free point" }),
-    ).toBeTruthy();
-    expect(
-      within(editor).getByRole("button", { name: "Make To endpoint a free point" }),
-    ).toBeTruthy();
-    expect(tipSelect("From tip")).toBeTruthy();
-    expect(tipSelect("To tip")).toBeTruthy();
+    for (const end of ["From", "To"] as const) {
+      showEndpointTab(end);
+      expect(anchorSelect(`${end} anchor`).value).toBe(end === "From" ? "right" : "left");
+      expect(within(editor).getByRole("group", { name: `Offset ${end} endpoint` })).toBeTruthy();
+      expect(within(editor).getByRole("group", { name: `${end} standoff` })).toBeTruthy();
+      expect(within(editor).getByRole("button", { name: `Reset ${end} endpoint` })).toBeTruthy();
+      expect(
+        within(editor).getByRole("button", { name: `Make ${end} endpoint a free point` }),
+      ).toBeTruthy();
+      expect(tipSelect(`${end} tip`)).toBeTruthy();
+    }
     expect(within(editor).getByRole("button", { name: /Swap ends/u })).toBeTruthy();
 
+    showEndpointTab("From");
     fireEvent.click(
       within(editor).getByRole("button", { name: "Make From endpoint a free point" }),
     );
@@ -320,7 +340,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     );
     expect(tipSelect("To tip").value).toBe("symbol:solid");
 
-    fireEvent.change(fromTip, { target: { value: "symbol:arrow" } });
+    fireEvent.change(tipSelect("From tip"), { target: { value: "symbol:arrow" } });
     expect(performSpy).toHaveBeenCalledWith({
       kind: "setEndpointTerminal",
       id: 3,
@@ -735,12 +755,12 @@ describe("App connector endpoint editor (spec 0033)", () => {
     fireEvent.click(namedButton("Generate diagram"));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
-    expect(anchorSelect("From anchor").disabled).toBe(true);
-    expect(anchorSelect("To anchor").disabled).toBe(true);
-    expect(namedButton("Make From endpoint a free point").disabled).toBe(true);
-    expect(namedButton("Make To endpoint a free point").disabled).toBe(true);
-    expect(tipSelect("From tip").disabled).toBe(true);
-    expect(tipSelect("To tip").disabled).toBe(true);
+    for (const end of ["From", "To"] as const) {
+      showEndpointTab(end);
+      expect(anchorSelect(`${end} anchor`).disabled).toBe(true);
+      expect(namedButton(`Make ${end} endpoint a free point`).disabled).toBe(true);
+      expect(tipSelect(`${end} tip`).disabled).toBe(true);
+    }
     expect(namedButton("Swap ends").disabled).toBe(true);
     fireEvent.change(anchorSelect("From anchor"), { target: { value: "bottom" } });
     fireEvent.change(tipSelect("From tip"), { target: { value: "symbol:arrow" } });
@@ -767,6 +787,10 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(desktop).toContain(".connector-editor {");
     expect(desktop).toContain("grid-template-columns: 4.25rem minmax(0, 1fr);");
     expect(desktop).toContain(".connector-inline-error {");
+    expect(desktop).toContain(".endpoint-tabs {");
+    expect(desktop).toContain(".endpoint-tab {");
+    expect(desktop).toContain(".connector-field-glyph {");
+    expect(desktop).toContain(".connector-field-glyph label {");
     expect(desktop).toMatch(/\.connector-button\s*\{[^}]*width:\s*100%;/);
     expect(mobile).toContain("flex-direction: row;");
     expect(mobile).toContain("min-width: 7.5rem;");

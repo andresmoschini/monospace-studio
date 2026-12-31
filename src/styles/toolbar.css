@@ -50,6 +50,39 @@
   gap: 0.25rem;
 }
 
+.toolbar-row {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.toolbar-row-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.toolbar-row-order {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.toolbar-row .tool-btn {
+  width: auto;
+  min-width: 0;
+  justify-content: center;
+  padding: 0.32rem 0.28rem;
+  text-align: center;
+}
+
+.toolbar-row .tool-label {
+  flex: 0 1 auto;
+}
+
+.toolbar-row .tool-shortcut {
+  display: none;
+}
+
+.toolbar-row-order .tool-btn {
+  padding: 0.32rem 0.2rem;
+}
+
 .toolbar-section-ghost {
   padding-top: 0.65rem;
   border-top: 1px solid var(--border-subtle);
@@ -185,6 +218,40 @@
   border: 0;
 }
 
+.endpoint-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+
+.endpoint-tab {
+  min-width: 0;
+  padding: 0.24rem 0.3rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.endpoint-tab:hover {
+  background: var(--bg-surface-hover);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.endpoint-tab:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.endpoint-tab.is-active {
+  background: var(--accent-sky-soft);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #e0f2fe;
+}
+
 .endpoint-heading {
   font-size: 0.62rem;
   font-weight: 700;
@@ -218,6 +285,16 @@
 .connector-field label {
   font-weight: 600;
   white-space: nowrap;
+}
+
+.connector-field-glyph {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+}
+
+.connector-field-glyph label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .connector-select {

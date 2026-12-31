@@ -59,6 +59,18 @@
     flex-shrink: 0;
   }
 
+  .toolbar-row {
+    flex-shrink: 0;
+  }
+
+  .toolbar-row .tool-btn {
+    padding: 0.32rem 0.45rem;
+  }
+
+  .toolbar-row-order .tool-btn {
+    padding: 0.32rem 0.38rem;
+  }
+
   .toolbar-section-ghost {
     padding-top: 0;
     padding-left: 0.35rem;
@@ -182,6 +194,11 @@
 
   .connector-editor fieldset {
     min-width: 7.5rem;
+  }
+
+  .endpoint-tabs {
+    flex-shrink: 0;
+    min-width: 5.5rem;
   }
 
   .connector-editor .connector-button,

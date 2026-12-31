@@ -138,6 +138,7 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     getLastError: () => renderer.getOutcome().error,
     setError: renderer.setError,
     clearGenerationState: bridge.generation.clearGenerationState,
+    clearDiagram: shapeEditing.handleClear,
     onCloseNewDiagramModal: () => {
       if (newDiagram.open) {
         newDiagram.closeNewDiagramModal(false);
