@@ -1,4 +1,10 @@
-import type { DescriptionShape, DiagramSession } from "../session/diagram-session.ts";
+import type {
+  DescriptionConnectorShape,
+  DescriptionEndpoint,
+  DescriptionShape,
+  DiagramSession,
+} from "../session/diagram-session.ts";
+import type { CreationTool } from "../canvas/pointer-creation.ts";
 import type { RenderOutcome } from "../canvas/viewport-outcome.ts";
 import type { GenerationMode } from "../../shared/generate-contract.ts";
 import { canDuplicateShape } from "../editing/create-shape.ts";
@@ -147,4 +153,49 @@ export function deriveOwnersSummary(
         originY: renderedWindow.y,
       }
     : null;
+}
+
+const ACTIVE_TOOL_LABELS: Record<CreationTool, { label: string; shortcut: string }> = {
+  select: { label: "Select", shortcut: "V" },
+  box: { label: "Box", shortcut: "B" },
+  line: { label: "Line", shortcut: "L" },
+  connector: { label: "Connector", shortcut: "C" },
+};
+
+export function formatActiveTool(tool: CreationTool): string {
+  const { label, shortcut } = ACTIVE_TOOL_LABELS[tool];
+  return `${label} [${shortcut}]`;
+}
+
+function formatConnectorEnd(endpoint: DescriptionEndpoint): string {
+  return endpoint.at.kind === "reference" ? `#${endpoint.at.shape}` : "free";
+}
+
+function formatConnectorSummary(shape: DescriptionConnectorShape): string {
+  const from = formatConnectorEnd(shape.from);
+  const to = formatConnectorEnd(shape.to);
+  const endpoints = from === "free" && to === "free" ? "free" : `${from} → ${to}`;
+  return `#${shape.id} · Connector · ${endpoints}`;
+}
+
+export function formatSelectionSummary(shape: DescriptionShape): string {
+  switch (shape.kind) {
+    case "box":
+      return `#${shape.id} · Box · ${shape.size.width}×${shape.size.height}`;
+    case "line":
+      return `#${shape.id} · Line · len ${shape.len}`;
+    case "connector":
+      return formatConnectorSummary(shape);
+  }
+}
+
+export function formatShapeCount(count: number): string {
+  if (count <= 0) {
+    return "Empty canvas";
+  }
+  return count === 1 ? "1 shape" : `${count} shapes`;
+}
+
+export function formatCanvasDimensions(rowCount: number, colCount: number): string {
+  return `${rowCount} × ${colCount}`;
 }
