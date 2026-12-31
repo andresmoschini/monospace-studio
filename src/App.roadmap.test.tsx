@@ -199,6 +199,11 @@ describe("App roadmap", () => {
     render(<App openSession={openSampleSession} />);
     const roadmap = screen.getByTestId("roadmap");
 
+    const subtitle = roadmap.querySelector(".roadmap-subtitle");
+    expect(subtitle?.textContent).toBe(
+      "Monospace Studio belongs to the Monospace project, whose stages run in order:",
+    );
+
     const monospaceLinks = within(roadmap).getAllByRole("link", {
       name: "andresmoschini/monospace",
     });
