@@ -648,7 +648,9 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
     await screen.findByText("Generated with Luna · medium (1.2s)");
     expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
-    expect(document.activeElement).toBe(newFromAi);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(newFromAi);
+    });
     first.unmount();
 
     render(<App openSession={openSampleSession} />);
@@ -661,7 +663,7 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     fireEvent.click(screen.getByRole("button", { name: /Generate diagram/i }));
     await waitFor(() => {
       expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId("ai-floating-pill"));
     });
-    expect(document.activeElement).toBe(screen.getByTestId("ai-floating-pill"));
   });
 });

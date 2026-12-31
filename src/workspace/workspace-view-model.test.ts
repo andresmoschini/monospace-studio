@@ -4,7 +4,6 @@ import type { RenderOutcome } from "../canvas/viewport-outcome.ts";
 import type { DescriptionShape, DiagramSession } from "../session/diagram-session.ts";
 import { FakeSession } from "../test/support/fake-session.ts";
 import {
-  deriveOwnersSummary,
   deriveSelectionFlags,
   deriveViewportDisplay,
   formatActiveTool,
@@ -265,36 +264,5 @@ describe("status bar formatting", () => {
 
   it("formats compact diagram dimensions", () => {
     expect(formatCanvasDimensions(47, 156)).toBe("47 × 156");
-  });
-});
-
-describe("deriveOwnersSummary", () => {
-  it("returns null until both the picture and window are present", () => {
-    const window = { x: 0, y: 0, width: 2, height: 2 };
-    expect(deriveOwnersSummary(outcome(), window)).toBeNull();
-    expect(
-      deriveOwnersSummary(outcome({ picture: { text: "one", owners: [[1]] } }), null),
-    ).toBeNull();
-  });
-
-  it("reports owner rows, columns and window origin for an active picture", () => {
-    expect(
-      deriveOwnersSummary(
-        outcome({
-          picture: {
-            text: "one",
-            owners: [
-              [1, 2, null],
-              [3, 4, 5],
-            ],
-          },
-          owners: [
-            [1, 2, null],
-            [3, 4, 5],
-          ],
-        }),
-        { x: 4, y: 5, width: 3, height: 2 },
-      ),
-    ).toEqual({ rows: 2, columns: 3, originX: 4, originY: 5 });
   });
 });

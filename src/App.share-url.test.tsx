@@ -208,7 +208,8 @@ describe("App share diagram URL (spec 0024)", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("too large for a shareable link");
-    expect(alert.textContent).toContain("Save diagram as JSON");
+    expect(alert.textContent).toContain("Use Save instead.");
+    expect(alert.textContent).not.toContain("Save diagram as JSON");
     expect(alert.className).toContain("toast-error");
     expect(screen.queryByRole("status")).toBeNull();
     expect(writeText).not.toHaveBeenCalled();

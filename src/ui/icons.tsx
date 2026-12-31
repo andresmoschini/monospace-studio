@@ -91,42 +91,6 @@ export function GridIcon(props: IconProps): ReactElement {
   );
 }
 
-export function ArrowUpIcon(props: IconProps): ReactElement {
-  return (
-    <SvgIcon data-icon="arrow-up" {...props}>
-      <path d="M8 13V3" />
-      <path d="m4.5 6.5 3.5-3.5 3.5 3.5" />
-    </SvgIcon>
-  );
-}
-
-export function ArrowDownIcon(props: IconProps): ReactElement {
-  return (
-    <SvgIcon data-icon="arrow-down" {...props}>
-      <path d="M8 3v10" />
-      <path d="m4.5 9.5 3.5 3.5 3.5-3.5" />
-    </SvgIcon>
-  );
-}
-
-export function ArrowLeftIcon(props: IconProps): ReactElement {
-  return (
-    <SvgIcon data-icon="arrow-left" {...props}>
-      <path d="M13 8H3" />
-      <path d="m6.5 4.5-3.5 3.5 3.5 3.5" />
-    </SvgIcon>
-  );
-}
-
-export function ArrowRightIcon(props: IconProps): ReactElement {
-  return (
-    <SvgIcon data-icon="arrow-right" {...props}>
-      <path d="M3 8h10" />
-      <path d="m9.5 4.5 3.5 3.5-3.5 3.5" />
-    </SvgIcon>
-  );
-}
-
 export function DeleteIcon(props: IconProps): ReactElement {
   return (
     <SvgIcon data-icon="delete" {...props}>
@@ -205,14 +169,6 @@ export function RedoIcon(props: IconProps): ReactElement {
   );
 }
 
-export function CloseIcon(props: IconProps): ReactElement {
-  return (
-    <SvgIcon data-icon="close" {...props}>
-      <path d="m3.5 3.5 9 9M12.5 3.5l-9 9" />
-    </SvgIcon>
-  );
-}
-
 export function SelectIcon(props: IconProps): ReactElement {
   return (
     <SvgIcon data-icon="select" {...props}>
@@ -243,15 +199,6 @@ export function ConnectorIcon(props: IconProps): ReactElement {
       <path d="M2.5 8h9" />
       <path d="m9 4.5 3.5 3.5L9 11.5" />
       <circle cx="2.5" cy="8" r="1" />
-    </SvgIcon>
-  );
-}
-
-export function RotateIcon(props: IconProps): ReactElement {
-  return (
-    <SvgIcon data-icon="rotate" {...props}>
-      <path d="M13 8a5 5 0 1 1-1.6-3.7" />
-      <path d="M13 2.75V5h-2.25" />
     </SvgIcon>
   );
 }
