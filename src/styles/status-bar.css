@@ -61,7 +61,9 @@
   line-height: 1.2;
 }
 
-.status-bar .camera-grid-toggle {
+.status-bar .camera-grid-toggle,
+.status-bar .tool-btn {
+  width: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
@@ -73,10 +75,12 @@
   font-family: inherit;
   font-size: 0.68rem;
   line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.status-bar .camera-grid-toggle:hover {
+.status-bar .camera-grid-toggle:hover,
+.status-bar .tool-btn:hover {
   background: var(--bg-surface);
   border-color: var(--border-subtle);
 }
@@ -87,16 +91,19 @@
   color: #e0f2fe;
 }
 
-.status-bar .camera-grid-toggle:focus-visible {
+.status-bar .camera-grid-toggle:focus-visible,
+.status-bar .tool-btn:focus-visible {
   outline: 2px solid rgba(56, 189, 248, 0.55);
   outline-offset: 1px;
 }
 
-.status-bar .camera-grid-toggle .tool-icon {
+.status-bar .camera-grid-toggle .tool-icon,
+.status-bar .tool-btn .tool-icon {
   width: 0.9rem;
 }
 
-.status-bar .camera-grid-toggle .tool-icon svg {
+.status-bar .camera-grid-toggle .tool-icon svg,
+.status-bar .tool-btn .tool-icon svg {
   width: 14px;
   height: 14px;
 }
