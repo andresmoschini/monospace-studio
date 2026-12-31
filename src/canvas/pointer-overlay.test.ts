@@ -5,6 +5,7 @@ import type {
   ResolvedEndpoint,
   ShapeGeometry,
 } from "../session/diagram-session.ts";
+import { createPictureGeometry } from "../session/picture-geometry.ts";
 import { I16_MAX, I16_MIN } from "./camera.ts";
 import {
   buildMoveCommand,
@@ -26,9 +27,13 @@ import {
   placeSelectionPill,
   planLineEndpointDrag,
   pointerOverlaySelection,
+  projectAnchorGuide,
+  projectConnectorTerminal,
   projectResizeHandles,
+  projectSnapTargetOutline,
   resizeDeltaFromCommand,
   resizedBounds,
+  semanticCursor,
 } from "./pointer-overlay.ts";
 import type { PointerOverlaySelection } from "./pointer-overlay.ts";
 
@@ -99,6 +104,75 @@ describe("screen-space resize handles", () => {
     expect(hitTestProjectedHandle(line, center, camera, compact)).toBe("w");
     expect(hitTestProjectedHandle(line, { ...center, x: 27.5 }, camera, compact)).toBe("e");
     expect(hitTestProjectedHandle(line, { ...center, y: 49 }, camera, compact)).toBeNull();
+  });
+});
+
+describe("connector feedback projection", () => {
+  const camera = { panX: -20, panY: 10, zoomIndex: 4 };
+  const metrics = { charWidth: 10, lineHeight: 20 };
+
+  it("projects a guide between the two distinct cell centers", () => {
+    const ring = {
+      end: "from" as const,
+      anchorCell: { x: 3, y: 1 },
+      terminalCell: { x: 5, y: 2 },
+    };
+    expect(projectAnchorGuide(ring, camera, metrics)).toEqual({ x1: 15, y1: 40, x2: 35, y2: 60 });
+  });
+
+  it("separates labels when terminals share a cell", () => {
+    const terminal = { cell: { x: 5, y: 2 }, anchorCell: null, filled: false };
+    expect(projectConnectorTerminal({ ...terminal, end: "from" }, camera, metrics)).toEqual({
+      center: { x: 35, y: 60 },
+      label: { text: "From", x: 43, y: 53 },
+    });
+    expect(projectConnectorTerminal({ ...terminal, end: "to" }, camera, metrics)).toEqual({
+      center: { x: 35, y: 60 },
+      label: { text: "To", x: 43, y: 67 },
+    });
+  });
+
+  it("projects the winning target's bounds, not the snapped cell's bounds", () => {
+    const geometry = createPictureGeometry([
+      {
+        id: 2,
+        kind: "line",
+        bounds: { x: 3, y: 1, width: 4, height: 1 },
+        orientation: "horizontal",
+        anchors: [] as never,
+      },
+    ]);
+    const snap = {
+      targetId: 2,
+      anchor: "right",
+      cell: { x: 6, y: 1 },
+      leaving: "right",
+      exact: false,
+    } as const;
+    expect(projectSnapTargetOutline(snap, geometry, camera, metrics)).toEqual({
+      targetId: 2,
+      bounds: { x: 10, y: 30, width: 40, height: 20 },
+    });
+    expect(projectSnapTargetOutline(null, geometry, camera, metrics)).toBeNull();
+    expect(
+      projectSnapTargetOutline({ ...snap, targetId: 9 }, geometry, camera, metrics),
+    ).toBeNull();
+  });
+
+  it("uses terminal cursors without overriding pan or creation tools", () => {
+    const hover = {
+      activeTool: "select",
+      isPanning: false,
+      spacePressed: false,
+      canMove: true,
+      resizeHandle: null,
+      terminal: "hover",
+    } as const;
+    expect(semanticCursor(hover)).toBe("grab");
+    expect(semanticCursor({ ...hover, terminal: "drag" })).toBe("grabbing");
+    expect(semanticCursor({ ...hover, isPanning: true })).toBe("grabbing");
+    expect(semanticCursor({ ...hover, terminal: "drag", spacePressed: true })).toBe("grab");
+    expect(semanticCursor({ ...hover, activeTool: "connector" })).toBe("crosshair");
   });
 });
 

@@ -352,6 +352,23 @@ function bodyTargetAt(input: SelectTargetInput, cell: Pos): BodyTarget | null {
   return { shapeId: shape.id, moveKind: "shape", bounds: shape.bounds };
 }
 
+export function connectorDropSnap(state: PointerState): SnapTarget | null {
+  if (state.kind === "draggingTerminal") {
+    return state.status === "invalid" ? null : state.snap;
+  }
+  if (state.kind === "draggingCreate" && state.status !== "invalid") {
+    return state.connectorPlan?.toSnap ?? null;
+  }
+  return null;
+}
+
+function terminalTargetAt(input: SelectTargetInput, cell: Pos): End | null {
+  if (input.selectedShapeId === null) {
+    return null;
+  }
+  return hitTestConnectorTerminal(input.geometry?.get(input.selectedShapeId) ?? null, cell);
+}
+
 export function selectCursorTargets(
   input: SelectTargetInput,
   cell: Pos,
@@ -453,14 +470,9 @@ function startHandleOrBody(input: PointerStartInput, cell: Pos): PointerStartRes
       state: startResizeState(input, cell, resize.selection, resize.handle),
     };
   }
-  if (input.selectedShapeId !== null) {
-    const connectorGeometry = input.geometry?.get(input.selectedShapeId) ?? null;
-    if (connectorGeometry !== null && connectorGeometry.kind === "connector") {
-      const end = hitTestConnectorTerminal(connectorGeometry, cell);
-      if (end !== null) {
-        return { kind: "started", state: startTerminalState(input, cell, end) };
-      }
-    }
+  const end = terminalTargetAt(input, cell);
+  if (end !== null) {
+    return { kind: "started", state: startTerminalState(input, cell, end) };
   }
   const target = bodyTargetAt(input, cell);
   if (target === null) {

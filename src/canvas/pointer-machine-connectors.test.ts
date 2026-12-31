@@ -10,6 +10,7 @@ import {
   applyPreviewToPointer,
   bodyTargetFor,
   cancelPointerInteraction,
+  connectorDropSnap,
   dragBadgeForState,
   finishPointerInteraction,
   movePointerInteraction,
@@ -137,6 +138,32 @@ function previewApplied(): {
 }
 
 describe("pointer interaction state machine — connector terminals (spec 0044)", () => {
+  it("provides a drop target only for a non-invalid connector drag with a destination snap", () => {
+    const geometry = CONNECTOR_GEOMETRY;
+    const creation = started({ activeTool: "connector" });
+    const free = movePointerInteraction(creation, { ...moveInput({ x: 7, y: 8 }), geometry });
+    expect(connectorDropSnap(free.state)).toBeNull();
+    const sameAnchor = movePointerInteraction(creation, { ...moveInput({ x: 5, y: 1 }), geometry });
+    expect(connectorDropSnap(sameAnchor.state)).toBeNull();
+
+    const target = { targetId: 2, anchor: "top", exact: true };
+    const overTarget = { ...moveInput({ x: 12, y: 0 }), geometry };
+    const snappedCreation = movePointerInteraction(creation, overTarget);
+    expect(connectorDropSnap(snappedCreation.state)).toMatchObject(target);
+    const terminal = terminalStart({ x: 4, y: 1 });
+    const snappedTerminal = movePointerInteraction(terminal, overTarget);
+    expect(connectorDropSnap(snappedTerminal.state)).toMatchObject(target);
+    if (snappedTerminal.previewCommand === null) {
+      throw new Error("expected a hang command");
+    }
+    const refused = applyPreviewToPointer(snappedTerminal.state, snappedTerminal.previewCommand, {
+      kind: "invalid",
+      reason: "Endpoint blocked",
+    });
+    expect(connectorDropSnap(refused)).toBeNull();
+    expect(connectorDropSnap(IDLE_POINTER_STATE)).toBeNull();
+  });
+
   it("0044-A1: a press on a selected connector terminal starts a terminal drag with its original reference", () => {
     const fromState = terminalStart({ x: 4, y: 1 });
     expect(fromState).toMatchObject({
