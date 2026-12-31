@@ -237,6 +237,8 @@ export function CanvasViewport({
             className={`diagram-stage ${showGrid ? "has-grid" : ""}`}
             data-pointer-state={pointerState.kind}
             data-active-tool={activeTool}
+            data-origin-x={originX}
+            data-origin-y={originY}
             data-testid="diagram-stage"
             ref={stageRef}
             style={showGrid ? gridBackgroundStyle : undefined}

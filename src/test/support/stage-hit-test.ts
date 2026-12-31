@@ -21,8 +21,21 @@ export function stubStageRect(rect: DOMRect = DEFAULT_STAGE_RECT): HTMLElement {
   return stage;
 }
 
+function parseOriginAttribute(value: string | null): number | null {
+  if (value === null || !/^-?\d+$/.test(value)) {
+    return null;
+  }
+  return Number(value);
+}
+
 export function readRenderedOrigin(): { x: number; y: number } {
-  const summary = screen.getByTestId("owners-summary").textContent ?? "";
+  const stage = screen.getByTestId("diagram-stage");
+  const originX = parseOriginAttribute(stage.getAttribute("data-origin-x"));
+  const originY = parseOriginAttribute(stage.getAttribute("data-origin-y"));
+  if (originX !== null && originY !== null) {
+    return { x: originX, y: originY };
+  }
+  const summary = screen.queryByTestId("owners-summary")?.textContent ?? "";
   const match = /origin \((-?\d+),\s*(-?\d+)\)/.exec(summary);
   if (match === null) {
     return { x: 0, y: 0 };
