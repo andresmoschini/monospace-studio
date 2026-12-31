@@ -269,9 +269,7 @@ describe("App editor workspace", () => {
     expect(orderRow).not.toBeNull();
     const orderButtons = Array.from((orderRow as HTMLElement).querySelectorAll(".tool-btn"));
     expect(orderButtons).toHaveLength(4);
-    expect(orderButtons.every((button) => button.querySelector(".tool-label") === null)).toBe(
-      true,
-    );
+    expect(orderButtons.every((button) => button.querySelector(".tool-label") === null)).toBe(true);
 
     const css = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
     expect(css).toMatch(
@@ -302,5 +300,38 @@ describe("App editor workspace", () => {
     expect(mobile).toMatch(
       /@media \(max-width: 767px\)[\s\S]*\.toolbar-section \+ \.toolbar-section\s*\{[^}]*border-top:\s*0;[^}]*padding-top:\s*0;/u,
     );
+  });
+
+  it("0052-A3: sharpens enabled-only hover, focus-visible, and click-down feedback across toolbar buttons", () => {
+    const css = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
+    expect(css).toMatch(
+      /\.tool-btn:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)\s*\{[^}]*background:\s*var\(--bg-surface-hover\);[^}]*border-color:\s*var\(--border-strong\);[^}]*color:\s*#f0f6fc;/u,
+    );
+    expect(css).toMatch(
+      /\.tool-btn-ai:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)\s*\{[^}]*linear-gradient\(135deg, rgba\(56, 189, 248, 0\.24\), rgba\(129, 140, 248, 0\.24\)\)/u,
+    );
+    expect(css).toMatch(
+      /\.tool-btn\.is-active:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)\s*\{[^}]*background:\s*var\(--accent-sky-soft\);/u,
+    );
+    expect(css).toMatch(
+      /\.tool-btn:focus-visible\s*\{[^}]*outline:\s*2px solid rgba\(56, 189, 248, 0\.55\);/u,
+    );
+    for (const selector of [
+      '\\.tool-btn:active:not\\(:disabled\\):not\\(\\[aria-disabled="true"\\]\\)',
+      '\\.tool-btn-ai:active:not\\(:disabled\\):not\\(\\[aria-disabled="true"\\]\\)',
+      "\\.zoom-step-btn:active:not\\(:disabled\\)",
+      "\\.zoom-reset-btn:active:not\\(:disabled\\)",
+      "\\.connector-button:active:not\\(:disabled\\)",
+    ]) {
+      expect(css).toMatch(
+        new RegExp(`${selector}\\s*[^{}]*\\{[^}]*transform:\\s*translateY\\(1px\\);`, "u"),
+      );
+    }
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?transform:\s*none;/u);
+
+    const baseActive = css.match(/\.tool-btn\.is-active\s*\{[^}]*\}/u)?.[0] ?? "";
+    expect(baseActive).toContain("rgba(56, 189, 248, 0.7)");
+    expect(css).toContain("box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);");
+    expect(css).toMatch(/\.tool-btn:disabled,\s*\n\.tool-btn\[aria-disabled="true"\]\s*\{/u);
   });
 });
