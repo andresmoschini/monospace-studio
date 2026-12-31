@@ -1,7 +1,7 @@
 ---
 id: 0026
 title: Start on an empty canvas and add New empty diagram
-status: implemented
+status: superseded
 ---
 
 # 0026 — Start on an empty canvas and add New empty diagram

@@ -1,7 +1,7 @@
 ---
 id: 0008
 title: Select, move shapes, and undo or redo
-status: implemented
+status: superseded
 ---
 
 # 0008 — Select, move shapes, and undo or redo
