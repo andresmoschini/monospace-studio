@@ -15,13 +15,28 @@ close recovers the last draft; `New` clears the canvas in one undoable step and 
 `Canvas cleared` toast.
 
 The canvas renders the visible window of the diagram, including negative coordinates with signed
-rulers and scrolling. Accepted generations auto-scroll minimally to reveal the new drawing. Use the
-toolbar and keyboard shortcuts (`Arrow`, `Shift+Arrow`, `R`, `PageUp`/`PageDown`/`Home`/`End`,
-`Enter`, `Delete`/`Backspace`, `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` / `Ctrl+Y`, `Escape`) to add boxes,
-lines, and connectors; select, move, resize, rotate lines, reorder Z-layers, duplicate, edit box
-text, change stroke, clear, and delete shapes; and edit connector endpoints (attach or retarget on
-the canvas, pick anchors and exit directions, move free points, adjust offsets and standoffs, reset
-endpoints, customize terminal tips/glyphs, and swap ends).
+rulers. Pan with the wheel, `Space` + drag, or middle-button drag. The camera adjusts to reveal
+accepted generations.
+
+Use the Box, Line, and Connector tools to draw directly on the canvas. In Select, hover over a shape
+to see its outline, or select it to see a floating summary. Drag a box by its border or interior to
+move it. A selected box has four corner resize handles, plus side handles on sides at least 48
+pixels long on screen. Drag a line endpoint to resize or reorient it. Connector terminals are
+labeled **From** and **To**. Drag a terminal to attach it or change its target; nearby anchors and
+the snapped shape are highlighted, and invalid drops explain what went wrong. The connector editor
+also lets you adjust offsets, standoffs, exit directions, and tips.
+
+With the canvas focused, `Tab` and `Shift+Tab` cycle through shapes. Use `Esc` to dismiss each
+active layer, then leave canvas focus and resume normal Tab navigation. Other shortcuts include:
+
+- **Edit:** `V`/`B`/`L`/`C` switch tools, arrows move, `Shift` + arrows resize, `R` rotates a line,
+  and `Delete`/`Backspace` deletes. `Enter` edits selected box text or places a default shape with
+  the Box or Line tool. `Ctrl/Cmd+D` duplicates and `X` swaps the ends of a selected connector.
+- **Layers and history:** `]`/`[` move a shape forward/backward, and adding `Shift` sends it to the
+  front/back (`PageUp`/`PageDown`/`Home`/`End` also work). `Ctrl/Cmd+Z` undoes and
+  `Ctrl/Cmd+Shift+Z` or `Ctrl+Y` redoes.
+- **View and workspace:** `+`/`-` zoom, `0` resets zoom to 100%, `F` centers the view, `G` toggles
+  Grid & Rulers, `Ctrl/Cmd+J` opens the AI prompt, and `Ctrl/Cmd+Shift+M` copies as Markdown.
 
 Prompt generation opens the AI modal from `File → New from AI` (Create / Replace) or the floating
 `Ask AI` pill (Modify when shapes exist, Create / Replace when empty). It sends the written prompt
