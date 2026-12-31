@@ -28,7 +28,9 @@ Prompt generation opens the AI modal from `File → New from AI` (Create / Repla
 and the selected **Profile** key (`luna-medium`, `luna-low` or `mini-low`) to `POST /api/generate`.
 The Worker enforces the profile table and never accepts a model id or effort from the client. While
 a generation is in flight, every mutating control is locked; a successful generation closes the
-modal and shows a `Generated with <profile> (<X.Xs>)` toast.
+modal and shows a `Generated with <profile> (<X.Xs>)` toast. The left sidebar keeps `File` in four
+compact rows and `Tools` in a 2x2 grid; the brand links to the parent **Monospace** project, and
+About & Roadmap leads with the Monospace repository and a single `View on GitHub` button.
 
 ## Live URLs
 

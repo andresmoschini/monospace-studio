@@ -18,107 +18,52 @@ Describe the exact path a first-time visitor or judge takes with zero login wall
 
 1. Open `https://monospace-studio.andresmoschini.workers.dev/` with zero login wall — the
    full-screen drafting studio opens immediately with an empty diagram (no built-in startup
-   drawing); sticky top-left rulers, grid and the Roadmap drawer are ready.
-2. Click a starter prompt chip or type what to draw in the prompt bar (press `Enter` to submit,
-   `Shift+Enter` for a newline), pick a **Profile** (`Luna · medium`, `Luna · low`, or
-   `Mini · low`), and generate with **Modify** (default when shapes exist), **Add**, or **Replace**
-   mode; the view auto-scrolls minimally to the accepted drawing and shows telemetry with model,
-   latency, tokens/s, profile and effort. Mutating controls lock while the request is in flight;
-   undo or redo any generation or edit.
-3. Click a shape to select and highlight it; move it with toolbar buttons or `Arrow` keys, resize
-   boxes or lines (`W−`/`W+`/`H−`/`H+`, `Len−`/`Len+`, or `Shift+Arrow`), rotate lines
-   (`Rotate line` or `R`), reorder Z-layers
-   (`Bring forward`/`Send backward`/`Bring to front`/`Send to back` or
-   `PageUp`/`PageDown`/`Home`/`End`), or change **Stroke**. Select a connector to attach free ends
-   or retarget attached ends on boxes and lines, edit anchors and exit directions, adjust free-point
-   positions, offsets, and standoffs, **Reset** endpoints, customize terminal tips/glyphs, and
-   **Swap ends**. Use **Add box**, **Add line**, **Add connector**, **Duplicate**, **Edit text**
-   (`Enter`), **Delete** (`Delete`/`Backspace`), or **Clear**; open/save JSON or plain text, copy as
-   Markdown, share a `#d=v1.<payload>` link, scroll negative coordinates, and adjust zoom or
-   grid/rulers. Edits autosave to browser storage and recover after reload; **New diagram** starts a
-   fresh empty document. Upcoming next: drag move (`#39`), drag resize (`#40`), drag connector
-   endpoints, keyboard ergonomics/terminal parity, and canvas UX polish.
+   drawing), synchronized rulers and grid, a compact sidebar, and the About & Roadmap panel on
+   desktop. The sidebar brand links to the parent Monospace project as `Part of Monospace`.
+2. Type a prompt in the AI modal opened from `File → New from AI` or the floating `Ask AI` pill,
+   pick a **Profile** (`Luna · medium`, `Luna · low`, or `Mini · low`), and generate with **Create /
+   Replace**, **Modify**, or **Add below**; the view auto-scrolls minimally to the accepted drawing
+   and shows telemetry with model, latency, tokens/s, profile and effort. Mutating controls lock
+   while the request is in flight, focus returns to the trigger when the modal closes, and undo or
+   redo works for any generation or edit.
+3. Draw and edit directly on the canvas: select, drag to move, resize boxes and lines, rotate lines
+   (`R`), reorder Z-layers (`PageUp`/`PageDown`/`Home`/`End`), change **Stroke**, edit box text
+   (`Enter`), duplicate, delete, or create new boxes, lines, and connectors with the **Tools** 2x2
+   grid (`Select`, `Box`, `Line`, `Connector`). Select a connector to tune anchors, exits, offsets,
+   standoffs, terminal glyphs, and swap ends. Open/save JSON or plain text, export `.txt`, copy as
+   Markdown, share a `#d=v1.<payload>` link, pan freely, and zoom around the cursor. Edits autosave
+   to browser storage and recover after reload; `New` clears the canvas in one undoable step. About
+   & Roadmap shows `Now` / `Next` / `Later`, with Monospace links above the fold and a single
+   `View on GitHub` button.
 
-## Completed Editor Shell
+## Completed milestones
 
-- [x] Full-viewport (`100dvh`) web app workspace with sticky top-left cell rulers for the rendered
-      window, drafting dot grid, `Copy as Markdown`, `Share`, `Zoom`, and `Grid & Rulers` controls
-- [x] Ghost toolbar framework previewing upcoming capabilities (`Text Tool` in `LATER`) alongside
-      live editing tools (`New diagram`, `Stroke`, `Add box`, `Add line`, `Add connector`,
-      `Duplicate`, `Edit text`, `Rotate line`, `Resize`, `Bring forward` / `Send backward` /
-      `Bring to front` / `Send to back`, `Delete`, `Move`, `Undo / Redo`, `Clear`)
-- [x] Interactive expandable Roadmap drawer (desktop side drawer and mobile full-height sheet) with
-      all five monospace stages and `Now` / `Next` / `Later` horizons
-- [x] Bottom status bar with tracked cell owners for the currently rendered window, `monospace-wasm`
-      engine state, and repository links, plus mobile responsive layout (`< 768px`)
-- [x] Generate a diagram from a prompt (Spec 0006, PR #13; amended by Spec 0032): prompt bar,
-      `POST /api/generate` Worker endpoint with server-side provider key, client validation with one
-      repair round, telemetry badge with profile and effort, and a server-enforced **Profile**
-      selector (`luna-medium`, `luna-low`, `mini-low`); live in production since 2026-12-14
-- [x] Viewport-sized render window with scroll re-rendering, absolute cell rulers,
-      negative-coordinate bounds and signed rulers, minimal auto-scroll after accepted generation,
-      and complete-diagram text copy (Spec 0009, implemented after the 2026-12-18 manual checklist
-      confirmation; extended by Specs 0030 and 0031; wrapped as Markdown in Spec 0022)
-- [x] Interactive canvas selection with one-cell moves and session undo/redo (Spec 0008)
-- [x] Open saved `.json` diagrams and save the current diagram as JSON or complete plain text
-      (Spec 0007)
-- [x] Clear the canvas as one undoable step from the toolbar (Spec 0012)
-- [x] Generate into the live session as undoable steps, with rollback on import failure (Spec 0013)
-- [x] Keep current drawing option when generating without clearing (Spec 0014; prompt bar UI
-      superseded by Spec 0023's `Modify` / `Add` / `Replace` modes)
-- [x] Occupied-area hint sent to the model in keep/add mode (Spec 0015)
-- [x] Highlight the selected shape on the canvas (Spec 0016)
-- [x] Pointer cursor affordance over selectable canvas cells (Spec 0017)
-- [x] Prompt bar ergonomics: `Enter` to submit, `Shift+Enter` newline, loading spinner, dedicated
-      telemetry row, and clickable starter prompt chips (Spec 0018)
-- [x] Delete the selected shape from the toolbar (`Delete`) as one undoable step (Spec 0019)
-- [x] Edit the selected box's multiline text via modal dialog (`Edit text` button or canvas
-      double-click) with undo/redo (Spec 0020)
-- [x] Essential canvas and history keyboard shortcuts (Arrow move, `Shift+Arrow` resize, `R` rotate
-      line, `PageUp`/`PageDown`/`Home`/`End` Z-order, `Delete`/`Backspace`, `Ctrl/Cmd+Z` /
-      `Ctrl/Cmd+Shift+Z` / `Ctrl+Y`, layered `Escape`) (Spec 0021; amended by Specs 0036, 0037,
-      and 0040)
-- [x] `Copy as Markdown` fenced text block (` ```text `) while keeping raw `.txt` download via
-      `Save diagram as text` (Spec 0022)
-- [x] Iterative AI editing with `Modify`, `Add`, and `Replace` generation modes, sending
-      `<current_diagram>` in `Modify` mode (Spec 0023)
-- [x] Shareable diagram URLs via compressed `#d=v1.<payload>` URL hashes (`Share` button and startup
-      decoding) (Spec 0024)
-- [x] Basic manual shape creation: `Add box`, 2-click `Add connector`, and `Duplicate` (Spec 0025)
-- [x] Wave 2 confidence and connectors (Specs 0026–0033, merged and live in production on
-      2026-12-19):
-  - [x] Start a new empty diagram and autosave/recover drafts in browser storage (Specs 0026, 0027)
-  - [x] Change the selected shape's stroke (Spec 0028)
-  - [x] Lock every mutating control while a generation is in flight (Spec 0029)
-  - [x] Render and scroll negative coordinates and auto-scroll to accepted generations (Specs
-        0030, 0031)
-  - [x] Choose a server-enforced generation profile and report profile/effort telemetry (Spec 0032)
-  - [x] Edit a selected connector's endpoint anchors, exits, terminal tips, custom glyph and swapped
-        ends (Spec 0033)
-- [x] Feedback-driven v7 (PR #94, merge `10b071c`; review follow-ups in `#95`): **Add box** anchors
-      near the selected box reading the live session shape (Spec 0034), starter prompt chips select
-      **Replace** on a non-empty canvas and reset back to **Modify** after that one-shot generation
-      succeeds (Spec 0035), and `buildAnchoredBox` signed-16-bit bounds fallback is covered by unit
-      tests
-- [x] Wave 3 editing parity (`#41`, Specs 0036–0040 — implemented on stacked branches; merge and
-      deploy pending):
-  - [x] Resize selected boxes and lines via contextual toolbar controls and `Shift+Arrow`
-        (Spec 0036)
-  - [x] Add centered vertical lines (`Add line`) and rotate lines via toolbar button or `R`
-        (Spec 0037)
-  - [x] Attach free connector endpoints or retarget attached endpoints to boxes and lines via canvas
-        pick mode (Spec 0038)
-  - [x] Move free connector endpoints and edit attached endpoint offsets, `Out` standoff, and
-        **Reset** (Spec 0039)
-  - [x] Reorder shape Z-layers via toolbar buttons (`Bring forward`, `Send backward`,
-        `Bring to front`, `Send to back`) and `PageUp`/`PageDown`/`Home`/`End` shortcuts (Spec 0040)
+- [x] Wave 2 confidence and connectors (Specs 0026–0033)
+- [x] Feedback-driven v7 (Specs 0034–0035; PR #94)
+- [x] Wave 3 editing parity (Specs 0036–0040, #41)
+- [x] Block S1 (Specs 0041–0042): `monospace-wasm@0.2.0` session contract and free camera with
+      discrete pan/zoom, cursor-centered zoom, synchronized rulers/grid, and AI/keyboard navigation
+- [x] Block S2 (Specs 0043–0044): direct pointer move/resize through the SVG overlay and direct
+      pointer connector terminals, anchor snapping, and free connector body dragging
+- [x] Block S3 (Specs 0045–0046): direct pointer creation tools (`Select`, `Box`, `Line`,
+      `Connector`) and retirement of the legacy endpoint pick mode
+- [x] Block S4 (Specs 0047–0048): connector tool hover anchor preview and auto-orienting lines
+- [x] Wave U1 (Spec 0049): redesigned UI chrome — inline SVG icons, informative Toast system,
+      redesigned StatusBar, About & Roadmap panel, seven-section Toolbar without TopBar or
+      NewDiagramDialog, compact History/Actions/Order/Properties, and unified AI modal with floating
+      `Ask AI` pill
+- [x] Wave U1b (Spec 0051): Monospace links above the fold and `Part of Monospace` in the sidebar,
+      consolidated `View on GitHub` link, four-row `File` and 2x2 `Tools`, golden AI sparkles via
+      CSS and balanced chrome brightness, focus restoration across About & Roadmap and the AI modal,
+      `Use Save instead.` Share wording, and pruned unused U1 exports; both baselines stay empty
 
-## Next 1 Milestone
+## Next milestone
 
-- **Goal:** Merge and deploy Wave 3 (`#95` + `#41`, Specs 0036–0040), and then start direct mouse
-  editing (`#39`, `#40`).
-- **User signal behind it:** `v7` is live in production answering two fresh builder notes (Add box
-  placement and clean starter examples), and Wave 3 closes `#41` with full manual editing parity
-  across boxes, lines, connectors, and Z-order; only merging and deploying Wave 3 remains.
-- **Done when:** Wave 3 is merged and verified. Follow-ups `#39`, `#40`, and UX polish come next;
-  `#21` stays in Later.
+- **Goal:** Merge Wave U1b (`0051`) to `main`, then complete and rebase Wave U2 (`0050`, direct
+  canvas and keyboard polish) before merging it.
+- **Scope of Wave U2:** 8 box resize handles with semantic cursors, richer connector snap and offset
+  feedback, `Tab` selection cycling, shortcut parity, multi-selection and alignment helpers,
+  connector text labels (with `monospace` core support), and SVG/PNG export. See the roadmap `Next`
+  section in `README.md` and About & Roadmap for the latest list.
+- **Done when:** Wave U1b is merged first, Wave U2 is rebased on `main` and merged with a green
+  gate, and no baseline entries are added.
