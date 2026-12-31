@@ -1,23 +1,15 @@
+import { useRef } from "react";
 import type { ChangeEvent, ReactElement } from "react";
 import type { DescriptionShape } from "../session/diagram-session.ts";
-import { canResizeShape, lineResizeDelta } from "../editing/resize-shape.ts";
-import type { ResizeDelta } from "../editing/resize-shape.ts";
 import type { ZOrderAction } from "../editing/z-order.ts";
 import { getToolbarShortcutLabels, isApplePlatform } from "../shortcuts.ts";
 import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { ToolPalette } from "./ToolPalette.tsx";
-import { COMING_NEXT_TOOLS, LATER_TOOLS } from "./tools.ts";
-import type { GhostTool } from "./tools.ts";
 import { STROKE_OPTIONS, strokeSelectOptions } from "./stroke-options.ts";
 import { ConnectorEndpointEditor } from "./ConnectorEndpointEditor.tsx";
 import {
-  ArrowDownIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ArrowUpIcon,
   BringForwardIcon,
   BringToFrontIcon,
-  CloseIcon,
   CopyIcon,
   DeleteIcon,
   DuplicateIcon,
@@ -28,8 +20,8 @@ import {
   SaveJsonIcon,
   SaveTextIcon,
   SendBackwardIcon,
-  ShareIcon,
   SendToBackIcon,
+  ShareIcon,
   UndoIcon,
 } from "../ui/icons.tsx";
 import type {
@@ -49,7 +41,6 @@ export interface ToolbarProps {
   diagramDisabled: boolean;
   copyDisabled: boolean;
   onCopyDiagram: () => void;
-  selectedShapeId: number | null;
   selectedShape: DescriptionShape | null;
   strokeDisabled: boolean;
   onStrokeChange: (stroke: string) => void;
@@ -64,80 +55,51 @@ export interface ToolbarProps {
   editTextDisabled: boolean;
   activeTool: CreationTool;
   creationToolsDisabled: boolean;
-  rotateLineDisabled: boolean;
   duplicateDisabled: boolean;
   canUndo: boolean;
   canRedo: boolean;
-  clearDisabled: boolean;
-  onMove: (by: MoveBy) => void;
-  onResize: (by: ResizeDelta) => void;
   onDelete: () => void;
   onEditText: () => void;
   onSelectTool: (tool: CreationTool) => void;
-  onRotateLine: () => void;
   onDuplicate: () => void;
   onZOrder: (action: ZOrderAction) => void;
   onUndo: () => void;
   onRedo: () => void;
-  onClear: () => void;
   mutationsLocked: boolean;
-  onNewDiagram: () => void;
+  onNew: () => void;
   onOpenFile: (file: File) => void;
   onSaveJson: () => void;
   onSaveText: () => void;
   shareDisabled: boolean;
   onShare: () => void;
-  onGhostToolClick: (horizon: GhostTool["horizon"]) => void;
 }
 
-export function Toolbar({
+interface ToolbarFileSectionProps {
+  diagramDisabled: boolean;
+  copyDisabled: boolean;
+  shareDisabled: boolean;
+  mutationsLocked: boolean;
+  onNew: () => void;
+  onOpenFile: (file: File) => void;
+  onSaveJson: () => void;
+  onSaveText: () => void;
+  onCopyDiagram: () => void;
+  onShare: () => void;
+}
+
+function ToolbarFileSection({
   diagramDisabled,
   copyDisabled,
-  onCopyDiagram,
-  selectedShapeId,
-  selectedShape,
-  strokeDisabled,
-  onStrokeChange,
-  onConnectorAnchorChange,
-  onConnectorMakeFreePoint,
-  onConnectorExitChange,
-  onConnectorMoveEndpoint,
-  onConnectorResetEndpoint,
-  onConnectorTerminalChange,
-  onConnectorSwapEnds,
-  deleteDisabled,
-  editTextDisabled,
-  activeTool,
-  creationToolsDisabled,
-  rotateLineDisabled,
-  duplicateDisabled,
-  canUndo,
-  canRedo,
-  clearDisabled,
-  onMove,
-  onResize,
-  onDelete,
-  onEditText,
-  onSelectTool,
-  onRotateLine,
-  onDuplicate,
-  onZOrder,
-  onUndo,
-  onRedo,
-  onClear,
+  shareDisabled,
   mutationsLocked,
-  onNewDiagram,
+  onNew,
   onOpenFile,
   onSaveJson,
   onSaveText,
-  shareDisabled,
+  onCopyDiagram,
   onShare,
-  onGhostToolClick,
-}: ToolbarProps): ReactElement {
-  const moveDisabled = selectedShapeId === null || mutationsLocked;
-  const resizeDisabled = selectedShapeId === null || mutationsLocked;
-  const zOrderDisabled = selectedShapeId === null || mutationsLocked;
-  const shortcuts = getToolbarShortcutLabels(isApplePlatform());
+}: ToolbarFileSectionProps): ReactElement {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
     const file = event.target.files?.[0];
@@ -147,284 +109,185 @@ export function Toolbar({
       onOpenFile(file);
     }
   }
-  return (
-    <nav className="toolbar" aria-label="Editor tools">
-      <div className="toolbar-brand">
-        <span className="brand-mark" aria-hidden="true">
-          ┌┐
-        </span>
-        <h1 className="brand-title">Monospace Studio</h1>
-      </div>
-      <div className="toolbar-section">
-        <p className="toolbar-heading">File</p>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={mutationsLocked}
-          onClick={onNewDiagram}
-          title="Start a new empty diagram"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <NewIcon />
-          </span>
-          <span className="tool-label">New diagram</span>
-        </button>
-        <label
-          className="tool-btn tool-btn-file"
-          aria-disabled={mutationsLocked}
-          title="Open a saved diagram description (.json) from your device"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <OpenIcon />
-          </span>
-          <span className="tool-label">Open JSON file</span>
-          <input
-            className="tool-file-input"
-            type="file"
-            accept=".json"
-            aria-label="Open JSON file"
-            disabled={mutationsLocked}
-            onChange={handleFileChange}
-          />
-        </label>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={diagramDisabled}
-          onClick={onSaveJson}
-          title="Download the current diagram as a JSON description file"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <SaveJsonIcon />
-          </span>
-          <span className="tool-label">Save diagram as JSON</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={diagramDisabled}
-          onClick={onSaveText}
-          title="Download the complete current diagram as plain text"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <SaveTextIcon />
-          </span>
-          <span className="tool-label">Save diagram as text</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={copyDisabled}
-          onClick={onCopyDiagram}
-          title="Copy as Markdown fenced text"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <CopyIcon />
-          </span>
-          <span className="tool-label">Copy as Markdown</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={shareDisabled}
-          onClick={onShare}
-          title="Copy a shareable link with the current diagram"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <ShareIcon />
-          </span>
-          <span className="tool-label">Share</span>
-        </button>
-      </div>
 
-      <div className="toolbar-section">
-        <p className="toolbar-heading">Edit</p>
-        <p className="selected-shape" data-testid="selected-shape">
-          {selectedShapeId === null ? "No shape selected" : `Selected shape: ${selectedShapeId}`}
-        </p>
-        {selectedShape?.kind === "connector" ? (
-          <ConnectorEndpointEditor
-            key={selectedShape.id}
-            shape={selectedShape}
-            disabled={mutationsLocked}
-            onAnchorChange={onConnectorAnchorChange}
-            onMakeFreePoint={onConnectorMakeFreePoint}
-            onExitChange={onConnectorExitChange}
-            onMoveEndpoint={onConnectorMoveEndpoint}
-            onResetEndpoint={onConnectorResetEndpoint}
-            onTerminalChange={onConnectorTerminalChange}
-            onSwapEnds={onConnectorSwapEnds}
-          />
-        ) : null}
-        {selectedShape !== null && canResizeShape(selectedShape) ? (
-          <div className="resize-controls" role="group" aria-label="Resize shape">
-            <span className="resize-label">Resize</span>
-            <div className="resize-grid">
-              {selectedShape.kind === "box" ? (
-                <>
-                  <button
-                    type="button"
-                    className="resize-btn"
-                    disabled={resizeDisabled}
-                    aria-label="Decrease width (W−)"
-                    aria-keyshortcuts="Shift+ArrowLeft"
-                    title="Decrease width"
-                    onClick={() => onResize({ dx: -1, dy: 0 })}
-                  >
-                    W−
-                  </button>
-                  <button
-                    type="button"
-                    className="resize-btn"
-                    disabled={resizeDisabled}
-                    aria-label="Increase width (W+)"
-                    aria-keyshortcuts="Shift+ArrowRight"
-                    title="Increase width"
-                    onClick={() => onResize({ dx: 1, dy: 0 })}
-                  >
-                    W+
-                  </button>
-                  <button
-                    type="button"
-                    className="resize-btn"
-                    disabled={resizeDisabled}
-                    aria-label="Decrease height (H−)"
-                    aria-keyshortcuts="Shift+ArrowUp"
-                    title="Decrease height"
-                    onClick={() => onResize({ dx: 0, dy: -1 })}
-                  >
-                    H−
-                  </button>
-                  <button
-                    type="button"
-                    className="resize-btn"
-                    disabled={resizeDisabled}
-                    aria-label="Increase height (H+)"
-                    aria-keyshortcuts="Shift+ArrowDown"
-                    title="Increase height"
-                    onClick={() => onResize({ dx: 0, dy: 1 })}
-                  >
-                    H+
-                  </button>
-                </>
-              ) : selectedShape.kind === "line" ? (
-                <>
-                  <button
-                    type="button"
-                    className="resize-btn"
-                    disabled={resizeDisabled}
-                    aria-label="Decrease length (Len−)"
-                    aria-keyshortcuts={
-                      selectedShape.orientation === "horizontal"
-                        ? "Shift+ArrowLeft"
-                        : "Shift+ArrowUp"
-                    }
-                    title="Decrease length"
-                    onClick={() => onResize(lineResizeDelta(selectedShape.orientation, -1))}
-                  >
-                    Len−
-                  </button>
-                  <button
-                    type="button"
-                    className="resize-btn"
-                    disabled={resizeDisabled}
-                    aria-label="Increase length (Len+)"
-                    aria-keyshortcuts={
-                      selectedShape.orientation === "horizontal"
-                        ? "Shift+ArrowRight"
-                        : "Shift+ArrowDown"
-                    }
-                    title="Increase length"
-                    onClick={() => onResize(lineResizeDelta(selectedShape.orientation, 1))}
-                  >
-                    Len+
-                  </button>
-                </>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-        <div className="stroke-control">
-          <label className="stroke-label" htmlFor="stroke-select">
-            Stroke
-          </label>
-          <select
-            id="stroke-select"
-            className="stroke-select"
-            value={selectedShape?.stroke ?? STROKE_OPTIONS[0]?.value ?? "light"}
-            disabled={strokeDisabled || mutationsLocked}
-            onChange={(event) => onStrokeChange(event.target.value)}
-          >
-            {strokeSelectOptions(selectedShape?.stroke).map((option) => (
-              <option key={option.value} value={option.value} disabled={option.disabled}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+  return (
+    <div className="toolbar-section" data-section="file">
+      <p className="toolbar-heading">File</p>
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={mutationsLocked}
+        onClick={onNew}
+        title="Clear the canvas (undo restores it)"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <NewIcon />
+        </span>
+        <span className="tool-label">New</span>
+      </button>
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={mutationsLocked}
+        onClick={() => fileInputRef.current?.click()}
+        title="Open a saved diagram description (.json) from your device"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <OpenIcon />
+        </span>
+        <span className="tool-label">Open</span>
+      </button>
+      <input
+        ref={fileInputRef}
+        className="tool-file-input"
+        type="file"
+        accept=".json"
+        aria-label="Open JSON file"
+        disabled={mutationsLocked}
+        onChange={handleFileChange}
+      />
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={diagramDisabled}
+        onClick={onSaveJson}
+        title="Download the current diagram as a JSON description file"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <SaveJsonIcon />
+        </span>
+        <span className="tool-label">Save</span>
+      </button>
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={diagramDisabled}
+        onClick={onSaveText}
+        title="Download the complete current diagram as plain text"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <SaveTextIcon />
+        </span>
+        <span className="tool-label">Export as text</span>
+      </button>
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={copyDisabled}
+        onClick={onCopyDiagram}
+        title="Copy as Markdown fenced text"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <CopyIcon />
+        </span>
+        <span className="tool-label">Copy as Markdown</span>
+      </button>
+      <button
+        type="button"
+        className="tool-btn"
+        disabled={shareDisabled}
+        onClick={onShare}
+        title="Copy a shareable link with the current diagram"
+      >
+        <span className="tool-icon" aria-hidden="true">
+          <ShareIcon />
+        </span>
+        <span className="tool-label">Share</span>
+      </button>
+    </div>
+  );
+}
+
+interface ToolbarHistorySectionProps {
+  canUndo: boolean;
+  canRedo: boolean;
+  mutationsLocked: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  shortcuts: ReturnType<typeof getToolbarShortcutLabels>;
+}
+
+function ToolbarHistorySection({
+  canUndo,
+  canRedo,
+  mutationsLocked,
+  onUndo,
+  onRedo,
+  shortcuts,
+}: ToolbarHistorySectionProps): ReactElement {
+  return (
+    <div className="toolbar-section" data-section="history">
+      <p className="toolbar-heading">History</p>
+      <div className="toolbar-row toolbar-row-two">
         <button
           type="button"
           className="tool-btn"
-          disabled={moveDisabled}
-          onClick={() => onMove({ dx: 0, dy: -1 })}
-          aria-keyshortcuts="ArrowUp"
-          title="Move the selected shape up one cell (↑)"
+          disabled={!canUndo || mutationsLocked}
+          onClick={onUndo}
+          aria-keyshortcuts="Control+Z Meta+Z"
+          title={`Undo the last edit (${shortcuts.undo})`}
         >
           <span className="tool-icon" aria-hidden="true">
-            <ArrowUpIcon />
+            <UndoIcon />
           </span>
-          <span className="tool-label">Move up</span>
+          <span className="tool-label">Undo</span>
           <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.moveUp}
+            {shortcuts.undo}
           </kbd>
         </button>
         <button
           type="button"
           className="tool-btn"
-          disabled={moveDisabled}
-          onClick={() => onMove({ dx: 0, dy: 1 })}
-          aria-keyshortcuts="ArrowDown"
-          title="Move the selected shape down one cell (↓)"
+          disabled={!canRedo || mutationsLocked}
+          onClick={onRedo}
+          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+          title={`Redo the last undone edit (${shortcuts.redo})`}
         >
           <span className="tool-icon" aria-hidden="true">
-            <ArrowDownIcon />
+            <RedoIcon />
           </span>
-          <span className="tool-label">Move down</span>
+          <span className="tool-label">Redo</span>
           <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.moveDown}
+            {shortcuts.redo}
           </kbd>
         </button>
+      </div>
+    </div>
+  );
+}
+
+interface ToolbarActionsSectionProps {
+  deleteDisabled: boolean;
+  duplicateDisabled: boolean;
+  mutationsLocked: boolean;
+  onDelete: () => void;
+  onDuplicate: () => void;
+  shortcuts: ReturnType<typeof getToolbarShortcutLabels>;
+}
+
+function ToolbarActionsSection({
+  deleteDisabled,
+  duplicateDisabled,
+  mutationsLocked,
+  onDelete,
+  onDuplicate,
+  shortcuts,
+}: ToolbarActionsSectionProps): ReactElement {
+  return (
+    <div className="toolbar-section" data-section="actions">
+      <p className="toolbar-heading">Actions</p>
+      <div className="toolbar-row toolbar-row-two">
         <button
           type="button"
           className="tool-btn"
-          disabled={moveDisabled}
-          onClick={() => onMove({ dx: -1, dy: 0 })}
-          aria-keyshortcuts="ArrowLeft"
-          title="Move the selected shape left one cell (←)"
+          disabled={duplicateDisabled || mutationsLocked}
+          onClick={onDuplicate}
+          title="Duplicate the selected shape"
         >
           <span className="tool-icon" aria-hidden="true">
-            <ArrowLeftIcon />
+            <DuplicateIcon />
           </span>
-          <span className="tool-label">Move left</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.moveLeft}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={moveDisabled}
-          onClick={() => onMove({ dx: 1, dy: 0 })}
-          aria-keyshortcuts="ArrowRight"
-          title="Move the selected shape right one cell (→)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <ArrowRightIcon />
-          </span>
-          <span className="tool-label">Move right</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.moveRight}
-          </kbd>
+          <span className="tool-label">Duplicate</span>
         </button>
         <button
           type="button"
@@ -432,7 +295,7 @@ export function Toolbar({
           disabled={deleteDisabled || mutationsLocked}
           onClick={onDelete}
           aria-keyshortcuts="Delete Backspace"
-          title="Delete the selected shape (Del / Backspace; undo restores it)"
+          title={`Delete the selected shape (${shortcuts.delete})`}
         >
           <span className="tool-icon" aria-hidden="true">
             <DeleteIcon />
@@ -442,6 +305,141 @@ export function Toolbar({
             {shortcuts.delete}
           </kbd>
         </button>
+      </div>
+    </div>
+  );
+}
+
+interface ToolbarOrderSectionProps {
+  selectedShape: DescriptionShape | null;
+  mutationsLocked: boolean;
+  onZOrder: (action: ZOrderAction) => void;
+  shortcuts: ReturnType<typeof getToolbarShortcutLabels>;
+}
+
+function ToolbarOrderSection({
+  selectedShape,
+  mutationsLocked,
+  onZOrder,
+  shortcuts,
+}: ToolbarOrderSectionProps): ReactElement {
+  const zOrderDisabled = selectedShape === null || mutationsLocked;
+  return (
+    <div className="toolbar-section" data-section="order">
+      <p className="toolbar-heading">Order</p>
+      <div className="toolbar-row toolbar-row-order">
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("forward")}
+          aria-label="Bring forward"
+          aria-keyshortcuts="PageUp"
+          title={`Bring the selected shape forward one layer (${shortcuts.bringForward})`}
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <BringForwardIcon />
+          </span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("backward")}
+          aria-label="Send backward"
+          aria-keyshortcuts="PageDown"
+          title={`Send the selected shape backward one layer (${shortcuts.sendBackward})`}
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <SendBackwardIcon />
+          </span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("toFront")}
+          aria-label="Bring to front"
+          aria-keyshortcuts="Home"
+          title={`Bring the selected shape to the front layer (${shortcuts.bringToFront})`}
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <BringToFrontIcon />
+          </span>
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          disabled={zOrderDisabled}
+          onClick={() => onZOrder("toBack")}
+          aria-label="Send to back"
+          aria-keyshortcuts="End"
+          title={`Send the selected shape to the back layer (${shortcuts.sendToBack})`}
+        >
+          <span className="tool-icon" aria-hidden="true">
+            <SendToBackIcon />
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface ToolbarPropertiesSectionProps {
+  selectedShape: DescriptionShape | null;
+  strokeDisabled: boolean;
+  editTextDisabled: boolean;
+  mutationsLocked: boolean;
+  onStrokeChange: (stroke: string) => void;
+  onEditText: () => void;
+  onConnectorAnchorChange: (end: ConnectorEnd, anchor: ConnectorAnchor, target: number) => void;
+  onConnectorMakeFreePoint: (end: ConnectorEnd) => void;
+  onConnectorExitChange: (end: ConnectorEnd, leaving: ConnectorDirection) => void;
+  onConnectorMoveEndpoint: (end: ConnectorEnd, by: ConnectorDelta, out: number) => void;
+  onConnectorResetEndpoint: (end: ConnectorEnd) => void;
+  onConnectorTerminalChange: (end: ConnectorEnd, terminal: ConnectorTerminal) => boolean;
+  onConnectorSwapEnds: () => void;
+  shortcuts: ReturnType<typeof getToolbarShortcutLabels>;
+}
+
+function ToolbarPropertiesSection({
+  selectedShape,
+  strokeDisabled,
+  editTextDisabled,
+  mutationsLocked,
+  onStrokeChange,
+  onEditText,
+  onConnectorAnchorChange,
+  onConnectorMakeFreePoint,
+  onConnectorExitChange,
+  onConnectorMoveEndpoint,
+  onConnectorResetEndpoint,
+  onConnectorTerminalChange,
+  onConnectorSwapEnds,
+  shortcuts,
+}: ToolbarPropertiesSectionProps): ReactElement {
+  return (
+    <div className="toolbar-section" data-section="properties">
+      <p className="toolbar-heading">Properties</p>
+      <div className="stroke-control">
+        <label className="stroke-label" htmlFor="stroke-select">
+          Stroke
+        </label>
+        <select
+          id="stroke-select"
+          className="stroke-select"
+          value={selectedShape?.stroke ?? STROKE_OPTIONS[0]?.value ?? "light"}
+          disabled={strokeDisabled || mutationsLocked}
+          onChange={(event) => onStrokeChange(event.target.value)}
+        >
+          {strokeSelectOptions(selectedShape?.stroke).map((option) => (
+            <option key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {selectedShape?.kind === "box" ? (
         <button
           type="button"
           className="tool-btn"
@@ -458,178 +456,129 @@ export function Toolbar({
             {shortcuts.editText}
           </kbd>
         </button>
+      ) : null}
+      {selectedShape?.kind === "connector" ? (
+        <ConnectorEndpointEditor
+          key={selectedShape.id}
+          shape={selectedShape}
+          disabled={mutationsLocked}
+          onAnchorChange={onConnectorAnchorChange}
+          onMakeFreePoint={onConnectorMakeFreePoint}
+          onExitChange={onConnectorExitChange}
+          onMoveEndpoint={onConnectorMoveEndpoint}
+          onResetEndpoint={onConnectorResetEndpoint}
+          onTerminalChange={onConnectorTerminalChange}
+          onSwapEnds={onConnectorSwapEnds}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function Toolbar({
+  diagramDisabled,
+  copyDisabled,
+  onCopyDiagram,
+  selectedShape,
+  strokeDisabled,
+  onStrokeChange,
+  onConnectorAnchorChange,
+  onConnectorMakeFreePoint,
+  onConnectorExitChange,
+  onConnectorMoveEndpoint,
+  onConnectorResetEndpoint,
+  onConnectorTerminalChange,
+  onConnectorSwapEnds,
+  deleteDisabled,
+  editTextDisabled,
+  activeTool,
+  creationToolsDisabled,
+  duplicateDisabled,
+  canUndo,
+  canRedo,
+  onDelete,
+  onEditText,
+  onSelectTool,
+  onDuplicate,
+  onZOrder,
+  onUndo,
+  onRedo,
+  mutationsLocked,
+  onNew,
+  onOpenFile,
+  onSaveJson,
+  onSaveText,
+  shareDisabled,
+  onShare,
+}: ToolbarProps): ReactElement {
+  const shortcuts = getToolbarShortcutLabels(isApplePlatform());
+  return (
+    <nav className="toolbar" aria-label="Editor tools">
+      <div className="toolbar-brand">
+        <span className="brand-mark" aria-hidden="true">
+          ┌┐
+        </span>
+        <h1 className="brand-title">Monospace Studio</h1>
+      </div>
+      <ToolbarFileSection
+        diagramDisabled={diagramDisabled}
+        copyDisabled={copyDisabled}
+        shareDisabled={shareDisabled}
+        mutationsLocked={mutationsLocked}
+        onNew={onNew}
+        onOpenFile={onOpenFile}
+        onSaveJson={onSaveJson}
+        onSaveText={onSaveText}
+        onCopyDiagram={onCopyDiagram}
+        onShare={onShare}
+      />
+      <ToolbarHistorySection
+        canUndo={canUndo}
+        canRedo={canRedo}
+        mutationsLocked={mutationsLocked}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        shortcuts={shortcuts}
+      />
+      <div className="toolbar-section" data-section="tools">
+        <p className="toolbar-heading">Tools</p>
         <ToolPalette
           activeTool={activeTool}
           creationToolsDisabled={creationToolsDisabled}
-          rotateLineDisabled={rotateLineDisabled}
-          rotateShortcut={shortcuts.rotateLine}
           mutationsLocked={mutationsLocked}
           onSelectTool={onSelectTool}
-          onRotateLine={onRotateLine}
         />
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={duplicateDisabled || mutationsLocked}
-          onClick={onDuplicate}
-          title="Duplicate the selected shape"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <DuplicateIcon />
-          </span>
-          <span className="tool-label">Duplicate</span>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={zOrderDisabled}
-          onClick={() => onZOrder("forward")}
-          aria-keyshortcuts="PageUp"
-          title="Bring the selected shape forward one layer (PageUp)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <BringForwardIcon />
-          </span>
-          <span className="tool-label">Bring forward</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.bringForward}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={zOrderDisabled}
-          onClick={() => onZOrder("backward")}
-          aria-keyshortcuts="PageDown"
-          title="Send the selected shape backward one layer (PageDown)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <SendBackwardIcon />
-          </span>
-          <span className="tool-label">Send backward</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.sendBackward}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={zOrderDisabled}
-          onClick={() => onZOrder("toFront")}
-          aria-keyshortcuts="Home"
-          title="Bring the selected shape to the front layer (Home)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <BringToFrontIcon />
-          </span>
-          <span className="tool-label">Bring to front</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.bringToFront}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={zOrderDisabled}
-          onClick={() => onZOrder("toBack")}
-          aria-keyshortcuts="End"
-          title="Send the selected shape to the back layer (End)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <SendToBackIcon />
-          </span>
-          <span className="tool-label">Send to back</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.sendToBack}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={!canUndo || mutationsLocked}
-          onClick={onUndo}
-          aria-keyshortcuts="Control+Z Meta+Z"
-          title="Undo the last edit (Ctrl+Z / Cmd+Z)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <UndoIcon />
-          </span>
-          <span className="tool-label">Undo</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.undo}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={!canRedo || mutationsLocked}
-          onClick={onRedo}
-          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-          title="Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <RedoIcon />
-          </span>
-          <span className="tool-label">Redo</span>
-          <kbd className="tool-shortcut" aria-hidden="true">
-            {shortcuts.redo}
-          </kbd>
-        </button>
-        <button
-          type="button"
-          className="tool-btn"
-          disabled={clearDisabled || mutationsLocked}
-          onClick={onClear}
-          title="Clear the canvas (undo restores it)"
-        >
-          <span className="tool-icon" aria-hidden="true">
-            <CloseIcon />
-          </span>
-          <span className="tool-label">Clear</span>
-        </button>
       </div>
-
-      {COMING_NEXT_TOOLS.length > 0 ? (
-        <div className="toolbar-section toolbar-section-ghost">
-          <p className="toolbar-heading">Coming Next</p>
-          {COMING_NEXT_TOOLS.map((tool) => (
-            <button
-              key={tool.id}
-              type="button"
-              className="tool-btn tool-btn-ghost"
-              aria-disabled="true"
-              title={tool.hint}
-              onClick={() => onGhostToolClick(tool.horizon)}
-            >
-              <span className="tool-icon" aria-hidden="true">
-                {tool.icon}
-              </span>
-              <span className="tool-label">{tool.label}</span>
-              <span className="tool-badge tool-badge-next">{tool.badge}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="toolbar-section toolbar-section-ghost">
-        <p className="toolbar-heading">Later</p>
-        {LATER_TOOLS.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            className="tool-btn tool-btn-ghost tool-btn-later"
-            aria-disabled="true"
-            title={tool.hint}
-            onClick={() => onGhostToolClick(tool.horizon)}
-          >
-            <span className="tool-icon" aria-hidden="true">
-              {tool.icon}
-            </span>
-            <span className="tool-label">{tool.label}</span>
-            <span className="tool-badge tool-badge-later">{tool.badge}</span>
-          </button>
-        ))}
-      </div>
+      <ToolbarActionsSection
+        deleteDisabled={deleteDisabled}
+        duplicateDisabled={duplicateDisabled}
+        mutationsLocked={mutationsLocked}
+        onDelete={onDelete}
+        onDuplicate={onDuplicate}
+        shortcuts={shortcuts}
+      />
+      <ToolbarOrderSection
+        selectedShape={selectedShape}
+        mutationsLocked={mutationsLocked}
+        onZOrder={onZOrder}
+        shortcuts={shortcuts}
+      />
+      <ToolbarPropertiesSection
+        selectedShape={selectedShape}
+        strokeDisabled={strokeDisabled}
+        editTextDisabled={editTextDisabled}
+        mutationsLocked={mutationsLocked}
+        onStrokeChange={onStrokeChange}
+        onEditText={onEditText}
+        onConnectorAnchorChange={onConnectorAnchorChange}
+        onConnectorMakeFreePoint={onConnectorMakeFreePoint}
+        onConnectorExitChange={onConnectorExitChange}
+        onConnectorMoveEndpoint={onConnectorMoveEndpoint}
+        onConnectorResetEndpoint={onConnectorResetEndpoint}
+        onConnectorTerminalChange={onConnectorTerminalChange}
+        onConnectorSwapEnds={onConnectorSwapEnds}
+        shortcuts={shortcuts}
+      />
     </nav>
   );
 }

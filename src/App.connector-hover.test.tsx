@@ -146,7 +146,7 @@ describe("App connector hover anchor preview (spec 0047)", () => {
     const stage = stubStageRect();
 
     hoverBoxRightAnchor(stage);
-    expect(screen.getByTestId("selected-shape").textContent).not.toContain("1");
+    expect(screen.getByTestId("status-selection").textContent).not.toContain("#1");
     expect(nearAnchors()).toHaveLength(4);
     expect(document.querySelector('[data-snap-anchor="1-right"]')?.getAttribute("r")).toBe("5");
     expect(document.querySelector('[data-near-anchor="1-top"]')?.getAttribute("r")).toBe("3");
@@ -275,7 +275,7 @@ describe("App connector hover anchor preview (spec 0047)", () => {
     // The connector creation is one undoable step.
     fireEvent.click(button("Undo"));
     expect(performSpy.mock.calls.filter(([command]) => command.kind === "add")).toHaveLength(1);
-    expect(screen.getByTestId("selected-shape").textContent).not.toContain("3");
+    expect(screen.getByTestId("status-selection").textContent).not.toContain("#3");
   });
 
   it("0047-A6: baselines hold no new entries and use-canvas-pointer stays within the hook budget", () => {
@@ -287,7 +287,7 @@ describe("App connector hover anchor preview (spec 0047)", () => {
       hooks: Record<string, number>;
       layerViolations: unknown[];
     };
-    expect(Object.keys(architecture.complexity)).toEqual(["src/workspace/Toolbar.tsx::Toolbar"]);
+    expect(architecture.complexity).toEqual({});
     expect(architecture.fanOut).toEqual({});
     expect(architecture.hooks).toEqual({});
     expect(architecture.layerViolations).toEqual([]);

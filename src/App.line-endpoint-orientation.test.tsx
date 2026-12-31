@@ -113,7 +113,12 @@ function pictureText(): string {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function button(name: string): HTMLButtonElement {
@@ -516,7 +521,7 @@ describe("App line endpoint auto-orientation (spec 0048)", () => {
       hooks: Record<string, number>;
       layerViolations: unknown[];
     };
-    expect(Object.keys(architecture.complexity)).toEqual(["src/workspace/Toolbar.tsx::Toolbar"]);
+    expect(architecture.complexity).toEqual({});
     expect(architecture.fanOut).toEqual({});
     expect(architecture.hooks).toEqual({});
     expect(architecture.layerViolations).toEqual([]);

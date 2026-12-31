@@ -59,11 +59,22 @@
     flex-shrink: 0;
   }
 
-  .toolbar-section-ghost {
-    padding-top: 0;
-    padding-left: 0.35rem;
-    border-top: none;
-    border-left: 1px solid var(--border-subtle);
+  .tool-group {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .toolbar-row {
+    flex-shrink: 0;
+  }
+
+  .toolbar-row .tool-btn {
+    padding: 0.32rem 0.45rem;
+  }
+
+  .toolbar-row-order .tool-btn {
+    padding: 0.32rem 0.38rem;
   }
 
   .toolbar-heading {
@@ -182,6 +193,11 @@
 
   .connector-editor fieldset {
     min-width: 7.5rem;
+  }
+
+  .endpoint-tabs {
+    flex-shrink: 0;
+    min-width: 5.5rem;
   }
 
   .connector-editor .connector-button,

@@ -3,17 +3,11 @@ import { DOCS_URL, REPO_URL, STUDIO_REPO_URL } from "../config.ts";
 
 export interface RoadmapDrawerProps {
   open: boolean;
-  highlightedHorizon: "next" | "later" | null;
   onClose: () => void;
   onOpen: () => void;
 }
 
-export function RoadmapDrawer({
-  open,
-  highlightedHorizon,
-  onClose,
-  onOpen,
-}: RoadmapDrawerProps): ReactElement {
+export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): ReactElement {
   if (!open) {
     return (
       <button
@@ -130,10 +124,7 @@ export function RoadmapDrawer({
               </ul>
             </section>
 
-            <section
-              className={`roadmap-horizon horizon-next ${highlightedHorizon === "next" ? "is-highlighted" : ""}`}
-              data-testid="roadmap-next"
-            >
+            <section className="roadmap-horizon horizon-next" data-testid="roadmap-next">
               <div className="horizon-head">
                 <h3>Next</h3>
                 <span className="horizon-tag horizon-tag-next">Up next</span>
@@ -153,10 +144,7 @@ export function RoadmapDrawer({
               </ul>
             </section>
 
-            <section
-              className={`roadmap-horizon horizon-later ${highlightedHorizon === "later" ? "is-highlighted" : ""}`}
-              data-testid="roadmap-later"
-            >
+            <section className="roadmap-horizon horizon-later" data-testid="roadmap-later">
               <div className="horizon-head">
                 <h3>Later</h3>
                 <span className="horizon-tag horizon-tag-later">Future</span>

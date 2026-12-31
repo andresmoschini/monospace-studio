@@ -67,6 +67,11 @@ function namedButton(name: string): HTMLButtonElement {
   return screen.getByRole("button", { name }) as unknown as HTMLButtonElement;
 }
 
+function showEndpointTab(label: "From" | "To"): void {
+  const editor = screen.getByTestId("connector-editor");
+  fireEvent.click(within(editor).getByRole("tab", { name: label }));
+}
+
 function wrapWithSpy(base: OpenSession) {
   const commands: Command[] = [];
   const openSession: OpenSession = (input) => {
@@ -153,7 +158,9 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(screen.queryByRole("button", { name: /standoff/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Reset (From|To) endpoint/i })).toBeNull();
     expect(screen.getByText("Free point (4, 3)")).toBeTruthy();
+    showEndpointTab("To");
     expect(screen.getByText("Free point (12, 3)")).toBeTruthy();
+    showEndpointTab("From");
 
     const pre = screen.getByTestId("diagram-output");
     const initialPicture = pre.textContent;
@@ -173,10 +180,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
         { kind: "moveEndpoint", id: 1, end: "from", by: expectedBy, out: 0 },
       ]);
       expect(screen.getByText(expectedLabel)).toBeTruthy();
-      expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+      expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     }
 
     spy.commands.length = 0;
+    showEndpointTab("To");
     fireEvent.click(namedButton("Move To endpoint right"));
     expect(spy.commands).toEqual([
       { kind: "moveEndpoint", id: 1, end: "to", by: { dx: 1, dy: 0 }, out: 0 },
@@ -186,11 +194,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
 
     fireEvent.click(namedButton("Undo"));
     expect(screen.getByText("Free point (12, 3)")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     fireEvent.click(namedButton("Redo"));
     expect(screen.getByText("Free point (13, 3)")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
   });
 
   it("0039-A4: disables free-point move controls while mutationsLocked and leaves global Arrow keys moving the shape", async () => {
@@ -214,6 +222,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(spy.commands).toEqual([{ kind: "move", id: 1, by: { dx: 1, dy: 0 } }]);
     expect(screen.getByText("Free point (5, 3)")).toBeTruthy();
+    showEndpointTab("To");
     expect(screen.getByText("Free point (13, 3)")).toBeTruthy();
 
     fireEvent.change(
@@ -223,7 +232,8 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.click(namedButton("Generate diagram"));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
-    for (const end of ["From", "To"]) {
+    for (const end of ["From", "To"] as const) {
+      showEndpointTab(end);
       for (const direction of ["left", "up", "right", "down"]) {
         expect(namedButton(`Move ${end} endpoint ${direction}`).disabled).toBe(true);
       }
@@ -240,6 +250,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("Cancelled");
     });
+    showEndpointTab("From");
     expect(namedButton("Move From endpoint left").disabled).toBe(false);
   });
 
@@ -289,7 +300,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.click(namedButton("Move From endpoint right"));
     expect(screen.getByRole("alert").textContent).toContain("moveEndpoint boom");
     expect(screen.getByTestId("diagram-output").textContent).toBe(pictureBeforeThrow);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(window.location.hash).toBe("#d=keep-throw");
     expect(namedButton("Undo").disabled).toBe(true);
     expect(namedButton("Redo").disabled).toBe(true);
@@ -368,11 +379,14 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     await flushStartup();
     selectShape(3, ATTACHED_CONNECTOR_DESCRIPTION);
 
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
-    expect(namedButton("Out − (Decrease To standoff)").disabled).toBe(true);
     expect(namedButton("Reset From endpoint").disabled).toBe(true);
+    showEndpointTab("To");
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
+    expect(namedButton("Out − (Decrease To standoff)").disabled).toBe(true);
     expect(namedButton("Reset To endpoint").disabled).toBe(true);
+    showEndpointTab("From");
 
     const pre = screen.getByTestId("diagram-output");
     const initialPicture = pre.textContent;
@@ -392,7 +406,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
         { kind: "moveEndpoint", id: 3, end: "from", by: expectedBy, out: 0 },
       ]);
       expect(within(fromFieldset).getByText(expectedReadout)).toBeTruthy();
-      expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+      expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
     }
 
     spy.commands.length = 0;
@@ -411,7 +425,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       { kind: "moveEndpoint", id: 3, end: "from", by: { dx: 1, dy: 0 }, out: 0 },
     ]);
     expect(within(fromFieldset).getByText("Offset (1, 0) · Out 1")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
 
     fireEvent.click(namedButton("Undo"));
     expect(within(fromFieldset).getByText("Offset (0, 0) · Out 1")).toBeTruthy();
@@ -421,7 +435,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(spy.commands).toEqual([
       { kind: "moveEndpoint", id: 3, end: "from", by: { dx: 0, dy: 0 }, out: -1 },
     ]);
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
 
     fireEvent.click(namedButton("Undo"));
@@ -429,10 +443,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
 
     fireEvent.click(namedButton("Redo"));
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(true);
 
     // To endpoint offset buttons dispatch end: "to" and update only the To readout.
+    showEndpointTab("To");
     const toFieldset = screen.getByRole("group", { name: "To" });
     spy.commands.length = 0;
     fireEvent.click(namedButton("Offset To endpoint left"));
@@ -440,8 +455,11 @@ describe("App connector endpoint position controls (spec 0039)", () => {
       { kind: "moveEndpoint", id: 3, end: "to", by: { dx: -1, dy: 0 }, out: 0 },
     ]);
     expect(within(toFieldset).getByText("Offset (-1, 0) · Out 0")).toBeTruthy();
-    expect(within(fromFieldset).getByText("Offset (0, 0) · Out 0")).toBeTruthy();
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
+    showEndpointTab("From");
+    expect(
+      within(screen.getByRole("group", { name: "From" })).getByText("Offset (0, 0) · Out 0"),
+    ).toBeTruthy();
+    expect(screen.getByTestId("status-selection").textContent).toContain("#3 ·");
   });
 
   it("0039-A3: enables Reset only for non-zero offset or standoff and resets both with Undo/Redo", async () => {
@@ -466,7 +484,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     spy.commands.length = 0;
     fireEvent.click(resetFrom);
     expect(spy.commands).toEqual([{ kind: "resetEndpoint", id: 3, end: "from" }]);
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     expect(resetFrom.disabled).toBe(true);
 
     fireEvent.click(namedButton("Undo"));
@@ -474,15 +492,16 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     expect(resetFrom.disabled).toBe(false);
 
     fireEvent.click(namedButton("Redo"));
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     expect(resetFrom.disabled).toBe(true);
 
     // Non-zero standoff alone also enables Reset.
+    showEndpointTab("To");
     fireEvent.click(namedButton("Out + (Increase To standoff)"));
     expect(screen.getByText("Offset (0, 0) · Out 1")).toBeTruthy();
     expect(namedButton("Reset To endpoint").disabled).toBe(false);
     fireEvent.click(namedButton("Reset To endpoint"));
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     expect(namedButton("Reset To endpoint").disabled).toBe(true);
   });
 
@@ -540,7 +559,8 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.click(namedButton("Generate diagram"));
     expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
 
-    for (const end of ["From", "To"]) {
+    for (const end of ["From", "To"] as const) {
+      showEndpointTab(end);
       for (const direction of ["left", "up", "right", "down"]) {
         expect(namedButton(`Offset ${end} endpoint ${direction}`).disabled).toBe(true);
       }
@@ -560,6 +580,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("Cancelled");
     });
+    showEndpointTab("From");
     expect(namedButton("Reset From endpoint").disabled).toBe(false);
     expect(namedButton("Out − (Decrease From standoff)").disabled).toBe(false);
   });
@@ -648,7 +669,7 @@ describe("App connector endpoint position controls (spec 0039)", () => {
     fireEvent.click(namedButton("Reset From endpoint"));
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
-    expect(screen.getAllByText("Offset (0, 0) · Out 0")).toHaveLength(2);
+    expect(screen.getByText("Offset (0, 0) · Out 0")).toBeTruthy();
     const saved = readDiagramDraft();
     expect(saved).not.toBeNull();
     const savedConnector = (JSON.parse(saved ?? "{}") as Description).shapes.find(

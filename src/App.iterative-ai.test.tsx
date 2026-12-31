@@ -196,7 +196,7 @@ describe("App iterative AI editing (spec 0023)", () => {
     const { container } = render(<App openSession={openSession} />);
 
     clickCell(0, 0);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     const viewport = container.querySelector("main.canvas-viewport");
     if (!(viewport instanceof HTMLElement)) {
@@ -227,7 +227,9 @@ describe("App iterative AI editing (spec 0023)", () => {
         commands: [{ kind: "clear" }, { kind: "import", diagram: CANDIDATE_DESCRIPTION }],
       },
     ]);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     expect(active.renderCalls.length).toBeGreaterThan(rendersBefore);
     expect(active.renderCalls[active.renderCalls.length - 1]).toEqual(rectBefore);
     expect(readRenderedOrigin()).toEqual(originBefore);

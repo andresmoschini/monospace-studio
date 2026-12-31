@@ -26,7 +26,12 @@ function clickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -61,12 +66,13 @@ const TWO_BOXES: Description = {
 };
 
 describe("App clear canvas (spec 0012)", () => {
-  it("0012-A3: Clear is disabled without an active session or shapes, and Undo/Redo follow canUndo/canRedo", () => {
+  it("0012-A3: standalone Clear is retired, File → New stays live without a session or shapes, and Undo/Redo follow canUndo/canRedo", () => {
     const failingOpen: OpenSession = () => {
       throw new Error("open refused for test");
     };
     const first = render(<App openSession={failingOpen} />);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
     first.unmount();
@@ -77,7 +83,7 @@ describe("App clear canvas (spec 0012)", () => {
       canRedo: true,
     });
     const emptyRender = render(<App openSession={() => empty} />);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
     emptyRender.unmount();
@@ -88,12 +94,12 @@ describe("App clear canvas (spec 0012)", () => {
       canRedo: true,
     });
     render(<App openSession={() => filled} />);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
   });
 
-  it("0012-A1 0012-A2 0012-A3: Clear dispatches one clear, empties, and Undo/Redo restore and empty again", () => {
+  it("0012-A1 0012-A2 0012-A3: File → New dispatches one clear, empties, and Undo/Redo restore and empty again", () => {
     const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     const confirmSpy = vi.spyOn(window, "confirm");
     render(<App openSession={openSampleSession} />);
@@ -104,7 +110,7 @@ describe("App clear canvas (spec 0012)", () => {
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     const clearCalls = performSpy.mock.calls.filter(
       ([command]) => (command as { kind: string }).kind === "clear",
@@ -114,7 +120,7 @@ describe("App clear canvas (spec 0012)", () => {
     expect(pictureText()).not.toContain("Hello");
     expect(pictureText()).not.toContain("World!");
     expect(selectedText()).toBe("No shape selected");
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
 
@@ -123,13 +129,13 @@ describe("App clear canvas (spec 0012)", () => {
     expect(pictureText()).toContain("World!");
     fireEvent.click(screen.getByRole("button", { name: /Center view/i }));
     expect(pictureText()).toBe(original);
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(pictureText()).not.toContain("Hello");
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
@@ -189,7 +195,7 @@ describe("App clear canvas (spec 0012)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Rate limit exceeded");
     expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -290,7 +296,7 @@ describe("App clear canvas (spec 0012)", () => {
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
 
     failClear = true;
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     expect(screen.getByRole("alert").textContent).toContain("render failed after clear");
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
@@ -315,12 +321,12 @@ describe("App clear canvas (spec 0012)", () => {
 
     clickCell(0, 0);
     const before = pictureText();
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     expect(screen.getByRole("alert").textContent).toContain("clear refused for test");
     expect(pictureText()).toBe(before);
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });
@@ -401,7 +407,7 @@ describe("App clear canvas (spec 0012)", () => {
     const rendersBefore = active.renderCalls.length;
     const commandsBefore = active.commands.length;
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
 
     expect(active.commands.slice(commandsBefore)).toEqual([{ kind: "clear" }]);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -409,7 +415,7 @@ describe("App clear canvas (spec 0012)", () => {
     expect(active.renderCalls).toHaveLength(rendersBefore);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "New" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
   });

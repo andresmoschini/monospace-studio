@@ -4,9 +4,7 @@
     "fanOut": 15,
     "hooks": 12
   },
-  "complexity": {
-    "src/workspace/Toolbar.tsx::Toolbar": 22
-  },
+  "complexity": {},
   "fanOut": {},
   "hooks": {},
   "layerViolations": []

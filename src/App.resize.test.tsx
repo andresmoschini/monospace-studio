@@ -33,7 +33,12 @@ function clickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -172,7 +177,7 @@ async function generateDiagram(container: HTMLElement, candidate: string): Promi
 }
 
 describe("App resize controls (spec 0036)", () => {
-  it("0036-A1: box selection reveals W-/W+/H-/H+ (hidden otherwise), resizes anchored at top-left, preserves selection and scroll, and supports undo/redo", () => {
+  it("0036-A1: Shift+Arrow resizes a selected box in all four directions anchored at top-left while resize buttons are retired, preserving selection, scroll, undo, and redo", () => {
     const fake = new FakeSession({
       description: BOX_AND_LINES,
       owners: ownersWith([
@@ -185,31 +190,15 @@ describe("App resize controls (spec 0036)", () => {
     });
     const { container } = render(<App openSession={() => fake} />);
 
-    expect(screen.queryByRole("group", { name: "Resize shape" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Increase width (W+)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Increase length (Len+)" })).toBeNull();
 
     clickCell(0, 1);
     expect(selectedText()).toBe("Selected shape: 4");
-    expect(screen.queryByRole("group", { name: "Resize shape" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Increase width (W+)" })).toBeNull();
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
-    expect(namedButton("Decrease width (W−)").textContent).toBe("W−");
-    expect(namedButton("Decrease width (W−)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowLeft",
-    );
-    expect(namedButton("Increase width (W+)").textContent).toBe("W+");
-    expect(namedButton("Increase width (W+)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowRight",
-    );
-    expect(namedButton("Decrease height (H−)").textContent).toBe("H−");
-    expect(namedButton("Decrease height (H−)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowUp",
-    );
-    expect(namedButton("Increase height (H+)").textContent).toBe("H+");
-    expect(namedButton("Increase height (H+)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowDown",
-    );
-    expect(screen.queryByRole("button", { name: "Decrease length (Len−)" })).toBeNull();
 
     const viewport = container.querySelector(".canvas-viewport");
     if (!(viewport instanceof HTMLElement)) {
@@ -221,10 +210,10 @@ describe("App resize controls (spec 0036)", () => {
     const originBefore = readRenderedOrigin();
     const offsetBefore = readRenderedOffsetPx();
 
-    fireEvent.click(namedButton("Decrease width (W−)"));
-    fireEvent.click(namedButton("Increase width (W+)"));
-    fireEvent.click(namedButton("Decrease height (H−)"));
-    fireEvent.click(namedButton("Increase height (H+)"));
+    fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
 
     expect(fake.commands).toEqual([
       { kind: "resize", id: 1, by: { dx: -1, dy: 0 } },
@@ -251,8 +240,8 @@ describe("App resize controls (spec 0036)", () => {
     expect(selectedText()).toBe("Selected shape: 1");
     const initial = pictureText();
 
-    fireEvent.click(namedButton("Increase width (W+)"));
-    fireEvent.click(namedButton("Increase height (H+)"));
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
     const grown = pictureText();
     expect(grown).not.toBe(initial);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -274,7 +263,7 @@ describe("App resize controls (spec 0036)", () => {
     });
   });
 
-  it("0036-A2: line selection reveals Len-/Len+ along active axis and shrinking at minimum size is a silent no-op", () => {
+  it("0036-A2: Shift+Arrow resizes a selected line along its active axis and shrinking at minimum size is a silent no-op", () => {
     const fake = new FakeSession({
       description: BOX_AND_LINES,
       owners: ownersWith([
@@ -289,28 +278,13 @@ describe("App resize controls (spec 0036)", () => {
 
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(namedButton("Decrease length (Len−)").textContent).toBe("Len−");
-    expect(namedButton("Decrease length (Len−)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowLeft",
-    );
-    expect(namedButton("Increase length (Len+)").textContent).toBe("Len+");
-    expect(namedButton("Increase length (Len+)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowRight",
-    );
-    expect(screen.queryByRole("button", { name: "Decrease width (W−)" })).toBeNull();
-    fireEvent.click(namedButton("Decrease length (Len−)"));
-    fireEvent.click(namedButton("Increase length (Len+)"));
+    fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
 
     clickCell(0, 1);
     expect(selectedText()).toBe("Selected shape: 3");
-    expect(namedButton("Decrease length (Len−)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowUp",
-    );
-    expect(namedButton("Increase length (Len+)").getAttribute("aria-keyshortcuts")).toBe(
-      "Shift+ArrowDown",
-    );
-    fireEvent.click(namedButton("Decrease length (Len−)"));
-    fireEvent.click(namedButton("Increase length (Len+)"));
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
 
     expect(fake.commands).toEqual([
       { kind: "resize", id: 2, by: { dx: -1, dy: 0 } },
@@ -324,8 +298,8 @@ describe("App resize controls (spec 0036)", () => {
     render(<App openSession={() => openWasmSession(MIN_SHAPES)} />);
     clickCell(0, 0);
     const boxBefore = pictureText();
-    fireEvent.click(namedButton("Decrease width (W−)"));
-    fireEvent.click(namedButton("Decrease height (H−)"));
+    fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
     expect(pictureText()).toBe(boxBefore);
     expect(namedButton("Undo").disabled).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -333,7 +307,7 @@ describe("App resize controls (spec 0036)", () => {
     clickCell(0, 6);
     expect(selectedText()).toBe("Selected shape: 2");
     const lineBefore = pictureText();
-    fireEvent.click(namedButton("Decrease length (Len−)"));
+    fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
     expect(pictureText()).toBe(lineBefore);
     expect(namedButton("Undo").disabled).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -345,7 +319,7 @@ describe("App resize controls (spec 0036)", () => {
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
     const minPicture = pictureText();
-    fireEvent.click(namedButton("Decrease width (W−)"));
+    fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
     expect(screen.getByTestId("generation-telemetry")).toBeTruthy();
     expect(pictureText()).toBe(minPicture);
     // If the null resize had pushed an undo step, the first Undo would stay on MIN_SHAPES.
@@ -367,7 +341,7 @@ describe("App resize controls (spec 0036)", () => {
     render(<App openSession={() => throwing} />);
     clickCell(0, 0);
     const beforeThrow = pictureText();
-    fireEvent.click(namedButton("Increase width (W+)"));
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
     expect(screen.getByRole("alert").textContent).toContain("resize refused for test");
     expect(pictureText()).toBe(beforeThrow);
     expect(selectedText()).toBe("Selected shape: 1");
@@ -386,7 +360,7 @@ describe("App resize controls (spec 0036)", () => {
 
     clickCell(0, 0);
     const beforeResize = pictureText();
-    fireEvent.click(namedButton("Increase width (W+)"));
+    fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
     expect(pictureText()).not.toBe(beforeResize);
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
@@ -464,12 +438,6 @@ describe("App resize controls (spec 0036)", () => {
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
     fireEvent.click(namedButton("Cancel"));
 
-    // New diagram confirmation modal
-    fireEvent.click(namedButton("New diagram"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
-    fireEvent.click(namedButton("Cancel"));
-
     // RoadmapDrawer target guard
     const roadmapDrawer = document.querySelector("#roadmap-drawer");
     expect(roadmapDrawer).not.toBeNull();
@@ -538,7 +506,7 @@ describe("App resize controls (spec 0036)", () => {
     ]);
   });
 
-  it("0036-A4: resize buttons and Shift+Arrow obey the generation mutation lock", async () => {
+  it("0036-A4: Shift+Arrow obeys the generation mutation lock while resize buttons stay retired", async () => {
     const deferred: { resolve: ((response: Response) => void) | null } = { resolve: null };
     vi.stubGlobal(
       "fetch",
@@ -572,24 +540,21 @@ describe("App resize controls (spec 0036)", () => {
     }
     fireEvent.submit(form);
 
-    await waitFor(() => {
-      expect(namedButton("Decrease width (W−)").disabled).toBe(true);
-    });
-    expect(namedButton("Increase width (W+)").disabled).toBe(true);
-    expect(namedButton("Decrease height (H−)").disabled).toBe(true);
-    expect(namedButton("Increase height (H+)").disabled).toBe(true);
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Increase width (W+)" })).toBeNull();
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
 
     clickCell(0, 1);
-    expect(namedButton("Decrease length (Len−)").disabled).toBe(true);
-    expect(namedButton("Increase length (Len+)").disabled).toBe(true);
+    expect(selectedText()).toBe("Selected shape: 2");
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
 
     expect(fake.commands).toEqual([]);
 
     deferred.resolve?.(new Response("error", { status: 500 }));
     await waitFor(() => {
-      expect(namedButton("Decrease length (Len−)").disabled).toBe(false);
+      expect(screen.getByRole("alert")).toBeTruthy();
     });
+    expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(false);
+    expect(fake.commands).toEqual([{ kind: "resize", id: 2, by: { dx: 1, dy: 0 } }]);
   });
 });

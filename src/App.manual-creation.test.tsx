@@ -30,7 +30,12 @@ function pictureText(): string {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function button(name: string): HTMLButtonElement {

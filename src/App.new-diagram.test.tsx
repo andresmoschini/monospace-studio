@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MonospaceSession } from "monospace-wasm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import {
@@ -12,7 +13,6 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
-import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 
 beforeEach(() => {
@@ -26,8 +26,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function newDiagramButton(): HTMLButtonElement {
-  return screen.getByRole("button", { name: "New diagram" }) as unknown as HTMLButtonElement;
+function newButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "New" }) as unknown as HTMLButtonElement;
 }
 
 function typeText(): string {
@@ -35,7 +35,7 @@ function typeText(): string {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  return screen.getByTestId("status-selection").textContent ?? "";
 }
 
 function clickCell(row: number, column: number): void {
@@ -69,96 +69,109 @@ function disabled(name: string): boolean {
   return screen.getByRole("button", { name }).hasAttribute("disabled");
 }
 
-describe("App new empty diagram (spec 0026)", () => {
-  it("0026-A1: New diagram is live even without a session and the ghost tool is gone", () => {
-    expect(COMING_NEXT_TOOLS.some((tool) => tool.id === "new-diagram")).toBe(false);
-
+describe("App new and clear canvas (specs 0026 and 0049)", () => {
+  it("0026-A1 0049-A7: File → New is live even without a session and retires the ghost tools and old modal trigger", () => {
     const failingOpen: OpenSession = () => {
       throw new Error("open refused for test");
     };
     render(<App openSession={failingOpen} />);
 
-    const button = newDiagramButton();
+    const button = newButton();
     expect(button.disabled).toBe(false);
-    expect(button.getAttribute("title")).toBe("Start a new empty diagram");
+    expect(button.getAttribute("title")).toBe("Clear the canvas (undo restores it)");
     expect(button.querySelector('svg[data-icon="new"]')).not.toBeNull();
-    expect(button.textContent).not.toContain("✦");
-    expect(button.classList.contains("tool-btn-ghost")).toBe(false);
+    expect(screen.queryByRole("button", { name: "New diagram" })).toBeNull();
+    expect(document.querySelector(".tool-btn-ghost")).toBeNull();
+    expect(document.querySelector(".toolbar-section-ghost")).toBeNull();
   });
 
-  it("0026-A1: with shapes it opens an accessible confirmation modal and Cancel restores focus without changes", () => {
+  it("0049-A8 0026-A2: File → New clears directly in one undoable clear step without a modal and shows Canvas cleared", () => {
+    const performSpy = vi.spyOn(MonospaceSession.prototype, "perform");
     render(<App openSession={openSampleSession} />);
-    const trigger = newDiagramButton();
-    trigger.focus();
-    fireEvent.click(trigger);
+    const original = typeText();
+    clickCell(0, 0);
+    expect(selectedText()).toContain("#1 ·");
 
-    const dialog = screen.getByRole("dialog", { name: "New empty diagram" });
-    expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(dialog.getAttribute("aria-labelledby")).toBe("new-diagram-title");
-    expect(dialog.textContent).toContain(
-      "Replace the current diagram with an empty canvas? This discards the current drawing and its undo history.",
+    fireEvent.click(newButton());
+
+    const clearCalls = performSpy.mock.calls.filter(
+      ([command]) => (command as { kind: string }).kind === "clear",
     );
-    const cancel = screen.getByRole("button", { name: "Cancel" });
-    expect(document.activeElement).toBe(cancel);
-    expect(screen.getByRole("button", { name: "Start empty diagram" })).toBeTruthy();
+    expect(clearCalls).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(typeText().trim()).toBe("");
+    expect(selectedText()).toBe("Empty canvas");
+    expect(screen.getByRole("status").textContent).toBe("Canvas cleared");
+    expect(disabled("Undo")).toBe(false);
+    expect(disabled("Redo")).toBe(true);
 
-    fireEvent.click(cancel);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Center view/i }));
+    expect(typeText()).toBe(original);
+    expect(disabled("Undo")).toBe(true);
+    expect(disabled("Redo")).toBe(false);
 
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    expect(typeText()).toContain("Hello");
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(typeText().trim()).toBe("");
   });
 
-  it("0026-A1: Escape cancels the modal and restores focus to the trigger", () => {
+  it("0049-A8: File → New on an already-empty canvas is a silent no-op", () => {
     render(<App openSession={openSampleSession} />);
-    const trigger = newDiagramButton();
-    trigger.focus();
-    fireEvent.click(trigger);
-    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
+    fireEvent.click(newButton());
+    expect(screen.getByRole("status").textContent).toBe("Canvas cleared");
+    cleanup();
 
-    fireEvent.keyDown(window, { key: "Escape" });
-
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    expect(typeText()).toContain("Hello");
+    render(
+      <App openSession={() => new FakeSession({ description: { next_id: 1, shapes: [] } })} />,
+    );
+    fireEvent.click(newButton());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(typeText().trim()).toBe("");
   });
 
-  it("0026-A2 0042-A6: confirming adopts a fresh empty session, resets camera to (0, 0), and clears selection, alert, hash and history", async () => {
+  it("0026-A2: activating New with no session opens an empty session directly", () => {
+    let calls = 0;
+    const openSession: OpenSession = (desc) => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error("startup refused");
+      }
+      return openSampleSession(desc);
+    };
+    render(<App openSession={openSession} />);
+    expect(screen.getByRole("alert").textContent).toContain("startup refused");
+
+    fireEvent.click(newButton());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(typeText().trim()).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("0026-A2 0042-A6: clearing resets camera to (0, 0) and clears selection, alert, hash and history", async () => {
     window.history.replaceState(null, "", "#d=invalid");
-    const { container } = render(<App openSession={openSampleSession} />);
+    render(<App openSession={openSampleSession} />);
     expect((await screen.findByRole("alert")).textContent).toContain("Invalid shared diagram link");
     clickCell(0, 0);
-    expect(selectedText()).toContain("Selected shape: 1");
+    expect(selectedText()).toContain("#1 ·");
 
     const viewport = screen.getByRole("main", { name: "Diagram canvas" });
     act(() => {
       panViewportByWheel(viewport, 120, 80);
     });
 
-    fireEvent.click(newDiagramButton());
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    fireEvent.click(newButton());
 
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(typeText().trim()).toBe("");
-    expect(typeText()).not.toContain("Hello");
-    expect(selectedText()).toBe("No shape selected");
+    expect(selectedText()).toBe("Empty canvas");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(window.location.hash).toBe("");
-    expect(disabled("Undo")).toBe(true);
-    expect(disabled("Redo")).toBe(true);
     expect(readRenderedOrigin()).toEqual({ x: 0, y: 0 });
     expect(readRenderedOffsetPx()).toEqual({ x: 0, y: 0 });
-
-    // An already-empty canvas skips the modal on the next New diagram click.
-    fireEvent.click(newDiagramButton());
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
-    expect(typeText().trim()).toBe("");
-
-    // Suppress unused container lint by rendering through it.
-    expect(container.querySelector("form.prompt-bar")).not.toBeNull();
   });
 
-  it("0026-A2: confirming clears generation telemetry and the text editor", async () => {
+  it("0026-A2: clearing closes the text editor, clears generation telemetry and cancels the active creation tool", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -188,49 +201,22 @@ describe("App new empty diagram (spec 0026)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
     expect(screen.getByRole("dialog", { name: "Edit box text" })).toBeTruthy();
 
-    fireEvent.click(newDiagramButton());
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
-
-    expect(typeText().trim()).toBe("");
-    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Edit box text" })).toBeNull();
-  });
-
-  it("0026-A2 0045-A9: confirming clears the active creation tool", () => {
-    render(<App openSession={openSampleSession} />);
     fireEvent.click(screen.getByRole("button", { name: "Connector" }));
     expect(screen.getByRole("button", { name: "Connector" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
 
-    fireEvent.click(newDiagramButton());
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    fireEvent.click(newButton());
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(typeText().trim()).toBe("");
+    expect(screen.queryByTestId("generation-telemetry")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Edit box text" })).toBeNull();
     expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
   });
 
-  it("0026-A2: activating New diagram with no session opens an empty session directly", () => {
-    let calls = 0;
-    const openSession: OpenSession = (desc) => {
-      calls += 1;
-      if (calls === 1) {
-        throw new Error("startup refused");
-      }
-      return openSampleSession(desc);
-    };
-    render(<App openSession={openSession} />);
-    expect(screen.getByRole("alert").textContent).toContain("startup refused");
-
-    fireEvent.click(newDiagramButton());
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
-    expect(typeText().trim()).toBe("");
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("0026-A3: the modal owns Escape and blocks canvas shortcuts behind it", () => {
+  it("0026-A3: New no longer opens a modal or makes the app shell inert behind it", () => {
     const twoBoxes: Description = {
       next_id: 3,
       shapes: [
@@ -248,114 +234,43 @@ describe("App new empty diagram (spec 0026)", () => {
       canUndo: true,
       canRedo: true,
       onPerform: (command) =>
-        command.kind === "remove" ? { kind: "applied", affected: command.id } : { kind: "noop" },
-      onUndo: () => 1,
-      onRedo: () => 1,
+        command.kind === "clear" ? { kind: "applied", affected: "whole" } : { kind: "noop" },
     });
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
-    expect(selectedText()).toContain("Selected shape: 1");
+    expect(selectedText()).toContain("#1 ·");
 
-    fireEvent.click(newDiagramButton());
-    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
+    fireEvent.click(newButton());
 
-    fireEvent.keyDown(window, { key: "ArrowRight" });
-    fireEvent.keyDown(window, { key: "ArrowDown" });
-    fireEvent.keyDown(window, { key: "Delete" });
-    fireEvent.keyDown(window, { key: "Enter" });
-    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
-    fireEvent.keyDown(window, { key: "z", ctrlKey: true, shiftKey: true });
-
-    expect(fake.commands).toEqual([]);
-    expect(fake.undoCalls).toBe(0);
-    expect(fake.redoCalls).toBe(0);
-    expect(screen.queryByRole("dialog", { name: "Edit box text" })).toBeNull();
-    expect(selectedText()).toContain("Selected shape: 1");
-    expect(screen.getByRole("dialog", { name: "New empty diagram" })).toBeTruthy();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
-    expect(selectedText()).toContain("Selected shape: 1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector(".studio-shell")?.hasAttribute("inert")).toBe(false);
+    expect(fake.commands).toEqual([{ kind: "clear" }]);
+    // FakeSession keeps its description, so clearing selection falls back to the shape count.
+    expect(selectedText()).toBe("2 shapes");
   });
 
-  it("0026-A3: Cancel restores focus to the trigger only after the shell is no longer inert", () => {
-    render(<App openSession={openSampleSession} />);
-    const trigger = newDiagramButton();
-    const shell = document.querySelector(".studio-shell");
-    trigger.focus();
-    fireEvent.click(trigger);
-    expect(shell?.hasAttribute("inert")).toBe(true);
-
-    const originalFocus = HTMLElement.prototype.focus.bind(trigger);
-    let inertWhenFocused: boolean | null = null;
-    const focusSpy = vi.spyOn(trigger, "focus").mockImplementation(() => {
-      inertWhenFocused = shell?.hasAttribute("inert") ?? null;
-      originalFocus();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(focusSpy).toHaveBeenCalledTimes(1);
-    expect(inertWhenFocused).toBe(false);
-    expect(shell?.hasAttribute("inert")).toBe(false);
-    expect(document.activeElement).toBe(trigger);
-  });
-
-  it("0026-A3: the modal traps Tab focus and makes the app shell inert behind it", () => {
-    render(<App openSession={openSampleSession} />);
-    fireEvent.click(newDiagramButton());
-    const dialog = screen.getByRole("dialog", { name: "New empty diagram" });
-    const shell = document.querySelector(".studio-shell");
-    expect(shell?.hasAttribute("inert")).toBe(true);
-    const cancel = screen.getByRole("button", { name: "Cancel" });
-    const start = screen.getByRole("button", { name: "Start empty diagram" });
-    expect(document.activeElement).toBe(cancel);
-
-    fireEvent.keyDown(window, { key: "Tab" });
-    expect(document.activeElement).toBe(start);
-    fireEvent.keyDown(window, { key: "Tab" });
-    expect(document.activeElement).toBe(cancel);
-    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(start);
-    expect(dialog.contains(document.activeElement)).toBe(true);
-
-    const clearButton = screen.getByRole("button", { name: "Clear" });
-    expect(clearButton.closest("[inert]")).toBe(shell);
-    expect(fireEvent.keyDown(clearButton, { key: "Enter" })).toBe(false);
-    expect(fireEvent.keyDown(clearButton, { key: " " })).toBe(false);
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(shell?.hasAttribute("inert")).toBe(false);
-  });
-
-  it("0026-A4: a throwing open keeps the previous session, picture and selection and shows the alert", () => {
+  it("0026-A4: a throwing empty-session open on New keeps the alert and leaves the canvas empty", () => {
     let calls = 0;
-    const openSession: OpenSession = (desc) => {
+    const openSession: OpenSession = () => {
       calls += 1;
       if (calls === 1) {
-        return openSampleSession(desc);
+        throw new Error("startup refused");
       }
       throw new Error("new open failed for test");
     };
     render(<App openSession={openSession} />);
-    clickCell(0, 0);
-    expect(selectedText()).toContain("Selected shape: 1");
+    fireEvent.click(newButton());
 
-    fireEvent.click(newDiagramButton());
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
-
-    expect(screen.queryByRole("dialog", { name: "New empty diagram" })).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("new open failed for test");
-    expect(typeText()).toContain("Hello");
-    expect(selectedText()).toContain("Selected shape: 1");
+    expect(screen.queryByTestId("diagram-output")).toBeNull();
   });
 
-  it("0026-A4: a refused replacement render keeps the previous session and shows the alert", () => {
+  it("0026-A4: a refused empty-session render on New shows the alert and keeps the canvas empty", () => {
     let calls = 0;
-    const openSession: OpenSession = (desc) => {
+    const openSession: OpenSession = () => {
       calls += 1;
       if (calls === 1) {
-        return openSampleSession(desc);
+        throw new Error("startup refused");
       }
       return new FakeSession({
         onRender: () => {
@@ -364,13 +279,9 @@ describe("App new empty diagram (spec 0026)", () => {
       });
     };
     render(<App openSession={openSession} />);
-    clickCell(0, 0);
-
-    fireEvent.click(newDiagramButton());
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    fireEvent.click(newButton());
 
     expect(screen.getByRole("alert").textContent).toContain("render refused for test");
-    expect(typeText()).toContain("Hello");
-    expect(selectedText()).toContain("Selected shape: 1");
+    expect(screen.queryByTestId("diagram-output")).toBeNull();
   });
 });

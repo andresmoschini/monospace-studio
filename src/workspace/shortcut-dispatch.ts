@@ -9,9 +9,6 @@ import { isMobileViewport } from "../ui/media.ts";
 import type { MoveBy } from "./Toolbar.tsx";
 
 export interface ShortcutHost {
-  newDiagramModalOpen: boolean;
-  newDiagramDialog: () => HTMLElement | null;
-  handleCancelNewDiagram: () => void;
   editingShapeId: number | null;
   handleCancelTextEdit: () => void;
   activeTool: CreationTool;
@@ -53,54 +50,6 @@ const ARROW_MOVES: Record<string, MoveBy> = {
   ArrowLeft: { dx: -1, dy: 0 },
   ArrowRight: { dx: 1, dy: 0 },
 };
-
-export function dialogFocusableElements(dialog: HTMLElement): HTMLElement[] {
-  return Array.from(
-    dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  );
-}
-
-function nextTabIndex(shiftKey: boolean, currentIndex: number, length: number): number {
-  if (shiftKey) {
-    return currentIndex <= 0 ? length - 1 : currentIndex - 1;
-  }
-  return currentIndex === -1 || currentIndex === length - 1 ? 0 : currentIndex + 1;
-}
-
-function trapDialogTab(event: KeyboardEvent, dialog: HTMLElement | null): void {
-  if (dialog === null) {
-    return;
-  }
-  const focusable = dialogFocusableElements(dialog);
-  if (focusable.length === 0) {
-    return;
-  }
-  const active = document.activeElement;
-  const currentIndex = active instanceof HTMLElement ? focusable.indexOf(active) : -1;
-  const nextIndex = nextTabIndex(event.shiftKey, currentIndex, focusable.length);
-  focusable[nextIndex]?.focus();
-}
-
-function handleModalKeyDown(event: KeyboardEvent, host: ShortcutHost): void {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    host.handleCancelNewDiagram();
-    return;
-  }
-  const dialog = host.newDiagramDialog();
-  if (event.key === "Tab") {
-    event.preventDefault();
-    trapDialogTab(event, dialog);
-    return;
-  }
-  if (event.key === "Enter" || event.key === " ") {
-    if (dialog === null || !(event.target instanceof Node) || !dialog.contains(event.target)) {
-      event.preventDefault();
-    }
-  }
-}
 
 function handleEscape(event: KeyboardEvent, host: ShortcutHost): void {
   if (host.editingShapeId !== null) {
@@ -325,10 +274,6 @@ export function dispatchGlobalKeyDown(event: KeyboardEvent, host: ShortcutHost):
   }
   if (event.key === "Escape" && host.cancelPointerDrag?.() === true) {
     event.preventDefault();
-    return;
-  }
-  if (host.newDiagramModalOpen) {
-    handleModalKeyDown(event, host);
     return;
   }
   if (event.key === "Escape") {

@@ -39,7 +39,12 @@ function clickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -350,37 +355,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     }
   });
 
-  it("0045-A11: Rotate line is enabled only for lines, displays R shortcut hint, toggles vertical/horizontal keeping selection, and supports Undo/Redo", () => {
-    const fake = new FakeSession({
-      description: MIXED_SHAPES_DESCRIPTION,
-      owners: ownersWith([
-        [0, 0, 1],
-        [0, 1, 2],
-        [0, 2, 3],
-      ]),
-      renderText: (window) => `${"rotate".padEnd(window.width, " ")}\n`,
-    });
-    render(<App openSession={() => fake} />);
-
-    const rotateBtn = namedButton("Rotate line");
-    expect(rotateBtn.getAttribute("aria-keyshortcuts")).toBe("r");
-    const kbd = rotateBtn.querySelector("kbd.tool-shortcut");
-    expect(kbd?.getAttribute("aria-hidden")).toBe("true");
-    expect(kbd?.textContent).toBe("R");
-
-    // Disabled for empty selection, box, and connector
-    expect(rotateBtn.disabled).toBe(true);
-    clickCell(0, 0);
-    expect(selectedText()).toBe("Selected shape: 1");
-    expect(rotateBtn.disabled).toBe(true);
-    clickCell(0, 2);
-    expect(selectedText()).toBe("Selected shape: 3");
-    expect(rotateBtn.disabled).toBe(true);
-    clickCell(0, 1);
-    expect(selectedText()).toBe("Selected shape: 2");
-    expect(rotateBtn.disabled).toBe(false);
-    cleanup();
-
+  it("0045-A11: plain R toggles line orientation keeping selection, scroll, and Undo/Redo while the Rotate line button is retired", () => {
     const liveSession: { current: DiagramSession | null } = { current: null };
     const { container } = render(
       <App
@@ -391,10 +366,11 @@ describe("App line tool and rotation (spec 0045)", () => {
       />,
     );
 
+    expect(screen.queryByRole("button", { name: "Rotate line" })).toBeNull();
+
     // Select vertical line at (14, 2)
     clickCell(2, 14);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(namedButton("Rotate line").disabled).toBe(false);
 
     const viewport = container.querySelector(".canvas-viewport");
     if (!(viewport instanceof HTMLElement)) {
@@ -409,7 +385,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     const beforeVertical = pictureText();
     expect(beforeVertical).toContain("│");
 
-    fireEvent.click(namedButton("Rotate line"));
+    fireEvent.keyDown(window, { key: "r" });
     expect(selectedText()).toBe("Selected shape: 2");
     const afterHorizontal = pictureText();
     expect(afterHorizontal).not.toBe(beforeVertical);
@@ -420,7 +396,7 @@ describe("App line tool and rotation (spec 0045)", () => {
       orientation: "horizontal",
     });
 
-    fireEvent.click(namedButton("Rotate line"));
+    fireEvent.keyDown(window, { key: "r" });
     expect(selectedText()).toBe("Selected shape: 2");
     expect(pictureText()).toBe(beforeVertical);
     expect(liveSession.current?.describe().shapes.find((shape) => shape.id === 2)).toMatchObject({
@@ -516,13 +492,6 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
     fireEvent.click(namedButton("Cancel"));
 
-    // New diagram modal guard (fake has shapes so New diagram opens modal)
-    clickCell(0, 1);
-    fireEvent.click(namedButton("New diagram"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
-    fireEvent.click(namedButton("Cancel"));
-
     expect(fake.commands).toEqual([
       { kind: "rotateLine", id: 2 },
       { kind: "rotateLine", id: 2 },
@@ -560,7 +529,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(creationToolFake.commands).toEqual([]);
   });
 
-  it("0045-A11: Rotate line button and R obey the generation mutation lock, treat null as silent no-op, and alert on throw", async () => {
+  it("0045-A11: R obeys the generation mutation lock, treats null as a silent no-op, and alerts on throw", async () => {
     const deferred: { resolve: ((response: Response) => void) | null } = { resolve: null };
     vi.stubGlobal(
       "fetch",
@@ -583,7 +552,7 @@ describe("App line tool and rotation (spec 0045)", () => {
     const { container } = render(<App openSession={() => lockFake} />);
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(namedButton("Rotate line").disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Rotate line" })).toBeNull();
 
     fireEvent.change(
       screen.getByPlaceholderText("A login box with a field above a button, both inside a frame"),
@@ -595,16 +564,16 @@ describe("App line tool and rotation (spec 0045)", () => {
     }
     fireEvent.submit(form);
 
-    await waitFor(() => {
-      expect(namedButton("Rotate line").disabled).toBe(true);
-    });
+    expect(await screen.findByTestId("prompt-spinner")).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
     expect(lockFake.commands).toEqual([]);
 
     deferred.resolve?.(new Response("error", { status: 500 }));
     await waitFor(() => {
-      expect(namedButton("Rotate line").disabled).toBe(false);
+      expect(screen.getByRole("alert")).toBeTruthy();
     });
+    expect(fireEvent.keyDown(window, { key: "r" })).toBe(false);
+    expect(lockFake.commands).toEqual([{ kind: "rotateLine", id: 2 }]);
     cleanup();
 
     for (const outcome of ["null", "throw"] as const) {
@@ -629,7 +598,7 @@ describe("App line tool and rotation (spec 0045)", () => {
       const undoDisabledBefore = namedButton("Undo").disabled;
       const redoDisabledBefore = namedButton("Redo").disabled;
 
-      fireEvent.click(namedButton("Rotate line"));
+      fireEvent.keyDown(window, { key: "r" });
 
       if (outcome === "null") {
         expect(screen.queryByRole("alert")).toBeNull();

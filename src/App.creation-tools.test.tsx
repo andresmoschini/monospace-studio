@@ -175,7 +175,7 @@ describe("App creation tools (spec 0045)", () => {
     expect(stage.getAttribute("data-active-tool")).toBe("select");
 
     clickDiagramCell(0, 0);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     fake.commands.length = 0;
     fireEvent.keyDown(window, { key: "b" });
     fireEvent.keyDown(window, { key: "r" });
@@ -194,11 +194,18 @@ describe("App creation tools (spec 0045)", () => {
     expect(select.getAttribute("aria-pressed")).toBe("true");
     expect(stage.getAttribute("data-active-tool")).toBe("select");
 
-    fireEvent.click(button("New diagram"));
+    fireEvent.click(button("New"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    cleanup();
+    window.localStorage.clear();
+    render(<App openSession={openSampleSession} />);
+    clickDiagramCell(0, 0);
+    fireEvent.click(button("Edit text"));
     expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.keyDown(window, { key: "b" });
-    expect(select.getAttribute("aria-pressed")).toBe("true");
-    expect(stage.getAttribute("data-active-tool")).toBe("select");
+    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("diagram-stage").getAttribute("data-active-tool")).toBe("select");
   });
 
   it("0045-A10: legacy add connector fields and 2-click mode are removed and superseded specs are marked superseded", () => {
@@ -274,8 +281,8 @@ describe("App creation tools (spec 0045)", () => {
       affected?: number;
     };
     expect(addResult.kind).toBe("applied");
-    expect(screen.getByTestId("selected-shape").textContent).toBe(
-      `Selected shape: ${String(addResult.affected)}`,
+    expect(screen.getByTestId("status-selection").textContent).toBe(
+      `#${String(addResult.affected)} · Box · 11×3`,
     );
     expect(screen.getByTestId("diagram-output").textContent).not.toBe(before);
 

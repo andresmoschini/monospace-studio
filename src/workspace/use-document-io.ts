@@ -47,12 +47,13 @@ export interface DocumentIoOptions {
   getLastError: () => string | null;
   setError: (error: string | null) => void;
   clearGenerationState: () => void;
-  onCloseNewDiagramModal: () => void;
+  clearDiagram: () => boolean;
 }
 
 export interface DocumentIo {
   toast: ToastMessage | null;
   startNewDiagram: () => void;
+  handleNew: () => void;
   handleShare: () => Promise<void>;
   handleCopyDiagram: () => void;
   handleOpenFile: (file: File) => Promise<void>;
@@ -73,7 +74,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     getLastError,
     setError,
     clearGenerationState,
-    onCloseNewDiagramModal,
+    clearDiagram,
   } = options;
   const toast = useToast();
 
@@ -194,7 +195,22 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     if (adopted) {
       clearGenerationState();
     }
-    onCloseNewDiagramModal();
+  }
+
+  // Spec 0049: File → New clears a non-empty session in one undoable step and
+  // confirms it with an informative toast. Without an active session it falls
+  // back to opening an empty session through the factory.
+  function handleNew(): void {
+    if (!runUserMutation()) {
+      return;
+    }
+    if (getSession() === null) {
+      startNewDiagram();
+      return;
+    }
+    if (clearDiagram()) {
+      toast.showToast("Canvas cleared", "info");
+    }
   }
 
   async function handleShare(): Promise<void> {
@@ -349,6 +365,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
   return {
     toast: toast.toast,
     startNewDiagram,
+    handleNew,
     handleShare,
     handleCopyDiagram,
     handleOpenFile,

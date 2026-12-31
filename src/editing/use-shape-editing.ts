@@ -73,7 +73,7 @@ export interface ShapeEditingState {
   handleRotateLine: () => void;
   handleDuplicate: () => void;
   handleHistoryStep: (kind: "undo" | "redo") => void;
-  handleClear: () => void;
+  handleClear: () => boolean;
 }
 
 // Selection and recorded shape mutations: move, resize, Z-order, stroke, delete, add/rotate/
@@ -398,22 +398,22 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
   // Clear is one recorded whole-diagram step: an `applied` answer re-renders
   // the emptied session in the current window, clears the selection, badge and
   // alert; `noop` (empty diagram), `invalid`, and throws change nothing.
-  function handleClear(): void {
+  function handleClear(): boolean {
     if (!runUserMutation()) {
-      return;
+      return false;
     }
     cancelCreationTool();
     const session = getSession();
     if (session === null) {
-      return;
+      return false;
     }
     const touched = runStandardMutation(session, { kind: "clear" });
     if (touched === null) {
-      return;
+      return false;
     }
     const bridge = getBridge();
     if (bridge === null) {
-      return;
+      return false;
     }
     bridge.resetTextEditor();
     if (settleRecordedStep(session, touched, "follow")) {
@@ -423,6 +423,7 @@ export function useShapeEditing(options: ShapeEditingOptions): ShapeEditingState
     // A successful clear clears the generation badge and alert even when the
     // post-clear re-render fails and surfaces its own error.
     bridge.clearGenerationState();
+    return true;
   }
 
   return {

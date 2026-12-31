@@ -240,7 +240,7 @@ describe("starter prompt mode selection (spec 0035)", () => {
     fireEvent.click(starter(first.label));
     expect(radio("Replace").checked).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(radio("Replace").checked).toBe(true);
     expect(radio("Modify").disabled).toBe(true);
 
@@ -256,9 +256,7 @@ describe("starter prompt mode selection (spec 0035)", () => {
       "fetch",
       vi.fn().mockImplementation(() => Promise.resolve(successResponse(validCandidate()))),
     );
-    const openSession = createGenerationSession(ACTIVE_DESCRIPTION, [
-      createMutableSession({ next_id: 1, shapes: [] }),
-    ]);
+    const openSession = createGenerationSession(ACTIVE_DESCRIPTION);
     const { container } = render(<App openSession={openSession} />);
 
     const first = STARTER_PROMPTS[0];
@@ -268,8 +266,7 @@ describe("starter prompt mode selection (spec 0035)", () => {
     fireEvent.click(starter(first.label));
     expect(radio("Replace").checked).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start empty diagram" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(radio("Replace").checked).toBe(true);
     expect(radio("Modify").disabled).toBe(true);
 

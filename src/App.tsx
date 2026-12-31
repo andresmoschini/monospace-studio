@@ -19,7 +19,6 @@ import {
   resolveStartupDraft,
   useDocumentIo,
 } from "./workspace/use-document-io.ts";
-import { useNewDiagramDialog } from "./workspace/use-new-diagram-dialog.ts";
 import { useEditTextDialog } from "./workspace/use-edit-text-dialog.ts";
 
 export interface AppProps {
@@ -123,12 +122,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     ensureBoundsVisible: renderer.ensureBoundsVisible,
   });
 
-  const newDiagram = useNewDiagramDialog({
-    runUserMutation: bridge.runUserMutation,
-    hasShapes: renderer.shapesById.size > 0,
-    startNewDiagram: () => documentIo.startNewDiagram(),
-  });
-
   const documentIo = useDocumentIo({
     openSession,
     getSession: renderer.getSession,
@@ -138,16 +131,12 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     getLastError: () => renderer.getOutcome().error,
     setError: renderer.setError,
     clearGenerationState: bridge.generation.clearGenerationState,
-    onCloseNewDiagramModal: () => {
-      if (newDiagram.open) {
-        newDiagram.closeNewDiagramModal(false);
-      }
-    },
+    clearDiagram: shapeEditing.handleClear,
   });
 
   useLayoutEffect(() => {
     viewportBridgeRef.current = {
-      isModalOpen: newDiagram.open || editText.editingShapeId !== null,
+      isModalOpen: editText.editingShapeId !== null,
       onCellPress: shapeEditing.handleCellPress,
     };
   });
@@ -175,9 +164,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       ? null
       : (renderer.shapesById.get(shapeEditing.selectedShapeId) ?? null);
   useGlobalShortcuts({
-    newDiagramModalOpen: newDiagram.open,
-    newDiagramDialog: () => newDiagram.dialogRef.current,
-    handleCancelNewDiagram: newDiagram.handleCancelNewDiagram,
     editingShapeId: editText.editingShapeId,
     handleCancelTextEdit: editText.handleCancelTextEdit,
     activeTool,
@@ -248,13 +234,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
       shapeEditing={shapeEditing}
       connectorEditing={connectorEditing}
       editText={editText}
-      newDiagram={{
-        ...newDiagram,
-        handleNewDiagramClick: () => {
-          cancelPointerRef.current();
-          newDiagram.handleNewDiagramClick();
-        },
-      }}
       documentIo={documentIo}
       generation={bridge.generation}
       bridge={bridge}

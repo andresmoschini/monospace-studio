@@ -9,7 +9,6 @@ import {
   readRenderedOffsetPx,
   readRenderedOrigin,
 } from "./test/support/stage-hit-test.ts";
-import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import App from "./App.tsx";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -36,7 +35,12 @@ function doubleClickCell(row: number, column: number): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function pictureText(): string {
@@ -45,6 +49,12 @@ function pictureText(): string {
 
 function editButton(): HTMLButtonElement {
   return screen.getByRole("button", { name: "Edit text" }) as unknown as HTMLButtonElement;
+}
+
+function saveButton(): HTMLButtonElement {
+  return within(screen.getByRole("dialog")).getByRole("button", {
+    name: "Save",
+  }) as unknown as HTMLButtonElement;
 }
 
 function dialogTextarea(): HTMLTextAreaElement {
@@ -142,7 +152,7 @@ describe("App edit selected shape text (spec 0020)", () => {
     const fake = editFake();
     render(<App openSession={() => fake} />);
 
-    expect(editButton().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Edit text" })).toBeNull();
     clickCell(0, 0);
     expect(selectedText()).toBe("Selected shape: 1");
     expect(editButton().disabled).toBe(false);
@@ -159,7 +169,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     clickCell(1, 0);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(editButton().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Edit text" })).toBeNull();
     doubleClickCell(1, 0);
     expect(screen.queryByRole("dialog")).toBeNull();
     doubleClickCell(4, 5);
@@ -184,7 +194,7 @@ describe("App edit selected shape text (spec 0020)", () => {
     fireEvent.click(editButton());
 
     fireEvent.change(dialogTextarea(), { target: { value: "  New\ntext  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     expect(fake.commands).toEqual([{ kind: "setText", id: 1, text: "  New\ntext  " }]);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -192,7 +202,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     expect(fake.commands[1]).toEqual({ kind: "setText", id: 1, text: null });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -252,7 +262,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "after" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     expect(pictureText()).toContain("after");
     expect(selectedText()).toBe("Selected shape: 1");
@@ -299,7 +309,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     doubleClickCell(0, 0);
     fireEvent.change(dialogTextarea(), { target: { value: "Edited" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(pictureText()).toContain("Edited");
@@ -356,7 +366,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     doubleClickCell(0, 0);
     fireEvent.change(dialogTextarea(), { target: { value: "New" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     expect(pictureText()).toContain("New");
     expect(pictureText()).not.toContain("Old");
@@ -384,7 +394,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "Ignored" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -416,7 +426,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "Broken" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     const dialog = screen.getByRole("dialog");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
@@ -437,14 +447,14 @@ describe("App edit selected shape text (spec 0020)", () => {
     fireEvent.click(editButton());
     expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
     fireEvent.change(dialogTextarea(), { target: { value: "Retry broken" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
     expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toContain(
       "setText refused for test",
     );
 
     shouldThrow = false;
     fireEvent.change(dialogTextarea(), { target: { value: "Recovered" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(pictureText()).toContain("Recovered");
@@ -552,7 +562,7 @@ describe("App edit selected shape text (spec 0020)", () => {
     // Clear while modal is open
     doubleClickCell(0, 0);
     expect(screen.getByRole("dialog")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     // Session replacement (Open JSON file) while modal is open
@@ -633,16 +643,13 @@ describe("App edit selected shape text (spec 0020)", () => {
   });
 
   it("0020-A1: retires the edit-text ghost tool, disables without a session or for connectors, and pre-fills empty for undefined box text", () => {
-    expect(COMING_NEXT_TOOLS.some((tool) => tool.id === "edit-text")).toBe(false);
-
     const failingOpen: OpenSession = () => {
       throw new Error("open refused for test");
     };
     const first = render(<App openSession={failingOpen} />);
-    expect(editButton().disabled).toBe(true);
-    const editButtons = screen.getAllByRole("button", { name: /^Edit text$/i });
-    expect(editButtons).toHaveLength(1);
-    expect(editButtons[0]?.classList.contains("tool-btn-ghost")).toBe(false);
+    expect(screen.queryByRole("button", { name: /^Edit text$/i })).toBeNull();
+    expect(document.querySelector(".tool-btn-ghost")).toBeNull();
+    expect(document.querySelector(".toolbar-section-ghost")).toBeNull();
     first.unmount();
 
     const fake = editFake({
@@ -656,7 +663,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     clickCell(1, 0);
     expect(selectedText()).toBe("Selected shape: 2");
-    expect(editButton().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Edit text" })).toBeNull();
     doubleClickCell(1, 0);
     expect(screen.queryByRole("dialog")).toBeNull();
 
@@ -682,7 +689,7 @@ describe("App edit selected shape text (spec 0020)", () => {
 
     fireEvent.click(editButton());
     fireEvent.change(dialogTextarea(), { target: { value: "Updated" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("alert").textContent).toContain("shape 1 cannot hold text");

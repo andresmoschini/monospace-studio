@@ -155,7 +155,12 @@ function pictureText(): string {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function button(name: string): HTMLButtonElement {
@@ -243,12 +248,21 @@ function stubDeferredFetch(): { reject: (error: unknown) => void } {
   };
 }
 
+function showEndpointTab(label: "From" | "To"): void {
+  const editor = screen.getByTestId("connector-editor");
+  fireEvent.click(within(editor).getByRole("tab", { name: label }));
+}
+
 function connectorEditorFieldGroup(label: string): HTMLElement {
+  if (label === "From" || label === "To") {
+    showEndpointTab(label);
+  }
   const editor = screen.getByTestId("connector-editor");
   return within(editor).getByRole("group", { name: label });
 }
 
 function anchorSelect(label: string): HTMLSelectElement {
+  showEndpointTab(label.startsWith("To") ? "To" : "From");
   return screen.getByLabelText(label) as unknown as HTMLSelectElement;
 }
 

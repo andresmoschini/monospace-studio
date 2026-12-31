@@ -33,7 +33,12 @@ function closeRoadmap(): void {
 }
 
 function selectedText(): string {
-  return screen.getByTestId("selected-shape").textContent ?? "";
+  const text = screen.getByTestId("status-selection").textContent ?? "";
+  if (text === "Empty canvas" || /^\d+ shapes?$/.test(text)) {
+    return "No shape selected";
+  }
+  const match = /^#(\d+) ·/.exec(text);
+  return match === null ? text : `Selected shape: ${match[1]}`;
 }
 
 function ownersWith(
@@ -259,8 +264,9 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
 
-    const saveButton = screen.getByRole("button", { name: "Save" });
-    const cancelButton = screen.getByRole("button", { name: "Cancel" });
+    const dialog = screen.getByRole("dialog");
+    const saveButton = within(dialog).getByRole("button", { name: "Save" });
+    const cancelButton = within(dialog).getByRole("button", { name: "Cancel" });
     expect(isEditableTarget(saveButton)).toBe(false);
     expect(isEditableTarget(cancelButton)).toBe(false);
 
@@ -447,8 +453,8 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     fireEvent.keyDown(prompt, { key: "Enter" });
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    const moveRight = screen.getByRole("button", { name: "Move right" });
-    expect(fireEvent.keyDown(moveRight, { key: "Enter" })).toBe(true);
+    const duplicate = screen.getByRole("button", { name: "Duplicate" });
+    expect(fireEvent.keyDown(duplicate, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     const roadmapLink = within(screen.getByTestId("roadmap")).getByRole("link", {
@@ -501,7 +507,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("0021-A7: Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
+  it("0021-A7 0049-A7: Toolbar Edit action buttons display aria-hidden shortcut hints and aria-keyshortcuts without altering accessible names", () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
@@ -513,34 +519,10 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
       title: string;
     }> = [
       {
-        name: "Move up",
-        kbd: "↑",
-        keyshortcuts: "ArrowUp",
-        title: "Move the selected shape up one cell (↑)",
-      },
-      {
-        name: "Move down",
-        kbd: "↓",
-        keyshortcuts: "ArrowDown",
-        title: "Move the selected shape down one cell (↓)",
-      },
-      {
-        name: "Move left",
-        kbd: "←",
-        keyshortcuts: "ArrowLeft",
-        title: "Move the selected shape left one cell (←)",
-      },
-      {
-        name: "Move right",
-        kbd: "→",
-        keyshortcuts: "ArrowRight",
-        title: "Move the selected shape right one cell (→)",
-      },
-      {
         name: "Delete",
         kbd: "Del",
         keyshortcuts: "Delete Backspace",
-        title: "Delete the selected shape (Del / Backspace; undo restores it)",
+        title: "Delete the selected shape (Del)",
       },
       {
         name: "Edit text",
@@ -552,16 +534,17 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
         name: "Undo",
         kbd: "Ctrl+Z",
         keyshortcuts: "Control+Z Meta+Z",
-        title: "Undo the last edit (Ctrl+Z / Cmd+Z)",
+        title: "Undo the last edit (Ctrl+Z)",
       },
       {
         name: "Redo",
         kbd: "Ctrl+Y",
         keyshortcuts: "Control+Shift+Z Meta+Shift+Z Control+Y",
-        title: "Redo the last undone edit (Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z)",
+        title: "Redo the last undone edit (Ctrl+Y)",
       },
     ];
 
+    clickCell(0, 0);
     for (const item of expected) {
       const button = screen.getByRole("button", { name: item.name });
       expect(button.getAttribute("aria-keyshortcuts")).toBe(item.keyshortcuts);
@@ -573,19 +556,35 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     }
 
     for (const name of [
-      "Clear",
+      "New",
+      "Open",
+      "Save",
+      "Export as text",
+      "Copy as Markdown",
+      "Share",
+      "Duplicate",
       "Zoom out",
       "Reset zoom (100%)",
       "Zoom in",
       "Center view",
       "Grid & Rulers",
-      "Copy as Markdown",
-      "Save diagram as JSON",
-      "Save diagram as text",
     ]) {
       const button = screen.getByRole("button", { name });
       expect(button.querySelector("kbd.tool-shortcut")).toBeNull();
       expect(button.getAttribute("aria-keyshortcuts")).toBeNull();
+    }
+
+    const orderShortcuts: Record<string, string> = {
+      "Bring forward": "PgUp",
+      "Send backward": "PgDn",
+      "Bring to front": "Home",
+      "Send to back": "End",
+    };
+    for (const [name, shortcut] of Object.entries(orderShortcuts)) {
+      const button = screen.getByRole("button", { name });
+      expect(button.querySelector("kbd.tool-shortcut")).toBeNull();
+      expect(button.getAttribute("aria-keyshortcuts")).not.toBeNull();
+      expect(button.getAttribute("title")).toContain(shortcut);
     }
 
     cleanup();

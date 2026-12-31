@@ -1,8 +1,6 @@
-import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "./clipboard.ts";
 import { downloadTextFile } from "./download.ts";
-import { useTimedFeedback } from "./use-timed-feedback.ts";
 
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
@@ -18,95 +16,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
-});
-
-describe("useTimedFeedback", () => {
-  it("stays active one millisecond before expiry and returns to idle at the duration", () => {
-    const { result } = renderHook(() => useTimedFeedback<boolean>(false, false, 2000));
-
-    act(() => {
-      result.current.activate(true);
-    });
-    expect(result.current.value).toBe(true);
-
-    act(() => {
-      vi.advanceTimersByTime(1999);
-    });
-    expect(result.current.value).toBe(true);
-
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(result.current.value).toBe(false);
-  });
-
-  it("restarts with changing values through the next/later highlight timing", () => {
-    const { result } = renderHook(() =>
-      useTimedFeedback<"next" | "later" | null>(null, null, 1800),
-    );
-
-    act(() => {
-      result.current.activate("next");
-    });
-    expect(result.current.value).toBe("next");
-
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    act(() => {
-      result.current.activate("later");
-    });
-    expect(result.current.value).toBe("later");
-
-    act(() => {
-      vi.advanceTimersByTime(1799);
-    });
-    expect(result.current.value).toBe("later");
-
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(result.current.value).toBeNull();
-  });
-
-  it("reset cancels the pending timer by the id returned by activate's setTimeout", () => {
-    const setSpy = vi.spyOn(window, "setTimeout");
-    const clearSpy = vi.spyOn(window, "clearTimeout");
-    const { result } = renderHook(() => useTimedFeedback<boolean>(false, false, 2000));
-
-    act(() => {
-      result.current.activate(true);
-    });
-    const timerId: unknown = setSpy.mock.results[0]?.value;
-    expect(timerId).toBeDefined();
-    expect(result.current.value).toBe(true);
-
-    act(() => {
-      result.current.reset();
-    });
-    expect(clearSpy).toHaveBeenCalledWith(timerId);
-    expect(result.current.value).toBe(false);
-
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(result.current.value).toBe(false);
-  });
-
-  it("cancels the concrete pending timer on unmount", () => {
-    const setSpy = vi.spyOn(window, "setTimeout");
-    const clearSpy = vi.spyOn(window, "clearTimeout");
-    const { result, unmount } = renderHook(() => useTimedFeedback<boolean>(false, false, 2000));
-
-    act(() => {
-      result.current.activate(true);
-    });
-    const timerId: unknown = setSpy.mock.results[0]?.value;
-    expect(timerId).toBeDefined();
-
-    unmount();
-    expect(clearSpy).toHaveBeenCalledWith(timerId);
-  });
 });
 
 describe("copyText", () => {

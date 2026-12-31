@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import { openSampleSession } from "./test/support/sample-session.ts";
@@ -6,7 +6,6 @@ import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { DIAGRAM_STORAGE_KEY } from "./test/support/storage-isolation.ts";
-import { COMING_NEXT_TOOLS } from "./workspace/tools.ts";
 import type { Description, OpenSession, WindowRect } from "./session/diagram-session.ts";
 
 isolateDiagramStorage();
@@ -211,7 +210,7 @@ describe("App stroke select (spec 0028)", () => {
 
     expect(select.value).toBe("heavy");
     expect(screen.getByTestId("canvas-dimensions").textContent).toBe(dimensionsBefore);
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(screen.getByTestId("diagram-output").textContent).not.toBe(textBefore);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
@@ -288,7 +287,7 @@ describe("App stroke select (spec 0028)", () => {
     expect(screen.getByRole("alert").textContent).toContain("setStroke failed for test");
     expect(select.value).toBe("light");
     expect(screen.getByTestId("diagram-output").textContent).toContain("still here");
-    expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(undoBefore);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(redoBefore);
   });
@@ -342,10 +341,13 @@ describe("App stroke select (spec 0028)", () => {
   });
 
   it("0028-A5: the change-stroke ghost tool and the Coming Next section are gone", () => {
-    expect(COMING_NEXT_TOOLS.some((tool) => tool.id === "change-stroke")).toBe(false);
     render(<App openSession={openSampleSession} />);
     expect(screen.queryByText("Coming Next")).toBeNull();
     expect(screen.queryByRole("button", { name: /Change stroke/i })).toBeNull();
+    expect(document.querySelector(".tool-btn-ghost")).toBeNull();
+    expect(document.querySelector(".toolbar-section-ghost")).toBeNull();
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    expect(within(toolbar).queryByText("Later")).toBeNull();
   });
 
   it("0041-A5: an invalid setStroke surfaces result.reason and snaps the controlled select back", () => {

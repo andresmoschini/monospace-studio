@@ -8,7 +8,6 @@ import { CanvasViewport } from "../canvas/CanvasViewport.tsx";
 import { RoadmapDrawer } from "./RoadmapDrawer.tsx";
 import { EditTextDialog } from "./EditTextDialog.tsx";
 import { StatusBar } from "./StatusBar.tsx";
-import { NewDiagramDialog } from "./NewDiagramDialog.tsx";
 import { Toast } from "../ui/Toast.tsx";
 import type { ToastMessage } from "../ui/Toast.tsx";
 import {
@@ -21,30 +20,23 @@ import type { SelectionFlagsInput } from "./workspace-view-model.ts";
 type ToolbarProps = ComponentProps<typeof Toolbar>;
 type CanvasViewportProps = ComponentProps<typeof CanvasViewport>;
 type EditTextDialogProps = ComponentProps<typeof EditTextDialog>;
-type NewDiagramDialogProps = ComponentProps<typeof NewDiagramDialog>;
 type PromptBarProps = ComponentProps<typeof PromptBar>;
 
 export interface WorkspaceShellChrome {
   roadmapOpen: boolean;
   showGrid: boolean;
-  highlightFeedback: { value: "next" | "later" | null };
   setRoadmapOpen: (value: boolean | ((current: boolean) => boolean)) => void;
   setShowGrid: (value: boolean | ((current: boolean) => boolean)) => void;
-  handleGhostToolClick: (horizon: "next" | "later") => void;
 }
 
 export interface WorkspaceShapeEditing {
   handleCellPress: CanvasViewportProps["onCellPress"];
   handleCellDoubleClick: CanvasViewportProps["onCellDoubleClick"];
-  handleMoveShape: ToolbarProps["onMove"];
-  handleResizeShape: ToolbarProps["onResize"];
   handleZOrder: ToolbarProps["onZOrder"];
   handleStrokeChange: ToolbarProps["onStrokeChange"];
   handleDeleteShape: ToolbarProps["onDelete"];
-  handleRotateLine: ToolbarProps["onRotateLine"];
   handleDuplicate: ToolbarProps["onDuplicate"];
   handleHistoryStep: (kind: "undo" | "redo") => void;
-  handleClear: ToolbarProps["onClear"];
 }
 
 export interface WorkspaceConnectorEditing {
@@ -69,17 +61,9 @@ export interface WorkspaceEditText {
   handleCancelTextEdit: EditTextDialogProps["onCancel"];
 }
 
-export interface WorkspaceNewDiagram {
-  open: boolean;
-  cancelRef: NewDiagramDialogProps["cancelRef"];
-  dialogRef: NewDiagramDialogProps["dialogRef"];
-  handleNewDiagramClick: () => void;
-  handleCancelNewDiagram: NewDiagramDialogProps["onCancel"];
-  handleConfirmNewDiagram: NewDiagramDialogProps["onConfirm"];
-}
-
 export interface WorkspaceDocumentIo {
   toast: ToastMessage | null;
+  handleNew: () => void;
   handleShare: () => Promise<void>;
   handleCopyDiagram: () => void;
   handleOpenFile: (file: File) => Promise<void>;
@@ -132,7 +116,6 @@ export interface WorkspaceShellProps {
   shapeEditing: WorkspaceShapeEditing;
   connectorEditing: WorkspaceConnectorEditing;
   editText: WorkspaceEditText;
-  newDiagram: WorkspaceNewDiagram;
   documentIo: WorkspaceDocumentIo;
   generation: WorkspaceGeneration;
   bridge: WorkspaceBridge;
@@ -141,7 +124,7 @@ export interface WorkspaceShellProps {
 }
 
 export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
-  const { view, viewport, chrome, shapeEditing, connectorEditing, editText, newDiagram } = props;
+  const { view, viewport, chrome, shapeEditing, connectorEditing, editText } = props;
   const { documentIo, generation, bridge, activeTool, onSelectTool } = props;
   const outcome = view.outcome;
   const camera = viewport.camera;
@@ -156,13 +139,12 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
 
   return (
     <>
-      <div className="studio-shell" inert={newDiagram.open ? true : undefined}>
+      <div className="studio-shell">
         <div className="studio-body">
           <Toolbar
             diagramDisabled={outcome.picture === null}
             copyDisabled={flags.copyDisabled}
             onCopyDiagram={documentIo.handleCopyDiagram}
-            selectedShapeId={view.selectedShapeId}
             selectedShape={flags.selectedShape}
             strokeDisabled={flags.strokeDisabled}
             onStrokeChange={shapeEditing.handleStrokeChange}
@@ -177,24 +159,18 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             editTextDisabled={flags.editTextDisabled}
             activeTool={activeTool}
             creationToolsDisabled={flags.creationToolsDisabled}
-            rotateLineDisabled={flags.rotateLineDisabled}
             duplicateDisabled={flags.duplicateDisabled}
             canUndo={canUndo}
             canRedo={canRedo}
-            clearDisabled={flags.clearDisabled}
-            onMove={shapeEditing.handleMoveShape}
-            onResize={shapeEditing.handleResizeShape}
             onDelete={shapeEditing.handleDeleteShape}
             onEditText={editText.handleEditText}
             onSelectTool={onSelectTool}
-            onRotateLine={shapeEditing.handleRotateLine}
             onDuplicate={shapeEditing.handleDuplicate}
             onZOrder={shapeEditing.handleZOrder}
             onUndo={() => shapeEditing.handleHistoryStep("undo")}
             onRedo={() => shapeEditing.handleHistoryStep("redo")}
-            onClear={shapeEditing.handleClear}
             mutationsLocked={bridge.mutationsLocked}
-            onNewDiagram={newDiagram.handleNewDiagramClick}
+            onNew={documentIo.handleNew}
             onOpenFile={(file) => {
               void documentIo.handleOpenFile(file);
             }}
@@ -204,7 +180,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             onShare={() => {
               void documentIo.handleShare();
             }}
-            onGhostToolClick={chrome.handleGhostToolClick}
           />
           <div className="canvas-column">
             <PromptBar
@@ -263,7 +238,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
           </div>
           <RoadmapDrawer
             open={chrome.roadmapOpen}
-            highlightedHorizon={chrome.highlightFeedback.value}
             onClose={() => chrome.setRoadmapOpen(false)}
             onOpen={() => chrome.setRoadmapOpen(true)}
           />
@@ -297,14 +271,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
         />
       </div>
       <Toast toast={documentIo.toast} />
-      <NewDiagramDialog
-        open={newDiagram.open}
-        cancelRef={newDiagram.cancelRef}
-        dialogRef={newDiagram.dialogRef}
-        mutationsLocked={bridge.mutationsLocked}
-        onCancel={newDiagram.handleCancelNewDiagram}
-        onConfirm={newDiagram.handleConfirmNewDiagram}
-      />
     </>
   );
 }

@@ -4,9 +4,6 @@ import type { ShortcutHost } from "./shortcut-dispatch.ts";
 
 function makeHost(overrides: Partial<ShortcutHost> = {}): ShortcutHost {
   return {
-    newDiagramModalOpen: false,
-    newDiagramDialog: () => null,
-    handleCancelNewDiagram: vi.fn(),
     editingShapeId: null,
     handleCancelTextEdit: vi.fn(),
     activeTool: "select",
@@ -50,115 +47,15 @@ function dispatchOn(
   return event;
 }
 
-function makeDialog(
-  buttons: number,
-  focusIndex = 0,
-): {
-  dialog: HTMLDivElement;
-  focusableElements: HTMLButtonElement[];
-  cleanup: () => void;
-} {
-  const dialog = document.createElement("div");
-  const focusableElements: HTMLButtonElement[] = [];
-  for (let index = 0; index < buttons; index += 1) {
-    const button = document.createElement("button");
-    button.textContent = `Action ${String(index)}`;
-    dialog.appendChild(button);
-    focusableElements.push(button);
-  }
-  document.body.appendChild(dialog);
-  const focused = focusableElements[focusIndex];
-  if (focused !== undefined) {
-    focused.focus();
-  }
-  return {
-    dialog,
-    focusableElements,
-    cleanup: () => {
-      dialog.remove();
-    },
-  };
-}
-
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-describe("modal focus trap and modal key handling", () => {
-  it("wraps Tab from the first and last focusable and Shift+Tab from the first", () => {
-    const { dialog, focusableElements, cleanup } = makeDialog(2, 0);
-    const host = makeHost({ newDiagramModalOpen: true, newDiagramDialog: () => dialog });
-
-    const forward = dispatchOn(dialog, { key: "Tab" }, host);
-    expect(forward.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(focusableElements[1]);
-
-    focusableElements[1]?.focus();
-    dispatchOn(dialog, { key: "Tab" }, host);
-    expect(document.activeElement).toBe(focusableElements[0]);
-
-    focusableElements[0]?.focus();
-    dispatchOn(dialog, { key: "Tab", shiftKey: true }, host);
-    expect(document.activeElement).toBe(focusableElements[1]);
-    cleanup();
-  });
-
-  it("sends a non-focusable active element to the first or last focusable", () => {
-    const { dialog, focusableElements, cleanup } = makeDialog(2);
-    const host = makeHost({ newDiagramModalOpen: true, newDiagramDialog: () => dialog });
-    (document.activeElement as HTMLElement | null)?.blur();
-
-    dispatchOn(dialog, { key: "Tab" }, host);
-    expect(document.activeElement).toBe(focusableElements[0]);
-
-    (document.activeElement as HTMLElement | null)?.blur();
-    dispatchOn(dialog, { key: "Tab", shiftKey: true }, host);
-    expect(document.activeElement).toBe(focusableElements[1]);
-    cleanup();
-  });
-
-  it("prevents default Tab when the modal has no focusable elements or no dialog", () => {
-    const { dialog, cleanup } = makeDialog(0);
-    const host = makeHost({ newDiagramModalOpen: true, newDiagramDialog: () => dialog });
-    const noFocusable = dispatchOn(dialog, { key: "Tab" }, host);
-    expect(noFocusable.defaultPrevented).toBe(true);
-
-    const noDialogHost = makeHost({ newDiagramModalOpen: true });
-    const noDialog = dispatchOn(document.body, { key: "Tab" }, noDialogHost);
-    expect(noDialog.defaultPrevented).toBe(true);
-    cleanup();
-  });
-
-  it("cancels New diagram on Escape inside the modal", () => {
-    const host = makeHost({ newDiagramModalOpen: true });
-    const event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
-    expect(host.handleCancelNewDiagram).toHaveBeenCalledTimes(1);
-  });
-
-  it("prevents Enter and Space outside the dialog and allows them inside it", () => {
-    const { dialog, cleanup } = makeDialog(1);
-    const host = makeHost({ newDiagramModalOpen: true, newDiagramDialog: () => dialog });
-
-    const outside = dispatchOn(document.body, { key: "Enter" }, host);
-    expect(outside.defaultPrevented).toBe(true);
-    const spaceOutside = dispatchOn(document.body, { key: " " }, host);
-    expect(spaceOutside.defaultPrevented).toBe(true);
-
-    const inside = dispatchOn(dialog, { key: "Enter" }, host);
-    expect(inside.defaultPrevented).toBe(false);
-    const spaceInside = dispatchOn(dialog, { key: " " }, host);
-    expect(spaceInside.defaultPrevented).toBe(false);
-    cleanup();
-  });
-});
-
-describe("Escape cascade outside the modal", () => {
+describe("Escape cascade", () => {
   it("0046-A3: consumes Escape in precedence order and prevents default at every level", () => {
     const host = makeHost({
-      newDiagramModalOpen: true,
       editingShapeId: 1,
       activeTool: "box",
       roadmapOpen: true,
@@ -166,12 +63,6 @@ describe("Escape cascade outside the modal", () => {
     });
 
     let event = dispatchOn(document.body, { key: "Escape" }, host);
-    expect(event.defaultPrevented).toBe(true);
-    expect(host.handleCancelNewDiagram).toHaveBeenCalledTimes(1);
-    expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
-    host.newDiagramModalOpen = false;
-
-    event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
     expect(host.handleCancelTextEdit).toHaveBeenCalledTimes(1);
     expect(host.onToolChange).not.toHaveBeenCalled();
@@ -194,10 +85,9 @@ describe("Escape cascade outside the modal", () => {
     expect(host.setSelectedShapeId).toHaveBeenCalledWith(null);
   });
 
-  it("0043-A8: cancels an active pointer drag with maximum precedence, above modals, text edit, creation tool, and deselection", () => {
+  it("0043-A8: cancels an active pointer drag with maximum precedence, above text edit, creation tool, and deselection", () => {
     const cancelPointerDrag = vi.fn(() => true);
     const host = makeHost({
-      newDiagramModalOpen: true,
       editingShapeId: 1,
       activeTool: "box",
       roadmapOpen: true,
@@ -208,7 +98,6 @@ describe("Escape cascade outside the modal", () => {
     const event = dispatchOn(document.body, { key: "Escape" }, host);
     expect(event.defaultPrevented).toBe(true);
     expect(cancelPointerDrag).toHaveBeenCalledTimes(1);
-    expect(host.handleCancelNewDiagram).not.toHaveBeenCalled();
     expect(host.handleCancelTextEdit).not.toHaveBeenCalled();
     expect(host.onToolChange).not.toHaveBeenCalled();
     expect(host.closeRoadmap).not.toHaveBeenCalled();

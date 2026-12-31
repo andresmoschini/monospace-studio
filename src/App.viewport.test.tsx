@@ -164,7 +164,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     // Short click (< 4px) on empty space via pointer events clears or delegates without panning.
     const box1Point = clientPointForCell(0, 0);
     fireEvent.click(stage, box1Point);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     const emptyPoint = clientPointForCell(10, 10);
     act(() => {
@@ -194,7 +194,9 @@ describe("App free-camera viewport integration (spec 0042)", () => {
       );
     });
     expect(readRenderedOrigin()).toEqual(initialOrigin);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
 
     // Empty-space drag >= 4px pans the camera.
     act(() => {
@@ -262,8 +264,10 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(readRenderedOrigin()).toEqual({ x: initialOrigin.x + 2, y: initialOrigin.y + 2 });
     fireEvent.keyUp(viewportMain(), { code: "Space", key: " " });
 
-    // Space is ignored while a modal (New diagram) is open.
-    fireEvent.click(screen.getByRole("button", { name: "New diagram" }));
+    // Space is ignored while the text editor modal is open.
+    fireEvent.click(stage, box1Point);
+    fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.keyDown(viewportMain(), { code: "Space", key: " " });
     expect(viewportMain().classList.contains("is-space-pan")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -413,7 +417,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     expect(centeredOpenOrigin.y).toBeGreaterThan(15);
 
     // Clear resets empty canvas to (0, 0).
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     expect(readRenderedOrigin()).toEqual({ x: 0, y: 0 });
     expect(readRenderedOffsetPx()).toEqual({ x: 0, y: 0 });
   });
@@ -439,7 +443,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
 
     // Select box 1, then pan far away so box 1 is completely off-screen to the left.
     clickDiagramCell(0, 0);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     act(() => {
       panViewportByWheel(viewport, 1200, 0);
@@ -476,7 +480,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
     // Recenter, select line 2, pan away, and press R to rotate -> brings line 2 into view.
     fireEvent.click(screen.getByRole("button", { name: /Center view/i }));
     clickDiagramCell(0, 10);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 2");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#2 ·");
     act(() => {
       panViewportByWheel(viewport, 1500, 0);
     });
@@ -542,7 +546,7 @@ describe("App free-camera viewport integration (spec 0042)", () => {
         }),
       );
     });
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 4");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#4 ·");
     expect(screen.getByRole("button", { name: "Select" }).getAttribute("aria-pressed")).toBe(
       "true",
     );

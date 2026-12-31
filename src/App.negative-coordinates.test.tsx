@@ -121,11 +121,13 @@ describe("App negative coordinates and AI free-camera navigation (spec 0042)", (
     expect(screen.getByRole("button", { name: "Reset zoom (115%)" })).toBeTruthy();
 
     clickDiagramCell(-6, -15);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("Selected shape: 1");
+    expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
     // Clicking an empty negative cell clears selection.
     clickDiagramCell(-10, -25);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
   });
 
   it("0042-A6 0013-A1: Replace always centers resultFootprint, while Modify stays steady when visible and centers when off-screen", async () => {

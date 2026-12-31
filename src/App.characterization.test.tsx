@@ -65,7 +65,7 @@ function renderWithSelectedBox(): {
 
   render(<App openSession={openSession} />);
   clickCell(0, 0);
-  expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
+  expect(screen.getByTestId("status-selection").textContent).toContain("#1 ·");
 
   return { session, description };
 }
@@ -119,11 +119,11 @@ describe("save error and draft fallback characterization", () => {
     });
     render(<App openSession={() => session} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByRole("alert").textContent).toContain("serialize failed for test");
     expect(blobs).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as JSON" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(blobs).toHaveLength(1);
     expect(blobs[0]?.type).toBe("application/json");
@@ -137,11 +137,11 @@ describe("save error and draft fallback characterization", () => {
       throw new Error("footprint failed for test");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export as text" }));
     expect(screen.getByRole("alert").textContent).toContain("footprint failed for test");
     expect(blobs).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Save diagram as text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export as text" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(blobs).toHaveLength(1);
     expect(blobs[0]?.type).toBe("text/plain");
@@ -314,7 +314,9 @@ describe("handleDuplicate characterization", () => {
     render(<App openSession={() => session} />);
     clickCell(0, 0);
     clickCell(0, 30);
-    expect(screen.getByTestId("selected-shape").textContent).toBe("No shape selected");
+    expect(screen.getByTestId("status-selection").textContent).toMatch(
+      /^(Empty canvas|\d+ shapes?)$/,
+    );
     const button = duplicateButton();
     expect(button.disabled).toBe(true);
 
