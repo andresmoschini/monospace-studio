@@ -355,6 +355,35 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     });
     const appliedCreateBadge = appliedCreate.container.querySelector('[data-testid="drag-badge"]');
     expect((appliedCreateBadge as HTMLElement).style.maxWidth).toBe("");
+
+    const invalidResize: PointerState = {
+      kind: "draggingResize",
+      pointerId: 1,
+      shapeId: 1,
+      handle: "se",
+      selection: {
+        kind: "box",
+        bounds: { x: 0, y: 0, width: 5, height: 3 },
+        orientation: null,
+      },
+      startCell: { x: 4, y: 2 },
+      currentCell: { x: 5, y: 3 },
+      pointerPoint: { x: 25, y: 30 },
+      status: "invalid",
+      command: { kind: "resize", id: 1, by: { dx: 1, dy: 1 } },
+      preview: null,
+    };
+    const resize = renderOverlay(CREATION_BOXES, 1, invalidResize, null, {
+      width: 400,
+      height: 600,
+    });
+    const resizeBadge = resize.container.querySelector('[data-testid="drag-badge"]');
+    expect(resizeBadge?.className).toContain("is-invalid");
+    expect((resizeBadge as HTMLElement).style.maxWidth).toBe("");
+
+    const pendingCreate = { ...creationState(null), status: "pending" as const };
+    const pending = renderOverlay(CREATION_BOXES, null, pendingCreate);
+    expect(pending.container.querySelector('[data-testid="drag-badge"]')).toBeNull();
   });
 
   it("0047-A2: renders idle hover nearby anchors without a snap highlight", () => {
