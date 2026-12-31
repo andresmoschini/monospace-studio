@@ -4,23 +4,19 @@ export type ZOrderAction = "forward" | "backward" | "toFront" | "toBack";
 
 export type ZOrderCommand = Extract<Command, { kind: ZOrderAction }>;
 
+export const Z_ORDER_KEYS = [
+  ["PageUp", "forward"],
+  ["PageDown", "backward"],
+  ["Home", "toFront"],
+  ["End", "toBack"],
+] as const satisfies readonly (readonly [string, ZOrderAction])[];
+
 /**
  * Maps a keyboard `event.key` name to a Z-order action, or `null` when the
  * key is not one of the four layering shortcuts.
  */
 export function zOrderActionForKey(key: string): ZOrderAction | null {
-  switch (key) {
-    case "PageUp":
-      return "forward";
-    case "PageDown":
-      return "backward";
-    case "Home":
-      return "toFront";
-    case "End":
-      return "toBack";
-    default:
-      return null;
-  }
+  return Z_ORDER_KEYS.find(([shortcut]) => shortcut === key)?.[1] ?? null;
 }
 
 /**

@@ -8,6 +8,11 @@ function toElement(target: EventTarget | null): Element | null {
 
 const INTERACTIVE_CONTROL_SELECTOR = 'button, a[href], summary, [role="button"], [role="link"]';
 
+export function consumeShortcut(event: KeyboardEvent, action?: () => void): void {
+  event.preventDefault();
+  action?.();
+}
+
 export function isTargetInside(target: EventTarget | null, selector: string): boolean {
   const element = toElement(target);
   return element !== null && element.closest(selector) !== null;
