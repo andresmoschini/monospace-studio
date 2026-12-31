@@ -12,7 +12,7 @@ import type {
 import { openWasmSession } from "./session/wasm-session.ts";
 import { FakeSession } from "./test/support/fake-session.ts";
 import { openSampleSession } from "./test/support/sample-session.ts";
-import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
+import { clickDiagramCell, readRenderedOrigin } from "./test/support/stage-hit-test.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -244,7 +244,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     });
     expect(anchorSelect("From anchor").value).toBe("bottom");
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
-    expect(screen.getByTestId("owners-summary")).toBeTruthy();
+    expect(screen.getByTestId("canvas-dimensions")).toBeTruthy();
 
     fireEvent.click(namedButton("Undo"));
     expect(anchorSelect("From anchor").value).toBe("right");
@@ -561,7 +561,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     render(<App openSession={openConnectorDescription()} />);
     await flushStartup();
     selectShape(3);
-    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const originBefore = readRenderedOrigin();
     const swap = namedButton("Swap ends");
     expect(swap.title).toBe("Swap the tips of both ends");
 
@@ -572,7 +572,7 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(tipSelect("To tip").value).toBe("arm");
     expect(anchorSelect("From anchor").value).toBe("right");
     expect(anchorSelect("To anchor").value).toBe("left");
-    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(readRenderedOrigin()).toEqual(originBefore);
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
 
     fireEvent.click(namedButton("Undo"));
@@ -613,13 +613,13 @@ describe("App connector endpoint editor (spec 0033)", () => {
     expect(await screen.findByTestId("generation-telemetry")).toBeTruthy();
     selectShape(3);
     window.history.replaceState(null, "", "#d=fake");
-    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const originBefore = readRenderedOrigin();
 
     fireEvent.click(namedButton("Swap ends"));
 
     expect(screen.queryByTestId("generation-telemetry")).toBeNull();
     expect(window.location.hash).toBe("");
-    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(readRenderedOrigin()).toEqual(originBefore);
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 3");
     expect(tipSelect("From tip").value).toBe("symbol:solid");
 

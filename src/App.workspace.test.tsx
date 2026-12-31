@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { openWasmSession } from "./session/wasm-session.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
@@ -8,6 +8,7 @@ import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
 import { openSampleSession } from "./test/support/sample-session.ts";
+import { clickDiagramCell } from "./test/support/stage-hit-test.ts";
 import { drawing } from "./drawing.ts";
 import { formatDiagramAsMarkdown, renderCompleteDiagramText } from "./canvas/complete-text.ts";
 
@@ -60,6 +61,55 @@ describe("App editor workspace", () => {
     // The AI prompt tool is live now, not a ghost preview.
     expect(screen.getByLabelText(/Describe a diagram/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /AI Prompt Generator/i })).toBeNull();
+  });
+
+  it("0049-A3: StatusBar shows active tool, selection summary, dimensions, and CameraControls without engine jargon", () => {
+    render(<App openSession={openSampleSession} />);
+    const status = screen.getByRole("contentinfo");
+
+    expect(within(status).getByTestId("status-tool").textContent).toBe("Select [V]");
+    expect(within(status).getByTestId("status-selection").textContent).toBe("27 shapes");
+    expect(within(status).getByTestId("canvas-dimensions").textContent).toMatch(/^\d+ × \d+$/);
+    expect(within(status).getByRole("button", { name: "Zoom out" })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: "Reset zoom (100%)" })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: "Zoom in" })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: /Center view/i })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: /Grid & Rulers/i })).toBeTruthy();
+
+    const statusText = status.textContent ?? "";
+    expect(statusText).not.toContain("Owners tracked");
+    expect(statusText).not.toContain("Engine: monospace-wasm");
+    expect(statusText).not.toContain("github.com");
+    expect(statusText).not.toMatch(/\(\d+,\s*\d+\)/);
+
+    const creationTools = screen.getByRole("group", { name: "Creation tools" });
+    fireEvent.click(within(creationTools).getByRole("button", { name: "Box" }));
+    expect(within(status).getByTestId("status-tool").textContent).toBe("Box [B]");
+
+    fireEvent.click(within(creationTools).getByRole("button", { name: "Select" }));
+    clickDiagramCell(0, 0);
+    expect(within(status).getByTestId("status-selection").textContent).toBe("#1 · Box · 4×3");
+  });
+
+  it("0049-A4: removes Canvas from Toolbar and places Copy as Markdown under File with camera controls in StatusBar", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+
+    expect(within(toolbar).queryByText("Canvas")).toBeNull();
+    const copyButton = within(toolbar).getByRole("button", { name: /Copy as Markdown/i });
+    const fileSection = copyButton.closest(".toolbar-section");
+    expect(fileSection).not.toBeNull();
+    expect(within(fileSection as HTMLElement).getByText("File")).toBeTruthy();
+
+    const status = screen.getByRole("contentinfo");
+    expect(within(status).getByRole("button", { name: "Zoom out" })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: "Zoom in" })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: /Center view/i })).toBeTruthy();
+    expect(within(status).getByRole("button", { name: /Grid & Rulers/i })).toBeTruthy();
+
+    const mobile = readFileSync(join(process.cwd(), "src/styles/responsive.css"), "utf8");
+    expect(mobile).toContain("flex-wrap: wrap;");
+    expect(mobile).toContain("overflow: visible;");
   });
 
   it("0009-A9: copies the complete diagram over its footprint as plain text and clarifies the studio share action", () => {

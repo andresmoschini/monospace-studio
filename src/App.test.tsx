@@ -140,8 +140,8 @@ describe("App", () => {
     stubViewport();
     render(<App openSession={openSampleSession} />);
 
-    expect(screen.getByTestId("owners-summary").textContent).toContain(
-      `${EXPECTED_WINDOW.height} rows x ${EXPECTED_WINDOW.width} columns`,
+    expect(screen.getByTestId("canvas-dimensions").textContent).toBe(
+      `${EXPECTED_WINDOW.height} × ${EXPECTED_WINDOW.width}`,
     );
   });
 

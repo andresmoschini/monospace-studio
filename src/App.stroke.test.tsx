@@ -202,7 +202,7 @@ describe("App stroke select (spec 0028)", () => {
     render(<App openSession={openSampleSession} />);
     clickCell(0, 0);
     const select = strokeSelect();
-    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const dimensionsBefore = screen.getByTestId("canvas-dimensions").textContent;
     const textBefore = screen.getByTestId("diagram-output").textContent;
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Redo" }).hasAttribute("disabled")).toBe(true);
@@ -210,7 +210,7 @@ describe("App stroke select (spec 0028)", () => {
     fireEvent.change(select, { target: { value: "heavy" } });
 
     expect(select.value).toBe("heavy");
-    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(screen.getByTestId("canvas-dimensions").textContent).toBe(dimensionsBefore);
     expect(screen.getByTestId("selected-shape").textContent).toContain("Selected shape: 1");
     expect(screen.getByTestId("diagram-output").textContent).not.toBe(textBefore);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false);

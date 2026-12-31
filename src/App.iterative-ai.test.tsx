@@ -206,7 +206,7 @@ describe("App iterative AI editing (spec 0023)", () => {
       panViewportByWheel(viewport, 80, 60);
     });
     const rectBefore = active.renderCalls[active.renderCalls.length - 1];
-    const summaryBefore = screen.getByTestId("owners-summary").textContent;
+    const dimensionsBefore = screen.getByTestId("canvas-dimensions").textContent;
     const originBefore = readRenderedOrigin();
     const offsetBefore = readRenderedOffsetPx();
     const rendersBefore = active.renderCalls.length;
@@ -232,7 +232,7 @@ describe("App iterative AI editing (spec 0023)", () => {
     expect(active.renderCalls[active.renderCalls.length - 1]).toEqual(rectBefore);
     expect(readRenderedOrigin()).toEqual(originBefore);
     expect(readRenderedOffsetPx()).toEqual(offsetBefore);
-    expect(screen.getByTestId("owners-summary").textContent).toBe(summaryBefore);
+    expect(screen.getByTestId("canvas-dimensions").textContent).toBe(dimensionsBefore);
   });
 
   it("0023-A2 0041-A6: Modify leaves prior diagram untouched when atomic batch throws", async () => {

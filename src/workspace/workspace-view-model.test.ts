@@ -7,6 +7,10 @@ import {
   deriveOwnersSummary,
   deriveSelectionFlags,
   deriveViewportDisplay,
+  formatActiveTool,
+  formatCanvasDimensions,
+  formatSelectionSummary,
+  formatShapeCount,
   readHistoryAvailability,
 } from "./workspace-view-model.ts";
 
@@ -211,6 +215,56 @@ describe("readHistoryAvailability", () => {
       },
     });
     expect(readHistoryAvailability(throwing)).toEqual({ canUndo: false, canRedo: false });
+  });
+});
+
+describe("status bar formatting", () => {
+  it("formats the active tool with its keyboard shortcut", () => {
+    expect(formatActiveTool("select")).toBe("Select [V]");
+    expect(formatActiveTool("box")).toBe("Box [B]");
+    expect(formatActiveTool("line")).toBe("Line [L]");
+    expect(formatActiveTool("connector")).toBe("Connector [C]");
+  });
+
+  it("formats selected box, line, and connector summaries", () => {
+    expect(formatSelectionSummary(BOX_1)).toBe("#1 · Box · 8×3");
+    expect(formatSelectionSummary(LINE_3)).toBe("#3 · Line · len 4");
+    expect(formatSelectionSummary(CONNECTOR_4)).toBe("#4 · Connector · free");
+
+    const linkedConnector: DescriptionShape = {
+      kind: "connector",
+      id: 10,
+      from: {
+        at: { kind: "reference", shape: 1, anchor: "right" },
+        terminal: { kind: "arm" },
+      },
+      to: {
+        at: { kind: "reference", shape: 2, anchor: "left" },
+        terminal: { kind: "arm" },
+      },
+      stroke: "light",
+    };
+    expect(formatSelectionSummary(linkedConnector)).toBe("#10 · Connector · #1 → #2");
+
+    const halfLinkedConnector: DescriptionShape = {
+      ...linkedConnector,
+      to: {
+        at: { kind: "point", x: 12, y: 4 },
+        leaving: "left",
+        terminal: { kind: "arm" },
+      },
+    };
+    expect(formatSelectionSummary(halfLinkedConnector)).toBe("#10 · Connector · #1 → free");
+  });
+
+  it("formats the shape count and empty canvas label", () => {
+    expect(formatShapeCount(0)).toBe("Empty canvas");
+    expect(formatShapeCount(1)).toBe("1 shape");
+    expect(formatShapeCount(3)).toBe("3 shapes");
+  });
+
+  it("formats compact diagram dimensions", () => {
+    expect(formatCanvasDimensions(47, 156)).toBe("47 × 156");
   });
 });
 
