@@ -141,7 +141,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const gridBackgroundStyle = gridBackgroundStyleForCamera(camera.camera, camera.metrics);
 
   const pillButtonRef = useRef<HTMLButtonElement | null>(null);
-  const aiOriginRef = useRef<"toolbar" | "pill" | null>(null);
+  const aiOriginRef = useRef<"toolbar" | null>(null);
   const aiPreviousFocusRef = useRef<HTMLElement | null>(null);
   const wasAiModalOpenRef = useRef(bridge.aiModalOpen);
   const pendingAiFocusRef = useRef(false);
@@ -175,9 +175,6 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   }
 
   function openAiFromPill(): void {
-    aiOriginRef.current = "pill";
-    aiPreviousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     bridge.openAiModal("pill");
   }
 
