@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { MONOSPACE_SITE_URL, REPO_URL, STUDIO_REPO_URL } from "../config.ts";
 import { GitHubIcon } from "../ui/icons.tsx";
@@ -9,9 +10,26 @@ export interface RoadmapDrawerProps {
 }
 
 export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): ReactElement {
+  const reopenTabRef = useRef<HTMLButtonElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (prevOpenRef.current === open) {
+      return;
+    }
+    prevOpenRef.current = open;
+    if (open) {
+      closeBtnRef.current?.focus();
+    } else {
+      reopenTabRef.current?.focus();
+    }
+  }, [open]);
+
   if (!open) {
     return (
       <button
+        ref={reopenTabRef}
         type="button"
         className="roadmap-reopen-tab"
         aria-controls="roadmap-drawer"
@@ -43,7 +61,7 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
               , whose stages run in order:
             </p>
           </div>
-          <button type="button" className="drawer-close-btn" onClick={onClose}>
+          <button ref={closeBtnRef} type="button" className="drawer-close-btn" onClick={onClose}>
             Hide ▸
           </button>
         </div>

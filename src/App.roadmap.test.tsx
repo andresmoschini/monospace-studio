@@ -251,6 +251,30 @@ describe("App roadmap", () => {
     expect(within(toolbar).getByRole("link", { name: "Part of Monospace" })).toBeTruthy();
   });
 
+  it("0051-A3: does not steal focus on mount and moves focus on open and close transitions", () => {
+    render(<App openSession={openSampleSession} />);
+    const hideButton = screen.getByRole("button", { name: "Hide ▸" });
+    expect(document.activeElement).not.toBe(hideButton);
+
+    fireEvent.click(hideButton);
+    const reopenTab = screen.getByRole("button", { name: "About & Roadmap ◂" });
+    expect(document.activeElement).toBe(reopenTab);
+
+    fireEvent.click(reopenTab);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hide ▸" }));
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "About & Roadmap ◂" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "About & Roadmap ◂" }));
+    const backdrop = document.querySelector(".drawer-backdrop");
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop as Element);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "About & Roadmap ◂" }));
+  });
+
   it("0049-A6: persists the open and closed choices across reloads", () => {
     const first = render(<App openSession={openSampleSession} />);
     expect(screen.getByTestId("roadmap")).toBeTruthy();
