@@ -1,7 +1,7 @@
 ---
 id: 0052
 title: Polish sidebar alignment, dividers, hover/active feedback, and sticky creation tools
-status: draft
+status: implemented
 ---
 
 # 0052 — Polish sidebar alignment, section dividers, hover/active feedback, and make creation tools sticky
