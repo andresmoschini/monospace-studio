@@ -431,4 +431,30 @@ describe("pointer machine — direct creation (spec 0045)", () => {
     });
     expect(finishPointerInteraction(invalidDrag.state).creation).toEqual({ kind: "noop" });
   });
+
+  it("0050-A7: non-connector invalid creation previews keep the generic invalid badge", () => {
+    const pending = started("box");
+    const crossing = movePointerInteraction(pending, {
+      pointerId: 1,
+      client: { x: 108, y: 104 },
+      point: { x: 108, y: 104 },
+      cell: { x: 8, y: 7 },
+      geometry: GEOMETRY,
+    });
+    expect(crossing.state.kind).toBe("draggingCreate");
+    const command = crossing.previewCommand;
+    if (command === null) {
+      throw new Error("expected a Box preview command");
+    }
+    const invalid = applyPreviewToPointer(crossing.state, command, {
+      kind: "invalid",
+      reason: "rejected",
+    });
+    expect(invalid).toMatchObject({
+      kind: "draggingCreate",
+      status: "invalid",
+      connectorPlan: null,
+    });
+    expect(dragBadgeForState(invalid)).toEqual({ text: "invalid", invalid: true });
+  });
 });
