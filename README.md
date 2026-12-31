@@ -1,7 +1,5 @@
 # Monospace Studio
 
-[![Merry Shipmas '26](https://img.shields.io/badge/Merry_Shipmas-%2726-10b981?labelColor=b91c1c)](https://merryshipmas.com/)
-
 Monospace Studio brings the [monospace](https://github.com/andresmoschini/monospace) project to the
 browser: it is a Vite, React and TypeScript app that draws, edits, generates and shares plain-text
 ASCII/Unicode diagrams on the page.
@@ -13,7 +11,8 @@ that package is manual: run the install command in spec 0002 with the new versio
 A fresh visit starts with an empty diagram. The workspace restores an autosaved draft from browser
 `localStorage` after a reload, opens a shared `#d=v1.<payload>` diagram when that hash is present,
 and otherwise starts empty. Edits autosave back to `localStorage`, so a reload or accidental tab
-close recovers the last draft; `New diagram` starts a new empty document.
+close recovers the last draft; `New` clears the canvas in one undoable step and shows a
+`Canvas cleared` toast.
 
 The canvas renders the visible window of the diagram, including negative coordinates with signed
 rulers and scrolling. Accepted generations auto-scroll minimally to reveal the new drawing. Use the
@@ -24,10 +23,12 @@ text, change stroke, clear, and delete shapes; and edit connector endpoints (att
 the canvas, pick anchors and exit directions, move free points, adjust offsets and standoffs, reset
 endpoints, customize terminal tips/glyphs, and swap ends).
 
-Prompt generation sends the written prompt and the selected **Profile** key (`luna-medium`,
-`luna-low` or `mini-low`) to `POST /api/generate`. The Worker enforces the profile table and never
-accepts a model id or effort from the client. While a generation is in flight, every mutating
-control is locked.
+Prompt generation opens the AI modal from `File → New from AI` (Create / Replace) or the floating
+`Ask AI` pill (Modify when shapes exist, Create / Replace when empty). It sends the written prompt
+and the selected **Profile** key (`luna-medium`, `luna-low` or `mini-low`) to `POST /api/generate`.
+The Worker enforces the profile table and never accepts a model id or effort from the client. While
+a generation is in flight, every mutating control is locked; a successful generation closes the
+modal and shows a `Generated with <profile> (<X.Xs>)` toast.
 
 ## Live URLs
 

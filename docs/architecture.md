@@ -7,20 +7,23 @@ one generation contract from `shared/`. This document describes the internal lay
 refactors in specs `0010` (source layout) and `0011` (generation modules and hook), updated for Wave
 2 (specs `0026`–`0033`), v7 (`0034`–`0035` and `#95` follow-ups), Wave 3 (`0036`–`0040`), the Wave B
 composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`), Block S3
-(`0045`–`0046`), and Block S4 (`0047`–`0048`). Behavior is specified by specs `0006` (generation,
-amended by `0032`), `0021` (keyboard shortcuts, amended by `0036`, `0037`, `0040`, `0042`, and
-`0045`), `0027` (draft autosave), `0029` (generation mutation guard), `0033` (connector endpoint
-editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired by `0046`), `0036`
-(resize), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
+(`0045`–`0046`), Block S4 (`0047`–`0048`), and Wave U1 (`0049`, the UI chrome redesign that
+supersedes `0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`). Behavior is specified by
+specs `0006` (generation, amended by `0032`), `0021` (keyboard shortcuts, amended by `0036`, `0037`,
+`0040`, `0042`, and `0045`), `0027` (draft autosave), `0029` (generation mutation guard), `0033`
+(connector endpoint editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired
+by `0046`), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
 (`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
 camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
 `0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), `0044` (direct
 pointer connector terminals, anchor snapping, and free connector body dragging), `0045` (direct
 pointer creation tools — Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`),
 `0046` (retire legacy endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`),
-`0047` (connector tool hover anchor preview before drag start), and `0048` (auto-orient lines
-horizontally or vertically when dragging an endpoint). The quality gate in `CONTRIBUTING.md` is the
-only definition of green.
+`0047` (connector tool hover anchor preview before drag start), `0048` (auto-orient lines
+horizontally or vertically when dragging an endpoint), and `0049` (inline SVG icons, informative
+Toast system, redesigned StatusBar and About & Roadmap panel, seven-section Toolbar without TopBar
+or NewDiagramDialog, and the unified AI modal with floating pill). The quality gate in
+`CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
 
@@ -28,29 +31,32 @@ only definition of green.
 concrete WASM session opener, owns the active creation tool (`activeTool`: `select`, `box`, `line`,
 or `connector`), and wires `use-workspace-chrome`, `use-viewport-renderer`, `use-generation-bridge`,
 `use-shape-editing`, `use-connector-editing`, `use-canvas-pointer`, `use-document-io`,
-`use-new-diagram-dialog`, `use-edit-text-dialog`, and `use-global-shortcuts`, then renders
-`WorkspaceShell`. The render pipeline lives in `use-viewport-renderer` (which composes
-`useDiagramSession` and `useCanvasCamera`), the mutation/generation funnel and its `browserFetch`
-wrapper in `use-generation-bridge`, workspace chrome (`roadmapOpen`, `showGrid`,
-`highlightFeedback`) in `use-workspace-chrome`, pointer interaction and creation previews in
-`use-canvas-pointer`, and pure view-model helpers in `workspace/workspace-view-model.ts`.
-`WorkspaceShell` invokes those view-model helpers and renders the presentational components in
-`src/workspace/` (including `Toolbar`, which hosts `ToolPalette` with **Select**, **Box**, **Line**,
-**Connector**, and **Rotate line**, plus `CanvasZoomControls`) and `src/canvas/` with props and
-callbacks. With no `#d=` link, the initial session opens the autosaved `localStorage` draft (or the
-empty description when there is none or it cannot open) and centers the camera on its footprint;
+`use-edit-text-dialog`, and `use-global-shortcuts`, owns one `useToast` controller shared by
+document actions and generation success, then renders `WorkspaceShell`. The render pipeline lives in
+`use-viewport-renderer` (which composes `useDiagramSession` and `useCanvasCamera`), the
+mutation/generation funnel and its `browserFetch` wrapper in `use-generation-bridge`, workspace
+chrome (`roadmapOpen` persisted through `about-roadmap-storage`, `showGrid`) in
+`use-workspace-chrome`, pointer interaction and creation previews in `use-canvas-pointer`, and pure
+view-model helpers in `workspace/workspace-view-model.ts`. `WorkspaceShell` invokes those view-model
+helpers and renders the presentational components in `src/workspace/` (the seven-section `Toolbar`
+with `ToolPalette` — **Select**, **Box**, **Line**, **Connector** — and `New from AI`, `StatusBar`
+with `CameraControls`/`CanvasZoomControls`, `AiPromptModal`, `AiFloatingPill`, `RoadmapDrawer`,
+`EditTextDialog`, `ConnectorEndpointEditor`), `Toast` from `src/ui/`, and `src/canvas/` with props
+and callbacks. With no `#d=` link, the initial session opens the autosaved `localStorage` draft (or
+the empty description when there is none or it cannot open) and centers the camera on its footprint;
 with a `#d=` link, the initial session starts empty while the link decodes asynchronously and is
 adopted by replacement, and an invalid link falls back to the draft by replacement.
 
 ```mermaid
 flowchart LR
   User["User"] --> App["App.tsx<br/>composition root · active tool"]
-  App --> Chrome["workspace/use-workspace-chrome<br/>roadmap · grid · feedback"]
+  App --> Chrome["workspace/use-workspace-chrome<br/>roadmap persistence · grid"]
+  App --> ToastHook["ui/use-toast<br/>shared Toast controller"]
   App --> Shell["workspace/WorkspaceShell<br/>presentational composition"]
   App --> ViewportHook["canvas/use-viewport-renderer<br/>render pipeline"]
   App --> GenBridge["generation/use-generation-bridge<br/>mutation lock · submit · adoption"]
   App --> EditingHooks["editing/use-shape-editing<br/>editing/use-connector-editing"]
-  App --> DocHooks["workspace/use-document-io<br/>workspace/use-new-diagram-dialog<br/>workspace/use-edit-text-dialog"]
+  App --> DocHooks["workspace/use-document-io<br/>workspace/use-edit-text-dialog"]
   App --> ShortcutHook["workspace/use-global-shortcuts"]
   App --> PointerHook["canvas/use-canvas-pointer<br/>pointer state machine · preview drags"]
   App -.->|"CreationTool type"| PointerCreation["canvas/pointer-creation<br/>pure creation geometry · badges"]
@@ -70,7 +76,8 @@ flowchart LR
   CanvasViewport -.->|"CreationTool type"| PointerCreation
   CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
-  Shell --> Components["workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
+  Shell --> Components["workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog"]
+  Shell --> ToastNode["ui/Toast.tsx<br/>Toast"]
   Components --> ToolPalette["workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
   ToolPalette -.->|"CreationTool type"| PointerCreation
   Shell -.->|"CreationTool type"| PointerCreation
@@ -110,10 +117,11 @@ in `PURE_MODULES` (`eslint.config.ts` — `canvas/camera.ts`, `canvas/complete-t
 `canvas/viewport-outcome.ts`, `editing/connector-commands.ts`, `editing/connector-endpoint.ts`,
 `editing/create-shape.ts`, `editing/resize-shape.ts`, `editing/z-order.ts`,
 `generation/candidate.ts`, `generation/diagnostics.ts`, `session/picture-geometry.ts`,
-`share/url-codec.ts`, `workspace/connector-endpoint-options.ts`,
+`share/url-codec.ts`, `workspace/ai-prompt-config.ts`, `workspace/connector-endpoint-options.ts`,
 `workspace/workspace-view-model.ts`) use no DOM, network, React or session runtime — `candidate.ts`
 imports nothing and `diagnostics.ts` imports only `candidate.ts`. No module under `src/generation/`
-imports the WASM adapter or the package; concrete defaults exist only in `App.tsx`.
+imports the WASM adapter, the package, or any `src/workspace/` module; concrete defaults exist only
+in `App.tsx`.
 
 ```mermaid
 flowchart TD
@@ -121,11 +129,11 @@ flowchart TD
   Main --> IndexCss["src/index.css<br/>@import cascade"]
 
   subgraph ClientUI["Client UI and composition"]
-    App --> ChromeHook["src/workspace/use-workspace-chrome.ts<br/>roadmap · grid · feedback"]
+    App --> ChromeHook["src/workspace/use-workspace-chrome.ts<br/>roadmap persistence · grid"]
     App --> Shell["src/workspace/WorkspaceShell.tsx"]
     App --> DocIo["src/workspace/use-document-io.ts"]
-    App --> NewDialog["src/workspace/use-new-diagram-dialog.ts"]
     App --> EditTextHook["src/workspace/use-edit-text-dialog.ts"]
+    App --> ToastHook["src/ui/use-toast.ts"]
     App --> ShortcutHook["src/workspace/use-global-shortcuts.ts"]
     App --> PointerHook["src/canvas/use-canvas-pointer.ts<br/>pointer state machine · preview drags"]
     App --> ViewportHook["src/canvas/use-viewport-renderer.ts"]
@@ -134,7 +142,8 @@ flowchart TD
     App --> ConnectorHook["src/editing/use-connector-editing.ts"]
     App -.-> PointerCreation
 
-    Shell --> Components["src/workspace/*<br/>TopBar · Toolbar · CanvasZoomControls<br/>PromptBar · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog · StatusBar · NewDiagramDialog"]
+    Shell --> Components["src/workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog"]
+    Shell --> ToastNode["src/ui/Toast.tsx"]
     Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
     CanvasViewport --> CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
     Shell --> ViewModel["src/workspace/workspace-view-model.ts"]
@@ -142,6 +151,8 @@ flowchart TD
     Shell -.-> CameraHook
     Shell -.-> PointerCreation
     Components --> Config["src/config.ts"]
+    Components --> Icons["src/ui/icons.tsx"]
+    Components --> AiPromptConfig["src/workspace/ai-prompt-config.ts"]
     Components --> ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
     Components --> ConnectorEndpoint["src/editing/connector-endpoint.ts"]
     Components --> Shortcuts["src/shortcuts.ts"]
@@ -161,7 +172,7 @@ flowchart TD
     ViewModel -.-> Port
     ViewModel -.-> Shared
 
-    ChromeHook --> TimedFeedback["src/ui/use-timed-feedback.ts"]
+    ChromeHook --> AboutStorage["src/workspace/about-roadmap-storage.ts"]
     ChromeHook --> Media["src/ui/media.ts"]
 
     ShortcutHook --> ShortcutDispatch["src/workspace/shortcut-dispatch.ts"]
@@ -175,11 +186,12 @@ flowchart TD
     ShortcutDispatch -.-> Port
 
     DocIo --> Storage
+    DocIo --> AiPromptConfig
+    DocIo -.-> ToastHook
     DocIo --> UrlCodec["src/share/url-codec.ts"]
     DocIo --> CompleteText
     DocIo --> Clipboard["src/ui/clipboard.ts"]
     DocIo --> Download["src/ui/download.ts"]
-    DocIo --> TimedFeedback
     DocIo --> Port
     EditTextHook -.-> Port
 
@@ -347,25 +359,26 @@ flowchart TD
 
 ## State ownership
 
-| State                                                   | Owner                                                                 | Notes                                                                                                                                                                                                             |
-| ------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Document, history, footprint, cached geometry           | `DiagramSession` / `WasmDiagramSession` (WASM)                        | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                                                                                                                          |
-| Visible window and picture                              | `useViewportRenderer` outcome state                                   | Derived by the render pipeline through the session hook's render callback.                                                                                                                                        |
-| Free camera (pan, 8-step discrete zoom, stage size)     | `useCanvasCamera` (composed by `useViewportRenderer`)                 | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.                                                                                                                  |
-| Session lifecycle                                       | `useDiagramSession` (composed by `useViewportRenderer`)               | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                                                                                                                     |
-| Startup source (empty, draft, `#d=` link)               | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer`       | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                                                                                                                       |
-| Autosaved draft                                         | `session/diagram-storage` (`localStorage`)                            | Written after recorded session changes; invalid drafts are removed silently.                                                                                                                                      |
-| Generation mutation lock                                | `useGenerationBridge` ref + state                                     | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                                                                                                                          |
-| Generation profile                                      | `useGenerationBridge` (`generationProfile`)                           | Prompt-bar selection captured at submit and reused for its repair round; not persisted.                                                                                                                           |
-| Generation UI (spinner, error, telemetry badge)         | `useGeneration` reducer (invoked by `useGenerationBridge`)            | Prompt text is ordinary form state beside the reducer.                                                                                                                                                            |
-| Prompt text                                             | `useGeneration` (`useState`)                                          | Beside the reducer, not part of it.                                                                                                                                                                               |
-| Connector editor drafts                                 | `ConnectorEndpointEditor` local state                                 | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                |
-| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (`pointerState`, `connectorHover`)                 | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, commits run once on release (0043–0048).                                                       |
-| Generation mode and starter reset                       | `useGenerationBridge` (`generationMode` + `starterReplacePendingRef`) | Starter chips switch a non-empty canvas to `Replace` once and reset back to `Modify` on success.                                                                                                                  |
-| Active creation tool                                    | `App` (`activeTool`)                                                  | `select`, `box`, `line`, or `connector`; every creation returns to `select`; Box/Line/Connector stay disabled while `mutationsLocked`; cleared on Escape, blur, right-click, generation lock, and New/Open/Clear. |
-| Roadmap drawer, grid overlay, ghost-tool highlight      | `useWorkspaceChrome`                                                  | View state only (`roadmapOpen`, `showGrid`, `highlightFeedback`).                                                                                                                                                 |
-| Share/copy feedback ("copied" for 2 s)                  | `useDocumentIo` via `ui/use-timed-feedback`                           | One timer-plus-reset pattern for all timed feedback.                                                                                                                                                              |
-| Styles                                                  | `src/styles/*.css` via `src/index.css`                                | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                          |
+| State                                                   | Owner                                                           | Notes                                                                                                                                                                                                             |
+| ------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document, history, footprint, cached geometry           | `DiagramSession` / `WasmDiagramSession` (WASM)                  | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                                                                                                                          |
+| Visible window and picture                              | `useViewportRenderer` outcome state                             | Derived by the render pipeline through the session hook's render callback.                                                                                                                                        |
+| Free camera (pan, 8-step discrete zoom, stage size)     | `useCanvasCamera` (composed by `useViewportRenderer`)           | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.                                                                                                                  |
+| Session lifecycle                                       | `useDiagramSession` (composed by `useViewportRenderer`)         | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                                                                                                                     |
+| Startup source (empty, draft, `#d=` link)               | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer` | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                                                                                                                       |
+| Autosaved draft                                         | `session/diagram-storage` (`localStorage`)                      | Written after recorded session changes; invalid drafts are removed silently.                                                                                                                                      |
+| Generation mutation lock                                | `useGenerationBridge` ref + state                               | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                                                                                                                          |
+| Transient toasts (info and error)                       | `App` via `ui/use-toast` (`ToastController`)                    | Single floating non-blocking channel (3 s auto-dismiss, `role="status"` info / `role="alert"` error, no action buttons); shared by `useDocumentIo` and generation success.                                        |
+| Generation profile                                      | `useGenerationBridge` (`generationProfile`)                     | Modal `Profile` selection captured at submit and reused for its repair round; not persisted.                                                                                                                      |
+| Generation UI (spinner, inline error, telemetry state)  | `useGeneration` reducer (invoked by `useGenerationBridge`)      | Prompt text is ordinary form state beside the reducer; the modal stays open with the prompt intact on failure and closes on success.                                                                              |
+| Prompt text                                             | `useGeneration` (`useState`)                                    | Beside the reducer, not part of it; preserved when the modal closes or generation fails.                                                                                                                          |
+| AI modal open/mode                                      | `useGenerationBridge` (`aiModalOpen`, `generationMode`)         | `openAiModal("toolbar")` preselects `replace`, `openAiModal("pill")` preselects `modify`; an empty canvas forces the effective mode to `replace`. Close is ignored while generation is locked.                    |
+| Connector editor drafts                                 | `ConnectorEndpointEditor` local state                           | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                |
+| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (`pointerState`, `connectorHover`)           | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, commits run once on release (0043–0048).                                                       |
+| Active creation tool                                    | `App` (`activeTool`)                                            | `select`, `box`, `line`, or `connector`; every creation returns to `select`; Box/Line/Connector stay disabled while `mutationsLocked`; cleared on Escape, blur, right-click, generation lock, and New/Open/Clear. |
+| About & Roadmap panel, grid overlay                     | `useWorkspaceChrome` + `about-roadmap-storage`                  | `roadmapOpen` defaults to open on desktop and closed on mobile `< 768px`, persists in `localStorage` (best effort, silent on storage errors); `showGrid` defaults true.                                           |
+| Action feedback (copy, share, clear, errors)            | `useToast` (owned by `App`)                                     | `useDocumentIo` routes `"Copied as Markdown"`, `"Share link copied"`, `"Canvas cleared"`, and clipboard/share failures to the shared toast; session/file/URL load errors stay inline `role="alert"`.              |
+| Styles                                                  | `src/styles/*.css` via `src/index.css`                          | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                          |
 
 ## Session contract (`monospace-wasm` 0.2.0)
 
@@ -399,7 +412,8 @@ Spec `0042` replaces the native scroll viewport with a free camera over a fixed 
   guards), and `pendingZoomAnchor` layout adjustment. `use-viewport-renderer.ts` composes it beside
   `useDiagramSession`.
 - `src/workspace/CanvasZoomControls.tsx` renders the discrete zoom controls (`−`, `{zoomPercent}%`
-  reset to `100%`, `+`) and **Center view** inside `Toolbar`.
+  reset to `100%`, `+`) and **Center view**. Under `0049` it sits inside `CameraControls` in
+  `StatusBar` beside the `Grid & Rulers` toggle, not inside `Toolbar`.
 
 ## Direct pointer manipulation (`0043`–`0048`)
 
@@ -467,6 +481,51 @@ before the first click, and spec `0048` auto-orients line endpoints around their
   live preview picture, creation badges, and nearby/snapped anchors beside the `<pre>` canvas,
   including the idle connector hover rings and snap highlight without a floating badge.
 
+## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`)
+
+Spec `0049` redesigns the application chrome without changing `monospace-wasm` or adding runtime
+dependencies:
+
+- `src/ui/icons.tsx` provides inline `16x16` monochrome SVG icons (`currentColor`, no external icon
+  package) replacing the colored folder emoji and ambiguous duplicate Unicode glyphs;
+  `src/ui/Toast.tsx` renders the single floating, informational toast from `useToast`
+  (`src/ui/use-toast.ts`), which auto-dismisses after 3000 ms. Informational toasts use
+  `role="status"` and error toasts `role="alert"`; blocking WASM/session and file/URL load errors
+  stay inline alerts.
+- `src/workspace/StatusBar.tsx` shows the active tool with its shortcut (`Select [V]`, etc.) and the
+  selected shape summary or shape count on the left, and diagram dimensions plus `CameraControls`
+  (`Zoom -`, `100%`, `Zoom +`, `Center view`, `Grid & Rulers`) on the right; cursor coordinates,
+  engine/owner metadata and the duplicate repository link are gone. Pure formatters live in
+  `workspace/workspace-view-model.ts`.
+- `TopBar.tsx` is removed; `.studio-shell` has the workspace body and `StatusBar` only. The brand
+  header moved to the top of the left `Toolbar`, and `Share` plus `Copy as Markdown` live under
+  `File`. `RoadmapDrawer` is renamed **About & Roadmap**, opens by default on desktop, closed by
+  default on mobile, persists its open state through `about-roadmap-storage.ts`, renders a `Hide ▸`
+  control and a floating `About & Roadmap ◂` reopen tab, and consolidates external links.
+- `Toolbar.tsx` renders seven sections in order: brand, `File` (`New`, `New from AI`, `Open`,
+  `Save`, `Export as text`, `Copy as Markdown`, `Share`), compact `History` (`Undo | Redo`), `Tools`
+  (`ToolPalette` with Select/Box/Line/Connector), compact `Actions` (`Duplicate | Delete`), compact
+  4-icon `Order`, and `Properties` (`Stroke` always visible and disabled without selection,
+  `Edit text` for a selected box, `ConnectorEndpointEditor` with `Swap ends` first and `From | To`
+  tabs for a selected connector). `New` clears the canvas directly in one undoable `clear` step and
+  shows the `Canvas cleared` toast; `NewDiagramDialog.tsx` and `use-new-diagram-dialog.ts` are
+  retired. `Later → Text Tool`, `Selected shape: id`, standalone `Clear`, and the
+  `Move`/`Resize`/`Rotate line` toolbar buttons are retired while empty-canvas startup,
+  `Shift+Arrow` resize, `Undo`/`Redo` and the `R` rotate-line shortcut remain.
+- `src/workspace/ai-prompt-config.ts` is a pure module (listed in `PURE_MODULES`) holding the three
+  mode options (`Create / Replace`, `Modify`, `Add below`), mode enablement on an empty canvas,
+  contextual creation/modify example chips, profile labels/options, and the success toast message
+  formatter; `starter-prompts.ts` re-exports its prompt examples. `AiPromptModal.tsx` is the single
+  accessible `role="dialog"` / `aria-modal="true"` prompt surface: mode radios on top, textarea
+  where `Enter` inserts a newline and `Ctrl/Cmd+Enter` submits, contextual examples, `Profile`
+  select (`Luna · medium`, `Luna · low`, `Mini · low`), reduced-motion spinner, inline
+  `role="alert"` error keeping the prompt text, `Tab` focus trap, and `Escape`/backdrop close.
+  `AiFloatingPill.tsx` renders the bottom-edge `Ask AI` button (hidden while the modal is open).
+  `PromptBar.tsx` is removed; `useGenerationBridge` owns modal open/close and entry-dependent mode
+  selection, while `useGeneration` accepts an `onSuccess` callback so a successful generation closes
+  the modal and raises the shared `Generated with <profile> (<X.Xs>)` toast. A failed generation
+  keeps the modal open with its inline error and prompt intact.
+
 ## Startup, autosave and session lifecycle
 
 With no `#d=` link, `App` resolves the startup source with `resolveStartupDraft` from
@@ -478,7 +537,7 @@ fallback. With a `#d=` link, the initial session is `EMPTY_DESCRIPTION` and the 
 asynchronously (spec 0024): a valid link is adopted by replacement without persisting, while an
 invalid link reports an alert and then falls back to the valid saved draft by replacement (or stays
 empty). There is no built-in startup drawing: `src/drawing.ts` remains only a test sample. Every
-accepted recorded edit, generation adoption or New diagram updates the draft through
+accepted recorded edit, generation adoption or `File → New` clear updates the draft through
 `writeDiagramDraft` (including New, which saves the new empty description so a reload does not
 resurrect an older draft), so a reload restores the latest picture.
 
@@ -513,32 +572,34 @@ flowchart TD
 ## Generation flow
 
 `useGeneration` owns the prompt, reducer, and request lifecycle, while `useGenerationBridge` owns
-the submit flow and adoption funnel: it supplies `browserFetch`, cancels any active pointer drag and
-creation tool (`cancelPointerInteraction`) on submit, flight lock, adoption, and session
-replacement, prepares the payload, applies validated candidates, and wires the session hook's render
-and replace callbacks. The prompt bar's **Profile** select stores one of the fixed keys
-(`luna-medium` default, `luna-low`, `mini-low`) in `useGenerationBridge`; the key is captured at
-submit, sent on the initial and repair bodies, and never accompanied by a model id or effort. The
-Worker owns the profile table in `worker/config.ts`, validates the key before rate limiting or any
-upstream call, and resolves the model id and reasoning effort server-side (`reasoning_effort` only
-for the OpenAI host; non-OpenAI hosts omit it). The success response telemetry carries the resolved
-`profile` and `effort` beside upstream `model`, `latencyMs` and `tokensPerSec`; the client rejects
-malformed telemetry through the existing invalid-response path. The adoption funnel inside the hook
-is internal — when the replacement callback returns `false` it has already freed the candidate, so
-the hook records no telemetry, keeps the previous badge and sets no generation error (the render
-failure already surfaced through the render outcome). Unmounting during a flight frees a late
-successful candidate exactly once and dispatches nothing afterwards, using only the injected
-`isMounted` guard from the session hook. After a successful adoption, `useGenerationBridge` applies
-camera framing via `cameraForAiCandidate` (`src/canvas/camera.ts`, spec `0042`), resets
-`generationMode` back to `"modify"` when `starterReplacePendingRef` marks a one-shot starter chip
-`Replace` (preserving manual `Replace` selections), and persists the draft; recorded edits clear the
-telemetry badge and `#d=` hash. `replaceWithCandidate` in `src/generation/apply.ts` performs an
-atomic single-step `batch([clear, import])` (spec `0041`).
+the submit flow and adoption funnel: it supplies `browserFetch`, owns `aiModalOpen` and
+`effectiveGenerationMode` (toolbar opens `Create / Replace`, pill opens `Modify`, empty canvas
+forces `replace`), cancels any active pointer drag and creation tool (`cancelPointerInteraction`) on
+submit, flight lock, adoption, and session replacement, prepares the payload, applies validated
+candidates, and wires the session hook's render and replace callbacks. The modal's **Profile**
+select stores one of the fixed keys (`luna-medium` default, `luna-low`, `mini-low`) in
+`useGenerationBridge`; the key is captured at submit, sent on the initial and repair bodies, and
+never accompanied by a model id or effort. The Worker owns the profile table in `worker/config.ts`,
+validates the key before rate limiting or any upstream call, and resolves the model id and reasoning
+effort server-side (`reasoning_effort` only for the OpenAI host; non-OpenAI hosts omit it). The
+success response telemetry carries the resolved `profile` and `effort` beside upstream `model`,
+`latencyMs` and `tokensPerSec`; the client rejects malformed telemetry through the existing
+invalid-response path. The adoption funnel inside the hook is internal — when the replacement
+callback returns `false` it has already freed the candidate, so the hook records no telemetry, keeps
+the previous picture and sets no generation error (the render failure already surfaced through the
+render outcome). Unmounting during a flight frees a late successful candidate exactly once and
+dispatches nothing afterwards, using only the injected `isMounted` guard from the session hook.
+After a successful adoption, `useGenerationBridge` applies camera framing via `cameraForAiCandidate`
+(`src/canvas/camera.ts`, spec `0042`), clears any pending starter replace mode and persists the
+draft, and `useGeneration`'s `onSuccess` closes the modal and forwards telemetry to `App`, which
+shows the toast through `generationSuccessMessage`. Recorded edits clear the generation telemetry
+state and `#d=` hash. `replaceWithCandidate` in `src/generation/apply.ts` performs an atomic
+single-step `batch([clear, import])` (spec `0041`).
 
 ```mermaid
 sequenceDiagram
   actor User
-  participant Bar as PromptBar
+  participant Bar as AiPromptModal
   participant Bridge as useGenerationBridge
   participant Hook as useGeneration
   participant Client as generation/client
@@ -546,7 +607,7 @@ sequenceDiagram
   participant Validate as generation/validate
   participant Session as DiagramSession (port)
 
-  User ->> Bar: choose Profile, edit prompt, submit
+  User ->> Bar: choose mode/Profile, edit prompt, submit
   Bar ->> Bridge: handlePromptSubmit(event)
   Bridge->>Bridge: cancel pointer drag/tool · resolve mode, profile, payload
   Bridge->>Hook: submit(event, {mode, profile, occupied, currentDiagram})
@@ -554,7 +615,7 @@ sequenceDiagram
     Hook-->>Bar: failed(length error from shared contract)
   else in flight guard passes
     Hook->>Bridge: onFlightChange(true) locks mutations (spec 0029)
-    Hook->>Hook: dispatch started (keep badge, clear error)
+    Hook->>Hook: dispatch started (clear error)
     Hook->>Client: generateFromPrompt(prompt, {profile, ...})
     Client->>Worker: POST { prompt, profile }
     Worker-->>Client: candidate + telemetry {..., profile, effort}
@@ -569,15 +630,15 @@ sequenceDiagram
     alt success and still mounted
       Client-->>Hook: success(session, telemetry)
       Hook->>Bridge: applyCandidate(session, {mode})
-      Bridge->>Bridge: camera framing (0042) · reset starter mode · persist draft
+      Bridge->>Bridge: camera framing (0042) · reset pending starter mode · persist draft
       alt adopted
-        Hook->>Hook: dispatch cleared, then succeeded(telemetry)
+        Hook->>Hook: dispatch cleared, then succeeded(telemetry) → close modal + Toast
       else refused
-        Hook->>Hook: candidate already freed, badge kept, no generation error
+        Hook->>Hook: candidate already freed, prompt kept, no generation error
       end
     else error outcome
       Client-->>Hook: error(string)
-      Hook->>Hook: dispatch failed (badge kept)
+      Hook->>Hook: dispatch failed (prompt and modal kept, inline error shown)
     end
     alt unmounted while in flight
       Hook->>Session: freeDiagramSession(candidate) once, no dispatch
@@ -656,8 +717,8 @@ return is a silent snap-back, an `invalid` result shows its reason and snaps bac
 the alert and snaps back without changing session state, picture or history.
 `runConnectorAnchorChange` delegates directly to `runConnectorCommand` with a relaxed `hang` command
 (one atomic Undo/Redo step) and propagates the `boolean` return from `settleRecordedStep`. Accepted
-edits preserve origin/scroll and selection, persist the draft, clear the generation badge and `#d=`
-hash, and repaint Undo/Redo availability. Anchor/exit changes, free-point moves, attached
+edits preserve origin/scroll and selection, persist the draft, clear the generation telemetry state
+and `#d=` hash, and repaint Undo/Redo availability. Anchor/exit changes, free-point moves, attached
 offset/standoff/reset commands, tip selects (arm, seven symbol styles, custom glyph) and Swap ends
 (`invertTerminals`) all follow this path; mobile styles move the editor into the horizontal tool
 rail.
@@ -688,10 +749,10 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
 - **Tool palette** (`workspace/ToolPalette.tsx`, rendered inside `Toolbar.tsx`) exposes a creation
   tool group with **Select** (`V`), **Box** (`B`), **Line** (`L`), and **Connector** (`C`)
   (`aria-pressed`, `aria-keyshortcuts`), disabling the three creation tools while there is no active
-  session or `mutationsLocked` applies. **Rotate line** is the only other tool there; `App.tsx` owns
-  `activeTool` and `selectTool` blocks non-select tools under the same conditions.
-- **Rotate line** (`ToolPalette.tsx` + plain `R` shortcut defined in `src/shortcuts.ts`, dispatched
-  by `workspace/shortcut-dispatch.ts` through `useGlobalShortcuts`) dispatches `rotateLine` for a
+  session or `mutationsLocked` applies. Under `0049` the `Rotate line` toolbar button is retired;
+  `App.tsx` owns `activeTool` and `selectTool` blocks non-select tools under the same conditions.
+- **Rotate line** (plain `R` shortcut defined in `src/shortcuts.ts`, dispatched by
+  `workspace/shortcut-dispatch.ts` through `useGlobalShortcuts`) dispatches `rotateLine` for a
   selected `line`, keeps it selected, calls `ensureBoundsVisible`, and is guarded by
   `rotateLineDisabled`, `mutationsLocked`, roadmap focus, and `creationToolActive`.
 - **Creation tools and keyboard parity**: `V` always returns to `Select`; `B`/`L`/`C` activate
@@ -704,10 +765,11 @@ replaces immediate Add buttons and the legacy connector pick mode with creation 
 - `dispatchGlobalKeyDown` in `workspace/shortcut-dispatch.ts` (registered by `useGlobalShortcuts`)
   enforces spec `0021`/`0029` guards (`isEditableTarget`, `runUserMutation()`,
   `roadmapBlocksCanvas`, `creationToolActive`, and `isInteractiveControlTarget` for `Enter`) and
-  handles `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) ->
-  `newDiagramModalOpen` modal -> text edit dialog (`editingShapeId`) -> active creation tool
-  (`activeTool !== "select"` returns to `select`) -> `roadmapOpen` drawer -> `selectedShapeId`
-  deselection. No pick-mode branches remain (`pickModeActive`, `addConnectorMode`, and
+  handles `Escape` in strict precedence: active pointer drag (`cancelPointerDrag`) -> text edit
+  dialog (`editingShapeId`) -> active creation tool (`activeTool !== "select"` returns to `select`)
+  -> `roadmapOpen` drawer -> `selectedShapeId` deselection (`AiPromptModal` handles its own `Escape`
+  first and prevents default, so the global handler ignores it; `newDiagramModalOpen` is gone with
+  `NewDiagramDialog`). No pick-mode branches remain (`pickModeActive`, `addConnectorMode`, and
   `activeEndpointPick` are removed by `0045`/`0046`).
 
 ```mermaid
@@ -719,7 +781,7 @@ flowchart TD
   Perform -->|"noop"| SnapBack["silent snap-back render"]
   Perform -->|"invalid"| Invalid["visible role=alert + snap-back"]
   Perform -->|"throw"| Alert["visible role=alert"]
-  Perform -->|"applied"| Settle["settleRecordedStep(..., 'keep')<br/>render · persist · clear badge + hash"]
+  Perform -->|"applied"| Settle["settleRecordedStep(..., 'keep')<br/>render · persist · clear telemetry state + hash"]
 ```
 
 ## Quality guardrails
@@ -745,13 +807,17 @@ syntax tree with the `typescript` compiler and applies a ratchet recorded in
 Block S4 added no baseline entries: connector hover state and the consolidated `callbacksRef` keep
 `use-canvas-pointer.ts` within `hooks <= 12`, `App.tsx` adds no value imports (`fanOut <= 15`), and
 the line endpoint planner stays within the `CC <= 20` and `CRAP <= 30` ceilings. After Wave B,
-`App.tsx` carries no entries in either baseline; the structural baseline records only `Toolbar` (25)
-in `Toolbar.tsx`, and no layer inversion: `collectDiagnostics` (15) and `handleGenerate` (16) left
-it after their decomposition, and `editing/connector-endpoint.ts` removed the only inversion. Spec
-`0046` removed the stale `ConnectorEndpointEditor` complexity entry, so that component sits within
-the `<= 20` ceiling as well. Each later refactor that removes one lowers the baseline in the same
-change; leaving it stale is a failure, not a mercy. The CRAP baseline no longer keeps `App.tsx`
-entries.
+`App.tsx` carried no entries in either baseline; the structural baseline recorded only `Toolbar`
+(25) in `Toolbar.tsx`, and no layer inversion: `collectDiagnostics` (15) and `handleGenerate` (16)
+left it after their decomposition, and `editing/connector-endpoint.ts` removed the only inversion.
+Spec `0046` removed the stale `ConnectorEndpointEditor` complexity entry, so that component sits
+within the `<= 20` ceiling as well. Wave U1 (`0049`) decomposed `Toolbar` to `CC <= 20` and retired
+the workbench dialogs, clearing the structural baseline completely (`complexity: {}`, `fanOut: {}`,
+`hooks: {}`, `layerViolations: []`) and the CRAP baseline (`functions: {}`). `App.tsx` stays at the
+`fanOut <= 15` ceiling (the success message formatter is re-exported through `use-document-io.ts`
+rather than imported directly), and `src/generation/` imports no `src/workspace/` module. Each later
+refactor that removes an entry lowers the baseline in the same change; leaving it stale is a
+failure, not a mercy.
 
 `CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and
@@ -792,12 +858,13 @@ the real package itself (spec `0003` exception). `App` accepts an optional `open
 provides a faithful `FakeSession` over the `DiagramSession` port (records render calls and commands,
 counts describes/frees, supports `PerformResult`, `preview()`, and `PictureGeometry` from
 `geometry()`, and refuses every call after `free`). Shared generation fixtures live once in
-`src/test/support/generation-fixtures.ts`. jsdom interaction tests share
-`src/test/support/pointer-events.ts` (`PolyfillPointerEvent`, `installPointerEventsSupport`,
-`setupPointerEventsSupport`, `createPointerEvent`) for pointer-capture stubs and
-`src/test/support/stage-hit-test.ts` for projected `.diagram-stage` hit-testing. Connector
-dispatcher tests combine the real wasm session for endpoint semantics and `FakeSession` for
-`noop`/`invalid`/`throw`/lock cases; the mutation-guard suite covers spec 0029; free-camera and
-negative-coordinate tests use `FakeSession` for controlled footprints and windows. A boundary test
-in `src/session/` asserts that no non-test source file imports the package outside the port/adapter
-pair, and ESLint enforces the same boundary plus the pure-module rules.
+`src/test/support/generation-fixtures.ts`, and AI modal tests share `src/test/support/ai-modal.ts`
+(`openAiModal`, `submitAiPrompt`, `waitForGenerationSuccess`, `aiModeRadio`). jsdom interaction
+tests share `src/test/support/pointer-events.ts` (`PolyfillPointerEvent`,
+`installPointerEventsSupport`, `setupPointerEventsSupport`, `createPointerEvent`) for
+pointer-capture stubs and `src/test/support/stage-hit-test.ts` for projected `.diagram-stage`
+hit-testing. Connector dispatcher tests combine the real wasm session for endpoint semantics and
+`FakeSession` for `noop`/`invalid`/`throw`/lock cases; the mutation-guard suite covers spec 0029;
+free-camera and negative-coordinate tests use `FakeSession` for controlled footprints and windows. A
+boundary test in `src/session/` asserts that no non-test source file imports the package outside the
+port/adapter pair, and ESLint enforces the same boundary plus the pure-module rules.
