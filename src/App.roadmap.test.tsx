@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
-import { DOCS_URL, REPO_URL, STUDIO_REPO_URL } from "./config.ts";
+import { MONOSPACE_SITE_URL, REPO_URL, STUDIO_REPO_URL } from "./config.ts";
 import { ABOUT_ROADMAP_OPEN_STORAGE_KEY } from "./workspace/about-roadmap-storage.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
@@ -60,29 +60,24 @@ function expectStagesInOrder(text: string): void {
 }
 
 const EXPECTED_NOW_ITEMS = [
-  "Browser-native diagram rendering and editing via monospace-wasm, with empty-canvas startup, automatic local autosave, and draft recovery.",
-  "Prompt-based diagram generation and iterative editing (Modify, Add, and Replace modes) with starter prompt chips, server-enforced profiles (Luna · medium, Luna · low, Mini · low), and telemetry.",
-  "Full manual editing across the editing commands: add boxes, lines, and connectors; select, highlight, move, resize, rotate lines, duplicate, edit box text, change stroke, reorder Z-layers, clear, and delete — all with Undo/Redo.",
-  "Connector endpoint editing: attach free ends or retarget attached ends on boxes and lines, pick anchors and exit directions, adjust endpoint positions, offsets, and standoffs, reset endpoints, customize terminal tips/glyphs, and swap ends.",
-  "Keyboard shortcuts for editing and history (Arrow move, Shift+Arrow resize, R rotate line, PageUp/PageDown/Home/End layers, Enter edit text, Delete/Backspace, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape).",
-  "Negative-coordinate canvas rendering and scrolling with minimal auto-scroll after accepted generations.",
-  "Copy diagrams as Markdown fenced code blocks, share compressed URL links (#d=), and open or save JSON and plain-text files.",
+  "Browser-native diagram rendering and direct editing via monospace-wasm: empty-canvas startup, autosave, free pan and cursor-centered zoom, synchronized rulers and grid, and direct drag create, move, resize, and connect with anchor hover preview and auto-orienting lines, all with Undo/Redo.",
+  "AI generation and editing: unified Ask AI and New from AI modal with Create, Replace, Modify, and Add below modes, contextual examples, and server-enforced profiles.",
+  "Fine controls and styling: compact sidebar, stroke selection, box text editing, Z-order controls, connector endpoint tuning with tabs and swap, duplicate, and delete.",
+  "Export, share, and shortcuts: Copy as Markdown, compressed #d= URLs, JSON and plain-text import/export, and keyboard shortcuts.",
 ] as const;
 
 const EXPECTED_NEXT_ITEMS = [
-  "Drag shapes to move them directly on the canvas (#39).",
-  "Drag handles to resize boxes and lines (#40).",
-  "Drag connector endpoints to attach, retarget, or adjust offsets on the canvas.",
-  "Keyboard ergonomics and terminal parity (Tab/Shift+Tab selection cycling, single-key shortcuts for duplicate and swap, and an in-app shortcut cheat sheet).",
-  "Canvas UX polish (pan by dragging and alignment helpers).",
+  "Direct-canvas and keyboard polish: 8 box resize handles with semantic cursors, richer connector snap and offset feedback, Tab cycling, and shortcut parity.",
+  "Multi-selection and alignment helpers: select, move, delete, and align multiple shapes.",
+  "Text labels on connectors (requires monospace core support).",
+  "Export diagrams as SVG and PNG images.",
 ] as const;
 
 const EXPECTED_LATER_ITEMS = [
-  "Multi-selection and batch actions (move, delete, align, and group shapes).",
+  "Freehand and direct keyboard-cursor ASCII drawing mode (Professional Write style).",
+  "Multi-language interface (i18n).",
   "Richer diagram primitives (box fills, standalone text labels, and custom connector waypoints — requires monospace core extensions).",
-  "Export diagrams as SVG and PNG images.",
-  "Generation latency measurement and Worker resilience improvements (#21).",
-  "Cloud diagram library and real-time collaboration.",
+  "Cloud diagram library, real-time collaboration, and generation latency and resilience improvements.",
 ] as const;
 
 function normalizeWhitespace(value: string | null | undefined): string {
@@ -140,6 +135,8 @@ describe("App roadmap", () => {
     expect(nowText).not.toContain("Multi-selection and batch actions");
     expect(nowText).not.toContain("Export diagrams as SVG and PNG");
     expect(nowText).not.toContain("Cloud diagram library");
+    expect(nowText).not.toContain("Multi-selection");
+    expect(nowText).not.toContain("Freehand");
 
     expect(nextText).toContain("not yet available");
     for (const item of EXPECTED_NEXT_ITEMS) {
@@ -198,19 +195,86 @@ describe("App roadmap", () => {
     expect(screen.queryByRole("button", { name: "About & Roadmap ◂" })).toBeNull();
   });
 
-  it("0049-A6: lists Docs, monospace, and monospace-studio links in the panel", () => {
+  it("0051-A1: places Monospace and View on GitHub links above the fold with inline links", () => {
     render(<App openSession={openSampleSession} />);
     const roadmap = screen.getByTestId("roadmap");
 
-    expect(within(roadmap).getByRole("link", { name: "Docs" }).getAttribute("href")).toBe(DOCS_URL);
+    const subtitle = roadmap.querySelector(".roadmap-subtitle");
+    expect(subtitle?.textContent).toBe(
+      "Monospace Studio belongs to the Monospace project, whose stages run in order:",
+    );
+
+    const monospaceLinks = within(roadmap).getAllByRole("link", {
+      name: "andresmoschini/monospace",
+    });
+    expect(monospaceLinks).toHaveLength(1);
+    const monospaceLink = monospaceLinks[0];
+    expect(monospaceLink.getAttribute("href")).toBe(REPO_URL);
+    const monospaceIcon = monospaceLink.querySelector("svg");
+    expect(monospaceIcon?.getAttribute("width")).toBe("16");
+    expect(monospaceIcon?.getAttribute("height")).toBe("16");
+    expect(monospaceIcon?.getAttribute("data-icon")).toBe("github");
+    expect(monospaceIcon?.getAttribute("stroke")).toBe("currentColor");
+
+    const viewOnGithub = within(roadmap).getByRole("link", { name: "View on GitHub" });
+    expect(viewOnGithub.getAttribute("href")).toBe(STUDIO_REPO_URL);
+    expect(viewOnGithub.querySelector('svg[data-icon="github"]')).not.toBeNull();
+    expect(within(roadmap).queryByRole("link", { name: "Docs" })).toBeNull();
+
+    const stages = roadmap.querySelector(".roadmap-stages");
+    expect(stages).not.toBeNull();
     expect(
-      within(roadmap).getByRole("link", { name: "andresmoschini/monospace" }).getAttribute("href"),
-    ).toBe(REPO_URL);
+      monospaceLink.compareDocumentPosition(stages as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(
-      within(roadmap)
-        .getByRole("link", { name: "andresmoschini/monospace-studio" })
-        .getAttribute("href"),
-    ).toBe(STUDIO_REPO_URL);
+      viewOnGithub.compareDocumentPosition(stages as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(
+      within(roadmap).getByRole("link", { name: "Monospace project" }).getAttribute("href"),
+    ).toBe(MONOSPACE_SITE_URL);
+    expect(within(roadmap).getByRole("link", { name: "monospace core" }).getAttribute("href")).toBe(
+      REPO_URL,
+    );
+  });
+
+  it("0051-A2: renders a Part of Monospace link under the sidebar brand even when collapsed", () => {
+    render(<App openSession={openSampleSession} />);
+    const toolbar = screen.getByRole("navigation", { name: "Editor tools" });
+    const parentLink = within(toolbar).getByRole("link", { name: "Part of Monospace" });
+    expect(parentLink.getAttribute("href")).toBe(MONOSPACE_SITE_URL);
+    const brand = within(toolbar)
+      .getByRole("heading", { name: "Monospace Studio" })
+      .closest(".toolbar-brand");
+    expect(brand?.contains(parentLink)).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide ▸" }));
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(within(toolbar).getByRole("link", { name: "Part of Monospace" })).toBeTruthy();
+  });
+
+  it("0051-A3: does not steal focus on mount and moves focus on open and close transitions", () => {
+    render(<App openSession={openSampleSession} />);
+    const hideButton = screen.getByRole("button", { name: "Hide ▸" });
+    expect(document.activeElement).not.toBe(hideButton);
+
+    fireEvent.click(hideButton);
+    const reopenTab = screen.getByRole("button", { name: "About & Roadmap ◂" });
+    expect(document.activeElement).toBe(reopenTab);
+
+    fireEvent.click(reopenTab);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hide ▸" }));
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "About & Roadmap ◂" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "About & Roadmap ◂" }));
+    const backdrop = document.querySelector(".drawer-backdrop");
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop as Element);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "About & Roadmap ◂" }));
   });
 
   it("0049-A6: persists the open and closed choices across reloads", () => {
@@ -309,6 +373,8 @@ describe("App roadmap", () => {
     expect(nowNormalized).not.toContain("Multi-selection and batch actions");
     expect(nowNormalized).not.toContain("Export diagrams as SVG and PNG");
     expect(nowNormalized).not.toContain("Cloud diagram library");
+    expect(nowNormalized).not.toContain("Multi-selection");
+    expect(nowNormalized).not.toContain("Freehand");
 
     expect(nextNormalized).toContain("not yet available");
     for (const item of EXPECTED_NEXT_ITEMS) {

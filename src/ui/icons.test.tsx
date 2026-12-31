@@ -18,6 +18,7 @@ import {
   DeleteIcon,
   DuplicateIcon,
   EditIcon,
+  GitHubIcon,
   GridIcon,
   LineIcon,
   NewIcon,
@@ -67,6 +68,7 @@ const ICONS: ReadonlyArray<readonly [string, ComponentType<IconProps>]> = [
   ["zoom-in", ZoomInIcon],
   ["center", CenterIcon],
   ["share", ShareIcon],
+  ["github", GitHubIcon],
   ["sparkles", SparklesIcon],
 ];
 

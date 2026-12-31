@@ -47,6 +47,10 @@
     font-size: 0.74rem;
   }
 
+  .brand-parent-link {
+    display: none;
+  }
+
   .roadmap-reopen-tab {
     top: 0.55rem;
     right: 0.55rem;

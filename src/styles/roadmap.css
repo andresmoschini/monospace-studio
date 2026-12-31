@@ -253,3 +253,65 @@
   border-top: 1px solid var(--border-subtle);
   font-size: 0.74rem;
 }
+
+.roadmap-links-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.roadmap-link-card {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.roadmap-link-card:hover {
+  background: var(--bg-surface-hover);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.roadmap-link-card:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 1px;
+}
+
+.roadmap-link-github {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: var(--accent-sky-soft);
+  color: #e0f2fe;
+}
+
+.roadmap-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.roadmap-link-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.roadmap-link-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
