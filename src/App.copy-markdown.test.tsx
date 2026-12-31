@@ -262,9 +262,8 @@ describe("App copy as Markdown (spec 0022)", () => {
       .getByRole("button", { name: "Export as text" })
       .querySelector('svg[data-icon="save-text"]');
     const openIcon = screen
-      .getByLabelText("Open JSON file")
-      .closest("label")
-      ?.querySelector('svg[data-icon="open"]');
+      .getByRole("button", { name: "Open" })
+      .querySelector('svg[data-icon="open"]');
 
     expect(copyIcon).not.toBeNull();
     expect(duplicateIcon).not.toBeNull();
