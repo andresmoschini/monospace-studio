@@ -37,8 +37,14 @@ import {
   planLineEndpointDrag,
   pointerOverlaySelection,
   resizedBounds,
+  semanticCursor,
 } from "./pointer-overlay.ts";
-import type { LineHandle, PointerOverlaySelection, ResizeHandle } from "./pointer-overlay.ts";
+import type {
+  CanvasCursor,
+  LineHandle,
+  PointerOverlaySelection,
+  ResizeHandle,
+} from "./pointer-overlay.ts";
 
 export const DRAG_THRESHOLD_PX = 4;
 
@@ -148,6 +154,24 @@ export type DraggingPointerState =
   DraggingMoveState | DraggingResizeState | DraggingTerminalState | DraggingCreateState;
 
 export const IDLE_POINTER_STATE: PointerState = { kind: "idle" };
+
+interface PointerCursorInput {
+  activeTool: CreationTool;
+  isPanning: boolean;
+  spacePressed: boolean;
+  hoverHandle: ResizeHandle | null;
+  hoverMovable: boolean;
+}
+
+export function cursorForPointer(state: PointerState, input: PointerCursorInput): CanvasCursor {
+  return semanticCursor({
+    activeTool: input.activeTool,
+    isPanning: input.isPanning,
+    spacePressed: input.spacePressed,
+    resizeHandle: state.kind === "draggingResize" ? state.handle : input.hoverHandle,
+    canMove: state.kind === "draggingMove" || state.kind === "pendingMove" || input.hoverMovable,
+  });
+}
 
 export interface PointerStartInput {
   pointerId: number;

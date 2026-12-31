@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Bounds, ResolvedEndpoint, ShapeGeometry } from "../session/diagram-session.ts";
+import type {
+  Bounds,
+  DescriptionConnectorShape,
+  ResolvedEndpoint,
+  ShapeGeometry,
+} from "../session/diagram-session.ts";
 import { I16_MAX, I16_MIN } from "./camera.ts";
 import {
   buildMoveCommand,
@@ -13,8 +18,10 @@ import {
   formatBoxResizeBadge,
   formatLineResizeBadge,
   formatMoveBadge,
+  formatSelectionPill,
   hitTestBoxHandle,
   hitTestLineHandle,
+  hitTestProjectedHandle,
   hitTestResizeHandle,
   isBoxHandle,
   linePivotCell,
@@ -23,6 +30,7 @@ import {
   placeBadge,
   planLineEndpointDrag,
   pointerOverlaySelection,
+  projectResizeHandles,
   resizeDeltaFromCommand,
   resizedBounds,
 } from "./pointer-overlay.ts";
@@ -42,6 +50,100 @@ function horizontalLine(bounds: Bounds): PointerOverlaySelection {
 function verticalLine(bounds: Bounds): PointerOverlaySelection {
   return { kind: "line", bounds, orientation: "vertical" };
 }
+
+describe("screen-space resize handles", () => {
+  const camera = { panX: -80, panY: -60, zoomIndex: 4 };
+  const metrics = { charWidth: 10, lineHeight: 20 };
+
+  it("projects constant-size squares over corner cells and at side midpoints", () => {
+    const selection = { ...BOX_SELECTION, bounds: { ...BOX, width: 6 } };
+    const handles = projectResizeHandles(selection, camera, metrics);
+    expect(handles).toEqual([
+      { id: "nw", x: 21, y: 46, width: 8, height: 8 },
+      { id: "ne", x: 71, y: 46, width: 8, height: 8 },
+      { id: "sw", x: 21, y: 86, width: 8, height: 8 },
+      { id: "se", x: 71, y: 86, width: 8, height: 8 },
+      { id: "n", x: 46, y: 46, width: 8, height: 8 },
+      { id: "e", x: 71, y: 66, width: 8, height: 8 },
+      { id: "s", x: 46, y: 86, width: 8, height: 8 },
+      { id: "w", x: 21, y: 66, width: 8, height: 8 },
+    ]);
+    for (const { id, x, y } of handles) {
+      expect(hitTestProjectedHandle(selection, { x: x + 4, y: y + 4 }, camera, metrics)).toBe(id);
+    }
+  });
+
+  it("hides each pair independently below, but not at, 48 projected pixels", () => {
+    const ids = (charWidth: number, lineHeight: number) =>
+      projectResizeHandles(BOX_SELECTION, camera, { charWidth, lineHeight }).map(({ id }) => id);
+    expect(ids(10, 20)).toEqual(["nw", "ne", "sw", "se", "e", "w"]);
+    expect(ids(7.5, 15)).toEqual(["nw", "ne", "sw", "se"]);
+    expect(ids(12, 15)).toEqual(["nw", "ne", "sw", "se", "n", "s"]);
+    expect(ids(12, 16)).toEqual(["nw", "ne", "sw", "se", "n", "e", "s", "w"]);
+  });
+
+  it("hits the padded square in pixels and ignores the remaining border and body", () => {
+    const hit = (x: number, y: number) =>
+      hitTestProjectedHandle(BOX_SELECTION, { x, y }, camera, metrics);
+    expect(hit(19, 44)).toBe("nw");
+    expect(hit(18.99, 44)).toBeNull();
+    expect(hit(40, 50)).toBeNull();
+    expect(hit(40, 70)).toBeNull();
+  });
+
+  it("keeps overlap deterministic and leaves each distinct line end reachable", () => {
+    const compact = { charWidth: 5, lineHeight: 5 };
+    const box = { ...BOX_SELECTION, bounds: { x: 20, y: 20, width: 2, height: 2 } };
+    expect(hitTestProjectedHandle(box, { x: 25, y: 45 }, camera, compact)).toBe("nw");
+    const bounds = { x: 20, y: 20, width: 1, height: 1 };
+    const center = { x: 22.5, y: 42.5 };
+    expect(hitTestProjectedHandle(horizontalLine(bounds), center, camera, compact)).toBe("e");
+    expect(hitTestProjectedHandle(verticalLine(bounds), center, camera, compact)).toBe("s");
+    const line = horizontalLine({ ...bounds, width: 2 });
+    expect(hitTestProjectedHandle(line, center, camera, compact)).toBe("w");
+    expect(hitTestProjectedHandle(line, { ...center, x: 27.5 }, camera, compact)).toBe("e");
+    expect(hitTestProjectedHandle(line, { ...center, y: 49 }, camera, compact)).toBeNull();
+  });
+});
+
+describe("selection pill text", () => {
+  it("formats box sizes and the active line axis", () => {
+    expect(
+      formatSelectionPill({ id: 1, kind: "box", bounds: BOX, anchors: [] as never }, null),
+    ).toBe("Box #1 · 4×3");
+    expect(
+      formatSelectionPill(
+        { id: 2, kind: "line", bounds: BOX, orientation: "horizontal", anchors: [] as never },
+        null,
+      ),
+    ).toBe("Line #2 · len 4");
+    expect(
+      formatSelectionPill(
+        { id: 2, kind: "line", bounds: BOX, orientation: "vertical", anchors: [] as never },
+        null,
+      ),
+    ).toBe("Line #2 · len 3");
+  });
+
+  it("formats two referenced IDs or labels a connector with a free endpoint", () => {
+    const shape: ShapeGeometry = { id: 3, kind: "connector", from: null, to: null };
+    const attached: DescriptionConnectorShape = {
+      id: 3,
+      kind: "connector",
+      from: { at: { kind: "reference", shape: 1, anchor: "right" }, terminal: { kind: "arm" } },
+      to: { at: { kind: "reference", shape: 2, anchor: "left" }, terminal: { kind: "arm" } },
+      stroke: "light",
+    };
+    expect(formatSelectionPill(shape, attached)).toBe("Connector #3 · #1 → #2");
+    expect(
+      formatSelectionPill(shape, {
+        ...attached,
+        to: { at: { kind: "point", x: 0, y: 0 }, leaving: "left", terminal: { kind: "arm" } },
+      }),
+    ).toBe("Connector #3 · free");
+    expect(formatSelectionPill(shape, null)).toBe("Connector #3 · free");
+  });
+});
 
 describe("pointer overlay geometry (spec 0043)", () => {
   it("0043-A6: clamps the pointer to the visible stage rectangle, exclusive of the far edge", () => {

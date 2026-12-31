@@ -8,6 +8,7 @@ import {
   applyPreviewToPointer,
   bodyShapeFor,
   cancelPointerInteraction,
+  cursorForPointer,
   dragBadgeForState,
   finishPointerInteraction,
   hasActivePointerDrag,
@@ -20,6 +21,7 @@ import {
 } from "./pointer-machine.ts";
 import type { PointerStartInput, PointerState } from "./pointer-machine.ts";
 
+// cspell:words nwse nesw
 const SHAPES: readonly ShapeGeometry[] = [
   {
     id: 1,
@@ -81,6 +83,50 @@ function moveInput(overrides: Partial<Parameters<typeof movePointerInteraction>[
     ...overrides,
   };
 }
+
+describe("semantic pointer cursors", () => {
+  const idle = {
+    activeTool: "select",
+    isPanning: false,
+    spacePressed: false,
+    hoverHandle: null,
+    hoverMovable: false,
+  } as const;
+
+  it.each([
+    ["nw", "nwse-resize"],
+    ["ne", "nesw-resize"],
+    ["se", "nwse-resize"],
+    ["sw", "nesw-resize"],
+    ["n", "ns-resize"],
+    ["s", "ns-resize"],
+    ["e", "ew-resize"],
+    ["w", "ew-resize"],
+  ] as const)("uses the same directional cursor for hovering or dragging %s", (handle, cursor) => {
+    expect(cursorForPointer(IDLE_POINTER_STATE, { ...idle, hoverHandle: handle })).toBe(cursor);
+    const state = started({ selectedShapeId: 1, cell: { x: 10, y: 5 } });
+    if (state.kind !== "draggingResize") {
+      throw new Error("expected resize drag");
+    }
+    expect(cursorForPointer({ ...state, handle }, idle)).toBe(cursor);
+  });
+
+  it("prioritizes pan over creation, active drags, and hovered targets", () => {
+    const target = { ...idle, activeTool: "box" as const, hoverHandle: "nw" as const };
+    expect(cursorForPointer(IDLE_POINTER_STATE, { ...target, isPanning: true })).toBe("grabbing");
+    expect(cursorForPointer(started(), { ...target, spacePressed: true })).toBe("grab");
+    expect(cursorForPointer(IDLE_POINTER_STATE, target)).toBe("crosshair");
+  });
+
+  it("shows move over movable bodies and while moving, and default over empty space", () => {
+    const pending = started();
+    const dragging = movePointerInteraction(pending, moveInput({ client: { x: 110, y: 100 } }));
+    expect(cursorForPointer(started(), idle)).toBe("move");
+    expect(cursorForPointer(dragging.state, idle)).toBe("move");
+    expect(cursorForPointer(IDLE_POINTER_STATE, { ...idle, hoverMovable: true })).toBe("move");
+    expect(cursorForPointer(IDLE_POINTER_STATE, idle)).toBe("default");
+  });
+});
 
 describe("pointer interaction state machine (spec 0043)", () => {
   it("0043-A7: gives pan precedence to Space + drag and middle-button drag", () => {
