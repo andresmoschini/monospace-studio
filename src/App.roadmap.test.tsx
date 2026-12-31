@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
+import { DOCS_URL, REPO_URL, STUDIO_REPO_URL } from "./config.ts";
+import { ABOUT_ROADMAP_OPEN_STORAGE_KEY } from "./workspace/about-roadmap-storage.ts";
 import { isolateDiagramStorage } from "./test/support/storage-isolation.ts";
 
 isolateDiagramStorage();
@@ -92,7 +94,7 @@ describe("App roadmap", () => {
     render(<App openSession={openSampleSession} />);
 
     const roadmap = screen.getByTestId("roadmap");
-    expect(screen.getByRole("heading", { name: "Roadmap" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "About & Roadmap" })).toBeTruthy();
 
     for (const horizon of ["Now", "Next", "Later"] as const) {
       expect(within(roadmap).getByRole("heading", { name: horizon })).toBeTruthy();
@@ -119,7 +121,7 @@ describe("App roadmap", () => {
     expectStagesInOrder(roadmap.textContent ?? "");
     expect(roadmap.textContent ?? "").toContain("Monospace Studio is the beginning of this stage");
 
-    const link = screen.getByRole("link", { name: /monospace repository on GitHub/i });
+    const link = within(roadmap).getByRole("link", { name: "andresmoschini/monospace" });
     expect(link.getAttribute("href")).toBe("https://github.com/andresmoschini/monospace");
   });
 
@@ -178,6 +180,99 @@ describe("App roadmap", () => {
     expect(output.compareDocumentPosition(roadmap) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it("0049-A6: opens by default on desktop, hides with Hide ▸, and mirrors the choice in the floating tab", () => {
+    render(<App openSession={openSampleSession} />);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "About & Roadmap ◂" })).toBeNull();
+
+    const hideButton = screen.getByRole("button", { name: "Hide ▸" });
+    fireEvent.click(hideButton);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    const reopenTab = screen.getByRole("button", { name: "About & Roadmap ◂" });
+    expect(reopenTab.textContent).toBe("About & Roadmap ◂");
+
+    fireEvent.click(reopenTab);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "About & Roadmap ◂" })).toBeNull();
+  });
+
+  it("0049-A6: lists Docs, monospace, and monospace-studio links in the panel", () => {
+    render(<App openSession={openSampleSession} />);
+    const roadmap = screen.getByTestId("roadmap");
+
+    expect(within(roadmap).getByRole("link", { name: "Docs" }).getAttribute("href")).toBe(DOCS_URL);
+    expect(
+      within(roadmap).getByRole("link", { name: "andresmoschini/monospace" }).getAttribute("href"),
+    ).toBe(REPO_URL);
+    expect(
+      within(roadmap)
+        .getByRole("link", { name: "andresmoschini/monospace-studio" })
+        .getAttribute("href"),
+    ).toBe(STUDIO_REPO_URL);
+  });
+
+  it("0049-A6: persists the open and closed choices across reloads", () => {
+    const first = render(<App openSession={openSampleSession} />);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide ▸" }));
+    expect(window.localStorage.getItem(ABOUT_ROADMAP_OPEN_STORAGE_KEY)).toBe("false");
+    first.unmount();
+
+    const second = render(<App openSession={openSampleSession} />);
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About & Roadmap ◂" }));
+    expect(window.localStorage.getItem(ABOUT_ROADMAP_OPEN_STORAGE_KEY)).toBe("true");
+    second.unmount();
+
+    render(<App openSession={openSampleSession} />);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+  });
+
+  it("0049-A6: opens closed on mobile first visit and exposes the floating reopen tab", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+      })),
+    );
+    render(<App openSession={openSampleSession} />);
+
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    const reopenTab = screen.getByRole("button", { name: "About & Roadmap ◂" });
+    fireEvent.click(reopenTab);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide ▸" }));
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(screen.getByRole("button", { name: "About & Roadmap ◂" })).toBeTruthy();
+  });
+
+  it("0049-A6: stays usable without alerting when storage reads and writes fail", () => {
+    const storage = window.localStorage;
+    const originalGetItem = storage.getItem.bind(storage);
+    const originalSetItem = storage.setItem.bind(storage);
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation((key: string) => {
+      if (key === ABOUT_ROADMAP_OPEN_STORAGE_KEY) {
+        throw new Error("storage denied");
+      }
+      return originalGetItem(key);
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string, value: string) => {
+      if (key === ABOUT_ROADMAP_OPEN_STORAGE_KEY) {
+        throw new Error("quota exceeded");
+      }
+      originalSetItem(key, value);
+    });
+
+    render(<App openSession={openSampleSession} />);
+    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hide ▸" }));
+    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(screen.getByRole("button", { name: "About & Roadmap ◂" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("0004-A5: README.md names the stages, links to GitHub and summarizes the horizons", () => {

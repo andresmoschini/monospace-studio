@@ -12,7 +12,6 @@ describe("global stylesheet entry", () => {
 
     expect(imports).toEqual([
       '@import "./styles/base.css";',
-      '@import "./styles/top-bar.css";',
       '@import "./styles/layout.css";',
       '@import "./styles/toolbar.css";',
       '@import "./styles/prompt.css";',

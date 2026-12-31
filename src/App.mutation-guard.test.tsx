@@ -384,9 +384,9 @@ describe("App generation mutation guard (spec 0029)", () => {
     fireEvent.click(button("Save diagram as text"));
     expect(downloads).toEqual(["diagram.json", "diagram.txt"]);
 
-    fireEvent.click(button("Close roadmap"));
+    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
     expect(screen.queryByTestId("roadmap")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Roadmap/i }));
+    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
     expect(screen.getByTestId("roadmap")).toBeTruthy();
 
     pending.reject(new TypeError("Failed to fetch"));

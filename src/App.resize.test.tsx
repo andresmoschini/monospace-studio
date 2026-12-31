@@ -488,9 +488,9 @@ describe("App resize controls (spec 0036)", () => {
         removeEventListener: vi.fn(),
       })),
     );
-    expect(screen.getByRole("button", { name: "Close roadmap" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Hide/ })).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
-    fireEvent.click(namedButton("Close roadmap"));
+    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
     vi.unstubAllGlobals();
 
     // Creation tool guard: while a creation tool is active, Shift+Arrow does not resize

@@ -506,7 +506,7 @@ describe("App line tool and rotation (spec 0045)", () => {
       })),
     );
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
-    fireEvent.click(namedButton("Close roadmap"));
+    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
     vi.unstubAllGlobals();
 
     // Non-line no-op while the text editor modal is open (text editing only opens for boxes)
