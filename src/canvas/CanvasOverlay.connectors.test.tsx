@@ -21,12 +21,13 @@ function renderOverlay(
   selectedShapeId: number | null,
   pointerState: PointerState = IDLE_POINTER_STATE,
   connectorHover: ConnectorHoverPreview | null = null,
+  stageSize: { width: number; height: number } = STAGE,
 ) {
   return render(
     <CanvasOverlay
       camera={CAMERA}
       metrics={METRICS}
-      stageSize={STAGE}
+      stageSize={stageSize}
       geometry={geometry === null ? null : createPictureGeometry(geometry)}
       selectedShapeId={selectedShapeId}
       pointerState={pointerState}
@@ -268,6 +269,92 @@ describe("CanvasOverlay — connector terminals (spec 0044)", () => {
     const { container } = renderOverlay(CREATION_BOXES, null, state);
     expect(container.querySelectorAll("[data-near-anchor]").length).toBeGreaterThan(0);
     expect(container.querySelector("[data-snap-anchor]")).toBeNull();
+  });
+
+  it("0050-A7: constrains descriptive invalid badges to the stage width and places them near the pointer", () => {
+    const geometry = createPictureGeometry(CREATION_BOXES);
+    const plan = buildConnectorCreationPlan(geometry, { x: 4, y: 1 }, { x: 4, y: 1 });
+    expect(plan.invalid).toBe(true);
+    const invalidCreate = { ...creationState(plan), status: "invalid" as const };
+
+    const wide = renderOverlay(CREATION_BOXES, null, invalidCreate, null, {
+      width: 400,
+      height: 600,
+    });
+    const wideBadge = wide.container.querySelector('[data-testid="drag-badge"]');
+    expect(wideBadge?.textContent).toBe("Same anchor — pick another target");
+    expect((wideBadge as HTMLElement).style.maxWidth).toBe("288px");
+    expect((wideBadge as HTMLElement).style.left).toBe("37px");
+    expect((wideBadge as HTMLElement).style.top).toBe("44px");
+    expect(wideBadge?.getAttribute("data-flip-x")).toBeNull();
+
+    const medium = renderOverlay(CREATION_BOXES, null, invalidCreate, null, {
+      width: 200,
+      height: 600,
+    });
+    const mediumBadge = medium.container.querySelector('[data-testid="drag-badge"]');
+    expect((mediumBadge as HTMLElement).style.maxWidth).toBe("176px");
+    expect((mediumBadge as HTMLElement).style.left).toBe("0px");
+    expect((mediumBadge as HTMLElement).style.top).toBe("44px");
+    expect(mediumBadge?.getAttribute("data-flip-x")).toBe("true");
+
+    const narrow = renderOverlay(CREATION_BOXES, null, invalidCreate, null, {
+      width: 20,
+      height: 600,
+    });
+    const narrowBadge = narrow.container.querySelector('[data-testid="drag-badge"]');
+    expect((narrowBadge as HTMLElement).style.maxWidth).toBe("1px");
+    expect((narrowBadge as HTMLElement).style.left).toBe("12px");
+    expect((narrowBadge as HTMLElement).style.top).toBe("44px");
+
+    const terminal = renderOverlay(
+      CREATION_BOXES,
+      null,
+      terminalState({ status: "invalid", invalidReason: "same" }),
+      null,
+      { width: 400, height: 600 },
+    );
+    const terminalBadge = terminal.container.querySelector('[data-testid="drag-badge"]');
+    expect(terminalBadge?.className).toContain("is-invalid");
+    expect((terminalBadge as HTMLElement).style.maxWidth).toBe("288px");
+  });
+
+  it("0050-A7: leaves maxWidth unset for non-descriptive badges", () => {
+    const invalidBox = { ...creationState(null), status: "invalid" as const };
+    const invalid = renderOverlay(CREATION_BOXES, null, invalidBox, null, {
+      width: 400,
+      height: 600,
+    });
+    const invalidBadge = invalid.container.querySelector('[data-testid="drag-badge"]');
+    expect(invalidBadge?.textContent).toBe("invalid");
+    expect((invalidBadge as HTMLElement).style.maxWidth).toBe("");
+    expect((invalidBadge as HTMLElement).style.left).toBe("37px");
+    expect((invalidBadge as HTMLElement).style.top).toBe("44px");
+
+    const appliedTerminal = renderOverlay(
+      CREATION_BOXES,
+      null,
+      terminalState({ status: "applied" }),
+      null,
+      { width: 400, height: 600 },
+    );
+    const appliedTerminalBadge = appliedTerminal.container.querySelector(
+      '[data-testid="drag-badge"]',
+    );
+    expect((appliedTerminalBadge as HTMLElement).style.maxWidth).toBe("");
+
+    const plan = buildConnectorCreationPlan(
+      createPictureGeometry(CREATION_BOXES),
+      { x: 4, y: 1 },
+      { x: 12, y: 1 },
+    );
+    expect(plan.invalid).toBe(false);
+    const appliedCreate = renderOverlay(CREATION_BOXES, null, creationState(plan), null, {
+      width: 400,
+      height: 600,
+    });
+    const appliedCreateBadge = appliedCreate.container.querySelector('[data-testid="drag-badge"]');
+    expect((appliedCreateBadge as HTMLElement).style.maxWidth).toBe("");
   });
 
   it("0047-A2: renders idle hover nearby anchors without a snap highlight", () => {
