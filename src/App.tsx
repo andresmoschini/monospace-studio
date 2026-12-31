@@ -87,7 +87,6 @@ export default function App({ openSession = openWasmSession }: AppProps = {}): R
     centerOnFootprint: renderer.centerOnFootprint,
     snapBack: () => renderer.applyOutcome({ ...renderer.getOutcome() }),
     showSessionActionError,
-    clearStarterReplacePending: bridge.clearStarterReplacePending,
     cancelCreationTool: () => {
       cancelPointerRef.current();
     },

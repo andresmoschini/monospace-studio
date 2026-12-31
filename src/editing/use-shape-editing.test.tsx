@@ -17,7 +17,6 @@ function setup(session: DiagramSession, overrides: Partial<ShapeEditingOptions> 
     centerOnFootprint: vi.fn(),
     snapBack,
     showSessionActionError,
-    clearStarterReplacePending: vi.fn(),
     cancelCreationTool: vi.fn(),
     getBridge: () => null,
     ...overrides,
