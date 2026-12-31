@@ -235,4 +235,12 @@ describe("App open and save files (spec 0007)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("read refused for test");
     expect(pictureText()).toContain("Hello");
   });
+
+  it("0051-A5: the Open button triggers the hidden JSON file input", () => {
+    render(<App openSession={openSampleSession} />);
+    const input = screen.getByLabelText("Open JSON file") as unknown as HTMLInputElement;
+    const clickSpy = vi.spyOn(input, "click").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
 });
