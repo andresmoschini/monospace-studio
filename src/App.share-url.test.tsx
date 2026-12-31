@@ -180,7 +180,7 @@ describe("App share diagram URL (spec 0024)", () => {
     expect(screen.queryByRole("button", { name: "Copied link" })).toBeNull();
   });
 
-  it("0024-A2 0049-A2: Share refuses URLs over the length cap with an error toast and no clipboard write", async () => {
+  it("0024-A2 0049-A2 0051-A9: Share refuses URLs over the length cap with an error toast and no clipboard write", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -208,7 +208,8 @@ describe("App share diagram URL (spec 0024)", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("too large for a shareable link");
-    expect(alert.textContent).toContain("Save diagram as JSON");
+    expect(alert.textContent).toContain("Use Save instead.");
+    expect(alert.textContent).not.toContain("Save diagram as JSON");
     expect(alert.className).toContain("toast-error");
     expect(screen.queryByRole("status")).toBeNull();
     expect(writeText).not.toHaveBeenCalled();

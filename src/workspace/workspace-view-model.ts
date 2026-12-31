@@ -134,27 +134,6 @@ export function readHistoryAvailability(activeSession: DiagramSession | null): H
   return { canUndo, canRedo };
 }
 
-export interface OwnersSummary {
-  rows: number;
-  columns: number;
-  originX: number;
-  originY: number;
-}
-
-export function deriveOwnersSummary(
-  outcome: RenderOutcome,
-  renderedWindow: RenderOutcome["window"],
-): OwnersSummary | null {
-  return outcome.picture !== null && renderedWindow !== null
-    ? {
-        rows: outcome.owners.length,
-        columns: outcome.owners[0]?.length ?? 0,
-        originX: renderedWindow.x,
-        originY: renderedWindow.y,
-      }
-    : null;
-}
-
 const ACTIVE_TOOL_LABELS: Record<CreationTool, { label: string; shortcut: string }> = {
   select: { label: "Select", shortcut: "V" },
   box: { label: "Box", shortcut: "B" },

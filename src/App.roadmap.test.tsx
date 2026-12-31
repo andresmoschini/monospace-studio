@@ -85,7 +85,7 @@ function normalizeWhitespace(value: string | null | undefined): string {
 }
 
 describe("App roadmap", () => {
-  it("0004-A1: renders an English roadmap with Now, Next and Later horizons", () => {
+  it("0004-A1 0051-A4: renders an English roadmap with Now, Next and Later horizons", () => {
     render(<App openSession={openSampleSession} />);
 
     const roadmap = screen.getByTestId("roadmap");
@@ -339,7 +339,7 @@ describe("App roadmap", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("0004-A5: README.md names the stages, links to GitHub and summarizes the horizons", () => {
+  it("0004-A5 0051-A4: README.md names the stages, links to GitHub and summarizes the horizons", () => {
     const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
     const roadmapStart = readme.indexOf("## Roadmap");
     const runItStart = readme.indexOf("## Run it");

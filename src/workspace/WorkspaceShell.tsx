@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ComponentProps, CSSProperties, FormEvent, ReactElement } from "react";
 import type { CreationTool } from "../canvas/pointer-creation.ts";
 import { gridBackgroundStyleForCamera } from "../canvas/camera.ts";
@@ -139,6 +140,44 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
   const canvasStyle = { "--zoom": String(camera.zoomScale) } as CSSProperties;
   const gridBackgroundStyle = gridBackgroundStyleForCamera(camera.camera, camera.metrics);
 
+  const pillButtonRef = useRef<HTMLButtonElement | null>(null);
+  const aiOriginRef = useRef<"toolbar" | null>(null);
+  const aiPreviousFocusRef = useRef<HTMLElement | null>(null);
+  const wasAiModalOpenRef = useRef(bridge.aiModalOpen);
+  const pendingAiFocusRef = useRef(false);
+
+  useEffect(() => {
+    const wasOpen = wasAiModalOpenRef.current;
+    wasAiModalOpenRef.current = bridge.aiModalOpen;
+    if (wasOpen && !bridge.aiModalOpen) {
+      pendingAiFocusRef.current = true;
+    }
+    if (!pendingAiFocusRef.current || bridge.mutationsLocked) {
+      return;
+    }
+    pendingAiFocusRef.current = false;
+    const origin = aiOriginRef.current;
+    const previous = aiPreviousFocusRef.current;
+    aiOriginRef.current = null;
+    aiPreviousFocusRef.current = null;
+    if (origin === "toolbar" && previous !== null && previous.isConnected) {
+      previous.focus();
+      return;
+    }
+    pillButtonRef.current?.focus();
+  }, [bridge.aiModalOpen, bridge.mutationsLocked]);
+
+  function openAiFromToolbar(): void {
+    aiOriginRef.current = "toolbar";
+    aiPreviousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    bridge.openAiModal("toolbar");
+  }
+
+  function openAiFromPill(): void {
+    bridge.openAiModal("pill");
+  }
+
   return (
     <>
       <div className="studio-shell">
@@ -173,7 +212,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             onRedo={() => shapeEditing.handleHistoryStep("redo")}
             mutationsLocked={bridge.mutationsLocked}
             onNew={documentIo.handleNew}
-            onNewFromAi={() => bridge.openAiModal("toolbar")}
+            onNewFromAi={openAiFromToolbar}
             onOpenFile={(file) => {
               void documentIo.handleOpenFile(file);
             }}
@@ -224,9 +263,10 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
             />
             {!bridge.aiModalOpen ? (
               <AiFloatingPill
+                buttonRef={pillButtonRef}
                 hasShapes={flags.hasShapes}
                 disabled={bridge.mutationsLocked}
-                onOpen={() => bridge.openAiModal("pill")}
+                onOpen={openAiFromPill}
               />
             ) : null}
           </div>

@@ -4,15 +4,10 @@ import { cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  ArrowDownIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ArrowUpIcon,
   BoxIcon,
   BringForwardIcon,
   BringToFrontIcon,
   CenterIcon,
-  CloseIcon,
   ConnectorIcon,
   CopyIcon,
   DeleteIcon,
@@ -24,7 +19,6 @@ import {
   NewIcon,
   OpenIcon,
   RedoIcon,
-  RotateIcon,
   SaveJsonIcon,
   SaveTextIcon,
   SelectIcon,
@@ -46,10 +40,6 @@ const ICONS: ReadonlyArray<readonly [string, ComponentType<IconProps>]> = [
   ["copy", CopyIcon],
   ["duplicate", DuplicateIcon],
   ["grid", GridIcon],
-  ["arrow-up", ArrowUpIcon],
-  ["arrow-down", ArrowDownIcon],
-  ["arrow-left", ArrowLeftIcon],
-  ["arrow-right", ArrowRightIcon],
   ["delete", DeleteIcon],
   ["edit", EditIcon],
   ["bring-forward", BringForwardIcon],
@@ -58,12 +48,10 @@ const ICONS: ReadonlyArray<readonly [string, ComponentType<IconProps>]> = [
   ["send-to-back", SendToBackIcon],
   ["undo", UndoIcon],
   ["redo", RedoIcon],
-  ["close", CloseIcon],
   ["select", SelectIcon],
   ["box", BoxIcon],
   ["line", LineIcon],
   ["connector", ConnectorIcon],
-  ["rotate", RotateIcon],
   ["zoom-out", ZoomOutIcon],
   ["zoom-in", ZoomInIcon],
   ["center", CenterIcon],
@@ -117,6 +105,16 @@ describe("inline SVG icons (spec 0049)", () => {
     const css = readFileSync(join(process.cwd(), "src", "styles", "toolbar.css"), "utf8");
     expect(css).toContain(".tool-btn:disabled");
     expect(css).toMatch(/\.tool-icon svg[\s\S]*?width:\s*16px/u);
+  });
+
+  it("0049-A1 0051-A9: does not export pruned icons", () => {
+    const source = readFileSync(join(process.cwd(), "src", "ui", "icons.tsx"), "utf8");
+    for (const name of ["ArrowUpIcon", "ArrowDownIcon", "ArrowLeftIcon", "ArrowRightIcon"]) {
+      expect(source).not.toContain(`export function ${name}(`);
+    }
+    for (const name of ["CloseIcon", "RotateIcon"]) {
+      expect(source).not.toContain(`export function ${name}(`);
+    }
   });
 
   it("0049-A1: imports no external icon package into the icon module", () => {

@@ -242,10 +242,7 @@ export function useDocumentIo(options: DocumentIoOptions): DocumentIo {
     }
     const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
     if (shareUrl.length > MAX_SHARE_URL_LENGTH) {
-      toast.showToast(
-        "This diagram is too large for a shareable link. Use Save diagram as JSON instead.",
-        "error",
-      );
+      toast.showToast("This diagram is too large for a shareable link. Use Save instead.", "error");
       return;
     }
     copyText(

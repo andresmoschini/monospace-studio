@@ -1,7 +1,7 @@
 ---
 id: 0051
 title: Polish Studio UI links, compact sidebar rows, visual spark, focus restoration, and U1 cleanup
-status: draft
+status: implemented
 ---
 
 # 0051 — Polish Studio UI links, compact sidebar rows, visual spark, focus restoration, and U1 cleanup
