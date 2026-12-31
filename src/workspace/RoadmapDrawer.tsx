@@ -145,36 +145,24 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
               </div>
               <ul>
                 <li>
-                  Browser-native diagram rendering and editing via monospace-wasm, with empty-canvas
-                  startup, automatic local autosave, and draft recovery.
+                  Browser-native diagram rendering and direct editing via monospace-wasm:
+                  empty-canvas startup, autosave, free pan and cursor-centered zoom, synchronized
+                  rulers and grid, and direct drag create, move, resize, and connect with anchor
+                  hover preview and auto-orienting lines, all with Undo/Redo.
                 </li>
                 <li>
-                  Prompt-based diagram generation and iterative editing (Modify, Add, and Replace
-                  modes) with starter prompt chips, server-enforced profiles (Luna · medium, Luna ·
-                  low, Mini · low), and telemetry.
+                  AI generation and editing: unified Ask AI and New from AI modal with Create,
+                  Replace, Modify, and Add below modes, contextual examples, and server-enforced
+                  profiles.
                 </li>
                 <li>
-                  Full manual editing across the editing commands: add boxes, lines, and connectors;
-                  select, highlight, move, resize, rotate lines, duplicate, edit box text, change
-                  stroke, reorder Z-layers, clear, and delete — all with Undo/Redo.
+                  Fine controls and styling: compact sidebar, stroke selection, box text editing,
+                  Z-order controls, connector endpoint tuning with tabs and swap, duplicate, and
+                  delete.
                 </li>
                 <li>
-                  Connector endpoint editing: attach free ends or retarget attached ends on boxes
-                  and lines, pick anchors and exit directions, adjust endpoint positions, offsets,
-                  and standoffs, reset endpoints, customize terminal tips/glyphs, and swap ends.
-                </li>
-                <li>
-                  Keyboard shortcuts for editing and history (Arrow move, Shift+Arrow resize, R
-                  rotate line, PageUp/PageDown/Home/End layers, Enter edit text, Delete/Backspace,
-                  Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo, Escape).
-                </li>
-                <li>
-                  Negative-coordinate canvas rendering and scrolling with minimal auto-scroll after
-                  accepted generations.
-                </li>
-                <li>
-                  Copy diagrams as Markdown fenced code blocks, share compressed URL links (#d=),
-                  and open or save JSON and plain-text files.
+                  Export, share, and shortcuts: Copy as Markdown, compressed #d= URLs, JSON and
+                  plain-text import/export, and keyboard shortcuts.
                 </li>
               </ul>
             </section>
@@ -186,16 +174,16 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
               </div>
               <p className="horizon-note">Planned next, not yet available:</p>
               <ul>
-                <li>Drag shapes to move them directly on the canvas (#39).</li>
-                <li>Drag handles to resize boxes and lines (#40).</li>
                 <li>
-                  Drag connector endpoints to attach, retarget, or adjust offsets on the canvas.
+                  Direct-canvas and keyboard polish: 8 box resize handles with semantic cursors,
+                  richer connector snap and offset feedback, Tab cycling, and shortcut parity.
                 </li>
                 <li>
-                  Keyboard ergonomics and terminal parity (Tab/Shift+Tab selection cycling,
-                  single-key shortcuts for duplicate and swap, and an in-app shortcut cheat sheet).
+                  Multi-selection and alignment helpers: select, move, delete, and align multiple
+                  shapes.
                 </li>
-                <li>Canvas UX polish (pan by dragging and alignment helpers).</li>
+                <li>Text labels on connectors (requires monospace core support).</li>
+                <li>Export diagrams as SVG and PNG images.</li>
               </ul>
             </section>
 
@@ -206,14 +194,18 @@ export function RoadmapDrawer({ open, onClose, onOpen }: RoadmapDrawerProps): Re
               </div>
               <p className="horizon-note">Longer-term goals:</p>
               <ul>
-                <li>Multi-selection and batch actions (move, delete, align, and group shapes).</li>
+                <li>
+                  Freehand and direct keyboard-cursor ASCII drawing mode (Professional Write style).
+                </li>
+                <li>Multi-language interface (i18n).</li>
                 <li>
                   Richer diagram primitives (box fills, standalone text labels, and custom connector
                   waypoints — requires monospace core extensions).
                 </li>
-                <li>Export diagrams as SVG and PNG images.</li>
-                <li>Generation latency measurement and Worker resilience improvements (#21).</li>
-                <li>Cloud diagram library and real-time collaboration.</li>
+                <li>
+                  Cloud diagram library, real-time collaboration, and generation latency and
+                  resilience improvements.
+                </li>
               </ul>
             </section>
           </div>
