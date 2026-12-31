@@ -107,8 +107,8 @@ describe("App editor workspace", () => {
     expect(within(status).getByRole("button", { name: /Grid & Rulers/i })).toBeTruthy();
 
     const mobile = readFileSync(join(process.cwd(), "src/styles/responsive.css"), "utf8");
-    expect(mobile).toContain("flex-wrap: wrap;");
-    expect(mobile).toContain("overflow: visible;");
+    expect(mobile).toContain("flex-wrap: nowrap;");
+    expect(mobile).toContain("overflow-x: auto;");
   });
 
   it("0009-A9: copies the complete diagram over its footprint as plain text and clarifies the studio share action", () => {

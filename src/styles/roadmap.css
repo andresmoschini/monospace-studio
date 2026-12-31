@@ -92,6 +92,11 @@
   background: var(--bg-surface-hover);
 }
 
+.drawer-close-btn:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 2px;
+}
+
 .roadmap-scroll {
   flex: 1;
   min-height: 0;
