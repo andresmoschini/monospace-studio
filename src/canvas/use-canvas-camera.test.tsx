@@ -1,3 +1,4 @@
+// cspell:ignore loadingdone
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
@@ -97,8 +98,57 @@ const deterministicMetrics = (_probeEl: HTMLElement | null, zoomScale: number): 
   lineHeight: 20 * zoomScale,
 });
 
+type FontListener = () => void;
+
+interface FakeFontSet {
+  ready: Promise<unknown>;
+  addEventListener: ReturnType<typeof vi.fn>;
+  removeEventListener: ReturnType<typeof vi.fn>;
+  emitLoadingDone: () => void;
+}
+
+let restoreDocumentFonts: (() => void) | null = null;
+
+function setDocumentFonts(fonts: unknown): void {
+  const descriptor = Object.getOwnPropertyDescriptor(document, "fonts");
+  restoreDocumentFonts = () => {
+    if (descriptor === undefined) {
+      Reflect.deleteProperty(document, "fonts");
+    } else {
+      Object.defineProperty(document, "fonts", descriptor);
+    }
+  };
+  Object.defineProperty(document, "fonts", { configurable: true, value: fonts });
+}
+
+function createFakeFontSet(ready: Promise<unknown>): FakeFontSet {
+  const listeners = new Set<FontListener>();
+  const addEventListener = vi.fn((type: string, listener: FontListener) => {
+    if (type === "loadingdone") {
+      listeners.add(listener);
+    }
+  });
+  const removeEventListener = vi.fn((type: string, listener: FontListener) => {
+    if (type === "loadingdone") {
+      listeners.delete(listener);
+    }
+  });
+  return {
+    ready,
+    addEventListener,
+    removeEventListener,
+    emitLoadingDone: () => {
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    },
+  };
+}
+
 afterEach(() => {
   cleanup();
+  restoreDocumentFonts?.();
+  restoreDocumentFonts = null;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -664,5 +714,141 @@ describe("useCanvasCamera", () => {
     expect(hook2.result.current.stageSize).toEqual({ width: 320, height: 180 });
     hook2.unmount();
     expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-measures and updates window and clamping when document.fonts.ready resolves", async () => {
+    let charWidth = 12;
+    const measureMetrics = vi.fn((_probeEl: HTMLElement | null, zoomScale: number) => ({
+      charWidth: charWidth * zoomScale,
+      lineHeight: charWidth * 2 * zoomScale,
+    }));
+    let resolveReady!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+    const fonts = createFakeFontSet(ready);
+    setDocumentFonts(fonts);
+    let latest!: CanvasCamera;
+    render(
+      <CameraHarness
+        onCamera={(cam) => {
+          latest = cam;
+        }}
+        measureMetrics={measureMetrics}
+      />,
+    );
+    expect(latest.metrics).toEqual({ charWidth: 12, lineHeight: 24 });
+    act(() => {
+      latest.commitCamera({ panX: -380000, panY: 0, zoomIndex: 2 });
+    });
+    expect(latest.camera.panX).toBe(-380000);
+    const windowBeforeFontLoad = latest.window;
+
+    charWidth = 10;
+    await act(async () => {
+      resolveReady();
+      await ready;
+    });
+
+    expect(fonts.addEventListener).toHaveBeenCalledWith("loadingdone", expect.any(Function));
+    expect(latest.metrics).toEqual({ charWidth: 10, lineHeight: 20 });
+    expect(latest.camera.panX).toBe(-327670);
+    expect(latest.window).not.toEqual(windowBeforeFontLoad);
+  });
+
+  it("re-measures when document.fonts emits loadingdone", () => {
+    let charWidth = 10;
+    const measureMetrics = vi.fn((_probeEl: HTMLElement | null, zoomScale: number) => ({
+      charWidth: charWidth * zoomScale,
+      lineHeight: charWidth * 2 * zoomScale,
+    }));
+    const fonts = createFakeFontSet(new Promise(() => {}));
+    setDocumentFonts(fonts);
+    let latest!: CanvasCamera;
+    render(
+      <CameraHarness
+        onCamera={(cam) => {
+          latest = cam;
+        }}
+        measureMetrics={measureMetrics}
+      />,
+    );
+    expect(latest.metrics).toEqual({ charWidth: 10, lineHeight: 20 });
+    const windowBeforeFontLoad = latest.window;
+
+    charWidth = 11;
+    act(() => {
+      fonts.emitLoadingDone();
+    });
+
+    expect(latest.metrics).toEqual({ charWidth: 11, lineHeight: 22 });
+    expect(latest.window).not.toEqual(windowBeforeFontLoad);
+  });
+
+  it("does not re-render when a font load finishes with unchanged metrics", () => {
+    const measureMetrics = vi.fn(deterministicMetrics);
+    const fonts = createFakeFontSet(new Promise(() => {}));
+    setDocumentFonts(fonts);
+    let latest!: CanvasCamera;
+    let renders = 0;
+    render(
+      <CameraHarness
+        onCamera={(cam) => {
+          latest = cam;
+          renders += 1;
+        }}
+        measureMetrics={measureMetrics}
+      />,
+    );
+    const measureCallsAfterMount = measureMetrics.mock.calls.length;
+    const rendersAfterMount = renders;
+
+    act(() => {
+      fonts.emitLoadingDone();
+    });
+
+    expect(measureMetrics.mock.calls.length).toBe(measureCallsAfterMount + 1);
+    expect(renders).toBe(rendersAfterMount);
+    expect(latest.metrics).toEqual({ charWidth: 10, lineHeight: 20 });
+  });
+
+  it("renders and unmounts safely when document.fonts is absent in jsdom", () => {
+    setDocumentFonts(undefined);
+    let latest!: CanvasCamera;
+    const { unmount } = render(
+      <CameraHarness
+        onCamera={(cam) => {
+          latest = cam;
+        }}
+        measureMetrics={deterministicMetrics}
+      />,
+    );
+
+    expect(latest.metrics).toEqual({ charWidth: 10, lineHeight: 20 });
+    expect(() => unmount()).not.toThrow();
+  });
+
+  it("cleans up document.fonts listeners and ready handling on unmount", async () => {
+    let resolveReady!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+    const fonts = createFakeFontSet(ready);
+    setDocumentFonts(fonts);
+    const measureMetrics = vi.fn(deterministicMetrics);
+    const { unmount } = render(
+      <CameraHarness onCamera={() => {}} measureMetrics={measureMetrics} />,
+    );
+    const measureCallsBeforeUnmount = measureMetrics.mock.calls.length;
+
+    unmount();
+    expect(fonts.removeEventListener).toHaveBeenCalledWith("loadingdone", expect.any(Function));
+
+    fonts.emitLoadingDone();
+    await act(async () => {
+      resolveReady();
+      await ready;
+    });
+    expect(measureMetrics).toHaveBeenCalledTimes(measureCallsBeforeUnmount);
   });
 });
