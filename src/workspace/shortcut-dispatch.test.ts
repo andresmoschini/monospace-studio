@@ -242,9 +242,9 @@ describe("history and canvas shortcut guards", () => {
     expect(host.handleHistoryStep).toHaveBeenLastCalledWith("redo");
   });
 
-  it("blocks canvas shortcuts when focus is inside the roadmap drawer or on mobile", () => {
+  it("blocks canvas shortcuts when focus is inside the about drawer or on mobile", () => {
     const drawer = document.createElement("div");
-    drawer.id = "roadmap-drawer";
+    drawer.id = "about-drawer";
     const child = document.createElement("span");
     drawer.appendChild(child);
     document.body.appendChild(drawer);

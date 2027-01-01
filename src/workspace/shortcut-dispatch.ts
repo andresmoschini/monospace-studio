@@ -129,7 +129,7 @@ function handleCanvasKeyDown(
     }
     return;
   }
-  if ((host.roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#roadmap-drawer")) {
+  if ((host.roadmapOpen && isMobileViewport()) || isTargetInside(event.target, "#about-drawer")) {
     return;
   }
   if (action.kind === "tab") {

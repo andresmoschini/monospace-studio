@@ -31,7 +31,7 @@ function clickCell(row: number, column: number): void {
 }
 
 function closeRoadmap(): void {
-  const close = screen.queryByRole("button", { name: /Hide/ });
+  const close = screen.queryByRole("button", { name: "Close About panel" });
   if (close !== null) {
     fireEvent.click(close);
   }
@@ -119,11 +119,11 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     ]);
   });
 
-  it("0021-A1 0021-A2: canvas shortcuts work while desktop Roadmap panel is open, unless target is inside #roadmap-drawer or on mobile overlay", () => {
+  it("0021-A1 0021-A2: canvas shortcuts work while desktop About panel is open, unless target is inside #about-drawer or on mobile overlay", () => {
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
 
     expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(false);
     expect(fireEvent.keyDown(window, { key: "Delete" })).toBe(false);
@@ -137,7 +137,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
 
     fake.commands.length = 0;
     clickCell(0, 0);
-    const insideRoadmap = screen.getByRole("button", { name: /Hide/ });
+    const insideRoadmap = screen.getByRole("button", { name: "Close About panel" });
     expect(fireEvent.keyDown(insideRoadmap, { key: "ArrowRight" })).toBe(true);
     expect(fireEvent.keyDown(insideRoadmap, { key: "Delete" })).toBe(true);
     expect(fireEvent.keyDown(insideRoadmap, { key: "Backspace" })).toBe(true);
@@ -153,10 +153,10 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     );
     const mobileFake = sessionWith();
     render(<App openSession={() => mobileFake} />);
-    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(true);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About ◂" }));
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
 
     expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(true);
     expect(fireEvent.keyDown(window, { key: "Delete" })).toBe(true);
@@ -297,7 +297,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     const fake = sessionWith();
     render(<App openSession={() => fake} />);
     clickCell(0, 0);
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(selectedText()).toBe("Selected shape: 1");
 
     fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
@@ -305,7 +305,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
 
     fireEvent.keyDown(screen.getByLabelText("Box text"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(selectedText()).toBe("Selected shape: 1");
 
     fireEvent.click(screen.getByRole("button", { name: "Edit text" }));
@@ -313,15 +313,15 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(selectedText()).toBe("Selected shape: 1");
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(selectedText()).toBe("No shape selected");
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(true);
     expect(selectedText()).toBe("No shape selected");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(fake.commands).toEqual([]);
@@ -347,7 +347,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
 
     expect(fireEvent.keyDown(window, { key: "Escape", isComposing: true })).toBe(true);
     expect(fireEvent.keyDown(window, { key: "Process", keyCode: 229 })).toBe(true);
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(selectedText()).toBe("Selected shape: 1");
 
     closeRoadmap();
@@ -465,8 +465,8 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     expect(fireEvent.keyDown(duplicate, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    const roadmapLink = within(screen.getByTestId("roadmap")).getByRole("link", {
-      name: "andresmoschini/monospace",
+    const roadmapLink = within(screen.getByTestId("about-drawer")).getByRole("link", {
+      name: "Monospace",
     });
     expect(fireEvent.keyDown(roadmapLink, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -496,7 +496,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
       fixture.remove();
     }
 
-    expect(fireEvent.keyDown(screen.getByTestId("roadmap-now"), { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(screen.getByTestId("about-drawer"), { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     cleanup();
@@ -510,7 +510,7 @@ describe("App global keyboard shortcuts (spec 0021)", () => {
     const mobileFake = sessionWith();
     render(<App openSession={() => mobileFake} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
+    fireEvent.click(screen.getByRole("button", { name: "About ◂" }));
     expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -876,13 +876,13 @@ describe("keyboard quick wins", () => {
     render(<App openSession={() => quickWinSession()} />);
     clickCell(0, 0);
     fireEvent.keyDown(window, { key: "b" });
-    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
+    fireEvent.click(screen.getByRole("button", { name: "About ◂" }));
     const stage = screen.getByTestId("diagram-stage");
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(stage.getAttribute("data-active-tool")).toBe("box");
 
     expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
-    expect(screen.queryByTestId("roadmap")).toBeNull();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(true);
     expect(stage.getAttribute("data-active-tool")).toBe("box");
     expect(selectedText()).toBe("Selected shape: 1");
     expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);

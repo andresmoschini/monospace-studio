@@ -25,20 +25,20 @@ afterEach(() => {
 });
 
 describe("App editor workspace", () => {
-  it("0049-A6: toggles the About & Roadmap panel from its hide control and floating reopen tab", () => {
+  it("0049-A6: toggles the About panel from its close control and floating reopen tab", () => {
     render(<App openSession={openSampleSession} />);
 
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
 
-    const hideButton = screen.getByRole("button", { name: /Hide/ });
-    fireEvent.click(hideButton);
-    expect(screen.queryByTestId("roadmap")).toBeNull();
+    const closeButton = screen.getByRole("button", { name: "Close About panel" });
+    fireEvent.click(closeButton);
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(true);
 
-    const toggleButton = screen.getByRole("button", { name: /About & Roadmap/ });
+    const toggleButton = screen.getByRole("button", { name: "About ◂" });
     expect(toggleButton.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggleButton);
 
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
   });
 
   it("0042-A4: supports discrete zoom controls, Center view, and grid controls while keeping ghost tools planned", () => {
@@ -249,8 +249,8 @@ describe("App editor workspace", () => {
     const toolbarCss = readFileSync(join(process.cwd(), "src/styles", "toolbar.css"), "utf8");
     expect(toolbarCss).toContain("box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);");
     expect(toolbarCss).toMatch(/\.tool-btn\.is-active\s*\{[^}]*rgba\(56, 189, 248, 0\.7\)/u);
-    const roadmapCss = readFileSync(join(process.cwd(), "src/styles", "roadmap.css"), "utf8");
-    expect(roadmapCss).toMatch(/\.roadmap-reopen-tab\s*\{[\s\S]*?linear-gradient/u);
+    const aboutCss = readFileSync(join(process.cwd(), "src/styles", "about.css"), "utf8");
+    expect(aboutCss).toMatch(/\.about-reopen-tab\s*\{[\s\S]*?linear-gradient/u);
     const promptCss = readFileSync(join(process.cwd(), "src/styles", "prompt.css"), "utf8");
     expect(promptCss).toMatch(/\.ai-floating-pill\s*\{[\s\S]*?linear-gradient/u);
     const statusCss = readFileSync(join(process.cwd(), "src/styles", "status-bar.css"), "utf8");

@@ -534,10 +534,10 @@ describe("App Z-order layering controls (spec 0040)", () => {
     fireEvent.keyDown(screen.getByTestId("ai-prompt-modal"), { key: "Escape" });
 
     // RoadmapDrawer target guard (desktop docked open works outside, blocks inside)
-    const roadmapDrawer = container.querySelector("#roadmap-drawer");
-    expect(roadmapDrawer).not.toBeNull();
-    if (roadmapDrawer !== null) {
-      expect(fireEvent.keyDown(roadmapDrawer, { key: "PageUp" })).toBe(true);
+    const aboutDrawer = container.querySelector("#about-drawer");
+    expect(aboutDrawer).not.toBeNull();
+    if (aboutDrawer !== null) {
+      expect(fireEvent.keyDown(aboutDrawer, { key: "PageUp" })).toBe(true);
     }
 
     // Active creation tool blocks Z-order shortcuts
@@ -570,8 +570,8 @@ describe("App Z-order layering controls (spec 0040)", () => {
     });
     render(<App openSession={() => mobileFake} />);
     clickCell(0, 0);
-    fireEvent.click(screen.getByRole("button", { name: /About & Roadmap/ }));
-    expect(screen.getByTestId("roadmap")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About ◂" }));
+    expect(screen.getByTestId("about-drawer").hasAttribute("inert")).toBe(false);
     expect(fireEvent.keyDown(window, { key: "PageUp" })).toBe(true);
     expect(fireEvent.keyDown(window, { key: "PageDown" })).toBe(true);
     expect(fireEvent.keyDown(window, { key: "Home" })).toBe(true);

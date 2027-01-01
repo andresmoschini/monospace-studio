@@ -585,7 +585,7 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
     document.body.focus();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("ai-prompt-modal")).toBeNull();
-    expect(document.getElementById("roadmap-drawer")).not.toBeNull();
+    expect(document.getElementById("about-drawer")?.hasAttribute("inert")).toBe(false);
 
     // While generating disables controls, focus moves onto the dialog and Escape stays blocked.
     openAiModal();
@@ -596,7 +596,7 @@ describe("App AI modal ergonomics and entry points (specs 0018, 0032, 0049)", ()
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByTestId("ai-prompt-modal")).toBeTruthy();
-    expect(document.getElementById("roadmap-drawer")).not.toBeNull();
+    expect(document.getElementById("about-drawer")?.hasAttribute("inert")).toBe(false);
 
     pending.resolve(successResponse());
     await screen.findByText("Generated with Luna · medium (1.2s)");

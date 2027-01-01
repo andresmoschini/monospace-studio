@@ -431,12 +431,12 @@ describe("App resize controls (spec 0036)", () => {
     fireEvent.click(namedButton("Cancel"));
 
     // RoadmapDrawer target guard
-    const roadmapDrawer = document.querySelector("#roadmap-drawer");
-    expect(roadmapDrawer).not.toBeNull();
-    if (roadmapDrawer === null) {
-      throw new Error("#roadmap-drawer not found");
+    const aboutDrawer = document.querySelector("#about-drawer");
+    expect(aboutDrawer).not.toBeNull();
+    if (aboutDrawer === null) {
+      throw new Error("#about-drawer not found");
     }
-    expect(fireEvent.keyDown(roadmapDrawer, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(aboutDrawer, { key: "ArrowRight", shiftKey: true })).toBe(true);
 
     // Mobile RoadmapDrawer overlay guard (roadmap starts open)
     vi.stubGlobal(
@@ -448,9 +448,9 @@ describe("App resize controls (spec 0036)", () => {
         removeEventListener: vi.fn(),
       })),
     );
-    expect(screen.getByRole("button", { name: /Hide/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close About panel" })).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true })).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Close About panel" }));
     vi.unstubAllGlobals();
 
     // Creation tool guard: while a creation tool is active, Shift+Arrow does not resize
