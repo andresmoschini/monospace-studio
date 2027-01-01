@@ -130,12 +130,14 @@ describe("App About panel", () => {
     const drawer = aboutDrawer();
     expect(within(drawer).getByRole("heading", { name: "About" })).toBeTruthy();
     expect(drawer.hasAttribute("inert")).toBe(false);
+    expect(drawer.classList.contains("about-drawer")).toBe(true);
     expect(drawer.classList.contains("is-closed")).toBe(false);
     expect(document.querySelector(".drawer-backdrop")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "About ◂" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Close About panel" }));
     expect(aboutDrawer()).toBe(drawer);
+    expect(drawer.classList.contains("about-drawer")).toBe(true);
     expect(isClosed(drawer)).toBe(true);
     expect(document.querySelector(".drawer-backdrop")).toBeNull();
     const reopenTab = screen.getByRole("button", { name: "About ◂" });
@@ -144,6 +146,7 @@ describe("App About panel", () => {
     expect(reopenTab.getAttribute("aria-expanded")).toBe("false");
 
     fireEvent.click(reopenTab);
+    expect(drawer.classList.contains("about-drawer")).toBe(true);
     expect(isClosed(drawer)).toBe(false);
     expect(document.querySelector(".drawer-backdrop")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "About ◂" })).toBeNull();
