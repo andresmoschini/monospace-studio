@@ -24,7 +24,7 @@ import {
 } from "./camera.ts";
 import type { Camera, ScreenPoint, StageSize } from "./camera.ts";
 import type { CellMetrics } from "./geometry.ts";
-import { measureCellMetrics } from "./measure.ts";
+import { measureCellMetrics, subscribeFontMetricsChange } from "./measure.ts";
 
 export interface CameraSnapshot {
   camera: Camera;
@@ -371,6 +371,26 @@ export function useCanvasCamera(options: CanvasCameraOptions): CanvasCamera {
     zoomLevels,
     zoomScale,
   ]);
+
+  // Re-measure the probe once a webfont finishes loading, updating cell metrics and clamping the
+  // camera only when the measured cell geometry actually changed.
+  useEffect(() => {
+    return subscribeFontMetricsChange(document, () => {
+      const runtime = runtimeRef.current;
+      const liveScale = zoomScaleForIndex(runtime.camera.zoomIndex, runtime.zoomLevels);
+      const measured = runtime.measureMetrics(probeRef.current, liveScale);
+      if (sameMetrics(runtime.metrics, measured)) {
+        return;
+      }
+      runtime.metrics = measured;
+      setMetrics(measured);
+      const clamped = clampCameraPan(runtime.camera, measured);
+      if (!sameCamera(clamped, runtime.camera)) {
+        runtime.camera = clamped;
+        setCamera(clamped);
+      }
+    });
+  }, [probeRef]);
 
   // Observe stage/viewport size (guarded for environments without ResizeObserver) and bind a
   // native non-passive wheel listener so Ctrl/Cmd + wheel can prevent browser page zoom.

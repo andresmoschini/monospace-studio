@@ -436,6 +436,16 @@ Spec `0042` replaces the native scroll viewport with a free camera over a fixed 
   the `Grid & Rulers` toggle. Under `0050`, `App.tsx` routes `+`, `-`, `0`, `F`, and `G` through the
   same actions as these controls.
 
+<!-- cspell:ignore loadingdone -->
+
+- Canvas typography uses the self-hosted `JetBrains Mono NL` v2.304 webfont
+  (`public/fonts/JetBrainsMonoNL-Regular-v2.304.woff2`, with its license beside it): `base.css`
+  declares the `@font-face` and puts the family first in `--font-mono`, while `index.html` preloads
+  the same URL with `crossorigin`. The probe, `pre.diagram-canvas`, and both rulers disable
+  ligatures, kerning, and mobile text-size adjustment so glyph advances stay uniform. On
+  `document.fonts` `ready` and `loadingdone`, `useCanvasCamera` re-measures the probe, updates
+  metrics, and clamps the camera pan only when the measured cell size changed.
+
 ## Direct pointer manipulation (`0043`–`0048`, `0050`)
 
 <!-- cspell:words nwse nesw -->

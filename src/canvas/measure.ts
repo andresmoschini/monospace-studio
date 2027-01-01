@@ -1,3 +1,4 @@
+// cspell:ignore loadingdone
 import type { CellMetrics } from "./geometry.ts";
 
 function parsePixelValue(value: string): number {
@@ -76,4 +77,33 @@ export function measureCellMetrics(probeEl: HTMLElement, zoomScale: number): Cel
 export function measureRootFontSize(doc: Document): number {
   const measured = parsePixelValue(getComputedStyle(doc.documentElement).fontSize);
   return measured > 0 ? measured : 16;
+}
+
+export function subscribeFontMetricsChange(doc: Document, onFontsLoaded: () => void): () => void {
+  const fontSet = doc.fonts as FontFaceSet | null | undefined;
+  if (fontSet === null || fontSet === undefined) {
+    return () => {};
+  }
+
+  let active = true;
+  const notify = (): void => {
+    if (active) {
+      onFontsLoaded();
+    }
+  };
+
+  Promise.resolve(fontSet.ready).then(notify, () => {});
+
+  const hasAddEventListener = typeof fontSet.addEventListener === "function";
+  const hasRemoveEventListener = typeof fontSet.removeEventListener === "function";
+  if (hasAddEventListener) {
+    fontSet.addEventListener("loadingdone", notify);
+  }
+
+  return () => {
+    active = false;
+    if (hasRemoveEventListener) {
+      fontSet.removeEventListener("loadingdone", notify);
+    }
+  };
 }

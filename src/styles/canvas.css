@@ -1,3 +1,18 @@
+/* Lock cell geometry for the probe, drawing, and rulers: ligatures, kerning, and mobile text-size
+   adjustment must never change glyph advances. */
+.canvas-metrics-probe,
+pre.diagram-canvas,
+.ruler-x,
+.ruler-y {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+  font-kerning: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 /* Hidden probe that measures the rendered monospace cell metrics; never display: none */
 .canvas-metrics-probe {
   position: fixed;
