@@ -1,7 +1,7 @@
 ---
 id: 0053
 title: About panel, engineering narrative, persistent DOM, and lightweight SEO
-status: draft
+status: implemented
 ---
 
 # 0053 — About panel, engineering narrative, persistent DOM, and lightweight SEO
