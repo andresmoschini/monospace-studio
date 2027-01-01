@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type {
+  IndexHtmlTransformContext,
+  IndexHtmlTransformHook,
+  MinimalPluginContextWithoutEnvironment,
+} from "vite";
 import { describe, expect, it } from "vitest";
-import { injectAboutPreRenderHtml, renderAboutPreRenderHtml } from "./about/about-content.ts";
+import { aboutPreRenderPlugin } from "../vite.config.ts";
+import { renderAboutPreRenderHtml } from "./about/about-content.ts";
 import {
   ENGINEERING_DOCS_URL,
   LIVE_URL,
@@ -12,6 +18,17 @@ import {
 
 function read(relativePath: string): string {
   return readFileSync(join(process.cwd(), relativePath), "utf8");
+}
+
+function aboutPreRenderHook(): IndexHtmlTransformHook {
+  const transform = aboutPreRenderPlugin().transformIndexHtml;
+  if (typeof transform === "function") {
+    return transform;
+  }
+  if (transform !== undefined) {
+    return transform.handler;
+  }
+  throw new Error("aboutPreRenderPlugin() has no transformIndexHtml hook");
 }
 
 describe("Lightweight SEO (spec 0053)", () => {
@@ -62,21 +79,28 @@ describe("Lightweight SEO (spec 0053)", () => {
     expect(String(structuredData.keywords)).toContain("quality gates");
   });
 
-  it("0053-A5: the Vite plugin injects the pre-rendered About HTML inside #root", () => {
-    const viteConfig = read("vite.config.ts");
-    expect(viteConfig).toContain('from "./src/about/about-content.ts"');
-    expect(viteConfig).toContain("transformIndexHtml");
-    expect(viteConfig).toContain("injectAboutPreRenderHtml(html)");
-
+  it("0053-A5: the Vite plugin injects the pre-rendered About HTML inside #root", async () => {
     const indexHtml = read("index.html");
     expect(indexHtml).toContain('<div id="root"></div>');
 
-    const built = injectAboutPreRenderHtml(indexHtml);
-    expect(built).toContain(`<div id="root">\n${renderAboutPreRenderHtml()}\n    </div>`);
-    expect(built).toContain(STUDIO_REPO_URL);
-    expect(built).toContain(REPO_URL);
-    expect(built).toContain(ROADMAP_URL);
-    expect(built).toContain(ENGINEERING_DOCS_URL);
+    const context: IndexHtmlTransformContext = {
+      path: "/index.html",
+      filename: join(process.cwd(), "index.html"),
+    };
+    const built = await aboutPreRenderHook().call(
+      {} as MinimalPluginContextWithoutEnvironment,
+      indexHtml,
+      context,
+    );
+    if (typeof built !== "string") {
+      throw new Error("aboutPreRenderPlugin transformIndexHtml must return a string");
+    }
+    const html = built;
+    expect(html).toContain(`<div id="root">\n${renderAboutPreRenderHtml()}\n    </div>`);
+    expect(html).toContain(STUDIO_REPO_URL);
+    expect(html).toContain(REPO_URL);
+    expect(html).toContain(ROADMAP_URL);
+    expect(html).toContain(ENGINEERING_DOCS_URL);
   });
 
   it("0053-A6: ships crawl files, the 1200x630 OG image, and empty ratchet baselines", () => {

@@ -5,7 +5,7 @@ import { injectAboutPreRenderHtml } from "./src/about/about-content.ts";
 
 // Build-time pre-render: injects the same About content the React panel renders inside #root so
 // crawlers and readers without JavaScript get the semantic HTML, headings, and links.
-function aboutPreRenderPlugin(): Plugin {
+export function aboutPreRenderPlugin(): Plugin {
   return {
     name: "monospace-about-prerender",
     transformIndexHtml(html) {
