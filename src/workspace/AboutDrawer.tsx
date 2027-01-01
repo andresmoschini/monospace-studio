@@ -105,7 +105,10 @@ export function AboutDrawer({ open, onClose, onOpen }: AboutDrawerProps): ReactE
 
           <p className="about-description">{ABOUT_DESCRIPTION}</p>
 
-          <section className="about-section" aria-labelledby="about-monospace-heading">
+          <section
+            className="about-section about-section-suite"
+            aria-labelledby="about-monospace-heading"
+          >
             <h3 id="about-monospace-heading">{ABOUT_MONOSPACE_HEADING}</h3>
             <p>
               {ABOUT_MONOSPACE_INTRO_PREFIX}
@@ -142,7 +145,7 @@ export function AboutDrawer({ open, onClose, onOpen }: AboutDrawerProps): ReactE
                 </Fragment>
               ))}
             </p>
-            <p>
+            <p className="about-section-link">
               {ABOUT_ROADMAP_NOTE_PREFIX}
               <a className="text-link" href={ABOUT_LINKS.roadmap} target="_blank" rel="noreferrer">
                 {ABOUT_ROADMAP_LINK_LABEL}
@@ -150,12 +153,15 @@ export function AboutDrawer({ open, onClose, onOpen }: AboutDrawerProps): ReactE
             </p>
           </section>
 
-          <section className="about-section" aria-labelledby="about-engineering-heading">
+          <section
+            className="about-section about-section-engineering"
+            aria-labelledby="about-engineering-heading"
+          >
             <h3 id="about-engineering-heading">{ABOUT_ENGINEERING_HEADING}</h3>
             {ABOUT_ENGINEERING_PARAGRAPHS.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
-            <p>
+            <p className="about-section-link">
               <a
                 className="text-link"
                 href={ABOUT_LINKS.engineeringDocs}
