@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://monospace-studio.andresmoschini.workers.dev/sitemap.xml

@@ -5,13 +5,17 @@
 # questioning forever. Prefer adding a dictionary to cspell.jsonc when one exists for the domain,
 # unless it is a large dictionary pulled in for a single word.
 andresmoschini
+browsable
 cacheinfo
+Cascadia
+Consolas
 Excalidraw
 fieldsets
 fmax
 fmin
 frontmatter
 hackathon
+IHDR
 indexability
 monospace
 mundo
@@ -21,6 +25,7 @@ redoable
 retarget
 rocio
 safecrlf
+Segoe
 Shipmas
 submode
 submodes
@@ -30,6 +35,6 @@ undoable
 unopenable
 unparseable
 unstub
+urlset
 viewports
 xhigh
-browsable

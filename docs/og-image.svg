@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Monospace Studio — Browser ASCII and Unicode box-drawing diagram editor">
+  <defs>
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.15" fill="#222938" />
+    </pattern>
+    <radialGradient id="sky-glow" cx="74%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16" />
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#0b0e14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="card-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#30394d" />
+      <stop offset="100%" stop-color="#222938" />
+    </linearGradient>
+    <linearGradient id="chip-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.08" />
+    </linearGradient>
+  </defs>
+
+  <!-- Base canvas & subtle dot grid -->
+  <rect width="1200" height="630" fill="#0b0e14" />
+  <rect width="1200" height="630" fill="url(#dot-grid)" />
+  <rect width="1200" height="630" fill="url(#sky-glow)" />
+
+  <!-- Subtle outer frame -->
+  <rect x="24" y="24" width="1152" height="582" rx="18" fill="none" stroke="#222938" stroke-width="1.5" />
+
+  <!-- Left column: identity -->
+  <g transform="translate(76, 98)">
+    <!-- Brand mark chip -->
+    <rect x="0" y="0" width="54" height="44" rx="10" fill="url(#chip-bg)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.5" />
+    <text x="27" y="30" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="24" font-weight="700" fill="#e6edf3">┌┐</text>
+
+    <text x="70" y="28" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" letter-spacing="2.2" fill="#38bdf8">PLAIN-TEXT DIAGRAM STUDIO</text>
+
+    <!-- Title -->
+    <text x="0" y="138" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="68" font-weight="700" letter-spacing="-1.5" fill="#e6edf3">Monospace</text>
+    <text x="0" y="214" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="68" font-weight="700" letter-spacing="-1.5" fill="#e6edf3">Studio</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="278" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="25" font-weight="400" fill="#9aa4b2">Browser editor for ASCII &amp; Unicode</text>
+    <text x="0" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="25" font-weight="400" fill="#9aa4b2">box-drawing diagrams.</text>
+
+    <!-- Footer tags -->
+    <line x1="0" y1="376" x2="430" y2="376" stroke="#222938" stroke-width="1.5" />
+    <text x="0" y="416" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="16" font-weight="500" fill="#6e7888">WebAssembly · Plain Unicode · Open Source</text>
+  </g>
+
+  <!-- Right column: Studio canvas preview card -->
+  <g transform="translate(576, 78)">
+    <rect x="0" y="0" width="548" height="474" rx="14" fill="#0d1117" stroke="url(#card-border)" stroke-width="1.5" />
+
+    <!-- Subtle top ruler bar -->
+    <rect x="1" y="1" width="546" height="32" rx="13" fill="#11151d" />
+    <rect x="1" y="20" width="546" height="13" fill="#11151d" />
+    <line x1="1" y1="33" x2="547" y2="33" stroke="#222938" stroke-width="1" />
+    <g font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="11" fill="#6e7888">
+      <text x="72" y="21">0</text>
+      <text x="195" y="21">10</text>
+      <text x="318" y="21">20</text>
+      <text x="441" y="21">30</text>
+    </g>
+
+    <!-- Subtle left ruler strip -->
+    <rect x="1" y="34" width="34" height="402" fill="#11151d" />
+    <line x1="35" y1="34" x2="35" y2="436" stroke="#222938" stroke-width="1" />
+    <g font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="11" fill="#6e7888" text-anchor="end">
+      <text x="25" y="92">0</text>
+      <text x="25" y="188">4</text>
+      <text x="25" y="284">8</text>
+      <text x="25" y="380">12</text>
+    </g>
+
+    <!-- Selection highlight tightly hugging the selected middle box (Monospace WASM) -->
+    <rect x="141" y="193" width="242" height="73" rx="4" fill="#38bdf8" fill-opacity="0.12" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 4" />
+    <!-- 4 corner + 4 side resize handles (matching Studio's 8-handle selection box) -->
+    <rect x="137" y="189" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="258" y="189" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="379" y="189" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="137" y="226" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="379" y="226" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="137" y="262" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="258" y="262" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+    <rect x="379" y="262" width="8" height="8" rx="1.5" fill="#0b0e14" stroke="#38bdf8" stroke-width="2" />
+
+    <!-- Plain Unicode diagram rendered in crisp monospace (white-space: pre preserves all spacing) -->
+    <g font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="21" style="white-space: pre;">
+      <!-- Top row: Canvas + Ask AI (31 cols wide) -->
+      <text x="72" y="94" fill="#e6edf3" style="white-space: pre;">┌────────────┐   ┌────────────┐</text>
+      <text x="72" y="118" fill="#e6edf3" style="white-space: pre;">│   Canvas   │   │   Ask AI   │</text>
+      <text x="72" y="142" fill="#e6edf3" style="white-space: pre;">└─────┬──────┘   └─────┬──────┘</text>
+
+      <!-- Connectors down -->
+      <text x="72" y="166" fill="#9aa4b2" style="white-space: pre;">      └──────┐   ┌─────┘       </text>
+      <text x="72" y="190" fill="#9aa4b2" style="white-space: pre;">             ▼   ▼             </text>
+
+      <!-- Middle selected box in accent sky (cols 6..24) -->
+      <text x="72" y="214" fill="#38bdf8" font-weight="600" style="white-space: pre;">      ╔═════════════════╗      </text>
+      <text x="72" y="238" fill="#38bdf8" font-weight="600" style="white-space: pre;">      ║  Monospace WASM ║      </text>
+      <text x="72" y="262" fill="#38bdf8" font-weight="600" style="white-space: pre;">      ╚════════╤════════╝      </text>
+
+      <!-- Connector down -->
+      <text x="72" y="286" fill="#9aa4b2" style="white-space: pre;">               │               </text>
+      <text x="72" y="310" fill="#9aa4b2" style="white-space: pre;">               ▼               </text>
+
+      <!-- Bottom box: Plain Unicode Text (cols 3..27) -->
+      <text x="72" y="334" fill="#e6edf3" style="white-space: pre;">   ┌───────────────────────┐   </text>
+      <text x="72" y="358" fill="#e6edf3" style="white-space: pre;">   │  Plain Unicode Text   │   </text>
+      <text x="72" y="382" fill="#e6edf3" style="white-space: pre;">   └───────────────────────┘   </text>
+    </g>
+
+    <!-- Bottom status strip -->
+    <line x1="1" y1="436" x2="547" y2="436" stroke="#222938" stroke-width="1" />
+    <circle cx="24" cy="455" r="4.5" fill="#3fb950" />
+    <text x="38" y="459" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="12" fill="#9aa4b2">Select [V] · Box #2 (19×3)</text>
+    <text x="528" y="459" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace" font-size="12" fill="#6e7888">100%</text>
+  </g>
+</svg>
