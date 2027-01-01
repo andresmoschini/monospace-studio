@@ -11,26 +11,30 @@ composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`
 `0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`), Wave U1b (`0051`, the UI polish pass
 that highlights Monospace links, compacts the sidebar, adds the golden AI sparkles accent and
 balanced chrome brightness, manages focus across About & Roadmap and the AI modal, and prunes unused
-U1 exports), and Wave U2 (`0050`). Behavior is specified by specs `0006` (generation, amended by
-`0032`), `0027` (draft autosave), `0029` (generation mutation guard), `0033` (connector endpoint
-editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired by `0046`), `0039`
-(endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041` (`monospace-wasm@0.2.0`
-session contract, `PictureGeometry` cache, and atomic undo), `0042` (free camera, discrete pan/zoom,
-synchronized rulers, and AI/keyboard navigation — superseding `0009`, `0030`, and `0031`), `0043`
-(direct pointer move and resize through the SVG overlay), `0044` (direct pointer connector
-terminals, anchor snapping, and free connector body dragging), `0045` (direct pointer creation tools
-— Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`), `0046` (retire legacy
-endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`), `0047` (connector
-tool hover anchor preview before drag start), `0048` (auto-orient lines horizontally or vertically
-when dragging an endpoint), `0049` (inline SVG icons, informative Toast system, redesigned StatusBar
-and About & Roadmap panel, seven-section Toolbar without TopBar or NewDiagramDialog, and the unified
-AI modal with floating pill), `0051` (Monospace visibility above the fold and in the sidebar brand,
-consolidated View on GitHub link, four-row File and 2x2 Tools layout, golden AI sparkles via CSS,
-focus restoration for About & Roadmap and the AI modal, Share wording, and pruned U1 exports), and
-the implemented [spec `0050`](../specs/0050-canvas-interaction-and-shortcuts.md) (dedicated box
-resize handles, connector feedback, and expanded shortcuts). Historical specs `0017` (clickable-cell
-cursor) and `0021` (essential keyboard shortcuts) are superseded by `0050`. The quality gate in
-`CONTRIBUTING.md` is the only definition of green.
+U1 exports), Wave U2 (`0050`), and Wave U3 (`0052`, sidebar alignment, section dividers,
+hover/active feedback, and sticky creation tools). Behavior is specified by specs `0006`
+(generation, amended by `0032`), `0027` (draft autosave), `0029` (generation mutation guard), `0033`
+(connector endpoint editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired
+by `0046`), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
+(`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
+camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
+`0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), `0044` (direct
+pointer connector terminals, anchor snapping, and free connector body dragging), `0045` (direct
+pointer creation tools — Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`),
+`0046` (retire legacy endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`),
+`0047` (connector tool hover anchor preview before drag start), `0048` (auto-orient lines
+horizontally or vertically when dragging an endpoint), `0049` (inline SVG icons, informative Toast
+system, redesigned StatusBar and About & Roadmap panel, seven-section Toolbar without TopBar or
+NewDiagramDialog, and the unified AI modal with floating pill), `0051` (Monospace visibility above
+the fold and in the sidebar brand, consolidated View on GitHub link, four-row File and 2x2 Tools
+layout, golden AI sparkles via CSS, focus restoration for About & Roadmap and the AI modal, Share
+wording, and pruned U1 exports), and the implemented
+[spec `0050`](../specs/0050-canvas-interaction-and-shortcuts.md) (dedicated box resize handles,
+connector feedback, and expanded shortcuts), and the implemented
+[spec `0052`](../specs/0052-sidebar-polish-and-sticky-tools.md) (left-aligned sidebar icon-label
+buttons, CSS-only section dividers, sharper hover/focus/active feedback, and sticky creation tools).
+Historical specs `0017` (clickable-cell cursor) and `0021` (essential keyboard shortcuts) are
+superseded by `0050`. The quality gate in `CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
 
@@ -375,26 +379,26 @@ flowchart TD
 
 ## State ownership
 
-| State                                                   | Owner                                                           | Notes                                                                                                                                                                                                             |
-| ------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Document, history, footprint, cached geometry           | `DiagramSession` / `WasmDiagramSession` (WASM)                  | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                                                                                                                          |
-| Visible window and picture                              | `useViewportRenderer` outcome state                             | Derived by the render pipeline through the session hook's render callback.                                                                                                                                        |
-| Free camera (pan, 8-step discrete zoom, stage size)     | `useCanvasCamera` (composed by `useViewportRenderer`)           | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.                                                                                                                  |
-| Session lifecycle                                       | `useDiagramSession` (composed by `useViewportRenderer`)         | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                                                                                                                     |
-| Startup source (empty, draft, `#d=` link)               | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer` | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                                                                                                                       |
-| Autosaved draft                                         | `session/diagram-storage` (`localStorage`)                      | Written after recorded session changes; invalid drafts are removed silently.                                                                                                                                      |
-| Generation mutation lock                                | `useGenerationBridge` ref + state                               | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                                                                                                                          |
-| Transient toasts (info and error)                       | `App` via `ui/use-toast` (`ToastController`)                    | Single floating non-blocking channel (3 s auto-dismiss, `role="status"` info / `role="alert"` error, no action buttons); shared by `useDocumentIo` and generation success.                                        |
-| Generation profile                                      | `useGenerationBridge` (`generationProfile`)                     | Modal `Profile` selection captured at submit and reused for its repair round; not persisted.                                                                                                                      |
-| Generation UI (spinner, inline error, telemetry state)  | `useGeneration` reducer (invoked by `useGenerationBridge`)      | Prompt text is ordinary form state beside the reducer; the modal stays open with the prompt intact on failure and closes on success.                                                                              |
-| Prompt text                                             | `useGeneration` (`useState`)                                    | Beside the reducer, not part of it; preserved when the modal closes or generation fails.                                                                                                                          |
-| AI modal open/mode                                      | `useGenerationBridge` (`aiModalOpen`, `generationMode`)         | `openAiModal("toolbar")` preselects `replace`, `openAiModal("pill")` preselects `modify`; an empty canvas forces the effective mode to `replace`. Close is ignored while generation is locked.                    |
-| Connector editor drafts                                 | `ConnectorEndpointEditor` local state                           | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                |
-| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (drag state, Select hover, connector hover)  | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, and valid drags commit once on release.                                                        |
-| Active creation tool                                    | `App` (`activeTool`)                                            | `select`, `box`, `line`, or `connector`; a successful creation returns to `select`. Creation is disabled while `mutationsLocked`; Escape follows the dismissal order in _Editing helpers and keyboard shortcuts_. |
-| About & Roadmap panel, grid overlay                     | `useWorkspaceChrome` + `about-roadmap-storage`                  | `roadmapOpen` defaults to open on desktop and closed on mobile `< 768px`, persists in `localStorage` (best effort, silent on storage errors); `showGrid` defaults true.                                           |
-| Action feedback (copy, share, clear, errors)            | `useToast` (owned by `App`)                                     | `useDocumentIo` routes `"Copied as Markdown"`, `"Share link copied"`, `"Canvas cleared"`, and clipboard/share failures to the shared toast; session/file/URL load errors stay inline `role="alert"`.              |
-| Styles                                                  | `src/styles/*.css` via `src/index.css`                          | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                          |
+| State                                                   | Owner                                                           | Notes                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document, history, footprint, cached geometry           | `DiagramSession` / `WasmDiagramSession` (WASM)                  | Single source of truth; `PictureGeometry` cache invalidates only on `applied` mutations.                                                                                                                                                                                           |
+| Visible window and picture                              | `useViewportRenderer` outcome state                             | Derived by the render pipeline through the session hook's render callback.                                                                                                                                                                                                         |
+| Free camera (pan, 8-step discrete zoom, stage size)     | `useCanvasCamera` (composed by `useViewportRenderer`)           | Owns `ZOOM_LEVELS` index (`DEFAULT_ZOOM_INDEX = 2`), pan, `ResizeObserver`, and wheel/drag math.                                                                                                                                                                                   |
+| Session lifecycle                                       | `useDiagramSession` (composed by `useViewportRenderer`)         | Latest-ref callbacks; render-before-assign, atomic replace, exactly one free.                                                                                                                                                                                                      |
+| Startup source (empty, draft, `#d=` link)               | `useDocumentIo` (`resolveStartupDraft`) + `useViewportRenderer` | `#d=` link first; otherwise restore autosaved draft centered on footprint (0026/0027/0042).                                                                                                                                                                                        |
+| Autosaved draft                                         | `session/diagram-storage` (`localStorage`)                      | Written after recorded session changes; invalid drafts are removed silently.                                                                                                                                                                                                       |
+| Generation mutation lock                                | `useGenerationBridge` ref + state                               | Spec 0029 gate blocks same-tick events synchronously and drives native `disabled` props.                                                                                                                                                                                           |
+| Transient toasts (info and error)                       | `App` via `ui/use-toast` (`ToastController`)                    | Single floating non-blocking channel (3 s auto-dismiss, `role="status"` info / `role="alert"` error, no action buttons); shared by `useDocumentIo` and generation success.                                                                                                         |
+| Generation profile                                      | `useGenerationBridge` (`generationProfile`)                     | Modal `Profile` selection captured at submit and reused for its repair round; not persisted.                                                                                                                                                                                       |
+| Generation UI (spinner, inline error, telemetry state)  | `useGeneration` reducer (invoked by `useGenerationBridge`)      | Prompt text is ordinary form state beside the reducer; the modal stays open with the prompt intact on failure and closes on success.                                                                                                                                               |
+| Prompt text                                             | `useGeneration` (`useState`)                                    | Beside the reducer, not part of it; preserved when the modal closes or generation fails.                                                                                                                                                                                           |
+| AI modal open/mode                                      | `useGenerationBridge` (`aiModalOpen`, `generationMode`)         | `openAiModal("toolbar")` preselects `replace`, `openAiModal("pill")` preselects `modify`; an empty canvas forces the effective mode to `replace`. Close is ignored while generation is locked.                                                                                     |
+| Connector editor drafts                                 | `ConnectorEndpointEditor` local state                           | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                                                                                 |
+| Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (drag state, Select hover, connector hover)  | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, and valid drags commit once on release.                                                                                                                         |
+| Active creation tool                                    | `App` (`activeTool`)                                            | `select`, `box`, `line`, or `connector`; creation tools are sticky after pointer or `Enter` creation (`0052`). Explicit exits return to `select` (see _Editing helpers and keyboard shortcuts_). Creation is disabled while `mutationsLocked`; Escape follows the dismissal order. |
+| About & Roadmap panel, grid overlay                     | `useWorkspaceChrome` + `about-roadmap-storage`                  | `roadmapOpen` defaults to open on desktop and closed on mobile `< 768px`, persists in `localStorage` (best effort, silent on storage errors); `showGrid` defaults true.                                                                                                            |
+| Action feedback (copy, share, clear, errors)            | `useToast` (owned by `App`)                                     | `useDocumentIo` routes `"Copied as Markdown"`, `"Share link copied"`, `"Canvas cleared"`, and clipboard/share failures to the shared toast; session/file/URL load errors stay inline `role="alert"`.                                                                               |
+| Styles                                                  | `src/styles/*.css` via `src/index.css`                          | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                                                                                           |
 
 ## Session contract (`monospace-wasm` 0.2.0)
 
@@ -497,13 +501,15 @@ Spec `0050` adds dedicated handles, hover and selection feedback, and clearer co
   move/resize/terminal drags on existing shapes, renders the crosshair cursor (`data-active-tool`),
   suppresses double-click text editing, and keeps pan priority (`Space + drag`, middle button,
   wheel). A valid creation release commits once through `runUserMutation`, selects the new shape,
-  calls `ensureBoundsVisible` for a single-click Box/Line default, and returns `activeTool` to
-  `select`; a Connector single click is a no-op. Escape calls `cancelPointerDrag` and returns to
-  Select if it cancels a creation drag. Window blur, right-click/`contextmenu`, generation submit or
-  flight lock, New/Open/Clear, and session replacement cancel the interaction and return the tool to
-  Select. In Select, the hook uses the rendered cell's owner ID for hover without changing selection
-  or issuing a command. The hover outline clears on pointer leave or when the rendered geometry
-  changes.
+  calls `ensureBoundsVisible` for a single-click Box/Line default, and keeps the active creation
+  tool selected (`0052`: drag create, Box/Line single click, Connector single-click no-op, and
+  invalid-preview release are all sticky); a Connector single click is a no-op. Connector hover
+  rings stay cleared immediately on `pointerup` and refresh on the next `pointermove`. Escape calls
+  `cancelPointerDrag` and returns to Select if it cancels a creation drag. Window blur,
+  right-click/`contextmenu`, generation submit or flight lock, New/Open/Clear, and session
+  replacement cancel the interaction and return the tool to Select. In Select, the hook uses the
+  rendered cell's owner ID for hover without changing selection or issuing a command. The hover
+  outline clears on pointer leave or when the rendered geometry changes.
 - `CanvasViewport.tsx` preserves `<mark class="diagram-selection">` in the `<pre>` even when a
   creation tool hides the selection overlay. `CanvasOverlay.tsx` draws the dashed outline for an
   unselected hovered shape and a floating pill for the selected shape: `Box #id · W×H`,
@@ -520,10 +526,10 @@ Spec `0050` adds dedicated handles, hover and selection feedback, and clearer co
   alongside the live ghost. Invalid drops suppress that outline and show a reason in the drag badge,
   such as “Same anchor — pick another target.”
 
-## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`, `0051`)
+## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`, `0051`, `0052`)
 
 Spec `0049` redesigns the application chrome without changing `monospace-wasm` or adding runtime
-dependencies; spec `0051` polishes that chrome:
+dependencies; spec `0051` polishes that chrome; spec `0052` finishes the sidebar buttons:
 
 - `src/ui/icons.tsx` provides inline `16x16` monochrome SVG icons (`currentColor`, no external icon
   package) replacing the colored folder emoji and ambiguous duplicate Unicode glyphs;
@@ -558,7 +564,15 @@ dependencies; spec `0051` polishes that chrome:
   in one undoable `clear` step and shows the `Canvas cleared` toast; `NewDiagramDialog.tsx` and
   `use-new-diagram-dialog.ts` are retired. `Later → Text Tool`, `Selected shape: id`, standalone
   `Clear`, and the `Move`/`Resize`/`Rotate line` toolbar buttons are retired while empty-canvas
-  startup, `Shift+Arrow` resize, `Undo`/`Redo` and the `R` rotate-line shortcut remain.
+  startup, `Shift+Arrow` resize, `Undo`/`Redo` and the `R` rotate-line shortcut remain. Under `0052`
+  every sidebar `.tool-btn` with an icon and label (`File`, `Tools`, `History`, `Actions`,
+  `Properties`) left-aligns icon and text (including `.tool-palette-grid .tool-label`), only the
+  icon-only `Order` buttons stay centered, and adjacent `.toolbar-section` blocks get a subtle
+  CSS-only `border-top` divider without `<hr>` nodes, cleared under `@media (max-width: 767px)` in
+  `responsive.css`. `0052` also guards `:hover` to enabled buttons, strengthens the `New from AI`
+  gradient on hover, adds `:focus-visible` to `.tool-btn`, and adds `:active` press feedback to
+  `.tool-btn`, `.tool-btn-ai`, the zoom controls, and `.connector-button`, disabled under
+  `prefers-reduced-motion: reduce`.
 - `src/workspace/ai-prompt-config.ts` is a pure module (listed in `PURE_MODULES`) holding the three
   mode options (`Create / Replace`, `Modify`, `Add below`), mode enablement on an empty canvas,
   contextual creation/modify example chips, profile labels/options, and the success toast message
@@ -809,9 +823,13 @@ creation tools, and spec `0050` extends the keyboard controls:
   `Box`/`Line`/`Connector` only when unlocked with an active session and outside editable fields,
   modals, and blocking roadmap focus. With `Box` or `Line` active, plain `Enter` inserts the default
   centered shape (`handleCreateCenteredShape` -> `buildCenteredBox`/`buildCenteredLine`), selects it
-  in one undoable step, calls `ensureBoundsVisible`, and returns to `Select`. With `Select` active,
-  `Enter` edits the selected box's text; `Connector` has no keyboard creation gesture. Arrows,
-  `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool is active.
+  in one undoable step, calls `ensureBoundsVisible`, and keeps `Box` or `Line` active (`0052`,
+  refining `0045-A8`) so repeated `Enter` presses create consecutive shapes. Pointer creation is
+  sticky the same way; `V`, `Escape`, clicking **Select**, right-click/`contextmenu`, `window.blur`,
+  `New`/`Clear`, and AI flight start are the explicit exits that return to `Select`. With `Select`
+  active, `Enter` edits the selected box's text; `Connector` has no keyboard creation gesture.
+  Arrows, `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool is
+  active.
 - `workspace/shortcut-bindings.ts` is a DOM-free declarative table. It matches letters by lowercase
   `event.key` and brackets, zoom symbols, and zoom digits by `event.code` (`BracketLeft` /
   `BracketRight`, `Equal` / `NumpadAdd`, `Minus` / `NumpadSubtract`, `Digit0` / `Numpad0`).
