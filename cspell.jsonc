@@ -11,7 +11,7 @@
     },
   ],
   "useGitignore": true,
-  "ignorePaths": ["package-lock.json", "project-words.txt"],
+  "ignorePaths": ["package-lock.json", "project-words.txt", "public/fonts/OFL-JetBrainsMono.txt"],
   // Words inside backticks and other code the spell checker cannot tell from prose. Without
   // this, every identifier in a code span is a spelling question only a human can answer.
   "ignoreRegExpList": ["EscapeCharacters"],
