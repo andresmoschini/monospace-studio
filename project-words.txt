@@ -11,6 +11,7 @@ fieldsets
 fmax
 fmin
 frontmatter
+indexability
 monospace
 mundo
 opencode
@@ -28,5 +29,6 @@ undoable
 unopenable
 unparseable
 unstub
+viewports
 xhigh
 browsable
