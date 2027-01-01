@@ -774,6 +774,7 @@ describe("useCanvasCamera", () => {
       />,
     );
     expect(latest.metrics).toEqual({ charWidth: 10, lineHeight: 20 });
+    const cameraBeforeFontLoad = latest.camera;
     const windowBeforeFontLoad = latest.window;
 
     charWidth = 11;
@@ -782,6 +783,7 @@ describe("useCanvasCamera", () => {
     });
 
     expect(latest.metrics).toEqual({ charWidth: 11, lineHeight: 22 });
+    expect(latest.camera).toBe(cameraBeforeFontLoad);
     expect(latest.window).not.toEqual(windowBeforeFontLoad);
   });
 
@@ -850,5 +852,26 @@ describe("useCanvasCamera", () => {
       await ready;
     });
     expect(measureMetrics).toHaveBeenCalledTimes(measureCallsBeforeUnmount);
+  });
+
+  it("re-subscribes document.fonts measurement when probeRef changes", () => {
+    const fonts = createFakeFontSet(new Promise(() => {}));
+    setDocumentFonts(fonts);
+    const firstProbe = document.createElement("div");
+    const secondProbe = document.createElement("div");
+    const measureMetrics = vi.fn(deterministicMetrics);
+    const viewportRef = { current: document.createElement("div") };
+    const { rerender } = renderHook(
+      ({ probeRef }) => useCanvasCamera({ viewportRef, probeRef, measureMetrics }),
+      { initialProps: { probeRef: { current: firstProbe } } },
+    );
+    rerender({ probeRef: { current: secondProbe } });
+    measureMetrics.mockClear();
+
+    act(() => {
+      fonts.emitLoadingDone();
+    });
+
+    expect(measureMetrics).toHaveBeenCalledWith(secondProbe, 1);
   });
 });

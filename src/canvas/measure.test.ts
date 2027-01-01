@@ -167,6 +167,13 @@ describe("font metrics change subscription", () => {
     expect(() => missingFontsUnsubscribe()).not.toThrow();
     expect(onFontsLoaded).not.toHaveBeenCalled();
 
+    const nullFontsUnsubscribe = subscribeFontMetricsChange(
+      { fonts: null } as unknown as Document,
+      onFontsLoaded,
+    );
+    expect(() => nullFontsUnsubscribe()).not.toThrow();
+    expect(onFontsLoaded).not.toHaveBeenCalled();
+
     const { doc } = createFakeFontSet({ withListeners: false });
     const listenerFreeUnsubscribe = subscribeFontMetricsChange(doc, onFontsLoaded);
     await Promise.resolve();
