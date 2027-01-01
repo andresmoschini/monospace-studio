@@ -98,7 +98,15 @@ describe("App About panel", () => {
     expect(ctaIcon?.getAttribute("stroke")).toBe("currentColor");
 
     expect(drawer.textContent).toContain(ABOUT_DESCRIPTION);
-    expect(within(drawer).getByRole("heading", { name: "PART OF MONOSPACE" })).toBeTruthy();
+    const monospaceHeading = within(drawer).getByRole("heading", { name: "PART OF MONOSPACE" });
+    expect(monospaceHeading).toBeTruthy();
+    const description = drawer.querySelector(".about-description");
+    expect(description).not.toBeNull();
+    for (const following of [description as Node, monospaceHeading]) {
+      expect(
+        viewOnGithub.compareDocumentPosition(following) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
     const monospaceLink = within(drawer).getByRole("link", { name: "Monospace" });
     expect(monospaceLink.getAttribute("href")).toBe(REPO_URL);
     expect(drawer.querySelector(".about-stages")?.textContent).toBe(
