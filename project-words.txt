@@ -11,6 +11,7 @@ fieldsets
 fmax
 fmin
 frontmatter
+hackathon
 indexability
 monospace
 mundo
