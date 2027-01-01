@@ -202,4 +202,45 @@
   font-size: 0.72rem;
   color: var(--text-primary);
   overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.42rem;
+  background: var(--bg-board);
+}
+
+.about-stages-separator {
+  color: var(--text-muted);
+}
+
+.about-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.about-stage-shipped {
+  color: var(--text-secondary);
+}
+
+.about-stage-shipped .about-stage-marker {
+  color: var(--accent-green);
+  font-weight: 700;
+}
+
+.about-stage-active {
+  padding: 0.06rem 0.42rem;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  border-radius: 999px;
+  background: var(--accent-sky-soft);
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.about-stage-active .about-stage-marker {
+  color: var(--accent-sky);
 }

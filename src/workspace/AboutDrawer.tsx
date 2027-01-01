@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import {
   ABOUT_CLOSE_LABEL,
@@ -15,7 +15,8 @@ import {
   ABOUT_REOPEN_LABEL,
   ABOUT_ROADMAP_LINK_LABEL,
   ABOUT_ROADMAP_NOTE_PREFIX,
-  ABOUT_STAGES_TEXT,
+  ABOUT_STAGES,
+  ABOUT_STAGE_SEPARATOR,
   ABOUT_VIEW_ON_GITHUB_LABEL,
 } from "../about/about-content.ts";
 import { GitHubIcon } from "../ui/icons.tsx";
@@ -110,7 +111,29 @@ export function AboutDrawer({ open, onClose, onOpen }: AboutDrawerProps): ReactE
               </a>
               {ABOUT_MONOSPACE_INTRO_SUFFIX}
             </p>
-            <p className="about-stages">{ABOUT_STAGES_TEXT}</p>
+            <p className="about-stages">
+              {ABOUT_STAGES.map((stage, index) => (
+                <Fragment key={stage.label}>
+                  {index > 0 ? (
+                    <span className="about-stages-separator" aria-hidden="true">
+                      {ABOUT_STAGE_SEPARATOR}
+                    </span>
+                  ) : null}
+                  <span
+                    className={
+                      stage.state === "shipped"
+                        ? "about-stage about-stage-shipped"
+                        : "about-stage about-stage-active"
+                    }
+                  >
+                    <span className="about-stage-marker" aria-hidden="true">
+                      {stage.state === "shipped" ? "✓" : "●"}
+                    </span>{" "}
+                    {stage.label}
+                  </span>
+                </Fragment>
+              ))}
+            </p>
             <p>
               {ABOUT_ROADMAP_NOTE_PREFIX}
               <a className="text-link" href={ABOUT_LINKS.roadmap} target="_blank" rel="noreferrer">

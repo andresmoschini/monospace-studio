@@ -14,7 +14,27 @@ export const ABOUT_MONOSPACE_INTRO_PREFIX = "Built on ";
 export const ABOUT_MONOSPACE_INTRO_SUFFIX =
   " — a plain-text diagramming suite progressing from engine to browser:";
 export const ABOUT_MONOSPACE_LINK_LABEL = "Monospace";
-export const ABOUT_STAGES_TEXT = "✓ Core · ✓ CLI · ✓ TUI · ✓ WASM · ● Web (WIP)";
+export type AboutStageState = "shipped" | "active";
+
+export interface AboutStage {
+  readonly label: string;
+  readonly state: AboutStageState;
+}
+
+export const ABOUT_STAGES: readonly AboutStage[] = [
+  { label: "Core", state: "shipped" },
+  { label: "CLI", state: "shipped" },
+  { label: "TUI", state: "shipped" },
+  { label: "WASM", state: "shipped" },
+  { label: "Web (WIP)", state: "active" },
+];
+export const ABOUT_STAGE_SEPARATOR = " · ";
+
+export function aboutStageText(stage: AboutStage): string {
+  return `${stage.state === "shipped" ? "✓" : "●"} ${stage.label}`;
+}
+
+export const ABOUT_STAGES_TEXT = ABOUT_STAGES.map(aboutStageText).join(ABOUT_STAGE_SEPARATOR);
 export const ABOUT_ROADMAP_NOTE_PREFIX = "Active work in progress. ";
 export const ABOUT_ROADMAP_LINK_LABEL = "Read the roadmap →";
 

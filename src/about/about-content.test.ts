@@ -8,8 +8,11 @@ import {
   ABOUT_LINKS,
   ABOUT_MONOSPACE_HEADING,
   ABOUT_ROADMAP_LINK_LABEL,
+  ABOUT_STAGE_SEPARATOR,
+  ABOUT_STAGES,
   ABOUT_STAGES_TEXT,
   ABOUT_VIEW_ON_GITHUB_LABEL,
+  aboutStageText,
   escapeHtml,
   injectAboutPreRenderHtml,
   renderAboutPreRenderHtml,
@@ -28,6 +31,14 @@ describe("About content (spec 0053)", () => {
     expect(REPO_URL).toBe("https://github.com/andresmoschini/monospace");
     expect(ROADMAP_URL).toBe(`${STUDIO_REPO_URL}#roadmap`);
     expect(ENGINEERING_DOCS_URL).toBe(`${STUDIO_REPO_URL}#how-its-built`);
+    expect(ABOUT_STAGES).toEqual([
+      { label: "Core", state: "shipped" },
+      { label: "CLI", state: "shipped" },
+      { label: "TUI", state: "shipped" },
+      { label: "WASM", state: "shipped" },
+      { label: "Web (WIP)", state: "active" },
+    ]);
+    expect(ABOUT_STAGES_TEXT).toBe(ABOUT_STAGES.map(aboutStageText).join(ABOUT_STAGE_SEPARATOR));
     expect(ABOUT_STAGES_TEXT).toBe("✓ Core · ✓ CLI · ✓ TUI · ✓ WASM · ● Web (WIP)");
     expect(ABOUT_HEADING).toBe("About");
     expect(ABOUT_MONOSPACE_HEADING).toBe("PART OF MONOSPACE");
