@@ -53,15 +53,18 @@
   z-index: 15;
 }
 
-/* Closed: stays in the DOM for search and assistive tech, hidden with the visually-hidden clip
-   pattern (matching `.prompt-modes-legend`) instead of `display: none`. */
+/* Closed: stays in the DOM for crawlers while `inert` hides it from focus and assistive tech,
+   using the visually-hidden clip pattern (matching `.prompt-modes-legend`) instead of
+   `display: none`. */
 .about-drawer.is-closed {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-  border-left: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
   pointer-events: none;
 }
 
