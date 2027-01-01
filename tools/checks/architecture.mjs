@@ -42,7 +42,7 @@ export const LAYERS = [
   { pattern: /^src\/drawing\.ts$/u, rank: 0, layer: "foundation" },
   { pattern: /^src\/shortcuts\.ts$/u, rank: 0, layer: "foundation" },
   {
-    pattern: /^src\/(session|canvas|editing|generation|ui|share)\//u,
+    pattern: /^src\/(about|session|canvas|editing|generation|ui|share)\//u,
     rank: 1,
     layer: "feature",
   },

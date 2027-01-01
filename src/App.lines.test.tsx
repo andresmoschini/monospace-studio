@@ -441,10 +441,10 @@ describe("App line tool and rotation (spec 0045)", () => {
     expect(fireEvent.keyDown(window, { key: "r", keyCode: 229 })).toBe(true);
 
     // RoadmapDrawer target guard (desktop docked drawer stays open, target inside drawer blocks)
-    const roadmapDrawer = container.querySelector("#roadmap-drawer");
-    expect(roadmapDrawer).not.toBeNull();
-    if (roadmapDrawer !== null) {
-      expect(fireEvent.keyDown(roadmapDrawer, { key: "r" })).toBe(true);
+    const aboutDrawer = container.querySelector("#about-drawer");
+    expect(aboutDrawer).not.toBeNull();
+    if (aboutDrawer !== null) {
+      expect(fireEvent.keyDown(aboutDrawer, { key: "r" })).toBe(true);
     }
 
     // Desktop docked RoadmapDrawer open does NOT block R when target is outside #roadmap-drawer
@@ -466,7 +466,7 @@ describe("App line tool and rotation (spec 0045)", () => {
       })),
     );
     expect(fireEvent.keyDown(window, { key: "r" })).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Close About panel" }));
     vi.unstubAllGlobals();
 
     // Non-line no-op while the text editor modal is open (text editing only opens for boxes)

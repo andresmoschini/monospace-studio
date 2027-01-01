@@ -11,18 +11,20 @@ composition-root refactor, Block S1 (`0041`–`0042`), Block S2 (`0043`–`0044`
 `0018`, `0026`, `0035` and retires `0008`, `0012`, `0036`), Wave U1b (`0051`, the UI polish pass
 that highlights Monospace links, compacts the sidebar, adds the golden AI sparkles accent and
 balanced chrome brightness, manages focus across About & Roadmap and the AI modal, and prunes unused
-U1 exports), Wave U2 (`0050`), and Wave U3 (`0052`, sidebar alignment, section dividers,
-hover/active feedback, and sticky creation tools). Behavior is specified by specs `0006`
-(generation, amended by `0032`), `0027` (draft autosave), `0029` (generation mutation guard), `0033`
-(connector endpoint editor, amended by `0038` and `0041`, with the `0038` pick-mode controls retired
-by `0046`), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls), `0041`
-(`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042` (free
-camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding `0009`,
-`0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), `0044` (direct
-pointer connector terminals, anchor snapping, and free connector body dragging), `0045` (direct
-pointer creation tools — Select, Box, Line, Connector — superseding `0025`, `0034`, and `0037`),
-`0046` (retire legacy endpoint pick mode and simplify pointer/shortcut guards — superseding `0038`),
-`0047` (connector tool hover anchor preview before drag start), `0048` (auto-orient lines
+U1 exports), Wave U2 (`0050`), Wave U3 (`0052`, sidebar alignment, section dividers, hover/active
+feedback, and sticky creation tools), and `0053` (About panel replacing `RoadmapDrawer`, persistent
+`inert` DOM, README roadmap and how-it's-built refresh, and lightweight SEO with build-time
+pre-render, metadata, JSON-LD, crawl files, and the social image). Behavior is specified by specs
+`0006` (generation, amended by `0032`), `0027` (draft autosave), `0029` (generation mutation guard),
+`0033` (connector endpoint editor, amended by `0038` and `0041`, with the `0038` pick-mode controls
+retired by `0046`), `0039` (endpoint position/offset/standoff/reset), `0040` (Z-order controls),
+`0041` (`monospace-wasm@0.2.0` session contract, `PictureGeometry` cache, and atomic undo), `0042`
+(free camera, discrete pan/zoom, synchronized rulers, and AI/keyboard navigation — superseding
+`0009`, `0030`, and `0031`), `0043` (direct pointer move and resize through the SVG overlay), `0044`
+(direct pointer connector terminals, anchor snapping, and free connector body dragging), `0045`
+(direct pointer creation tools — Select, Box, Line, Connector — superseding `0025`, `0034`, and
+`0037`), `0046` (retire legacy endpoint pick mode and simplify pointer/shortcut guards — superseding
+`0038`), `0047` (connector tool hover anchor preview before drag start), `0048` (auto-orient lines
 horizontally or vertically when dragging an endpoint), `0049` (inline SVG icons, informative Toast
 system, redesigned StatusBar and About & Roadmap panel, seven-section Toolbar without TopBar or
 NewDiagramDialog, and the unified AI modal with floating pill), `0051` (Monospace visibility above
@@ -34,7 +36,8 @@ connector feedback, and expanded shortcuts), and the implemented
 [spec `0052`](../specs/0052-sidebar-polish-and-sticky-tools.md) (left-aligned sidebar icon-label
 buttons, CSS-only section dividers, sharper hover/focus/active feedback, and sticky creation tools).
 Historical specs `0017` (clickable-cell cursor) and `0021` (essential keyboard shortcuts) are
-superseded by `0050`. The quality gate in `CONTRIBUTING.md` is the only definition of green.
+superseded by `0050`, and `0004` (roadmap on the page) is superseded by `0053`. The quality gate in
+`CONTRIBUTING.md` is the only definition of green.
 
 ## Runtime composition
 
@@ -51,7 +54,7 @@ chrome (`roadmapOpen` persisted through `about-roadmap-storage`, `showGrid`) in
 view-model helpers in `workspace/workspace-view-model.ts`. `WorkspaceShell` invokes those view-model
 helpers and renders the presentational components in `src/workspace/` (the seven-section `Toolbar`
 with `ToolPalette` — **Select**, **Box**, **Line**, **Connector** — and `New from AI`, `StatusBar`
-with `CameraControls`/`CanvasZoomControls`, `AiPromptModal`, `AiFloatingPill`, `RoadmapDrawer`,
+with `CameraControls`/`CanvasZoomControls`, `AiPromptModal`, `AiFloatingPill`, `AboutDrawer`,
 `EditTextDialog`, `ConnectorEndpointEditor`), `Toast` from `src/ui/`, and `src/canvas/` with props
 and callbacks. With no `#d=` link, the initial session opens the autosaved `localStorage` draft (or
 the empty description when there is none or it cannot open) and centers the camera on its footprint;
@@ -91,7 +94,7 @@ flowchart LR
   CanvasOverlay --> PointerMachine
   CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
-  Shell --> Components["workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog"]
+  Shell --> Components["workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>AboutDrawer · EditTextDialog"]
   Shell --> ToastNode["ui/Toast.tsx<br/>Toast"]
   Components --> ToolPalette["workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
   ToolPalette -.->|"CreationTool type"| PointerCreation
@@ -157,7 +160,7 @@ flowchart TD
     App --> ConnectorHook["src/editing/use-connector-editing.ts"]
     App -.-> PointerCreation
 
-    Shell --> Components["src/workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>RoadmapDrawer · EditTextDialog"]
+    Shell --> Components["src/workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>AboutDrawer · EditTextDialog"]
     Shell --> ToastNode["src/ui/Toast.tsx"]
     Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
     CanvasViewport --> CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
@@ -166,6 +169,7 @@ flowchart TD
     Shell -.-> CameraHook
     Shell -.-> PointerCreation
     Components --> Config["src/config.ts"]
+    Components --> AboutContent["src/about/about-content.ts\npure About copy · pre-render HTML"]
     Components --> Icons["src/ui/icons.tsx"]
     Components --> AiPromptConfig["src/workspace/ai-prompt-config.ts"]
     Components --> ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
@@ -396,7 +400,7 @@ flowchart TD
 | Connector editor drafts                                 | `ConnectorEndpointEditor` local state                           | Glyph draft resets per connector/terminal scope; no persistence across selections.                                                                                                                                                                                                 |
 | Pointer interaction (move, resize, terminals, creation) | `useCanvasPointer` (drag state, Select hover, connector hover)  | Pure transitions in `pointer-machine.ts` and creation geometry in `pointer-creation.ts`; previews use the session, and valid drags commit once on release.                                                                                                                         |
 | Active creation tool                                    | `App` (`activeTool`)                                            | `select`, `box`, `line`, or `connector`; creation tools are sticky after pointer or `Enter` creation (`0052`). Explicit exits return to `select` (see _Editing helpers and keyboard shortcuts_). Creation is disabled while `mutationsLocked`; Escape follows the dismissal order. |
-| About & Roadmap panel, grid overlay                     | `useWorkspaceChrome` + `about-roadmap-storage`                  | `roadmapOpen` defaults to open on desktop and closed on mobile `< 768px`, persists in `localStorage` (best effort, silent on storage errors); `showGrid` defaults true.                                                                                                            |
+| About panel, grid overlay                               | `useWorkspaceChrome` + `about-roadmap-storage`                  | `roadmapOpen` defaults to open on desktop and closed on mobile `< 768px`, persists in `localStorage` (best effort, silent on storage errors); `showGrid` defaults true. The closed `AboutDrawer` stays mounted with `inert` and `.is-closed`.                                      |
 | Action feedback (copy, share, clear, errors)            | `useToast` (owned by `App`)                                     | `useDocumentIo` routes `"Copied as Markdown"`, `"Share link copied"`, `"Canvas cleared"`, and clipboard/share failures to the shared toast; session/file/URL load errors stay inline `role="alert"`.                                                                               |
 | Styles                                                  | `src/styles/*.css` via `src/index.css`                          | Import order is the cascade order; future feature styles import before `responsive.css`.                                                                                                                                                                                           |
 
@@ -536,7 +540,7 @@ Spec `0050` adds dedicated handles, hover and selection feedback, and clearer co
   alongside the live ghost. Invalid drops suppress that outline and show a reason in the drag badge,
   such as “Same anchor — pick another target.”
 
-## UI chrome, Toast, StatusBar, Toolbar and AI modal (`0049`, `0051`, `0052`)
+## UI chrome, Toast, StatusBar, Toolbar, About panel and AI modal (`0049`, `0051`, `0052`, `0053`)
 
 Spec `0049` redesigns the application chrome without changing `monospace-wasm` or adding runtime
 dependencies; spec `0051` polishes that chrome; spec `0052` finishes the sidebar buttons:
@@ -555,15 +559,30 @@ dependencies; spec `0051` polishes that chrome; spec `0052` finishes the sidebar
   `workspace/workspace-view-model.ts`.
 - `TopBar.tsx` is removed; `.studio-shell` has the workspace body and `StatusBar` only. The brand
   header moved to the top of the left `Toolbar`, and `Share` plus `Copy as Markdown` live under
-  `File`. `RoadmapDrawer` is renamed **About & Roadmap**, opens by default on desktop, closed by
-  default on mobile, persists its open state through `about-roadmap-storage.ts`, renders a `Hide ▸`
-  control and a floating `About & Roadmap ◂` reopen tab, and consolidates external links. Under
-  `0051` the panel leads above the fold with an `andresmoschini/monospace` repository card and a
-  single `View on GitHub` button (replacing `Docs`), restores inline Monospace links in the subtitle
-  and stages, and the sidebar brand links to `MONOSPACE_SITE_URL` as `Part of Monospace`. Open/close
-  transitions move focus between the reopen tab and `Hide ▸` while skipping the initial mount, and
-  `0051` also restores focus from the closing `AiPromptModal` to `New from AI` or the remounted
-  `Ask AI` pill once mutations unlock.
+  `File`. Under `0049` the panel is renamed **About & Roadmap**, opens by default on desktop, closed
+  by default on mobile, persists its open state through `about-roadmap-storage.ts`, renders a
+  `Hide ▸` control and a floating `About & Roadmap ◂` reopen tab, and consolidates external links.
+  Under `0051` the panel leads above the fold with an `andresmoschini/monospace` repository card and
+  a single `View on GitHub` button (replacing `Docs`), restores inline Monospace links in the
+  subtitle and stages, and the sidebar brand links to `MONOSPACE_SITE_URL` as `Part of Monospace`.
+  Open/close transitions move focus between the reopen tab and the close button while skipping the
+  initial mount, and `0051` also restores focus from the closing `AiPromptModal` to `New from AI` or
+  the remounted `Ask AI` pill once mutations unlock. Under `0053` `AboutDrawer.tsx` replaces
+  `RoadmapDrawer.tsx` and renders the copy, five-stage strip, and links from the pure
+  `src/about/about-content.ts` module (registered in `PURE_MODULES` and the `feature` layer): an
+  `About` header with an accessible `×` close button (`aria-label="Close About panel"`), a prominent
+  `View on GitHub` CTA with the monochrome `16x16` `GitHubIcon`, the Studio description,
+  `PART OF MONOSPACE` with `✓ Core · ✓ CLI · ✓ TUI · ✓ WASM · ● Web (WIP)` and `Read the roadmap →`,
+  and `HOW IT'S BUILT` with two paragraphs and `Explore the harness & engineering docs →`. The
+  `<aside id="about-drawer">` stays mounted when closed with the HTML `inert` attribute and
+  `.is-closed` (visually-hidden clip pattern in `src/styles/about.css`, not `display: none`);
+  `.drawer-backdrop` renders only when open, the floating `About ◂` reopen tab only when closed, and
+  the mobile full-screen rule in `responsive.css` is scoped to `.about-drawer:not(.is-closed)`.
+  `0053` also adds the Vite `transformIndexHtml` pre-render plugin in `vite.config.ts` using
+  `renderAboutPreRenderHtml()` and `injectAboutPreRenderHtml()`, the dual product/engineering
+  metadata, Open Graph, Twitter Card, and `SoftwareApplication` JSON-LD in `index.html`, the static
+  `public/robots.txt`, `public/sitemap.xml`, and `1200x630` `public/og-image.png` (vector source in
+  `docs/og-image.svg`), and refreshes `README.md` `## Roadmap` and `## How it's built`.
 - `Toolbar.tsx` renders seven sections in order: brand, `File` (under `0051`: full-width
   `New from AI`, then `New | Open`, `Save | Share`, and `Export .txt | Copy MD` rows preserving the
   accessible names `Export as text` and `Copy as Markdown`), compact `History` (`Undo | Redo`),
@@ -827,27 +846,27 @@ creation tools, and spec `0050` extends the keyboard controls:
   `App.tsx` owns `activeTool` and `selectTool` blocks non-select tools under the same conditions.
 - **Rotate line** (plain `R` in the shortcut table, dispatched by `workspace/shortcut-dispatch.ts`
   through `useGlobalShortcuts`) dispatches `rotateLine` for a selected `line`, keeps it selected,
-  calls `ensureBoundsVisible`, and is guarded by `rotateLineDisabled`, `mutationsLocked`, roadmap
-  focus, and `creationToolActive`.
+  calls `ensureBoundsVisible`, and is guarded by `rotateLineDisabled`, `mutationsLocked`, About
+  panel focus (`#about-drawer`), and `creationToolActive`.
 - **Creation tools and keyboard parity**: `V` always returns to `Select`; `B`/`L`/`C` activate
   `Box`/`Line`/`Connector` only when unlocked with an active session and outside editable fields,
-  modals, and blocking roadmap focus. With `Box` or `Line` active, plain `Enter` inserts the default
-  centered shape (`handleCreateCenteredShape` -> `buildCenteredBox`/`buildCenteredLine`), selects it
-  in one undoable step, calls `ensureBoundsVisible`, and keeps `Box` or `Line` active (`0052`,
-  refining `0045-A8`) so repeated `Enter` presses create consecutive shapes. Pointer creation is
-  sticky the same way; `V`, `Escape`, clicking **Select**, right-click/`contextmenu`, `window.blur`,
-  `New`/`Clear`, and AI flight start are the explicit exits that return to `Select`. With `Select`
-  active, `Enter` edits the selected box's text; `Connector` has no keyboard creation gesture.
-  Arrows, `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool is
-  active.
+  modals, and blocking About panel focus. With `Box` or `Line` active, plain `Enter` inserts the
+  default centered shape (`handleCreateCenteredShape` -> `buildCenteredBox`/`buildCenteredLine`),
+  selects it in one undoable step, calls `ensureBoundsVisible`, and keeps `Box` or `Line` active
+  (`0052`, refining `0045-A8`) so repeated `Enter` presses create consecutive shapes. Pointer
+  creation is sticky the same way; `V`, `Escape`, clicking **Select**, right-click/`contextmenu`,
+  `window.blur`, `New`/`Clear`, and AI flight start are the explicit exits that return to `Select`.
+  With `Select` active, `Enter` edits the selected box's text; `Connector` has no keyboard creation
+  gesture. Arrows, `Delete`/`Backspace`, Z-order keys, and `R` are suppressed while a creation tool
+  is active.
 - `workspace/shortcut-bindings.ts` is a DOM-free declarative table. It matches letters by lowercase
   `event.key` and brackets, zoom symbols, and zoom digits by `event.code` (`BracketLeft` /
   `BracketRight`, `Equal` / `NumpadAdd`, `Minus` / `NumpadSubtract`, `Digit0` / `Numpad0`).
   `useGlobalShortcuts` registers a window listener that calls `dispatchGlobalKeyDown` in
   `workspace/shortcut-dispatch.ts`. The dispatcher uses `src/shortcuts.ts` for editable-target and
   interactive-control guards and to call `preventDefault()` on consumed bindings, including
-  browser-conflicting combinations. It also applies modal, roadmap focus, and mutation guards
-  (`0029`). `Ctrl/Cmd+Enter` stays local to `EditTextDialog` for saving.
+  browser-conflicting combinations. It also applies modal, About panel focus (`#about-drawer`), and
+  mutation guards (`0029`). `Ctrl/Cmd+Enter` stays local to `EditTextDialog` for saving.
 - `Ctrl/Cmd+D` duplicates, `X` swaps the ends of a selected connector, `+`/`-` zoom one step, `0`
   resets zoom to `100%`, `F` centers the view, and `G` toggles Grid & Rulers. `Ctrl/Cmd+J` opens the
   AI prompt and `Ctrl/Cmd+Shift+M` copies the diagram as Markdown with a `Copied as Markdown` toast
@@ -856,20 +875,20 @@ creation tools, and spec `0050` extends the keyboard controls:
 - `Tab` and `Shift+Tab` wrap through session shape order, including shapes outside the visible
   window. The pure `cycleShapeSelection` helper starts at the first shape when cycling forward
   without selection, and the last when cycling backward. Cycling requires at least one shape, actual
-  focus inside `.canvas-viewport`, and no blocking modal or mobile About & Roadmap panel. The
-  viewport is a tab stop and also takes focus when you click the stage. On an empty canvas or
-  outside the canvas, Tab retains its normal behavior; open dialogs handle their own focus. Pressing
-  `Escape` releases canvas focus once there are no layers left to dismiss.
+  focus inside `.canvas-viewport`, and no blocking modal or mobile About panel. The viewport is a
+  tab stop and also takes focus when you click the stage. On an empty canvas or outside the canvas,
+  Tab retains its normal behavior; open dialogs handle their own focus. Pressing `Escape` releases
+  canvas focus once there are no layers left to dismiss.
 
 `Escape` dismisses one layer per press, in this order:
 
 1. Cancel an active pointer drag.
 2. Close the active modal (`AiPromptModal` or `EditTextDialog`). The AI modal stays open while
    generation is in flight.
-3. Close About & Roadmap on mobile (below `768px`).
+3. Close the About panel on mobile (below `768px`).
 4. Return from the active creation tool to Select.
 5. Clear the shape selection.
-6. Close About & Roadmap on desktop (`768px` or wider).
+6. Close the About panel on desktop (`768px` or wider).
 
 ```mermaid
 flowchart TD
@@ -915,10 +934,11 @@ the workbench dialogs, clearing the structural baseline completely (`complexity:
 `hooks: {}`, `layerViolations: []`) and the CRAP baseline (`functions: {}`). Wave U1b (`0051`) keeps
 both baselines empty: it adds focus refs in `WorkspaceShell` and `RoadmapDrawer` within the
 `hooks <= 12` ceiling, adds no `App.tsx` imports, and prunes the six unused icons and
-`deriveOwnersSummary`. `App.tsx` stays at the `fanOut <= 15` ceiling (the success message formatter
-is re-exported through `use-document-io.ts` rather than imported directly), and `src/generation/`
-imports no `src/workspace/` module. Each later refactor that removes an entry lowers the baseline in
-the same change; leaving it stale is a failure, not a mercy.
+`deriveOwnersSummary`. Spec `0053` replaces `RoadmapDrawer` with `AboutDrawer` and keeps both
+baselines empty as well. `App.tsx` stays at the `fanOut <= 15` ceiling (the success message
+formatter is re-exported through `use-document-io.ts` rather than imported directly), and
+`src/generation/` imports no `src/workspace/` module. Each later refactor that removes an entry
+lowers the baseline in the same change; leaving it stale is a failure, not a mercy.
 
 `CRAP` (`CC^2 * (1 - coverage)^3 + CC`) answers what complexity alone cannot: a complex function
 whose tests pass but never enter its worst branches. `npm run check:crap` writes V8 coverage and

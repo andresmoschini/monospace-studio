@@ -44,8 +44,9 @@ and the selected **Profile** key (`luna-medium`, `luna-low` or `mini-low`) to `P
 The Worker enforces the profile table and never accepts a model id or effort from the client. While
 a generation is in flight, every mutating control is locked; a successful generation closes the
 modal and shows a `Generated with <profile> (<X.Xs>)` toast. The left sidebar keeps `File` in four
-compact rows and `Tools` in a 2x2 grid; the brand links to the parent **Monospace** project, and
-About & Roadmap leads with the Monospace repository and a single `View on GitHub` button.
+compact rows and `Tools` in a 2x2 grid; the brand links to the parent **Monospace** project, and the
+collapsible **About** panel links directly to this repository, the parent Monospace project, the
+roadmap, and the engineering workflow.
 
 ## Live URLs
 
@@ -75,21 +76,21 @@ Follow the project in the
 ### Now
 
 - Browser-native diagram rendering and direct editing via monospace-wasm: empty-canvas startup,
-  autosave, free pan and cursor-centered zoom, synchronized rulers and grid, and direct drag create,
-  move, resize, and connect with anchor hover preview and auto-orienting lines, all with Undo/Redo.
+  autosave, free pan and cursor-centered zoom, synchronized rulers and grid, direct drag create with
+  sticky creation tools, move, 8-handle box resize with semantic cursors, and connector editing with
+  anchor hover/snap feedback and auto-orienting lines, all with Undo/Redo.
 - AI generation and editing: unified Ask AI and New from AI modal with Create, Replace, Modify, and
   Add below modes, contextual examples, and server-enforced profiles.
-- Fine controls and styling: compact sidebar, stroke selection, box text editing, Z-order controls,
-  connector endpoint tuning with tabs and swap, duplicate, and delete.
-- Export, share, and shortcuts: Copy as Markdown, compressed #d= URLs, JSON and plain-text
-  import/export, and keyboard shortcuts.
+- Fine controls and styling: compact sidebar with section dividers and clear interactive feedback,
+  stroke selection, box text editing, Z-order controls, connector endpoint tuning with tabs and
+  swap, duplicate, and delete.
+- Export, share, and keyboard parity: Copy as Markdown, compressed #d= URLs, JSON and plain-text
+  import/export, canvas Tab cycling, layered Escape dismissal, and shortcut parity.
 
 ### Next
 
 Planned next, not yet available:
 
-- Direct-canvas and keyboard polish: 8 box resize handles with semantic cursors, richer connector
-  snap and offset feedback, Tab cycling, and shortcut parity.
 - Multi-selection and alignment helpers: select, move, delete, and align multiple shapes.
 - Text labels on connectors (requires monospace core support).
 - Export diagrams as SVG and PNG images.
@@ -104,6 +105,52 @@ Longer-term goals:
   requires monospace core extensions).
 - Cloud diagram library, real-time collaboration, and generation latency and resilience
   improvements.
+
+## How it's built
+
+Monospace Studio is both a browser diagramming tool and an open engineering experiment in
+high-autonomy AI-assisted development.
+
+It began as a fast, single-file hackathon prototype carrying heavy structural debt. Rather than
+gating changes on manual line-by-line code review, the repository evolves through **mechanical
+guardrails** and verifiable feedback loops — separating pure domain modules from React/DOM wiring,
+pinning behavior with automated tests, and enforcing structural, complexity, and test-quality checks
+in CI. Pushing an autonomously evolved codebase all the way to effortless human readability remains
+an active, open challenge.
+
+### Engineering model (in industry terms)
+
+- **Harness Engineering:** a single local-and-CI quality gate (`npm run check` / `npm run verify`),
+  pinned dependencies, automated Git hooks across AI clients, and linear history turn engineering
+  policies into executable checks.
+- **Low-Read / No-Read Autonomous Engineering (mechanical guardrails):** instead of human code
+  review bottlenecks, the harness pairs architectural fitness functions (complexity, fan-out, hook
+  count, pure-module and layer boundaries) with CI **CRAP** scoring, PR **diff-scoped mutation
+  testing** (Wilson confidence intervals), and periodic full-repo mutation audits.
+- **Vibe-to-Product Evolutionary Architecture:** incremental decomposition from a single-file
+  prototype into layered pure modules without freezing product delivery.
+- **Risk-Tiered SDD & Stacked Fresh-Context Loops:** _Two-Way Doors_ land as single-stage PRs;
+  multi-PR waves use the `stacked-block` workflow (ephemeral decision dossiers outside Git, upfront
+  specs with bidirectional test traceability, and one fresh single-writer subagent per branch on a
+  linear PR stack).
+- **Kent Beck's _Tidy First?_ & Cross-Tool Review:** preparatory refactors stay in separate green
+  commits from behavior changes, and PRs are verified through Cloudflare preview deployments and
+  cross-tool AI reviews.
+
+### Where to look next
+
+Operational details live in the canonical files that the harness itself enforces (so they stay
+current as checks evolve):
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — live quality gate, CRAP ratchet, diff-scoped mutation
+  sampling, dependency policy, hooks, and review attribution.
+- [`AGENTS.md`](AGENTS.md) — agent session rules, commit discipline, and stack workflow.
+- [`docs/architecture.md`](docs/architecture.md) — current module layers, state ownership, and
+  testing seams.
+- [`docs/test-audits/`](docs/test-audits/) — full-repository mutation and coverage audit snapshots.
+- [Monospace workflow](https://github.com/andresmoschini/monospace/blob/main/docs/workflow.md) — how
+  the parent `monospace` repository runs the same harness foundation at a higher level of human code
+  review.
 
 ## Run it
 

@@ -7,7 +7,7 @@ import { Toolbar } from "./Toolbar.tsx";
 import { AiPromptModal } from "./AiPromptModal.tsx";
 import { AiFloatingPill } from "./AiFloatingPill.tsx";
 import { CanvasViewport } from "../canvas/CanvasViewport.tsx";
-import { RoadmapDrawer } from "./RoadmapDrawer.tsx";
+import { AboutDrawer } from "./AboutDrawer.tsx";
 import { EditTextDialog } from "./EditTextDialog.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { Toast } from "../ui/Toast.tsx";
@@ -275,7 +275,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): ReactElement {
               />
             ) : null}
           </div>
-          <RoadmapDrawer
+          <AboutDrawer
             open={chrome.roadmapOpen}
             onClose={() => chrome.setRoadmapOpen(false)}
             onOpen={() => chrome.setRoadmapOpen(true)}

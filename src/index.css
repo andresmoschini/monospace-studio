@@ -1,5 +1,5 @@
 /*
-Cascade order: base, layout, toolbar, prompt, canvas, roadmap,
+Cascade order: base, layout, toolbar, prompt, canvas, about,
 status-bar, text-editor, responsive. Future feature styles (editing.css, files.css)
 are imported before responsive.css so responsive overrides keep winning.
 */
@@ -8,7 +8,7 @@ are imported before responsive.css so responsive overrides keep winning.
 @import "./styles/toolbar.css";
 @import "./styles/prompt.css";
 @import "./styles/canvas.css";
-@import "./styles/roadmap.css";
+@import "./styles/about.css";
 @import "./styles/status-bar.css";
 @import "./styles/text-editor.css";
 @import "./styles/responsive.css";

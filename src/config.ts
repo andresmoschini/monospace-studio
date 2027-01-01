@@ -3,5 +3,6 @@ export const DEFAULT_ZOOM_INDEX = 2;
 export const MONOSPACE_SITE_URL = "https://andresmoschini.github.io/monospace/";
 export const REPO_URL = "https://github.com/andresmoschini/monospace";
 export const STUDIO_REPO_URL = "https://github.com/andresmoschini/monospace-studio";
-export const DOCS_URL = "https://github.com/andresmoschini/monospace-studio#readme";
 export const LIVE_URL = "https://monospace-studio.andresmoschini.workers.dev/";
+export const ROADMAP_URL = `${STUDIO_REPO_URL}#roadmap`;
+export const ENGINEERING_DOCS_URL = `${STUDIO_REPO_URL}#how-its-built`;

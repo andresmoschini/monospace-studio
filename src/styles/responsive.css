@@ -51,7 +51,7 @@
     display: none;
   }
 
-  .roadmap-reopen-tab {
+  .about-reopen-tab {
     top: 0.55rem;
     right: 0.55rem;
   }
@@ -142,7 +142,7 @@
     padding-bottom: 7rem;
   }
 
-  /* Full-height modal/sheet for Roadmap */
+  /* Full-height modal/sheet for About; the closed drawer keeps the visually-hidden clip pattern */
   .drawer-backdrop {
     display: block;
     position: fixed;
@@ -152,7 +152,7 @@
     z-index: 35;
   }
 
-  .roadmap-drawer {
+  .about-drawer:not(.is-closed) {
     position: fixed;
     inset: 0;
     width: 100%;

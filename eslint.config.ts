@@ -8,6 +8,7 @@ import tseslint from "typescript-eslint";
 // module joins this single list in the same commit that creates it, and the
 // purity block below is enforced against exactly this list.
 const PURE_MODULES = [
+  "src/about/about-content.ts",
   "src/canvas/camera.ts",
   "src/canvas/complete-text.ts",
   "src/canvas/connector-snap.ts",
