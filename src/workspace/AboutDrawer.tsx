@@ -98,6 +98,9 @@ export function AboutDrawer({ open, onClose, onOpen }: AboutDrawerProps): ReactE
               <GitHubIcon />
             </span>
             <span className="about-cta-text">{ABOUT_VIEW_ON_GITHUB_LABEL}</span>
+            <span className="about-cta-arrow" aria-hidden="true">
+              ↗
+            </span>
           </a>
 
           <p className="about-description">{ABOUT_DESCRIPTION}</p>
