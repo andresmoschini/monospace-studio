@@ -71,6 +71,9 @@ export function renderAboutPreRenderHtml(): string {
 
 export function injectAboutPreRenderHtml(html: string): string {
   const rootDiv = '<div id="root"></div>';
+  if (!html.includes(rootDiv)) {
+    throw new Error(`About pre-render failed: index.html is missing ${rootDiv}`);
+  }
   const withRoot = `<div id="root">\n${renderAboutPreRenderHtml()}\n    </div>`;
   return html.replace(rootDiv, withRoot);
 }

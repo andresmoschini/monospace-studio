@@ -65,6 +65,8 @@ describe("About content (spec 0053)", () => {
     expect(injected).toContain('<div id="root">\n    <main>');
     expect(injected).toContain("</article>\n    </main>\n    </div>");
     expect(injected).toContain("<script></script>");
-    expect(injectAboutPreRenderHtml("<body></body>")).toBe("<body></body>");
+    expect(() => injectAboutPreRenderHtml("<body></body>")).toThrow(
+      'About pre-render failed: index.html is missing <div id="root"></div>',
+    );
   });
 });
