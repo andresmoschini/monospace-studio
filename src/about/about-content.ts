@@ -25,11 +25,6 @@ export const ABOUT_ENGINEERING_PARAGRAPHS = [
 ] as const;
 export const ABOUT_ENGINEERING_LINK_LABEL = "Explore the harness & engineering docs →";
 
-export interface AboutLink {
-  readonly label: string;
-  readonly href: string;
-}
-
 export const ABOUT_LINKS: Readonly<
   Record<"studioRepo" | "monospaceRepo" | "roadmap" | "engineeringDocs", string>
 > = {
