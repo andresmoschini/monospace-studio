@@ -274,6 +274,28 @@ describe("App About panel", () => {
     expect(responsiveCss).not.toMatch(/\n {2}\.about-drawer \{/u);
   });
 
+  it("0053-A2: gives the About panel a gradient CTA, tray stages, and distinct card accents", () => {
+    render(<App openSession={openSampleSession} />);
+    const drawer = aboutDrawer();
+    expect(drawer.querySelector(".about-brand-mark")?.getAttribute("aria-hidden")).toBe("true");
+    expect(drawer.querySelector(".about-cta-arrow")?.getAttribute("aria-hidden")).toBe("true");
+    expect(drawer.querySelector(".about-stages")?.textContent).toBe(
+      "✓ Core · ✓ CLI · ✓ TUI · ✓ WASM · ● Web (WIP)",
+    );
+    expect(drawer.querySelector(".about-section-suite")).not.toBeNull();
+    expect(drawer.querySelector(".about-section-engineering")).not.toBeNull();
+
+    const aboutCss = readFileSync(join(process.cwd(), "src/styles/about.css"), "utf8");
+    expect(aboutCss).toMatch(/\.about-drawer\s*\{[\s\S]*?radial-gradient/u);
+    expect(aboutCss).toMatch(/\.about-cta\s*\{[\s\S]*?linear-gradient/u);
+    expect(aboutCss).toMatch(/\.about-cta:hover\s*\{[\s\S]*?0 0 20px rgba\(56, 189, 248, 0\.22\)/u);
+    expect(aboutCss).toMatch(/\.about-section-suite\s*\{[\s\S]*?rgba\(56, 189, 248, 0\.55\)/u);
+    expect(aboutCss).toMatch(
+      /\.about-section-engineering\s*\{[\s\S]*?rgba\(167, 139, 250, 0\.55\)/u,
+    );
+    expect(aboutCss).toMatch(/\.about-section-link\s*\{[\s\S]*?border-top/u);
+  });
+
   it("0053-A4 0051-A4: README.md keeps the roadmap in sync and documents how it's built", () => {
     const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
     const roadmapStart = readme.indexOf("## Roadmap");
