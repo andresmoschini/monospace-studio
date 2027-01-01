@@ -311,7 +311,7 @@ describe("App About panel", () => {
     expect(laterNormalized).not.toContain("Undo/Redo");
 
     const howSection = readme.slice(howStart, runItStart);
-    expect(howSection).toContain("mechanical\nguardrails");
+    expect(normalizeWhitespace(howSection)).toContain("mechanical guardrails");
     for (const link of [
       "CONTRIBUTING.md",
       "AGENTS.md",
