@@ -68,7 +68,12 @@ export function AboutDrawer({ open, onClose, onOpen }: AboutDrawerProps): ReactE
         inert={!open}
       >
         <div className="about-header">
-          <h2 id="about-heading">{ABOUT_HEADING}</h2>
+          <h2 id="about-heading">
+            <span className="about-brand-mark" aria-hidden="true">
+              ┌┐
+            </span>
+            {ABOUT_HEADING}
+          </h2>
           <button
             ref={closeBtnRef}
             type="button"
