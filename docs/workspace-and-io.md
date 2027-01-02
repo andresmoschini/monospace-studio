@@ -42,9 +42,9 @@ Use the [pointer](canvas-and-editing.md#pointer-edits) and
 selection details in the status bar. New is the entry point for clearing the canvas.
 
 Use inline 16×16 SVG icons that inherit color. CSS gives the sparkles in both AI triggers and the
-modal title a gold accent. The brand mark and floating controls use blue to indigo accents. Keep
-icon and text together, aligned left, and center the icon-only Order buttons. Separate adjacent
-desktop sections with a subtle top border.
+modal title a gold accent. The brand mark uses sky blue, while the floating controls, **New from
+AI**, and **View on GitHub** use blue-to-indigo accents. Keep icon and text together, aligned left,
+and center the icon-only Order buttons. Separate adjacent desktop sections with a subtle top border.
 
 Give enabled buttons distinct hover contrast and a visible keyboard focus indicator. Keep the active
 tool recognizable independently of hover. Provide press feedback on tools, AI, zoom, and connector
