@@ -124,6 +124,41 @@ test("parseFlowchart handles shapes, chains, edge labels, subgraphs, and comment
   assert.equal(parseFlowchart("sequenceDiagram\n  User->>App: hi"), null);
 });
 
+test("parseFlowchart preserves intermediate nodes on chained dotted edges and quoted dotted labels", (t) => {
+  const chained = parseFlowchart(
+    [
+      "flowchart TD",
+      '  A["Alpha"] -.-> B["Beta"] -.-> C["Gamma"]',
+      '  D["Delta"] -.- E["Epsilon"] -.-> F["Zeta"]',
+      '  G["Eta"] -. "v1.0" .-> H["Theta"]',
+    ].join("\n"),
+  );
+  assert.ok(chained);
+  assert.equal(chained.nodes.get("B"), "Beta");
+  assert.equal(chained.nodes.get("E"), "Epsilon");
+  assert.deepEqual(chained.edges, [
+    { source: "A", target: "B", kind: "type", label: null },
+    { source: "B", target: "C", kind: "type", label: null },
+    { source: "D", target: "E", kind: "other", label: null },
+    { source: "E", target: "F", kind: "type", label: null },
+    { source: "G", target: "H", kind: "type", label: "v1.0" },
+  ]);
+
+  const root = makeFixture(t, {});
+  const realRoot = fs.realpathSync.native(root);
+  const unlabeledChain = {
+    path: "docs/chained.md",
+    line: 4,
+    code: 'flowchart TD\n  A["Alpha"] -.-> B -.-> C["Gamma"]',
+  };
+  const parsedUnlabeled = parseFlowchart(unlabeledChain.code);
+  assert.ok(parsedUnlabeled);
+  assert.ok(parsedUnlabeled.referencedNodes.has("B"));
+  assert.deepEqual(checkBlockHygiene(unlabeledChain, parsedUnlabeled, root, realRoot), [
+    "docs/chained.md:4: node `B` has no label",
+  ]);
+});
+
 test("checkBlockHygiene reports unlabeled nodes and nonexistent local file paths", (t) => {
   const root = makeFixture(t, {
     "src/main.tsx": "export {};\n",

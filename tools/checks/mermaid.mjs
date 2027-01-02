@@ -474,19 +474,19 @@ function readEdgeOperator(text, pos) {
   let label = null;
   let matchedLength = 0;
 
-  const dottedInline = /^-\.\s*([^.\n]+?)\s*\.->/u.exec(rest);
   const dotted = /^-\.+->/u.exec(rest);
+  const dottedInline = /^-\.(?!\.*-)\s*((?:"[^"\n]*"|[^.\n])+?)\s*\.->/u.exec(rest);
   const solidInline = /^--\s+([^-\n]+?)\s+-->/u.exec(rest);
   const solid = /^(?:--+>|==+>)/u.exec(rest);
   const other = /^(?:<--+>|<-\.+->|---+|===+|-\.+-)/u.exec(rest);
 
-  if (dottedInline !== null) {
+  if (dotted !== null) {
+    kind = "type";
+    matchedLength = dotted[0].length;
+  } else if (dottedInline !== null) {
     kind = "type";
     label = cleanLabel(dottedInline[1] ?? "");
     matchedLength = dottedInline[0].length;
-  } else if (dotted !== null) {
-    kind = "type";
-    matchedLength = dotted[0].length;
   } else if (solidInline !== null) {
     kind = "value";
     label = cleanLabel(solidInline[1] ?? "");
