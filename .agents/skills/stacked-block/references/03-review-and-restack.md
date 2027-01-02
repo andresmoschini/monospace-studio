@@ -35,9 +35,9 @@ Run `PS1` in a fresh session (distinct from the implementer) once CI finishes on
   - `gh pr diff <N>` and `gh pr view <N> --json commits,body,statusCheckRollup,comments`.
   - CI checks and repository-native sticky comments — in `monospace-studio`, inspect `CI`,
     `Coverage and CRAP` (`<!-- monospace-studio:coverage-crap -->`), `Mutation sampling`
-    (`<!-- monospace-studio:mutation-sampling -->`), `Commitlint`, and `Linear history` (download CI
-    artifacts to a temporary directory such as `$env:TEMP` when deeper inspection is needed;
-    substitute the target repository's native checks in synced copies).
+    (`<!-- monospace-studio:mutation-sampling -->`), `Commit messages` (`Conventional Commits`), and
+    `Linear history` (download CI artifacts to a temporary directory such as `$env:TEMP` when deeper
+    inspection is needed; substitute the target repository's native checks in synced copies).
   - Block dossier axes from `00-contexto-y-hallazgos.md`, `01-decisiones.md`,
     `02-dudas-abiertas.md`, and `04-plan-de-commits.md`.
 - **Zero-noise rule:** do **not** reopen closed decisions (`D1..Dn`) or request cosmetic churn.

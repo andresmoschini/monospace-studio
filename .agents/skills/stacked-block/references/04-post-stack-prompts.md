@@ -162,7 +162,7 @@ Generate all five files inside `<dossier>/prompts-post-stack/` with these exact 
   (single definition of green), `npm run check:crap` (V8 coverage + CRAP ratchet), and
   `npm run test:mutation` (advisory diff mutation sampling).
 - **CI workflows & sticky PR comments to inspect in `PS1` and `PS4`:**
-  - `CI` (`npm run check`), `Commitlint`, and `Linear history`.
+  - `CI` (`npm run check`), `Commit messages` (`Conventional Commits`), and `Linear history`.
   - `Coverage and CRAP` sticky comment (`<!-- monospace-studio:coverage-crap -->`) and
     `coverage-report` artifact.
   - `Mutation sampling` sticky comment (`<!-- monospace-studio:mutation-sampling -->`, advisory) and
