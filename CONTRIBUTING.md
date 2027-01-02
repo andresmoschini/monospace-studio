@@ -64,6 +64,7 @@ not replace the full gate.
 | `git-state`    | `tools/lib/eol.mjs` and `tools/lib/hooks.mjs`, asking Git itself | Line endings per `.gitattributes`; hooks Git will run      |
 | `prettier`     | `prettier --check --ignore-unknown .`                            | Everything prettier can parse, including Markdown width    |
 | `markdownlint` | `markdownlint-cli2`, globs in `.markdownlint-cli2.jsonc`         | Markdown structure only                                    |
+| `mermaid`      | `tools/checks/mermaid.mjs`                                       | Mermaid syntax, diagram references, and 1:1 module graph   |
 | `editorconfig` | `editorconfig-checker`                                           | Files no formatter parses: endings, charset, final newline |
 | `cspell`       | `cspell --no-progress --gitignore --cache **`                    | Spelling, in American English                              |
 | `spec`         | `tools/lib/spec.mjs`                                             | Shape and unique numbers of tracked specs                  |
@@ -83,15 +84,15 @@ fails the gate it was meant to extend.
 A check of this repository's own code that needs a devDependency lives in `tools/checks/`, not in
 `tools/lib/`. It is spawned as `spawnStep(process.execPath, ["tools/checks/<name>.mjs"])` and
 declares `needsNodeTooling: true`, so the lockfile guard still runs before a step that could not
-work without `node_modules`. `architecture` is the first such step (its script imports `typescript`,
-so neither `tools/gate.mjs` nor `tools/lib/` may import it), and `gate-test` also declares
-`needsNodeTooling: true` because its test glob runs `tools/checks/*.test.mjs` and
-`tools/lib/commitlint.test.mjs`.
+work without `node_modules`. `architecture` (imports `typescript`) and `mermaid` (imports `mermaid`,
+`jsdom`, and `typescript` via `ast-metrics.mjs`) both follow this pattern, so neither
+`tools/gate.mjs` nor `tools/lib/` imports them. `gate-test` also declares `needsNodeTooling: true`
+because its test glob runs `tools/checks/*.test.mjs` and `tools/lib/commitlint.test.mjs`.
 
 `fix` runs the fixers in a fixed order because they mutate what the next step reads: prettier, then
 ESLint, then markdownlint, then editorconfig-checker, then `git-state` last, since it writes the
-index that `git add` reads last. `cspell` and `typecheck` have no fixer; a wrong word or a wrong
-type is fixed by editing it.
+index that `git add` reads last. `cspell`, `mermaid`, and `typecheck` have no fixer; a wrong word, a
+broken or drifted diagram, or a wrong type is fixed by editing it.
 
 `CRAP` is the one measurement deliberately outside the gate. `npm run check:crap` runs
 `vitest run --coverage`, then `tools/checks/crap.mjs`, which crosses each function's complexity with

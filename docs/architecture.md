@@ -54,7 +54,7 @@ flowchart LR
   CanvasOverlay --> PointerMachine
   CanvasOverlay --> PointerOverlay
   Shell --> ViewModel["workspace/workspace-view-model.ts<br/>pure view model"]
-  Shell --> Components["workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>AboutDrawer · EditTextDialog"]
+  Shell --> Components["workspace/*<br/>Toolbar · StatusBar · CameraControls · CanvasZoomControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>AboutDrawer · EditTextDialog · stroke-options"]
   Shell --> ToastNode["ui/Toast.tsx<br/>Toast"]
   Components --> ToolPalette["workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
   ToolPalette -.->|"CreationTool type"| PointerCreation
@@ -91,10 +91,12 @@ flowchart LR
 a lower layer. `shared/` imports only `shared/`; `worker/` imports only `worker/` and `shared/`.
 Browser code cannot import `worker/`. The API edge is an HTTP call.
 
-Arrows show selected module dependencies, with dashed arrows for type-only imports. The value import
-of `MonospaceSession` is confined to `session/wasm-session.ts`; package types are re-exported by
-`session/diagram-session.ts`. The WASM adapter can be imported as a value only within `session/` or
-at the composition root. Generation modules use the injected port and do not import workspace
+Arrows show the complete internal module dependency graph verified by `npm run check` (`mermaid`)
+against the TypeScript syntax tree, with solid arrows (`-->`) for value imports (including pairs
+that import both values and types) and dashed arrows (`-.->`) for type-only imports. The value
+import of `MonospaceSession` is confined to `session/wasm-session.ts`; package types are re-exported
+by `session/diagram-session.ts`. The WASM adapter can be imported as a value only within `session/`
+or at the composition root. Generation modules use the injected port and do not import workspace
 modules, the adapter, or the package. The pure modules listed in `PURE_MODULES` in
 `eslint.config.ts` use no browser, network, React, or session runtime. Within generation,
 `candidate.ts` imports nothing and `diagnostics.ts` imports only candidate helpers.
@@ -105,59 +107,135 @@ flowchart TD
   Main --> IndexCss["src/index.css<br/>@import cascade"]
 
   subgraph ClientUI["Client UI and composition"]
-    App --> ChromeHook["src/workspace/use-workspace-chrome.ts<br/>roadmap persistence · grid"]
-    App --> Shell["src/workspace/WorkspaceShell.tsx"]
-    App --> DocIo["src/workspace/use-document-io.ts"]
-    App --> EditTextHook["src/workspace/use-edit-text-dialog.ts"]
-    App --> ToastHook["src/ui/use-toast.ts"]
-    App --> ShortcutHook["src/workspace/use-global-shortcuts.ts"]
-    App --> PointerHook["src/canvas/use-canvas-pointer.ts<br/>pointer state machine · preview drags"]
-    App --> ViewportHook["src/canvas/use-viewport-renderer.ts"]
-    App --> GenBridge["src/generation/use-generation-bridge.ts"]
-    App --> ShapeHook["src/editing/use-shape-editing.ts"]
-    App --> ConnectorHook["src/editing/use-connector-editing.ts"]
+    Config["src/config.ts"]
+    Drawing["src/drawing.ts"]
+    Shortcuts["src/shortcuts.ts"]
+    Shared["shared/generate-contract.ts"]
+    AboutContent["src/about/about-content.ts<br/>pure About copy · pre-render HTML"]
+    Icons["src/ui/icons.tsx"]
+    Media["src/ui/media.ts"]
+    Clipboard["src/ui/clipboard.ts"]
+    Download["src/ui/download.ts"]
+    ToastHook["src/ui/use-toast.ts"]
+    ToastNode["src/ui/Toast.tsx"]
+    UrlCodec["src/share/url-codec.ts"]
+    DiagramHash["src/share/diagram-hash.ts"]
+    AboutStorage["src/workspace/about-roadmap-storage.ts"]
+    AiPromptConfig["src/workspace/ai-prompt-config.ts"]
+    ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
+    StrokeOptions["src/workspace/stroke-options.ts"]
+    Toolbar["src/workspace/Toolbar.tsx"]
+    ToolPalette["src/workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
+    StatusBar["src/workspace/StatusBar.tsx"]
+    CameraControls["src/workspace/CameraControls.tsx"]
+    CanvasZoomControls["src/workspace/CanvasZoomControls.tsx"]
+    AiPromptModal["src/workspace/AiPromptModal.tsx"]
+    AiFloatingPill["src/workspace/AiFloatingPill.tsx"]
+    ConnectorEndpointEditor["src/workspace/ConnectorEndpointEditor.tsx"]
+    AboutDrawer["src/workspace/AboutDrawer.tsx"]
+    EditTextDialog["src/workspace/EditTextDialog.tsx"]
+    ViewModel["src/workspace/workspace-view-model.ts"]
+    ChromeHook["src/workspace/use-workspace-chrome.ts<br/>roadmap persistence · grid"]
+    Shell["src/workspace/WorkspaceShell.tsx"]
+    DocIo["src/workspace/use-document-io.ts"]
+    EditTextHook["src/workspace/use-edit-text-dialog.ts"]
+    ShortcutHook["src/workspace/use-global-shortcuts.ts"]
+    ShortcutDispatch["src/workspace/shortcut-dispatch.ts"]
+    ShortcutBindings["src/workspace/shortcut-bindings.ts"]
+    CreateShape["src/editing/create-shape.ts"]
+    ResizeShape["src/editing/resize-shape.ts"]
+    ZOrder["src/editing/z-order.ts"]
+    ConnectorEndpoint["src/editing/connector-endpoint.ts"]
+    ConnectorCommands["src/editing/connector-commands.ts<br/>single + relaxed hang dispatcher"]
+    ShapeHook["src/editing/use-shape-editing.ts"]
+    ConnectorHook["src/editing/use-connector-editing.ts"]
+
+    App --> ChromeHook
+    App --> Shell
+    App --> DocIo
+    App --> EditTextHook
+    App --> ToastHook
+    App --> ShortcutHook
+    App --> PointerHook
+    App --> ViewportHook
+    App --> GenBridge
+    App --> ShapeHook
+    App --> ConnectorHook
     App -.-> PointerCreation
 
-    Shell --> Components["src/workspace/*<br/>Toolbar · ToolPalette · StatusBar · CameraControls<br/>AiPromptModal · AiFloatingPill · ConnectorEndpointEditor<br/>AboutDrawer · EditTextDialog"]
-    Shell --> ToastNode["src/ui/Toast.tsx"]
-    Shell --> CanvasViewport["src/canvas/CanvasViewport.tsx"]
-    CanvasViewport --> CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
-    Shell --> ViewModel["src/workspace/workspace-view-model.ts"]
+    AboutContent --> Config
+    Drawing -.-> Port
+    ToastNode -.-> ToastHook
+
+    Shell --> Toolbar
+    Shell --> StatusBar
+    Shell --> AiPromptModal
+    Shell --> AiFloatingPill
+    Shell --> AboutDrawer
+    Shell --> EditTextDialog
+    Shell --> ToastNode
+    Shell --> CanvasViewport
+    Shell --> ViewModel
     Shell --> Camera
     Shell -.-> CameraHook
     Shell -.-> PointerCreation
-    Components --> Config["src/config.ts"]
-    Components --> AboutContent["src/about/about-content.ts<br/>pure About copy · pre-render HTML"]
-    Components --> Icons["src/ui/icons.tsx"]
-    Components --> AiPromptConfig["src/workspace/ai-prompt-config.ts"]
-    Components --> ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
-    Components --> ConnectorEndpoint["src/editing/connector-endpoint.ts"]
-    Components --> Shortcuts["src/shortcuts.ts"]
-    Components --> ToolPalette["src/workspace/ToolPalette.tsx<br/>Select · Box · Line · Connector"]
-    Components -.-> ZOrder["src/editing/z-order.ts"]
-    Components -.-> PointerCreation
-    Components -.-> Port
-    Components --> Shared["shared/generate-contract.ts"]
+
+    Toolbar --> ToolPalette
+    Toolbar --> ConnectorEndpointEditor
+    Toolbar --> StrokeOptions
+    Toolbar --> Config
+    Toolbar --> Shortcuts
+    Toolbar --> Icons
+    Toolbar -.-> PointerCreation
+    Toolbar -.-> ConnectorEndpoint
+    Toolbar -.-> ZOrder
+    Toolbar -.-> Port
+
+    ToolPalette --> Icons
     ToolPalette -.-> PointerCreation
 
+    StatusBar --> CameraControls
+    StatusBar --> ViewModel
+    StatusBar -.-> PointerCreation
+    StatusBar -.-> Port
+
+    CameraControls --> CanvasZoomControls
+    CameraControls --> Icons
+    CanvasZoomControls --> Icons
+
+    AiPromptModal --> Shared
+    AiPromptModal --> Icons
+    AiPromptModal --> AiPromptConfig
+    AiPromptConfig -.-> Shared
+
+    AiFloatingPill --> Icons
+
+    ConnectorEndpointEditor --> ConnectorEndpoint
+    ConnectorEndpointEditor --> ConnectorOptions
+    ConnectorEndpointEditor -.-> Port
     ConnectorOptions --> ConnectorEndpoint
-    ViewModel --> CreateShape["src/editing/create-shape.ts"]
+
+    AboutDrawer --> AboutContent
+    AboutDrawer --> Icons
+
+    ViewModel --> CreateShape
     ViewModel --> Camera
     ViewModel --> Rulers
+    ViewModel -.-> PointerCreation
     ViewModel -.-> ViewportOutcome
     ViewModel -.-> Port
     ViewModel -.-> Shared
 
-    ChromeHook --> AboutStorage["src/workspace/about-roadmap-storage.ts"]
-    ChromeHook --> Media["src/ui/media.ts"]
+    ChromeHook --> AboutStorage
+    ChromeHook --> Media
 
-    ShortcutHook --> ShortcutDispatch["src/workspace/shortcut-dispatch.ts"]
+    ShortcutHook --> ShortcutDispatch
     ShortcutHook --> ViewModel
-    ShortcutDispatch --> ShortcutBindings["src/workspace/shortcut-bindings.ts"]
+    ShortcutDispatch --> ShortcutBindings
     ShortcutDispatch --> ResizeShape
     ShortcutDispatch --> Shortcuts
     ShortcutDispatch --> Media
-    ShortcutDispatch -.->|"MoveBy type"| Components
+    ShortcutDispatch -.->|"MoveBy type"| Toolbar
     ShortcutDispatch -.-> PointerCreation
     ShortcutDispatch -.-> Port
     ShortcutDispatch -.-> ZOrder
@@ -167,33 +245,17 @@ flowchart TD
     DocIo --> Storage
     DocIo --> AiPromptConfig
     DocIo -.-> ToastHook
-    DocIo --> UrlCodec["src/share/url-codec.ts"]
+    DocIo --> UrlCodec
     DocIo --> CompleteText
-    DocIo --> Clipboard["src/ui/clipboard.ts"]
-    DocIo --> Download["src/ui/download.ts"]
+    DocIo --> Clipboard
+    DocIo --> Download
     DocIo --> Port
     EditTextHook -.-> Port
-
-    ViewportHook --> SessionHook
-    ViewportHook --> CameraHook["src/canvas/use-canvas-camera.ts"]
-    ViewportHook --> Camera
-    ViewportHook --> Measure["src/canvas/measure.ts"]
-    ViewportHook --> Rulers
-    ViewportHook --> Selection
-    ViewportHook --> ViewportOutcome
-    ViewportHook --> Port
-    ViewportHook -.-> Shared
-    CameraHook --> Camera
-    CameraHook --> Measure
-    CameraHook --> Shortcuts
-    CameraHook -.-> Geometry
-    CameraHook -.-> Port
-    CameraHook -.-> Shared
 
     CreateShape -.-> Port
     ResizeShape -.-> Port
     ZOrder -.-> Port
-    ConnectorCommands["src/editing/connector-commands.ts<br/>single + relaxed hang dispatcher"] --> ConnectorEndpoint
+    ConnectorCommands --> ConnectorEndpoint
     ConnectorCommands -.-> Port
     ConnectorEndpoint -.-> Port
     ConnectorHook --> ConnectorCommands
@@ -204,19 +266,46 @@ flowchart TD
     ShapeHook --> ZOrder
     ShapeHook --> Selection
     ShapeHook --> Storage
-    ShapeHook --> DiagramHash["src/share/diagram-hash.ts"]
-    ShapeHook -.->|"MoveBy type"| Components
+    ShapeHook --> DiagramHash
+    ShapeHook -.->|"MoveBy type"| Toolbar
     ShapeHook -.-> Port
   end
 
   subgraph CanvasPure["Canvas (pure core + DOM edge)"]
-    Camera["canvas/camera.ts<br/>pan/zoom · windowRectForCamera · AI framing"]
-    ConnectorSnap["canvas/connector-snap.ts<br/>anchor proximity · deterministic snap"]
-    Geometry["canvas/geometry.ts<br/>footprintRect"]
+    CanvasViewport["src/canvas/CanvasViewport.tsx"]
+    CanvasOverlay["src/canvas/CanvasOverlay.tsx<br/>screen-space SVG overlay"]
+    ViewportHook["src/canvas/use-viewport-renderer.ts"]
+    CameraHook["src/canvas/use-canvas-camera.ts"]
+    PointerHook["src/canvas/use-canvas-pointer.ts<br/>pointer state machine · preview drags"]
+    Camera["src/canvas/camera.ts<br/>pan/zoom · windowRectForCamera · AI framing"]
+    CompleteText["src/canvas/complete-text.ts"]
+    ConnectorSnap["src/canvas/connector-snap.ts<br/>anchor proximity · deterministic snap"]
+    Geometry["src/canvas/geometry.ts<br/>footprintRect"]
+    Measure["src/canvas/measure.ts"]
     PointerCreation["src/canvas/pointer-creation.ts<br/>creation geometry · badges"]
-    PointerMachine["canvas/pointer-machine.ts<br/>pointer interaction state machine"]
-    PointerOverlay["canvas/pointer-overlay.ts<br/>screen-space handles · cursors · feedback"]
-    Rulers["canvas/rulers.ts"]
+    PointerMachine["src/canvas/pointer-machine.ts<br/>pointer interaction state machine"]
+    PointerOverlay["src/canvas/pointer-overlay.ts<br/>screen-space handles · cursors · feedback"]
+    Rulers["src/canvas/rulers.ts"]
+    Selection["src/canvas/selection.ts"]
+    ViewportOutcome["src/canvas/viewport-outcome.ts<br/>pure render state"]
+
+    ViewportHook --> SessionHook
+    ViewportHook --> CameraHook
+    ViewportHook --> Camera
+    ViewportHook --> Measure
+    ViewportHook --> Rulers
+    ViewportHook --> Selection
+    ViewportHook --> ViewportOutcome
+    ViewportHook --> Port
+    ViewportHook -.-> Shared
+
+    CameraHook --> Camera
+    CameraHook --> Measure
+    CameraHook --> Shortcuts
+    CameraHook -.-> Geometry
+    CameraHook -.-> Port
+    CameraHook -.-> Shared
+
     PointerCreation --> CreateShape
     PointerCreation --> Camera
     PointerCreation --> ConnectorSnap
@@ -227,11 +316,13 @@ flowchart TD
     Camera -.-> Shared
     Geometry -.-> Port
     Measure -.-> Geometry
-    CompleteText["canvas/complete-text.ts"] --> Geometry
+    CompleteText --> Geometry
     CompleteText -.-> Port
-    Selection["canvas/selection.ts"] -.-> Port
-    ViewportOutcome["src/canvas/viewport-outcome.ts<br/>pure render state"] -.-> Geometry
+    Selection -.-> Port
+    ViewportOutcome -.-> Geometry
     ViewportOutcome -.-> Port
+
+    CanvasViewport --> CanvasOverlay
     CanvasViewport --> Selection
     CanvasViewport -.-> Camera
     CanvasViewport -.-> Geometry
@@ -241,13 +332,15 @@ flowchart TD
     CanvasViewport -.-> PointerCreation
     CanvasViewport -.-> ConnectorSnap
     CanvasViewport -.-> Port
-    CanvasOverlay -.-> Camera
+
     CanvasOverlay --> PointerMachine
     CanvasOverlay --> PointerOverlay
+    CanvasOverlay -.-> Camera
     CanvasOverlay -.-> ConnectorSnap
     CanvasOverlay -.-> Geometry
     CanvasOverlay -.-> PointerCreation
     CanvasOverlay -.-> Port
+
     PointerHook --> PointerMachine
     PointerHook --> PointerOverlay
     PointerHook --> ConnectorSnap
@@ -257,25 +350,32 @@ flowchart TD
     PointerHook -.-> ViewportOutcome
     PointerHook -.-> CameraHook
     PointerHook -.-> Port
+
     PointerMachine --> Camera
     PointerMachine --> PointerOverlay
     PointerMachine --> ConnectorSnap
     PointerMachine --> PointerCreation
+    PointerMachine -.-> Geometry
     PointerMachine -.-> Port
+
     PointerOverlay --> Camera
     PointerOverlay --> PointerCreation
     PointerOverlay -.-> ConnectorSnap
+    PointerOverlay -.-> Geometry
     PointerOverlay -.-> Port
+
     ConnectorSnap -.-> Port
   end
 
   subgraph Generation["Generation (src/generation/)"]
-    Candidate["candidate.ts<br/>pure cleanup"]
-    Diagnostics["diagnostics.ts<br/>pure checks"]
-    Validate["validate.ts<br/>proof render over port"]
-    Client["client.ts<br/>fetch + one repair round"]
-    Apply["apply.ts<br/>atomic batch candidate import"]
-    GenHook["use-generation.ts<br/>reducer hook"]
+    Candidate["src/generation/candidate.ts<br/>pure cleanup"]
+    Diagnostics["src/generation/diagnostics.ts<br/>pure checks"]
+    Validate["src/generation/validate.ts<br/>proof render over port"]
+    Client["src/generation/client.ts<br/>fetch + one repair round"]
+    Apply["src/generation/apply.ts<br/>atomic batch candidate import"]
+    GenHook["src/generation/use-generation.ts<br/>reducer hook"]
+    GenBridge["src/generation/use-generation-bridge.ts"]
+
     Diagnostics --> Candidate
     Validate --> Candidate
     Validate --> Diagnostics
@@ -299,11 +399,11 @@ flowchart TD
   end
 
   subgraph Session["Session port + adapter"]
-    Port["session/diagram-session.ts<br/>DiagramSession · PerformResult · SessionPreviewResult"]
-    PictureGeo["session/picture-geometry.ts<br/>PictureGeometry pure cache"]
-    Adapter["session/wasm-session.ts<br/>WasmDiagramSession (single value import)"]
-    SessionHook["session/use-diagram-session.ts<br/>latest-ref lifecycle"]
-    Storage["session/diagram-storage.ts<br/>localStorage draft"]
+    Port["src/session/diagram-session.ts<br/>DiagramSession · PerformResult · SessionPreviewResult"]
+    PictureGeo["src/session/picture-geometry.ts<br/>PictureGeometry pure cache"]
+    Adapter["src/session/wasm-session.ts<br/>WasmDiagramSession (single value import)"]
+    SessionHook["src/session/use-diagram-session.ts<br/>latest-ref lifecycle"]
+    Storage["src/session/diagram-storage.ts<br/>localStorage draft"]
     Port -.-> WasmPkg["monospace-wasm 0.2.0"]
     Port -.-> PictureGeo
     PictureGeo -.-> Port

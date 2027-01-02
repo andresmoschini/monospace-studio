@@ -220,7 +220,7 @@ test("usesNodeTooling is true only when a selected step needs installed tooling"
 
   // Spawn steps whose scripts or tests import devDependencies declare their tooling need so the
   // lockfile guard runs before they execute.
-  for (const stepName of ["architecture", "gate-test"]) {
+  for (const stepName of ["mermaid", "architecture", "gate-test"]) {
     const withDeclaredTooling = selectGateSteps([stepName]);
     assert.ok("selected" in withDeclaredTooling);
     assert.equal(
@@ -229,6 +229,22 @@ test("usesNodeTooling is true only when a selected step needs installed tooling"
       `\`${stepName}\` must require installed Node tooling`,
     );
   }
+});
+
+test("the mermaid step runs the check script and declares its tooling need", () => {
+  const step = GATE.find((candidate) => candidate.name === "mermaid");
+  assert.ok(step, "the gate has no `mermaid` step");
+  assert.equal(step.needsNodeTooling, true, "`mermaid` imports devDependencies");
+  assert.equal(step.action.kind, "spawn");
+  if (step.action.kind !== "spawn") {
+    return;
+  }
+  assert.equal(step.action.program, process.execPath);
+  assert.deepEqual(step.action.args, ["tools/checks/mermaid.mjs"]);
+  assert.ok(
+    fs.existsSync(path.join(ROOT, step.action.args[0] ?? "")),
+    "the `mermaid` step names a script that does not exist",
+  );
 });
 
 test("the architecture step runs the check script and declares its tooling need", () => {
