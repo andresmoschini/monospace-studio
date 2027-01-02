@@ -31,8 +31,8 @@ Do **not** silently invent product, UX, scope, or architecture decisions. After 
    - Base branch strategy (stack on `main`, wait for an open PR to merge, or stack on an existing
      branch).
    - UX / interaction choices, error/rollback semantics, shortcuts, and edge cases.
-   - Issue/tracker linking (`Closes #N` vs. `Refs #T`) and whether release/changelog entries belong
-     in the catch-up branch or post-merge.
+   - Issue/tracker linking (`Closes #N` vs. `Refs #T`), whether cross-cutting summaries need an
+     optional catch-up branch, and any post-merge release or changelog work.
    - Live/external verification cut policy (what to do if an external credential or service check
      cannot run unattended).
 3. **How to run the interview:**
@@ -70,26 +70,29 @@ with:
 - Concrete technical mitigations per branch.
 - Any unresolved items to confirm right before starting execution (each with a recommended default).
 
-### `specs/NNNN-<slug>.md` (only when the block adds new specs)
+### `specs/<spec>.md` (only when the block adds new specs)
 
-Follow the repository's spec format strictly (see `CONTRIBUTING.md` and the repo's template if one
-exists):
+Follow the target repository's spec naming, format, and lifecycle in `specs/README.md` or
+`CONTRIBUTING.md`, and use its spec template if one exists:
 
 - Keep acceptance criteria concrete and testable. Plan evidence for each rule using the repository's
   spec format.
-- Do **not** plan amendments to historical specs as living documentation; record consolidated system
-  state in the repository's architecture doc instead.
+- Keep historical specs as records of their original changes.
 
 ### `04-plan-de-commits.md`
 
 - Header stating: external working file only (never commit), exact precondition, and Kent Beck split
   rule (`prep` / `beh` / `docs`).
-- Numbered sections `## 0.` through `## N.` matching the stack table, each with `- [ ]` items
-  representing small, independently green commits.
+- Numbered branch sections matching the stack table, each with `- [ ]` items representing small,
+  independently green commits.
   - Put test fixture/isolation migrations in their own `prep:` commit(s).
   - Never mix unrelated layers (e.g., UI + backend + docs) in one commit.
-  - When a branch serves a draft spec, put `status: draft` → `status: implemented` in the final
-    `docs:` commit of that branch.
+  - Plan the living-doc amendment in each feature PR that changes a rule. Identify the owning
+    sections in the `Docs slice` or `Model slice`, using the repository's convention.
+  - When a branch serves a draft spec, plan its `status: draft` → `status: implemented` transition
+    after recording evidence, following any intermediate states in the repo's contract. If the
+    transition requires the current PR number, schedule the final `docs(spec):` commit after GitHub
+    assigns it and before cutting the next branch.
   - Keep coupled doc-and-test invariants declared by the repo in a single commit when tests assert
     parity between them.
 - Closing `## Al cerrar cada rama` gate checklist (`npm run verify` / `npm run check`, or the repo's
@@ -106,7 +109,8 @@ A copy-pasteable prompt containing:
 - Hard guardrails, stack table, per-branch implementation hints, cut policy (if any), and required
   closing report format.
 - If the block is paused pending a PR merge or final interview confirmation, name it clearly (e.g.
-  `03-prompt-retomar-tras-pr<N>.md`) and make the confirmation step explicit before branch 0 is cut.
+  `03-prompt-retomar-tras-pr<N>.md`) and make the confirmation step explicit before cutting the
+  first branch.
 
 ## Validation Before Finishing Phase 1
 

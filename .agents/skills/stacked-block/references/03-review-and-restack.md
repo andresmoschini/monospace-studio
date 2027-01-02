@@ -43,6 +43,10 @@ with `gh api ... --input <file.json>` to avoid escape corruption.
 
 ### Subagent A — Implementer
 
+If a review fix changes a rule, amend the owning living doc in that PR and update the repository's
+`Docs slice` or `Model slice`. Keep per-rule evidence for the active spec current under the
+repository's spec contract.
+
 - **Model tier:** use the **fast/light** tier for docs/copy/mechanical tweaks and the **strong**
   tier for architecture, state, async, toolchain, or migrated tests. Auto-escalate fast → strong
   after **2 consecutive gate failures** or ambiguity.

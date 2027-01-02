@@ -43,6 +43,10 @@ explicitly hands you an already-approved dossier and asks to execute directly.
 - **Respect the repo's language split.** Planning dossiers, interviews, and status reports use the
   maintainer's language; repository artifacts (code, specs, comments, commit messages, PR bodies)
   use the repository's required language (English).
+- **Living docs first.** Amend the owning living document in the same PR that changes a rule. In the
+  repository's `Docs slice` or `Model slice`, list the changed rules and link to the amended
+  sections, or explain why the current docs still apply. Follow the target repository's rules in
+  `AGENTS.md` and `CONTRIBUTING.md`; this skill describes the procedure.
 - **Verify preconditions before mutating.** Confirm clean working tree, synced base branch, and
   required prior PRs/tooling before cutting branches. If a precondition is missing, stop and report.
 - **One green definition.** Use `npm run verify` (or the repository's equivalent `verify` verb:
@@ -81,7 +85,7 @@ ask the maintainer before creating files.
 ├── 03-prompt-agente-desatendido.md # Self-contained execution (or post-merge resume) prompt
 ├── 04-plan-de-commits.md           # Living commit checklist (never committed to repo)
 └── specs/
-    └── NNNN-<slug>.md              # Optional repo-ready draft specs to copy verbatim on branch 0
+    └── <spec>.md                   # Optional repo-ready drafts named per the target repo
 ```
 
 Optional files added only when needed: `05-prompt-continuacion.md` (mid-stack resume) and
@@ -89,12 +93,13 @@ Optional files added only when needed: `05-prompt-continuacion.md` (mid-stack re
 
 ## Canonical Stack Topology
 
-1. **Branch 0 (`docs/specs-XXXX-YYYY`, base `main` or agreed base — only when the block writes new
-   specs):** copies `specs/NNNN-*.md` in `status: draft` (only mechanical formatter fixes allowed).
-   Opened as a PR, **not merged standalone**.
-2. **Branches `1..N-1` (`feat/NNNN-<slug>` or `chore/...`, base = previous branch):** implements one
-   slice per branch using Kent Beck commit order (`prep` → `beh` → `docs`). When serving a spec,
-   record evidence and the lifecycle transition according to the repository's spec format; do not
-   amend existing historical specs as living documentation.
-3. **Branch `N` (`docs/<wave>-catchup`, base = branch `N-1`):** syncs consolidated architecture,
-   README, and plan docs when the block's decisions call for a catch-up branch.
+1. **Branch 0 (base `main` or agreed base, only when the block writes new specs):** copies the
+   repo-ready specs in `status: draft` (only mechanical formatter fixes allowed). Opened as a PR,
+   **not merged standalone**.
+2. **Feature branches (base = previous branch, or the agreed base for the first branch without
+   Branch 0):** implement one slice per branch in Kent Beck order (`prep` → `beh` → `docs`). Amend
+   the owning living docs in that PR. When serving a spec, record per-rule evidence and the
+   lifecycle transition according to the target repository's `specs/README.md` or `CONTRIBUTING.md`.
+3. **Optional final branch (`docs/<wave>-catchup`, base = last feature branch):** update
+   cross-cutting summaries such as the README or overview diagrams. Feature rules already live in
+   the owning documents.
