@@ -121,8 +121,10 @@ Generate all five files inside `<dossier>/prompts-post-stack/` with these exact 
   on all updated PRs), and binding output (`VERDICT: GO` or `VERDICT: NO-GO` published in English).
 - **Guardrails & surgical-fix threshold:** no merges, no deploys, no `--no-verify`, no new
   dependencies. Permit **only** minimal surgical fixes (atomic commit + full `verify` + push + green
-  CI). Any structural defect, broad drift from `D1..Dn`, or multi-commit rework triggers an
-  immediate **`NO-GO`**.
+  CI; if a surgical fix touches a non-tip branch `branch_k`, linearly re-stack
+  `branch_{k+1}..branch_N` with `git rebase --onto`, re-verify each branch, and wait for green CI
+  across the stack before issuing `VERDICT: GO`, or emit `NO-GO`). Any structural defect, broad
+  drift from `D1..Dn`, or multi-commit rework triggers an immediate **`NO-GO`**.
 - **Procedure:** verify linear genealogy, green CI/sticky signals, `0` unresolved threads, full
   diffs against bases, living-doc/spec integrity, and full local gate (`check`) at `HEAD`. Publish
   an English review (`"event": "COMMENT"`, `_Review by: <tool> (<model>)_`) on every PR stating

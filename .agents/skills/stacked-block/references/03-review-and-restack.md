@@ -208,7 +208,10 @@ PRs.
   equivalent) at `HEAD`.
 - **Strict surgical-fix threshold:** only minimal, self-contained fixes are permitted in `PS4`
   (e.g., a broken link, minor formatting/spelling slip, or single missed edge detail). Commit any
-  surgical fix atomically, run full `verify`, push, and wait for CI green. If any structural defect,
+  surgical fix atomically, run full `verify`, push, and wait for CI green. If a surgical fix touches
+  a non-tip branch (`branch_k`, `k < N`), re-stack `branch_{k+1}..branch_N` linearly with
+  `git rebase --onto`, re-verify each branch, push with `--force-with-lease`, and wait for green CI
+  across the stack before issuing `VERDICT: GO` (otherwise emit `NO-GO`). If any structural defect,
   broad decision violation, or multi-commit rework is found, **stop and emit `NO-GO`** with exact
   blocking diagnostics.
 - **Publishing the verdict:** post a review on **each** PR in American English via
