@@ -138,14 +138,17 @@ Generate all five files inside `<dossier>/prompts-post-stack/` with these exact 
   3. **the maintainer explicitly authorizes and pastes this prompt** in a dedicated session.
 - **Merge policy:** `gh pr merge <N> --merge --delete-branch` bottom-up (`branch_0` → `branch_N`).
   Forbid `--squash`, `--admin`, `--no-verify`, and deploys.
-- **Procedure:** for each PR bottom-up, confirm `VERDICT: GO`, `baseRefName === "main"` (retarget
-  with `gh pr edit <N> --base main` if GitHub did not auto-retarget), and
-  `mergeable === "MERGEABLE"`. If diverged after the prior merge, rebase linearly onto
-  `origin/main`, run full `verify`, push with `--force-with-lease`, and wait for green checks via
-  `gh pr checks <N> --watch` (stop on any failure). Run `gh pr merge <N> --merge --delete-branch`
-  and `git fetch origin --prune`. After the last PR merges, record
-  `git rev-parse --short origin/main` and run the full gate on detached `origin/main`
-  (`git checkout --detach origin/main`).
+- **Procedure:** for each PR bottom-up, first check
+  `gh pr view <N> --json baseRefName,headRefOid,mergeable,mergeStateStatus,reviews` plus GraphQL
+  `reviewThreads` to verify `PS4` `VERDICT: GO` on `headRefOid` and `0` unresolved threads (stop
+  immediately if missing, stale, or unresolved). Next, if `baseRefName !== "main"`, retarget with
+  `gh pr edit <N> --base main`; if `origin/main` diverged (`mergeable !== "MERGEABLE"` or
+  `origin/main` is not an ancestor), rebase linearly onto `origin/main`, run full `verify`, and push
+  with `--force-with-lease`. Then wait for and verify all required CI checks are green via
+  `gh pr checks <N> --watch` and confirm `baseRefName === "main"` and `mergeable === "MERGEABLE"`
+  (stop on any failure), run `gh pr merge <N> --merge --delete-branch`, and run
+  `git fetch origin --prune`. After the last PR merges, record `git rev-parse --short origin/main`
+  and run the full gate on detached `origin/main` (`git checkout --detach origin/main`).
 - **Closing report:** merge table (`PR`, `Branch`, `Pre-merge Rebase`, `Merge Commit SHA`,
   `origin/main Gate`, `Status`) plus any post-merge handoff notes.
 

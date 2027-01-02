@@ -224,23 +224,27 @@ PRs.
   3. **The maintainer explicitly authorizes and invokes `PS5`** in a dedicated session. Never merge
      implicitly, never use `--squash`, `--admin`, or `--no-verify`, and never deploy.
 - **Bottom-up commit-merge loop (`branch_0` → `branch_N`):**
-  1. Verify `gh pr view <N> --json baseRefName,mergeable,mergeStateStatus,statusCheckRollup,reviews`
-     confirms `baseRefName === "main"`, `VERDICT: GO` on current `HEAD`, and green CI. If anything
-     is missing or red, stop immediately without merging.
-  2. If the PR is not yet targeting `main` (GitHub did not auto-retarget after the prior PR merged),
-     retarget it with `gh pr edit <N> --base main`.
+  1. Check `gh pr view <N> --json baseRefName,headRefOid,mergeable,mergeStateStatus,reviews` plus
+     GraphQL `reviewThreads` to verify `PS4` `VERDICT: GO` on `headRefOid` and `0` unresolved review
+     threads; stop immediately without merging if `VERDICT: GO` is missing or stale or if any thread
+     is unresolved.
+  2. If `baseRefName !== "main"` (GitHub did not auto-retarget after the prior PR merged), retarget
+     it with `gh pr edit <N> --base main`.
   3. If `origin/main` advanced or diverged from the branch (`mergeable !== "MERGEABLE"` or
-     `origin/main` is not an ancestor): rebase linearly onto `origin/main` (worktree-safe, using
-     `git rebase --onto origin/main <OLD_BASE_SHA> <branch>` or `git rebase origin/main`), run full
-     `verify`, push with `git push --force-with-lease origin <branch>`, and wait for green checks
-     via `gh pr checks <N> --watch` (stop immediately if any check fails).
-  4. Merge with commit-merge:
+     `origin/main` is not an ancestor of `<branch>`): rebase linearly onto `origin/main`
+     (worktree-safe, using `git rebase --onto origin/main <OLD_BASE_SHA> <branch>` or
+     `git rebase origin/main`), run full `verify`, and push with
+     `git push --force-with-lease origin <branch>`.
+  4. Wait for and verify all required CI checks are green (`gh pr checks <N> --watch`, covering
+     checks triggered by retargeting or rebasing) and confirm `baseRefName === "main"` and
+     `mergeable === "MERGEABLE"`; stop immediately if any check fails.
+  5. Merge with commit-merge and refresh refs before proceeding to the next PR:
 
      ```sh
      gh pr merge <N> --merge --delete-branch
+     git fetch origin --prune
      ```
 
-  5. Run `git fetch origin --prune` before proceeding to the next PR.
 - **Post-merge verification:** record the final merge commit SHA
   (`git rev-parse --short origin/main`) and verify the full gate on detached `origin/main`
   (`git checkout --detach origin/main` followed by `npm run check` or the repository's equivalent).
