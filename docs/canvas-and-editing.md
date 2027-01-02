@@ -175,8 +175,8 @@ its axis and has length at least one. Keep positions and lengths within their si
 
 For Connector, infer free exits from the dominant axis of the effective vector after snapping,
 horizontal on ties. From points along the vector and To points back. Start with an arm at From and a
-solid tip at To. Reject the same target and anchor at both ends with “Same anchor — pick another
-target.”
+solid tip at To. Reject the same target and anchor at both ends with
+`Same anchor — pick another target`.
 
 While idle in Connector, preview nearby anchors before the first press even without a selection.
 Show 3-pixel rings and a 5-pixel winning ring without a drag badge or target outline. Skip work for
