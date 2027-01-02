@@ -82,8 +82,9 @@ selection on an unowned cell. Overlap follows the rendered owner. Selection alon
 Inside the diagram `<pre>`, group consecutive selected cells on each line in
 `<mark class="diagram-selection">`. Count Unicode code points and preserve every character, space,
 and line break. Recompute from current owners after edits, history, pan, zoom, and resize. Render
-plain text when no visible cell belongs to the selection. Hiding the SVG selection controls in a
-creation tool leaves this text highlight intact.
+plain text when no visible cell belongs to the selection. While a creation tool is active,
+`<mark class="diagram-selection">` markup and selection state remain intact while CSS hides the
+visible highlight until returning to Select.
 
 In Select, outline an unselected hovered owner with a dashed line. Clear stale hover on leave or a
 change to rendered geometry. The screen-space SVG also shows the selected shape's frame or terminals
