@@ -53,12 +53,12 @@ roadmap, and the engineering workflow.
 Deployed automatically from `main` on Cloudflare Workers (with branch previews for pull requests via
 `wrangler preview`):
 
-| URL / Path                                                                                                                         | Method | Response                                                         |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------- |
-| [`https://monospace-studio.andresmoschini.workers.dev/`](https://monospace-studio.andresmoschini.workers.dev/)                     | `GET`  | The built web app (`dist/`)                                      |
-| [`https://monospace-studio.andresmoschini.workers.dev/api/health`](https://monospace-studio.andresmoschini.workers.dev/api/health) | `GET`  | Health check (`200` `{"ok": true}`; other methods return `405`)  |
-| `/api`, `/api/*` (unknown routes)                                                                                                  | Any    | JSON `404` `{"error": "Not found"}` instead of client HTML       |
-| `/api/generate`                                                                                                                    | `POST` | Generates a diagram candidate from a prompt; see specs 0006/0032 |
+| URL / Path                                                                                                                         | Method | Response                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
+| [`https://monospace-studio.andresmoschini.workers.dev/`](https://monospace-studio.andresmoschini.workers.dev/)                     | `GET`  | The built web app (`dist/`)                                                                               |
+| [`https://monospace-studio.andresmoschini.workers.dev/api/health`](https://monospace-studio.andresmoschini.workers.dev/api/health) | `GET`  | Health check (`200` `{"ok": true}`; other methods return `405`)                                           |
+| `/api`, `/api/*` (unknown routes)                                                                                                  | Any    | JSON `404` `{"error": "Not found"}` instead of client HTML                                                |
+| `/api/generate`                                                                                                                    | `POST` | Generates a diagram candidate from a prompt; see the [HTTP contract](docs/ai-generation.md#http-contract) |
 
 ## Roadmap
 
@@ -139,14 +139,23 @@ an active, open challenge.
 
 ### Where to look next
 
-Operational details live in the canonical files that the harness itself enforces (so they stay
-current as checks evolve):
+For current architecture and behavior, start with the living docs:
+
+- [`docs/architecture.md`](docs/architecture.md) — runtime composition, module layers, state
+  ownership, and testing seams.
+- [`docs/canvas-and-editing.md`](docs/canvas-and-editing.md) — canvas navigation, creation tools,
+  editing, and shortcuts.
+- [`docs/workspace-and-io.md`](docs/workspace-and-io.md) — workspace, autosave, file actions,
+  sharing, and manual verification.
+- [`docs/ai-generation.md`](docs/ai-generation.md) — generation modes, profiles, telemetry, and the
+  Worker API.
+
+For past agreements and how to record new One-Way Door decisions, see
+[`specs/README.md`](specs/README.md). For the engineering workflow and evidence, see:
 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — live quality gate, CRAP ratchet, diff-scoped mutation
   sampling, dependency policy, hooks, and review attribution.
 - [`AGENTS.md`](AGENTS.md) — agent session rules, commit discipline, and stack workflow.
-- [`docs/architecture.md`](docs/architecture.md) — current module layers, state ownership, and
-  testing seams.
 - [`docs/test-audits/`](docs/test-audits/) — full-repository mutation and coverage audit snapshots.
 - [Monospace workflow](https://github.com/andresmoschini/monospace/blob/main/docs/workflow.md) — how
   the parent `monospace` repository runs the same harness foundation at a higher level of human code
@@ -188,7 +197,8 @@ npm run check   # the whole quality gate; this is what CI runs
 | `shared/`         | Shared generation contract types between client and Worker                                                                                       |
 | `worker/`         | The Cloudflare Worker: routing, generation handler, profile table, AI client and prompt                                                          |
 | `wrangler.jsonc`  | Wrangler configuration wiring `dist/` assets to the Worker                                                                                       |
-| `specs/`          | Feature specifications and their acceptance criteria                                                                                             |
+| `docs/`           | Living specifications for current behavior and architecture, plus test audit snapshots                                                           |
+| `specs/`          | One-Way Door decision records and historical specifications                                                                                      |
 | `tools/gate.mjs`  | The quality gate: the single definition of green                                                                                                 |
 | `tools/lib/`      | Gate helpers (tool resolution, line endings, hooks, tooling state)                                                                               |
 | `tools/checks/`   | Checks that need installed tooling: architecture radar, CRAP score and mutation sampling, with their baselines in `tools/*.json`                 |
