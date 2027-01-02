@@ -214,6 +214,23 @@ are in `AGENTS.md`, under Commits and stacks.
 
 ## Pull requests and reviews
 
+### Where to record decisions
+
+- **Module-local reasoning:** Put the reason for a design choice local to one module in its header
+  JSDoc or TSDoc under `Design notes`, where readers can find it alongside the implementation.
+- **Current behavior or architecture:** Update the affected living document in `docs/` in the same
+  change. Use the navigation table in [`AGENTS.md`](AGENTS.md) to find it and cite the affected
+  sections in the pull request's `Docs slice`.
+- **Reasoning for the change:** Record the trade-offs for a reversible change in the pull request's
+  `The decision`. For a One-Way Door, record the agreement in a spec as described in
+  [`specs/README.md`](specs/README.md).
+
+### Review depth
+
+Match review depth to the risk and reversibility of the change. A small reversible edit may only
+need a focused review; an agreement that is hard to reverse warrants closer review of the trade-offs
+and evidence. Six review passes and the review taxonomy are optional references.
+
 Fill every section of `.github/pull_request_template.md`; write `None.` rather than deleting a
 section. Any GitHub review or review reply published by an agent begins with
 `_Review by: <tool> (<model>)_` on its first line so human reviewers can tell which tool and model
