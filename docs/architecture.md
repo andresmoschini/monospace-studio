@@ -72,7 +72,7 @@ flowchart LR
   GenBridge --> GenHook["generation/use-generation<br/>generation UI state"]
   GenHook --> Client["generation/client"]
   Client --> Validate["generation/validate"]
-  Validate -.-> Port
+  Validate --> Port
   Client -->|"POST /api/generate"| Worker["worker/index<br/>routing"]
   Worker --> Handler["worker/handler<br/>validate · profile · rate limit"]
   Handler --> AiClient["worker/ai-client<br/>one upstream fetch"]
