@@ -504,7 +504,7 @@ and recorded-step settlement with other edits. See
 ```mermaid
 flowchart TD
   Editor["ConnectorEndpointEditor<br/>anchors · exits · tips · glyph · swap"] --> Dispatcher["editing/connector-commands<br/>runConnectorCommand / runConnectorAnchorChange"]
-  Dispatcher --> Gate{"runUserMutation<br/>(0029 gate)"}
+  Dispatcher --> Gate{"runUserMutation<br/>(mutation lock)"}
   Gate -->|"locked"| Noop["no command"]
   Gate -->|"open"| Perform["DiagramSession.perform"]
   Perform -->|"noop"| SnapBack["silent snap-back render"]
