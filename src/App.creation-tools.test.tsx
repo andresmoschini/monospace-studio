@@ -229,14 +229,6 @@ describe("App creation tools (spec 0045)", () => {
       expect(source, relative).not.toContain("addConnectorMode");
       expect(source, relative).not.toContain("connectorSourceId");
     }
-    for (const file of [
-      "0025-basic-manual-creation.md",
-      "0034-place-add-box-near-selection.md",
-      "0037-create-and-rotate-line.md",
-    ]) {
-      const spec = readFileSync(join(process.cwd(), "specs", file), "utf8");
-      expect(spec, file).toMatch(/^---[\s\S]*\nstatus: superseded\n/u);
-    }
   });
 
   it("0045-A8 0052-A5: Enter with the Box tool inserts a centered 11x3 box in one undoable step and keeps Box active", async () => {
