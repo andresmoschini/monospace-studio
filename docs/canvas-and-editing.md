@@ -170,7 +170,8 @@ discipline as [pointer edits](#pointer-edits).
 
 Boxes start with text `Box`. All three use light strokes. A line starts at the lesser coordinate on
 its axis and has length at least one. Keep positions and lengths within their signed and unsigned
-16-bit ranges. Show `W × H`, `len N`, or `from … → to …` as the drag changes.
+16-bit ranges; centered `Enter` boxes currently clamp to non-negative coordinates (`0` upward). Show
+`W × H`, `len N`, or `from … → to …` as the drag changes.
 
 For Connector, infer free exits from the dominant axis of the effective vector after snapping,
 horizontal on ties. From points along the vector and To points back. Start with an arm at From and a
@@ -254,19 +255,19 @@ zero by physical code, including numeric keypad alternatives for zoom. Dispatch 
 defaults on consumed shortcuts, including the bookmark shortcut even without a duplicate target.
 Expose corresponding titles and accessible shortcut hints on controls.
 
-| Keys                                   | Action                                                                                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| V, B, L, C                             | Select, Box, Line, Connector                                                                                                            |
-| Enter                                  | In Select, edit box text. In Box or Line, insert the default shape centered in the current window. Connector has no keyboard insertion. |
-| Arrows                                 | Move one cell in Select.                                                                                                                |
-| Shift+arrows                           | In Select, shrink with Left/Up or grow with Right/Down by one cell. Lines accept only their axis; connectors ignore resize.             |
-| Delete or Backspace                    | Remove selection in Select.                                                                                                             |
-| R, X                                   | In Select, rotate a line or swap connector tips, respectively.                                                                          |
-| PageUp, PageDown, Home, End            | In Select, move forward, backward, to front, or to back. Aliases: `]`, `[`, `Shift+]`, `Shift+[`.                                       |
-| Ctrl/Cmd+D                             | Duplicate an eligible selection.                                                                                                        |
-| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y | Undo, Redo.                                                                                                                             |
-| `+` or `=`, `-`, `0`, F, G             | Zoom in, zoom out, reset zoom, center view, toggle Grid & Rulers.                                                                       |
-| Ctrl/Cmd+J, Ctrl/Cmd+Shift+M           | Open the [AI prompt](ai-generation.md#prompt) or [copy Markdown](workspace-and-io.md#file-actions).                                     |
+| Keys                                   | Action                                                                                                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| V, B, L, C                             | Select, Box, Line, Connector                                                                                                                                                               |
+| Enter                                  | In Select, edit box text. In Box or Line, insert the default shape centered in the current window (Box currently clamps to non-negative coordinates). Connector has no keyboard insertion. |
+| Arrows                                 | Move one cell in Select.                                                                                                                                                                   |
+| Shift+arrows                           | In Select, shrink with Left/Up or grow with Right/Down by one cell. Lines accept only their axis; connectors ignore resize.                                                                |
+| Delete or Backspace                    | Remove selection in Select.                                                                                                                                                                |
+| R, X                                   | In Select, rotate a line or swap connector tips, respectively.                                                                                                                             |
+| PageUp, PageDown, Home, End            | In Select, move forward, backward, to front, or to back. Aliases: `]`, `[`, `Shift+]`, `Shift+[`.                                                                                          |
+| Ctrl/Cmd+D                             | Duplicate an eligible selection.                                                                                                                                                           |
+| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y | Undo, Redo.                                                                                                                                                                                |
+| `+` or `=`, `-`, `0`, F, G             | Zoom in, zoom out, reset zoom, center view, toggle Grid & Rulers.                                                                                                                          |
+| Ctrl/Cmd+J, Ctrl/Cmd+Shift+M           | Open the [AI prompt](ai-generation.md#prompt) or [copy Markdown](workspace-and-io.md#file-actions).                                                                                        |
 
 Ignore handled events and composition, including key code 229. Except for Escape, defer to open
 modals and editable targets, including descendants. Preserve native Enter on interactive controls.
