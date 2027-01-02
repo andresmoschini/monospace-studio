@@ -59,20 +59,9 @@ const LOCAL_FILE_PATH_RE =
 /** Explicit cross-island HTTP API edge label (e.g. `POST /api/generate`). */
 const HTTP_API_EDGE_RE = /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/api\//u;
 
-/** Directives that do not introduce flowchart nodes or edges (matched case-insensitively). */
-const IGNORED_DIRECTIVES = new Set(
-  [
-    "direction",
-    "end",
-    "classDef",
-    "class",
-    "style",
-    "linkStyle",
-    "click",
-    "accTitle",
-    "accDescr",
-  ].map((word) => word.toLowerCase()),
-);
+/** Directives that do not introduce flowchart nodes or edges (matched case-sensitively). */
+const IGNORED_DIRECTIVE_RE =
+  /^(?:direction|classDef|class|style|linkStyle|click|accTitle|accDescr)(?=\s|:|$)/u;
 
 /**
  * Multi-character and single-character Mermaid node shape delimiters, ordered longest opener first
@@ -561,12 +550,11 @@ export function parseFlowchart(code) {
     }
 
     for (const statement of splitFlowchartStatements(cleaned)) {
-      const firstWord = /^([A-Za-z_][A-Za-z0-9_-]*)/u.exec(statement)?.[1]?.toLowerCase() ?? "";
-      if (IGNORED_DIRECTIVES.has(firstWord)) {
+      if (statement === "end" || IGNORED_DIRECTIVE_RE.test(statement)) {
         continue;
       }
 
-      if (firstWord === "subgraph") {
+      if (/^subgraph(?:\s|$)/u.test(statement)) {
         const subId = /^subgraph\s+([A-Za-z_][A-Za-z0-9_-]*)/u.exec(statement)?.[1];
         if (subId !== undefined) {
           subgraphIds.add(subId);

@@ -159,6 +159,53 @@ test("parseFlowchart preserves intermediate nodes on chained dotted edges and qu
   ]);
 });
 
+test("parseFlowchart matches directives case-sensitively and keeps capitalized keyword node IDs", (t) => {
+  const code = [
+    "flowchart TD",
+    "  accTitle: Case sensitivity test",
+    "  accDescr: Ensures capitalized keyword node IDs are parsed",
+    "  direction LR",
+    '  subgraph Panel["Panel"]',
+    '    Style["src/style.ts"] --> App["src/App.tsx"]',
+    '    Click["Click"] --> UnlabeledTarget',
+    '    Class["Class"] --> Direction["Direction"]',
+    '    End["End"] --> Subgraph["Subgraph"]',
+    "  end",
+    "  classDef muted fill:#eee",
+    "  class App muted",
+    "  style Style fill:#fff",
+    "  linkStyle 0 stroke:#333",
+    '  click App "https://example.com"',
+  ].join("\n");
+
+  const parsed = parseFlowchart(code);
+  assert.ok(parsed);
+  assert.ok(parsed.subgraphIds.has("Panel"));
+  assert.equal(parsed.nodes.get("Style"), "src/style.ts");
+  assert.equal(parsed.nodes.get("Click"), "Click");
+  assert.equal(parsed.nodes.get("Class"), "Class");
+  assert.equal(parsed.nodes.get("Direction"), "Direction");
+  assert.equal(parsed.nodes.get("End"), "End");
+  assert.equal(parsed.nodes.get("Subgraph"), "Subgraph");
+  assert.equal(parsed.referencedNodes.has("UnlabeledTarget"), true);
+  assert.deepEqual(parsed.edges, [
+    { source: "Style", target: "App", kind: "value", label: null },
+    { source: "Click", target: "UnlabeledTarget", kind: "value", label: null },
+    { source: "Class", target: "Direction", kind: "value", label: null },
+    { source: "End", target: "Subgraph", kind: "value", label: null },
+  ]);
+
+  const root = makeFixture(t, {
+    "src/style.ts": "export {};\n",
+    "src/App.tsx": "export {};\n",
+  });
+  const realRoot = fs.realpathSync.native(root);
+  assert.deepEqual(
+    checkBlockHygiene({ path: "docs/keywords.md", line: 2, code }, parsed, root, realRoot),
+    ["docs/keywords.md:2: node `UnlabeledTarget` has no label"],
+  );
+});
+
 test("checkBlockHygiene reports unlabeled nodes and nonexistent local file paths", (t) => {
   const root = makeFixture(t, {
     "src/main.tsx": "export {};\n",
