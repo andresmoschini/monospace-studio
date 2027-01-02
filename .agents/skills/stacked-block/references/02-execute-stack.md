@@ -48,7 +48,7 @@ loops in the coordinator thread.
      branch without dumping raw logs into the coordinator.
 4. **Self-contained per-branch brief:** pass only what that branch needs:
    - Exact branch name and base branch (`git checkout -b <branch> <base>`).
-   - Spec path (`specs/NNNN-*.md`), if any.
+   - Spec path, if any, and the owning living-doc sections.
    - That branch's exact checklist items from `04-plan-de-commits.md`.
    - Applicable risk/gotcha notes from `02-dudas-abiertas.md`.
    - Exact issue links (`Closes #N`, `Refs #T` — never invent numbers).
@@ -62,26 +62,31 @@ loops in the coordinator thread.
 Every branch follows this exact discipline (substitute the repository's native `verify` / `check`
 commands when not using npm):
 
-1. **Branch 0 (`docs/specs-XXXX-YYYY`, when the block introduces new specs):**
-   - Copy `specs/NNNN-*.md` from `<drafts-root>/.../specs/` into `specs/` with `status: draft` (only
-     mechanical `verify` / formatter adjustments allowed).
+1. **Branch 0 (when the block introduces new specs):**
+   - Copy the repo-ready drafts from `<drafts-root>/.../specs/` into `specs/` with `status: draft`,
+     using filenames from the repository's spec contract (only mechanical `verify` / formatter
+     adjustments allowed). Stage new specs before verification if checks discover them via
+     `git ls-files`.
    - Run `npm run verify` (and confirm `npm run check` is green), commit, push, open PR targeting
      `main` (or agreed base) with `Refs #<tracker>` and note that it is a draft base PR (do not
      merge standalone).
-2. **Feature branches (`1..N-1`):**
+2. **Feature branches:**
    - Follow Kent Beck commit separation (Conventional Commits in the repository's language):
      - `prep:` refactor, pure helpers, or shared test fixtures with **no behavior change**. Split
        bulk test migrations cleanly by suite group.
      - `beh:` one small cohesive behavior + its tests; record evidence as the spec format requires.
        Never bundle multiple independent changes, separate layers, or bulk test migrations with new
        behavior.
-     - `docs:` record the lifecycle transition required by the spec format. Do not amend historical
-       specs as living documentation; update consolidated architecture docs in the appropriate
-       branch instead. In repositories where the `specs` gate requires real PR numbers in
-       frontmatter (`decided`/`implemented`) or inspects tracked files only (`git ls-files`), stage
-       new specs (`git add`) before running `verify`, keep `status: draft` when opening the PR
-       (`gh pr create --base <prev>`), and record the applicable status and PR fields in a final
-       `docs(spec):` commit once `#<PR>` is assigned (before cutting the next branch).
+     - `docs:` amend the owning living docs in the same PR and link the amended sections in the
+       repo's `Docs slice` or `Model slice`. Preserve historical specs as records of their original
+       changes.
+     - For a spec served by this branch, complete evidence before marking it implemented and follow
+       the lifecycle in `specs/README.md` or `CONTRIBUTING.md`. If the draft-to-implemented
+       transition requires the current PR number, open the PR with `status: draft` and no
+       placeholder PR fields. Once GitHub assigns `#<PR>`, record the implemented status and the
+       required real PR fields in a final verified `docs(spec):` commit and push it before cutting
+       the next branch. If the spec is already agreed, keep that status and its decision PR until
+       recording the implementation.
    - **Windows/PowerShell commit hygiene:** never pass multiline commit messages or messages
      containing backticks inside double-quoted `-m "..."` in PowerShell (PowerShell expands
      `` `t ``/`` `f ``/`` `v ``/`` `n ``/`` `e `` into literal control characters). Always pass the
@@ -94,11 +99,12 @@ commands when not using npm):
    - Update `04-plan-de-commits.md` checkboxes `[x]` locally (never `git add` it). If reality
      requires splitting or adjusting a planned commit, update the line and add a brief note under
      `## Notas de ejecución`.
-   - Push (`git push -u origin <branch>`) and open PR targeting the **previous branch**, filling
-     every section of `.github/pull_request_template.md` verbatim (mirroring `04-plan-de-commits.md`
-     in `## Commit map`).
-3. **Final docs branch (`docs/<wave>-catchup`, when planned):**
-   - Sync consolidated architecture, README, and plan docs.
+   - Push (`git push -u origin <branch>`) and open a PR targeting the **previous branch** (or the
+     agreed base for the first branch without Branch 0). Fill every section of
+     `.github/pull_request_template.md`, mirroring `04-plan-de-commits.md` in `## Commit map`.
+3. **Optional final docs branch (`docs/<wave>-catchup`, when planned):**
+   - Update cross-cutting summaries such as the README or overview diagrams. Changes to rules belong
+     in the feature PRs that introduce them.
    - Keep any repo-specific coupled doc/test invariants in one atomic commit.
    - Never fabricate merge hashes, live checks, user counts, or deploys.
 
