@@ -23,11 +23,11 @@ not only migrations.
 
 Read **only** the reference file for the phase you are running:
 
-| User intent                                                                                        | Mode                   | Reference to read                                                            |
-| -------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------- |
-| Plan a new feature block, research codebase, run decision interview, write dossier and draft specs | **Plan & Interview**   | [references/01-plan-and-interview.md](./references/01-plan-and-interview.md) |
-| Execute a planned block unattended, or resume an interrupted stack from `04-plan-de-commits.md`    | **Execute / Continue** | [references/02-execute-stack.md](./references/02-execute-stack.md)           |
-| Address PR review comments across an open stack and re-stack cleanly                               | **Review & Re-stack**  | [references/03-review-and-restack.md](./references/03-review-and-restack.md) |
+| User intent                                                                                                    | Mode                                | Reference to read                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan a new feature block, research codebase, run decision interview, write dossier and draft specs             | **Plan & Interview**                | [references/01-plan-and-interview.md](./references/01-plan-and-interview.md) (loads [references/04-post-stack-prompts.md](./references/04-post-stack-prompts.md) in Step 1C) |
+| Execute a planned block unattended, or resume an interrupted stack from `04-plan-de-commits.md`                | **Execute / Continue**              | [references/02-execute-stack.md](./references/02-execute-stack.md)                                                                                                           |
+| Run post-stack review, fixes, re-stack, final `GO`/`NO-GO` audit, or explicitly authorized merge (`PS1`–`PS5`) | **Review & Re-stack (`PS1`–`PS5`)** | [references/03-review-and-restack.md](./references/03-review-and-restack.md)                                                                                                 |
 
 When starting a brand-new block from scratch, **always finish Plan & Interview (including user
 confirmation of open decisions)** before writing repo commits or opening PRs, unless the user
@@ -84,12 +84,17 @@ ask the maintainer before creating files.
 ├── 02-dudas-abiertas.md            # Open questions, risks, spec/test interactions, mitigations
 ├── 03-prompt-agente-desatendido.md # Self-contained execution (or post-merge resume) prompt
 ├── 04-plan-de-commits.md           # Living commit checklist (never committed to repo)
+├── prompts-post-stack/             # Always generated in Phase 1 (customized to the block)
+│   ├── ps1-revisor-pr.md           # Independent read-only PR reviewer
+│   ├── ps2-fixer-comentarios-pr.md # Bottom-up comment fixer (no intermediate rebase)
+│   ├── ps3-rebase-pila.md          # Worktree-safe linear re-stack & SHA reconciliation
+│   ├── ps4-auditoria-final-go-nogo.md # Final strong-tier audit & binding GO/NO-GO gate
+│   └── ps5-merge-pila.md           # Commit-merge executor (only after PS4 GO + explicit authorization)
 └── specs/
     └── <spec>.md                   # Optional repo-ready drafts named per the target repo
 ```
 
-Optional files added only when needed: `05-prompt-continuacion.md` (mid-stack resume) and
-`prompt-review-n-fixes.md` (review pass).
+Optional file added only when needed: `05-prompt-continuacion.md` (mid-stack resume).
 
 ## Canonical Stack Topology
 
