@@ -4,12 +4,16 @@ Follow the rules below in every session. Rules live only in `AGENTS.md` and `CON
 they disagree, flag it in the first paragraph and ask; `CONTRIBUTING.md` governs meanwhile). Read
 other docs and skills only when your task touches their area:
 
-| When working on                                                        | Read                                    |
-| ---------------------------------------------------------------------- | --------------------------------------- |
-| Gate steps, `tools/`, formatters, dependencies, `.githooks/`, or specs | `CONTRIBUTING.md`                       |
-| Consolidated architecture and runtime state                            | `docs/architecture.md`                  |
-| Multi-PR feature blocks (plan, execute, review)                        | `.agents/skills/stacked-block/SKILL.md` |
-| Pull request body                                                      | `.github/pull_request_template.md`      |
+| When working on                                                                   | Read                                    |
+| --------------------------------------------------------------------------------- | --------------------------------------- |
+| Gate steps, `tools/`, formatters, dependencies, `.githooks/`, or decision records | `CONTRIBUTING.md`                       |
+| Consolidated architecture and runtime state                                       | `docs/architecture.md`                  |
+| Canvas, camera, editing tools, or shortcuts                                       | `docs/canvas-and-editing.md`            |
+| Workspace, About, file I/O, sharing, or manual verification                       | `docs/workspace-and-io.md`              |
+| AI generation, profiles, telemetry, or the Worker API                             | `docs/ai-generation.md`                 |
+| One-Way Door specs, their lifecycle, or historical specs                          | `specs/README.md`                       |
+| Multi-PR feature blocks (plan, execute, review)                                   | `.agents/skills/stacked-block/SKILL.md` |
+| Pull request body                                                                 | `.github/pull_request_template.md`      |
 
 ## Gate and verification
 
