@@ -169,8 +169,9 @@ Generate all five files inside `<dossier>/prompts-post-stack/` with these exact 
     `coverage-report` artifact.
   - `Mutation sampling` sticky comment (`<!-- monospace-studio:mutation-sampling -->`, advisory) and
     `mutation-report` artifact.
-- **Baselines & structural ratchets:** confirm `tools/architecture-baseline.json` and
-  `tools/crap-baseline.json` remain empty (`{}`) unless a justified exception was explicitly agreed.
+- **Baselines & structural ratchets:** confirm the ratchet entries — `complexity`, `fanOut`, `hooks`
+  (`{}`), and `layerViolations` (`[]`) in `tools/architecture-baseline.json`, and `functions` (`{}`)
+  in `tools/crap-baseline.json` — remain empty unless a justified exception was explicitly agreed.
 - **Living docs & specs:** `docs/architecture.md`, `docs/canvas-and-editing.md`,
   `docs/workspace-and-io.md`, `docs/ai-generation.md`, `specs/README.md`, and `Docs slice` plus all
   required sections of `.github/pull_request_template.md`.
