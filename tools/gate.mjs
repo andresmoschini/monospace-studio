@@ -131,6 +131,15 @@ export const GATE = [
     action: toolStep("markdownlint-cli2", []),
   },
   {
+    name: "mermaid",
+    // Mermaid diagram syntax (real `mermaid` parser over `jsdom`), flowchart node hygiene,
+    // on-disk file references, and 1:1 parity of the module dependency flowchart against the
+    // TypeScript syntax tree. Imports devDependencies under `tools/checks/`, so it declares
+    // `needsNodeTooling` while the orchestrator stays built-ins-only.
+    needsNodeTooling: true,
+    action: spawnStep(process.execPath, ["tools/checks/mermaid.mjs"]),
+  },
+  {
     name: "editorconfig",
     // With no file arguments it checks everything Git tracks. Its indent-size check is off in
     // `.editorconfig-checker.json` because indent width is decided by the tool that owns each
