@@ -18,9 +18,10 @@
 //   under `tools/checks/` and runs from a gate step with `needsNodeTooling: true`.
 // - The `jsdom` global shim and dynamic `import("mermaid")` are initialized lazily inside
 //   `loadMermaidParser()` so importing this module in unit tests has no top-level side effects.
-// - Non-TS nodes (`src/index.css`, `monospace-wasm 0.2.0`) and the cross-island HTTP edge
-//   (`src/` -> `worker/` labeled with an HTTP `/api/...` route) are explicitly exempt from the TS
-//   import graph comparison while local paths are still checked on disk.
+// - Non-TS nodes are explicitly narrowed to non-source local assets and external packages actually
+//   imported by measured modules (`src/index.css`, `monospace-wasm 0.2.0`), and the cross-island
+//   HTTP edge (`src/` -> `worker/` labeled with an HTTP `/api/...` route) must use a solid `-->`
+//   arrow while local paths are still checked on disk.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -55,6 +56,9 @@ const SOURCE_EXTENSION_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs)$/u;
 /** Local repository file paths with extensions under the three source roots. */
 const LOCAL_FILE_PATH_RE =
   /(?:^|[\s"'`([>])((?:src|shared|worker)\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)(?=$|[\s"'`)\]<,:;])/gu;
+
+/** Exact match for one local repository file path with an extension under the three source roots. */
+const EXACT_LOCAL_FILE_PATH_RE = /^(?:src|shared|worker)\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+$/u;
 
 /** Explicit cross-island HTTP API edge label (e.g. `POST /api/generate`). */
 const HTTP_API_EDGE_RE = /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/api\//u;
@@ -677,17 +681,56 @@ export function isModuleDependencyFlowchart(flowchart) {
 }
 
 /**
- * Whether an edge represents the explicit cross-island HTTP API call (`src/` -> `worker/`).
+ * Extracts the npm package name from an external import specifier (`@scope/pkg/sub` ->
+ * `@scope/pkg`, `pkg/sub` -> `pkg`).
+ *
+ * @param {string} specifier External import specifier.
+ * @returns {string} Package name.
+ */
+function externalPackageName(specifier) {
+  const parts = specifier.split("/");
+  if (specifier.startsWith("@") && parts.length >= 2) {
+    return `${parts[0] ?? ""}/${parts[1] ?? ""}`;
+  }
+  return parts[0] ?? specifier;
+}
+
+/**
+ * Whether a non-measured node's first label line names an imported non-source local asset (such as
+ * `src/index.css`) or an imported external package with an optional version suffix (such as
+ * `monospace-wasm 0.2.0`).
+ *
+ * @param {string} firstLine First line of the node label.
+ * @param {Set<string>} importedLocalAssets Non-source local files imported by measured modules.
+ * @param {Set<string>} importedExternalPackages External package names imported by measured modules.
+ * @returns {boolean} Whether the node is an allowed non-TS dependency in the module graph.
+ */
+function isExemptNonSourceNode(firstLine, importedLocalAssets, importedExternalPackages) {
+  if (importedLocalAssets.has(firstLine)) {
+    return true;
+  }
+  const packageMatch =
+    /^((?:@[^/\s]+\/)?[^/\s]+)(?:\s+v?\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?)?$/u.exec(firstLine);
+  if (packageMatch === null) {
+    return false;
+  }
+  const packageName = packageMatch[1];
+  return packageName !== undefined && importedExternalPackages.has(packageName);
+}
+
+/**
+ * Whether an edge represents the explicit solid cross-island HTTP API call (`src/` -> `worker/`).
  *
  * @param {string} sourceModule Source module path.
  * @param {string} targetModule Target module path.
- * @param {string | null} label Edge label, if any.
+ * @param {FlowchartEdge} edge Diagram edge.
  * @returns {boolean} Whether the edge is exempt from TypeScript import parity.
  */
-function isCrossIslandHttpEdge(sourceModule, targetModule, label) {
+function isCrossIslandHttpEdge(sourceModule, targetModule, edge) {
   return (
-    label !== null &&
-    HTTP_API_EDGE_RE.test(label) &&
+    edge.kind === "value" &&
+    edge.label !== null &&
+    HTTP_API_EDGE_RE.test(edge.label) &&
     sourceModule.startsWith("src/") &&
     targetModule.startsWith("worker/")
   );
@@ -708,6 +751,24 @@ export function checkModuleGraph(block, flowchart, metrics, root) {
   const errors = [];
 
   const measured = new Set(metrics.map((file) => file.path));
+  /** @type {Set<string>} */
+  const importedLocalAssets = new Set();
+  /** @type {Set<string>} */
+  const importedExternalPackages = new Set();
+  for (const file of metrics) {
+    for (const imp of file.imports) {
+      if (imp.external) {
+        importedExternalPackages.add(externalPackageName(imp.specifier));
+      } else if (
+        imp.resolved !== null &&
+        !measured.has(imp.resolved) &&
+        !SOURCE_EXTENSION_RE.test(imp.resolved)
+      ) {
+        importedLocalAssets.add(imp.resolved);
+      }
+    }
+  }
+
   /** @type {Map<string, string>} */
   const nodeToModule = new Map();
   /** @type {Map<string, string>} */
@@ -729,19 +790,29 @@ export function checkModuleGraph(block, flowchart, metrics, root) {
       continue;
     }
 
-    if (/^(?:src|shared|worker)\//u.test(firstLine)) {
-      if (firstLine.includes("*")) {
-        errors.push(
-          `${location}: node \`${nodeId}\` uses wildcard \`${firstLine}\`; list each module ` +
-            "individually",
-        );
-      } else if (SOURCE_EXTENSION_RE.test(firstLine) && fs.existsSync(path.join(root, firstLine))) {
-        errors.push(
-          `${location}: node \`${nodeId}\` names \`${firstLine}\`, which is not a measured ` +
-            "production module",
-        );
+    if (firstLine.includes("*")) {
+      errors.push(
+        `${location}: node \`${nodeId}\` uses wildcard \`${firstLine}\`; list each module ` +
+          "individually",
+      );
+      continue;
+    }
+
+    if (isExemptNonSourceNode(firstLine, importedLocalAssets, importedExternalPackages)) {
+      continue;
+    }
+
+    if (EXACT_LOCAL_FILE_PATH_RE.test(firstLine)) {
+      const absolute = path.join(root, firstLine);
+      if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+        continue;
       }
     }
+
+    errors.push(
+      `${location}: node \`${nodeId}\` names \`${firstLine}\`, which is not a measured ` +
+        "production module",
+    );
   }
 
   for (const modulePath of [...measured].sort()) {
@@ -771,7 +842,7 @@ export function checkModuleGraph(block, flowchart, metrics, root) {
     if (sourceModule === undefined || targetModule === undefined) {
       continue;
     }
-    if (isCrossIslandHttpEdge(sourceModule, targetModule, edge.label)) {
+    if (isCrossIslandHttpEdge(sourceModule, targetModule, edge)) {
       continue;
     }
     if (edge.kind !== "value" && edge.kind !== "type") {

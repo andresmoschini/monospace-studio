@@ -267,6 +267,7 @@ test("checkModuleGraph enforces 1:1 modules, value/type edges, and HTTP/non-TS e
           external: false,
           kind: "type",
         },
+        { specifier: "monospace-wasm", resolved: null, external: true, kind: "value" },
       ],
       fanOut: 2,
       hooks: 0,
@@ -377,6 +378,39 @@ test("checkModuleGraph enforces 1:1 modules, value/type edges, and HTTP/non-TS e
     ),
     [
       "docs/architecture.md:20: edge `src/App.tsx` -> `shared/contract.ts` is drawn as value (`-->`), expected type (`-.->`)",
+    ],
+  );
+
+  // Prefix-less wildcards, arbitrary non-exempt nodes, and dashed HTTP edges must be rejected;
+  // nonexistent local file paths are skipped here so checkBlockHygiene reports them once.
+  const nonExemptCode = [
+    "flowchart TD",
+    '  Main["src/main.tsx"] --> App["src/App.tsx"]',
+    '  App --> Helper["src/helper.ts"]',
+    '  App -.-> Contract["shared/contract.ts"]',
+    '  App --> BareWildcard["workspace/*"]',
+    '  App --> Stale["canvas/camera.ts"]',
+    '  App --> Dir["src/workspace"]',
+    '  App --> Bogus["anything"]',
+    '  App --> MissingLocal["src/missing.ts"]',
+    '  App -.->|"POST /api/generate"| Worker["worker/index.ts"]',
+    "  Worker -.-> Contract",
+  ].join("\n");
+  const nonExemptFlowchart = parseFlowchart(nonExemptCode);
+  assert.ok(nonExemptFlowchart);
+  assert.deepEqual(
+    checkModuleGraph(
+      { path: "docs/architecture.md", line: 30, code: nonExemptCode },
+      nonExemptFlowchart,
+      metrics,
+      root,
+    ),
+    [
+      "docs/architecture.md:30: node `BareWildcard` uses wildcard `workspace/*`; list each module individually",
+      "docs/architecture.md:30: node `Stale` names `canvas/camera.ts`, which is not a measured production module",
+      "docs/architecture.md:30: node `Dir` names `src/workspace`, which is not a measured production module",
+      "docs/architecture.md:30: node `Bogus` names `anything`, which is not a measured production module",
+      "docs/architecture.md:30: diagram edge `src/App.tsx` -.-> `worker/index.ts` is not an import",
     ],
   );
 });
