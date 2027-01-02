@@ -271,8 +271,9 @@ throughput or treat missing or null throughput as unavailable.
 The visible result is a [toast](workspace-and-io.md#notifications) such as
 `Generated with Luna · medium (1.2s)`, using the resolved display label and seconds to one decimal
 place. This toast replaces the old badge and its `· {profile} · effort {effort}` suffix. The full
-fields stay in generation state. Recorded edits and history traversal clear attribution. A
-successful Clear or file replacement also clears generation errors.
+fields stay in generation state. Recorded edits and history traversal clear stored telemetry state
+(they do not dismiss an active toast). A successful Clear or file replacement also clears generation
+errors.
 
 ## Deployment and rollback
 
