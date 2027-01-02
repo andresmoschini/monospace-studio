@@ -94,7 +94,7 @@ Optional files added only when needed: `05-prompt-continuacion.md` (mid-stack re
    Opened as a PR, **not merged standalone**.
 2. **Branches `1..N-1` (`feat/NNNN-<slug>` or `chore/...`, base = previous branch):** implements one
    slice per branch using Kent Beck commit order (`prep` → `beh` → `docs`). When serving a spec,
-   cite every `NNNN-A<n>` in tests and flip `status: draft` → `status: implemented` in the final
-   `docs` commit; do not amend existing historical specs as living documentation.
+   record evidence and the lifecycle transition according to the repository's spec format; do not
+   amend existing historical specs as living documentation.
 3. **Branch `N` (`docs/<wave>-catchup`, base = branch `N-1`):** syncs consolidated architecture,
    README, and plan docs when the block's decisions call for a catch-up branch.

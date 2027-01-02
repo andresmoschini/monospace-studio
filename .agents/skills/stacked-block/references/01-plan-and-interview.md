@@ -11,8 +11,8 @@ without jumping into code prematurely.
    research or audit, cap concurrency at **3–5 simultaneous subagents**.
 2. Collect **verified facts** before forming opinions:
    - Current repository state (`main`, open PR stack, relevant open GitHub issues/trackers).
-   - Existing architecture docs, contracts, specs, and acceptance criteria (`NNNN-A<n>`) that
-     overlap with or constrain the requested features.
+   - Existing architecture docs, contracts, specs, and acceptance criteria that overlap with or
+     constrain the requested features.
    - Available platform/API/runtime primitives (what already exists vs. what would require upstream
      changes or new dependencies).
    - Test suites, shared fixtures, and repo-specific invariants declared in `AGENTS.md` and
@@ -66,8 +66,7 @@ with:
 
 ### `02-dudas-abiertas.md`
 
-- Remaining risks, subtle edge cases, and interactions with existing tests and contracts (explicitly
-  listing any existing `NNNN-A<n>` citations that must remain intact).
+- Remaining risks, subtle edge cases, and interactions with existing tests and contracts.
 - Concrete technical mitigations per branch.
 - Any unresolved items to confirm right before starting execution (each with a recommended default).
 
@@ -76,8 +75,8 @@ with:
 Follow the repository's spec format strictly (see `CONTRIBUTING.md` and the repo's template if one
 exists):
 
-- Keep acceptance criteria concrete, testable, and free of ambiguous wording so unattended tests can
-  cite every `NNNN-A<n>` cleanly.
+- Keep acceptance criteria concrete and testable. Plan evidence for each rule using the repository's
+  spec format.
 - Do **not** plan amendments to historical specs as living documentation; record consolidated system
   state in the repository's architecture doc instead.
 

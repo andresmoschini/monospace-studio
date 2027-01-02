@@ -72,16 +72,16 @@ commands when not using npm):
    - Follow Kent Beck commit separation (Conventional Commits in the repository's language):
      - `prep:` refactor, pure helpers, or shared test fixtures with **no behavior change**. Split
        bulk test migrations cleanly by suite group.
-     - `beh:` one small cohesive behavior + its tests (citing `NNNN-A<n>` when serving a spec).
+     - `beh:` one small cohesive behavior + its tests; record evidence as the spec format requires.
        Never bundle multiple independent changes, separate layers, or bulk test migrations with new
        behavior.
-     - `docs:` final commit flips `status: draft` → `status: implemented` when serving a spec. Do
-       not amend historical specs as living documentation; update consolidated architecture docs in
-       the appropriate branch instead. In repositories where the `specs` gate requires real PR
-       numbers in frontmatter (`decided`/`implemented`) or inspects tracked files only
-       (`git ls-files`), stage new specs (`git add`) before running `verify`, keep `status: draft`
-       when opening the PR (`gh pr create --base <prev>`), and flip to `status: implemented` in a
-       final `docs(spec):` commit once `#<PR>` is assigned (before cutting the next branch).
+     - `docs:` record the lifecycle transition required by the spec format. Do not amend historical
+       specs as living documentation; update consolidated architecture docs in the appropriate
+       branch instead. In repositories where the `specs` gate requires real PR numbers in
+       frontmatter (`decided`/`implemented`) or inspects tracked files only (`git ls-files`), stage
+       new specs (`git add`) before running `verify`, keep `status: draft` when opening the PR
+       (`gh pr create --base <prev>`), and record the applicable status and PR fields in a final
+       `docs(spec):` commit once `#<PR>` is assigned (before cutting the next branch).
    - **Windows/PowerShell commit hygiene:** never pass multiline commit messages or messages
      containing backticks inside double-quoted `-m "..."` in PowerShell (PowerShell expands
      `` `t ``/`` `f ``/`` `v ``/`` `n ``/`` `e `` into literal control characters). Always pass the

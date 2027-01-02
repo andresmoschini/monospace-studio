@@ -66,7 +66,7 @@ not replace the full gate.
 | `markdownlint` | `markdownlint-cli2`, globs in `.markdownlint-cli2.jsonc`         | Markdown structure only                                    |
 | `editorconfig` | `editorconfig-checker`                                           | Files no formatter parses: endings, charset, final newline |
 | `cspell`       | `cspell --no-progress --gitignore --cache **`                    | Spelling, in American English                              |
-| `spec`         | `tools/lib/spec.mjs`                                             | Spec shape in `specs/` and criterion-to-test traceability  |
+| `spec`         | `tools/lib/spec.mjs`                                             | Shape and unique numbers of tracked specs                  |
 | `lint`         | `eslint .` under `eslint.config.ts`                              | TypeScript and JavaScript linting                          |
 | `typecheck`    | `tsc -b`, the `typescript` package's `tsc` bin                   | Types under `strict`: app, Node configs and gate's JSDoc   |
 | `architecture` | `tools/checks/architecture.mjs`                                  | Import layers, cycles and the structural ratchet           |
@@ -146,13 +146,13 @@ Things outside the tree are deliberately outside the gate: commit messages
 weekly dependency audits (`.github/workflows/audit.yml`, which needs the network), and links between
 documents (currently unchecked).
 
-Specifications live in `specs/` as `NNNN-slug.md` (start from `specs/0000-template.md`): frontmatter
-`id`/`status`/`title`, then Scope, Acceptance criteria and Out of scope. The `spec` step checks that
-shape and both directions of traceability — every criterion of an `accepted` or `implemented` spec
-is cited by a test as `NNNN-A1`, and every citation in a test names a criterion that exists. Whether
-the criteria are the right ones is a reviewer's question; whether they exist and are cited is the
-gate's. Do not amend existing specifications as living documentation when behavior evolves: keep
-implemented specs as historical records and update `docs/architecture.md` as the consolidated state.
+One-Way Door specs live in `specs/` as `<issue>-<slug>.md`; see [`specs/README.md`](specs/README.md)
+for the format and lifecycle. Stage a new spec before verification. The `spec` step checks unique
+numbers and the shape of tracked specs, including the historical format for `0001`–`0053`. It does
+not scan tests. At agreement, propose a check for each rule in `What proves it`. At implementation,
+record the test file and name or manual steps with expected and observed results. Reviewers check
+the evidence and preservation of historical records. When behavior evolves, update the affected
+living documents in `docs/` in the same change.
 
 ## Dependency policy
 
@@ -179,8 +179,8 @@ plugin file per concern so a plugin that throws only takes its own behavior down
 
 - `pre-commit` rejects in-progress merge commits on working branches (Git skips `pre-merge-commit`
   when a merge stops for conflict resolution) and runs `npm run check`. Known limitation: the gate
-  checks the working tree, not the staged snapshot, so unstaged changes are verified as if they were
-  being committed.
+  checks the working tree, not the staged snapshot, so unstaged edits are verified as if they were
+  being committed. The `spec` step uses the index only to discover which paths to check.
 - `commit-msg` first stamps a session trailer, then validates the message with commitlint. Claude
   Code exports `CLAUDE_CODE_SESSION_ID` (a UUID) and stamps `Claude-Resume:`; Antigravity exports
   `ANTIGRAVITY_CONVERSATION_ID` (a UUID) and stamps `Antigravity-Conversation:`; OpenCode exports

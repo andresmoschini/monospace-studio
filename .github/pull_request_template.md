@@ -18,21 +18,25 @@
 
 ## The decision
 
-<!-- The specification this serves, as `specs/NNNN-slug.md`, or the design decision and trade-offs
+<!-- The specification this serves, as `specs/<issue>-<slug>.md`, or the design decision and trade-offs
      for a one-stage change without a spec. Say "None." only when no decision beyond the obvious
      fix was made. -->
 
+## Docs slice
+
+<!-- List the rules this change adds or changes and link to the affected sections of living docs
+     updated in this PR. If the living docs still apply as written, briefly explain why. -->
+
 ## Commit map
 
-<!-- Each commit, marked preparatory (refactor, no behavior change) or behavior, with the spec
-     criterion (`NNNN-A<n>`) it serves when applicable. A single behavior commit is expected when no
-     refactor is needed. -->
+<!-- Each commit, marked preparatory (refactor, no behavior change) or behavior, with the rule it
+     serves when applicable. A single behavior commit is expected when no refactor is needed. -->
 
 ## What proves it
 
-<!-- Which test or contract check supports each rule or acceptance criterion (`NNNN-A<n>`). A
-     criterion with no test, or a behavior commit with no test, is the gap this section exists to
-     expose. -->
+<!-- For each implemented rule, give the test file and test name or the manual steps, expected
+     outcome, and observed result. If this PR implements a spec, record the evidence per rule in
+     the spec's `What proves it` section too. At agreement, list the planned checks. -->
 
 ## Verified
 

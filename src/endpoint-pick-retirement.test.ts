@@ -72,21 +72,4 @@ describe("endpoint pick mode retirement (spec 0046)", () => {
     expect(crap.ceiling).toBe(30);
     expect(crap.functions).toEqual({});
   });
-
-  it("0046-A5: spec 0038 is superseded and live specs remain implemented", () => {
-    expect(read("specs/0038-attach-and-retarget-connectors.md")).toMatch(
-      /^---[\s\S]*\nstatus: superseded\n/u,
-    );
-    for (const file of [
-      "0033-connector-endpoint-editor.md",
-      "0039-connector-endpoint-position-and-offset.md",
-      "0041-wasm-v02-session-contract.md",
-      "0042-free-camera-pan-zoom-rulers.md",
-      "0043-direct-pointer-move-resize.md",
-      "0044-direct-pointer-connectors.md",
-      "0045-direct-pointer-creation.md",
-    ]) {
-      expect(read(join("specs", file)), file).toMatch(/^---[\s\S]*\nstatus: implemented\n/u);
-    }
-  });
 });
