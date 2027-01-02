@@ -127,7 +127,7 @@ flowchart TD
     Shell -.-> CameraHook
     Shell -.-> PointerCreation
     Components --> Config["src/config.ts"]
-    Components --> AboutContent["src/about/about-content.ts\npure About copy · pre-render HTML"]
+    Components --> AboutContent["src/about/about-content.ts<br/>pure About copy · pre-render HTML"]
     Components --> Icons["src/ui/icons.tsx"]
     Components --> AiPromptConfig["src/workspace/ai-prompt-config.ts"]
     Components --> ConnectorOptions["src/workspace/connector-endpoint-options.ts"]
