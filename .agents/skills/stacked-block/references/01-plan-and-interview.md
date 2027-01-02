@@ -112,8 +112,33 @@ A copy-pasteable prompt containing:
   `03-prompt-retomar-tras-pr<N>.md`) and make the confirmation step explicit before cutting the
   first branch.
 
+### `prompts-post-stack/` (always required)
+
+Load [04-post-stack-prompts.md](./04-post-stack-prompts.md) and generate **all five** post-stack
+prompts for every block (both multi-PR stacks and single-PR dossiers):
+
+- `prompts-post-stack/ps1-revisor-pr.md`
+- `prompts-post-stack/ps2-fixer-comentarios-pr.md`
+- `prompts-post-stack/ps3-rebase-pila.md`
+- `prompts-post-stack/ps4-auditoria-final-go-nogo.md`
+- `prompts-post-stack/ps5-merge-pila.md`
+
+Customize every prompt to the block — never emit generic boilerplate. Populate the exact dossier
+path, repository/worktree and anti-parallel-stack PR filter, bottom-up branch order, closed
+decisions (`D1..Dn`) that must not be reopened, PR-specific audit axes derived from `00`–`02`, and
+the repository's native verification and CI signals. Generating `ps5-merge-pila.md` does **not**
+authorize merging; keep the explicit `PS4` `VERDICT: GO` + maintainer authorization barrier intact.
+
 ## Validation Before Finishing Phase 1
 
 - Confirm every dossier file is consistent (same branch names, spec IDs, issue numbers, and
   out-of-scope boundaries across `00`–`04`).
+- Confirm all five files in `prompts-post-stack/` (`ps1-revisor-pr.md` through `ps5-merge-pila.md`)
+  exist and match `01-decisiones.md` and `04-plan-de-commits.md`:
+  - Zero hardcoded vendor or model names (only `_Review by: <tool> (<model>)_` and functional
+    tiers).
+  - Exact branch names, base order, issue links, and block-specific audit axes.
+  - Explicit American English requirement for all GitHub reviews, inline comments, thread replies,
+    and `GO`/`NO-GO` verdicts.
+  - Explicit `PS4` `GO` verdict plus maintainer authorization barrier in `ps5-merge-pila.md`.
 - Confirm no files were accidentally created or modified inside the target git repo.
