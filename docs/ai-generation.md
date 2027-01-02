@@ -209,8 +209,8 @@ validation. Run the same checks on both attempts, independent of the visible win
 1. Parse JSON. On a parse error keep the raw candidate for repair.
 2. Recursively drop null object fields from strict output. For a description with a shapes array,
    set `next_id` to one more than the largest positive integer ID, or one if none. Leave an
-   exhausted ID range for validation to reject. If cleanup or normalization changed the object, use
-   the serialized result for any repair.
+   exhausted ID range for validation to reject. When cleanup or normalization applies, use the
+   serialized result for any repair.
 3. Collect deterministic diagnostics before opening a session. Separate reasons with a semicolon and
    a space. Check for duplicate IDs, references to missing shapes or to connectors, negative
    positions, undersized boxes, unsupported standalone strokes, and unknown terminal symbol styles.
