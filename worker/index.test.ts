@@ -734,9 +734,6 @@ describe("Worker", () => {
     expect(readProjectFile("eslint.config.ts")).toContain("worker/**/*.ts");
     expect(readProjectFile("eslint.config.ts")).toContain(".wrangler/**");
     expect(readProjectFile("vitest.config.ts")).toContain("worker/**/*.test.ts");
-    expect(readProjectFile("tools", "lib", "spec.mjs")).toContain(
-      'collectTestFiles(path.join(root, "worker"), files);',
-    );
   });
 
   it("0005-A6: local development is same-origin and .dev.vars is gitignored", () => {

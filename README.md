@@ -131,8 +131,8 @@ an active, open challenge.
   prototype into layered pure modules without freezing product delivery.
 - **Risk-Tiered SDD & Stacked Fresh-Context Loops:** _Two-Way Doors_ land as single-stage PRs;
   multi-PR waves use the `stacked-block` workflow (ephemeral decision dossiers outside Git, upfront
-  specs with bidirectional test traceability, and one fresh single-writer subagent per branch on a
-  linear PR stack).
+  specs with reviewed evidence per rule, and one fresh single-writer subagent per branch on a linear
+  PR stack).
 - **Kent Beck's _Tidy First?_ & Cross-Tool Review:** preparatory refactors stay in separate green
   commits from behavior changes, and PRs are verified through Cloudflare preview deployments and
   cross-tool AI reviews.

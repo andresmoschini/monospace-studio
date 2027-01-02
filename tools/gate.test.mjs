@@ -8,13 +8,14 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { FIX, GATE, runVerify, selectGateSteps, usesNodeTooling } from "./gate.mjs";
-import { parseJson } from "./lib/process.mjs";
+import { cleanGitEnv, parseJson } from "./lib/process.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -246,23 +247,41 @@ test("the architecture step runs the check script and declares its tooling need"
   );
 });
 
-test("check [step...] runs a partial subset with warning and rejects unknown steps", () => {
-  const partial = spawnSync(
-    process.execPath,
-    [path.join(ROOT, "tools", "gate.mjs"), "check", "spec"],
-    { cwd: ROOT, encoding: "utf8" },
+test("check [step...] runs a partial subset with warning and rejects unknown steps", (t) => {
+  // The gate resolves its workspace from the script's location. Run the CLI in a fixture so
+  // invalid specs staged by a contributor fail the spec step without failing this CLI test too.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "monospace-gate-"));
+  t.after(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const gate = path.join(root, "tools", "gate.mjs");
+  fs.cpSync(path.join(ROOT, "tools", "lib"), path.join(root, "tools", "lib"), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, "tools", "gate.mjs"), gate);
+  fs.mkdirSync(path.join(root, "specs"));
+  const spec = "specs/0001-fixture.md";
+  fs.writeFileSync(
+    path.join(root, spec),
+    "---\nid: 0001\nstatus: implemented\ntitle: Fixture\n---\n",
   );
+  /** @type {import("node:child_process").ExecFileSyncOptions} */
+  const git = { cwd: root, env: cleanGitEnv(), stdio: "pipe" };
+  execFileSync("git", ["init", "-q"], git);
+  execFileSync("git", ["add", "--", spec], git);
+
+  const partial = spawnSync(process.execPath, [gate, "check", "spec"], {
+    cwd: root,
+    encoding: "utf8",
+  });
 
   assert.equal(partial.status, 0, "a passing single-step check should exit 0");
   assert.match(partial.stdout, /--- spec ---/u);
   assert.match(partial.stdout, /skipped \(\d+\):/u);
   assert.match(partial.stdout, /partial run/u);
 
-  const unknown = spawnSync(
-    process.execPath,
-    [path.join(ROOT, "tools", "gate.mjs"), "check", "nonexistent"],
-    { cwd: ROOT, encoding: "utf8" },
-  );
+  const unknown = spawnSync(process.execPath, [gate, "check", "nonexistent"], {
+    cwd: root,
+    encoding: "utf8",
+  });
 
   assert.equal(unknown.status, 1, "an unknown check step must exit non-zero");
   assert.match(unknown.stderr, /unknown check step\(s\): nonexistent/u);

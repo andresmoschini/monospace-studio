@@ -51,9 +51,10 @@ Context cost scales quadratically with session length.
 - **Atomic commits.** Conventional Commits, one unit of behavior per commit, each passing
   `npm run check` on its own so any commit can be bisected.
 - **Separate refactors from behavior.** Follow Kent Beck's order: _preparatory_ commits refactor
-  with no behavior change; _behavior_ commits are small and carry their tests (cited as `NNNN-A<n>`
-  when serving a spec). A single behavior commit is expected when no refactor is needed. If a
-  message needs "and", split it; formatting and cleanup never ride along.
+  with no behavior change; _behavior_ commits are small and carry their tests. When implementing a
+  spec, record evidence per rule in `What proves it`; new test names do not carry spec IDs. A single
+  behavior commit is expected when no refactor is needed. If a message needs "and", split it;
+  formatting and cleanup never ride along.
 - **Plan before coding.** Map commits upfront so the PR's Commit map exposes missing criteria or
   tests early.
 - **Linear history.** On working branches, never `git merge` or plain `git pull`; rebase instead.

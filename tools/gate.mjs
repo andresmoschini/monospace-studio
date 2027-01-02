@@ -143,10 +143,8 @@ export const GATE = [
   },
   {
     name: "spec",
-    // The specifications' shape and their traceability to tests, asked of `specs/` itself: a
-    // criterion of an accepted spec that no test cites, and a citation no spec defines, are both
-    // failures here rather than findings a reviewer has to remember to make. No fixer — like
-    // `cspell`, what is wrong is fixed by editing the spec or the test.
+    // Validate the shape and unique numbers of tracked specs in both formats. Reviewers check
+    // evidence for behavior and preservation of historical records. Invalid specs have no fixer.
     action: hereStep(specCheck),
   },
   {
